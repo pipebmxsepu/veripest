@@ -116,7 +116,7 @@ export function CategoryHistoryDialog({ category }: CategoryHistoryDialogProps) 
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto rounded-lg border">
+        <div className="flex-1 overflow-y-auto">
           {loading ? (
             <div className="flex items-center justify-center h-64">
               <div className="text-muted-foreground">Cargando gastos...</div>
@@ -127,45 +127,47 @@ export function CategoryHistoryDialog({ category }: CategoryHistoryDialogProps) 
               <p>No hay gastos registrados en esta categoría</p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Fecha</TableHead>
-                  <TableHead>N° Factura</TableHead>
-                  <TableHead>Proveedor</TableHead>
-                  <TableHead>Descripción</TableHead>
-                  <TableHead className="text-right">Monto</TableHead>
-                  <TableHead className="text-center">Estado</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {expenses.map((expense) => (
-                  <TableRow key={expense.id}>
-                    <TableCell className="text-sm">
-                      {new Date(expense.invoice_date).toLocaleDateString("es-CL")}
-                    </TableCell>
-                    <TableCell className="font-medium text-sm">{expense.invoice_number}</TableCell>
-                    <TableCell className="text-sm">{expense.suppliers?.supplier_name || "-"}</TableCell>
-                    <TableCell className="text-sm max-w-xs truncate">{expense.notes || "-"}</TableCell>
-                    <TableCell className="text-right font-semibold text-sm">
-                      ${Number(expense.total_amount).toLocaleString("es-CL")}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      {expense.payment_status === "paid" ? (
-                        <Badge className="bg-green-500 text-xs">
-                          <CheckCircle2 className="mr-1 h-3 w-3" />
-                          Pagado
-                        </Badge>
-                      ) : (
-                        <Badge variant="secondary" className="text-xs">
-                          Pendiente
-                        </Badge>
-                      )}
-                    </TableCell>
+            <div className="rounded-lg border overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="min-w-[100px]">Fecha</TableHead>
+                    <TableHead className="min-w-[110px]">N° Factura</TableHead>
+                    <TableHead className="min-w-[140px]">Proveedor</TableHead>
+                    <TableHead className="min-w-[160px]">Descripción</TableHead>
+                    <TableHead className="text-right min-w-[110px]">Monto</TableHead>
+                    <TableHead className="text-center min-w-[100px]">Estado</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {expenses.map((expense) => (
+                    <TableRow key={expense.id}>
+                      <TableCell className="text-sm">
+                        {new Date(expense.invoice_date).toLocaleDateString("es-CL")}
+                      </TableCell>
+                      <TableCell className="font-medium text-sm">{expense.invoice_number}</TableCell>
+                      <TableCell className="text-sm">{expense.suppliers?.supplier_name || "-"}</TableCell>
+                      <TableCell className="text-sm max-w-xs truncate">{expense.notes || "-"}</TableCell>
+                      <TableCell className="text-right font-semibold text-sm">
+                        ${Number(expense.total_amount).toLocaleString("es-CL")}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        {expense.payment_status === "paid" ? (
+                          <Badge className="bg-green-500 text-xs">
+                            <CheckCircle2 className="mr-1 h-3 w-3" />
+                            Pagado
+                          </Badge>
+                        ) : (
+                          <Badge variant="secondary" className="text-xs">
+                            Pendiente
+                          </Badge>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           )}
         </div>
       </DialogContent>

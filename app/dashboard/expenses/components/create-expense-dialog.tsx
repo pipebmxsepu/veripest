@@ -56,11 +56,13 @@ export function CreateExpenseDialog() {
   }, [])
 
   const loadInitialData = async () => {
+    console.log("[v0] Loading expense data...")
     const [categoriesData, suppliersData, productsData] = await Promise.all([
       getExpenseCategories(),
       getSuppliers(),
       getInventoryProducts(),
     ])
+    console.log("[v0] Categories loaded:", categoriesData)
     setCategories(categoriesData || [])
     setSuppliers(suppliersData || [])
     setProducts(productsData || [])

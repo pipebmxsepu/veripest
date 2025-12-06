@@ -121,7 +121,7 @@ export function ManageCategoriesDialog() {
           Gestionar Categorías
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col">
+      <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Gestionar Categorías de Gastos</DialogTitle>
           <DialogDescription className="text-sm">
@@ -213,14 +213,14 @@ export function ManageCategoriesDialog() {
             </div>
           </form>
 
-          <div className="rounded-lg border">
+          <div className="rounded-lg border overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs">Nombre</TableHead>
-                  <TableHead className="text-xs text-center">Tipo</TableHead>
-                  <TableHead className="text-xs text-center">Afecta Inventario</TableHead>
-                  <TableHead className="text-xs text-right">Acciones</TableHead>
+                  <TableHead className="text-xs min-w-[180px]">Nombre</TableHead>
+                  <TableHead className="text-xs text-center min-w-[100px]">Tipo</TableHead>
+                  <TableHead className="text-xs text-center min-w-[140px]">Afecta Inventario</TableHead>
+                  <TableHead className="text-xs text-center min-w-[120px]">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -254,8 +254,8 @@ export function ManageCategoriesDialog() {
                           <span className="text-xs px-2 py-1 bg-muted text-muted-foreground rounded-full">No</span>
                         )}
                       </TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex justify-end gap-1">
+                      <TableCell>
+                        <div className="flex justify-center gap-1">
                           <CategoryHistoryDialog category={category} />
                           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEdit(category)}>
                             <Pencil className="h-3.5 w-3.5" />
