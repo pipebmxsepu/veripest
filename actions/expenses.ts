@@ -58,10 +58,10 @@ export async function getSuppliers() {
 
   if (error) {
     console.error("[v0] Error fetching suppliers:", error)
-    throw new Error(error.message)
+    return []
   }
 
-  return suppliers
+  return suppliers || []
 }
 
 export async function createExpense(formData: {
