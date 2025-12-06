@@ -25,6 +25,7 @@ import {
 } from "@/actions/expenses"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { CategoryHistoryDialog } from "./category-history-dialog"
 
 interface Category {
   id: string
@@ -255,6 +256,7 @@ export function ManageCategoriesDialog() {
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
+                          <CategoryHistoryDialog category={category} />
                           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEdit(category)}>
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
