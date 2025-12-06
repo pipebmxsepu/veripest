@@ -1,30 +1,47 @@
-# VeriPest5e99d7716b4d0786758afb77a66f3635cfb89a681
+# VeriPest V3
 
-*Automatically synced with your [v0.app](https://v0.app) deployments*
+Sistema de gestión para empresas de control de plagas.
 
-[![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-black?style=for-the-badge&logo=vercel)](https://vercel.com/veripestapp/v0-veripest-v3)
-[![Built with v0](https://img.shields.io/badge/Built%20with-v0.app-black?style=for-the-badge)](https://v0.app/chat/SlY396wqPBP)
+## Tecnologías
 
-## Overview
+- **Next.js 15.2.6** (App Router)
+- **React 19.0.1**
+- **Supabase** (Base de datos y autenticación)
+- **TypeScript**
+- **Tailwind CSS**
 
-This repository will stay in sync with your deployed chats on [v0.app](https://v0.app).
-Any changes you make to your deployed app will be automatically pushed to this repository from [v0.app](https://v0.app).
+## Variables de Entorno
 
-## Deployment
+Crea un archivo `.env.local` en la raíz del proyecto con las siguientes variables:
 
-Your project is live at:
+\`\`\`env
+NEXT_PUBLIC_SUPABASE_URL=tu_url_de_supabase
+NEXT_PUBLIC_SUPABASE_ANON_KEY=tu_anon_key
+SUPABASE_SERVICE_ROLE_KEY=tu_service_role_key
+\`\`\`
 
-**[https://vercel.com/veripestapp/v0-veripest-v3](https://vercel.com/veripestapp/v0-veripest-v3)**
+Estas variables las puedes encontrar en tu dashboard de Supabase en **Settings → API**.
 
-## Build your app
+## Instalación
 
-Continue building your app on:
+\`\`\`bash
+npm install
+\`\`\`
 
-**[https://v0.app/chat/SlY396wqPBP](https://v0.app/chat/SlY396wqPBP)**
+## Desarrollo
 
-## How It Works
+\`\`\`bash
+npm run dev
+\`\`\`
 
-1. Create and modify your project using [v0.app](https://v0.app)
-2. Deploy your chats from the v0 interface
-3. Changes are automatically pushed to this repository
-4. Vercel deploys the latest version from this repository
+Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
+
+## Deploy en Vercel
+
+1. Conecta tu repositorio de GitHub a Vercel
+2. Configura las variables de entorno en Vercel (Settings → Environment Variables)
+3. Vercel detectará automáticamente Next.js y hará el deploy
+
+## Seguridad
+
+Este proyecto está actualizado con las últimas versiones de Next.js y React para mitigar la vulnerabilidad CVE-2025-55182.
