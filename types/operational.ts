@@ -13,6 +13,7 @@ export type ExpenseCategory = {
   description?: string
   affects_inventory: boolean
   account_code?: string
+  expense_type?: "direct" | "indirect"
   is_active: boolean
   created_at: string
   updated_at: string

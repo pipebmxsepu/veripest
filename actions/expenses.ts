@@ -313,6 +313,7 @@ export async function createExpenseCategory(formData: {
   name: string
   code: string
   updates_inventory: boolean
+  expense_type: "direct" | "indirect"
 }) {
   const supabase = await createClient()
 
@@ -336,6 +337,7 @@ export async function createExpenseCategory(formData: {
       category_name: formData.name,
       category_code: formData.code,
       updates_inventory: formData.updates_inventory,
+      expense_type: formData.expense_type,
     })
     .select()
     .single()
@@ -355,6 +357,7 @@ export async function updateExpenseCategory(
     name: string
     code: string
     updates_inventory: boolean
+    expense_type: "direct" | "indirect"
   },
 ) {
   const supabase = await createClient()
@@ -365,6 +368,7 @@ export async function updateExpenseCategory(
       category_name: formData.name,
       category_code: formData.code,
       updates_inventory: formData.updates_inventory,
+      expense_type: formData.expense_type,
       updated_at: new Date().toISOString(),
     })
     .eq("id", categoryId)

@@ -24,12 +24,14 @@ import {
   deleteExpenseCategory,
 } from "@/actions/expenses"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 
 interface Category {
   id: string
   category_name: string
   category_code: string
   updates_inventory: boolean
+  expense_type?: "direct" | "indirect" // Added expense_type to Category interface
 }
 
 export function ManageCategoriesDialog() {
@@ -37,10 +39,16 @@ export function ManageCategoriesDialog() {
   const [categories, setCategories] = useState<Category[]>([])
   const [loading, setLoading] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    name: string
+    code: string
+    updates_inventory: boolean
+    expense_type: "direct" | "indirect"
+  }>({
     name: "",
     code: "",
     updates_inventory: false,
+    expense_type: "indirect",
   })
 
   useEffect(() => {
@@ -83,6 +91,7 @@ export function ManageCategoriesDialog() {
       name: category.category_name,
       code: category.category_code,
       updates_inventory: category.updates_inventory,
+      expense_type: category.expense_type || "indirect", // Include expense_type when editing
     })
   }
 
@@ -100,7 +109,7 @@ export function ManageCategoriesDialog() {
 
   const resetForm = () => {
     setEditingId(null)
-    setFormData({ name: "", code: "", updates_inventory: false })
+    setFormData({ name: "", code: "", updates_inventory: false, expense_type: "indirect" }) // Reset expense_type to default
   }
 
   return (
@@ -115,7 +124,8 @@ export function ManageCategoriesDialog() {
         <DialogHeader>
           <DialogTitle>Gestionar Categorías de Gastos</DialogTitle>
           <DialogDescription className="text-sm">
-            Crea, edita o elimina categorías de gastos. Las categorías con "Actualiza Inventario" afectan el stock.
+            Crea, edita o elimina categorías de gastos. Define si son directos o indirectos y si actualizan el
+            inventario.
           </DialogDescription>
         </DialogHeader>
 
@@ -153,6 +163,32 @@ export function ManageCategoriesDialog() {
               </div>
             </div>
 
+            <div className="space-y-2">
+              <Label className="text-xs font-medium">Tipo de Gasto *</Label>
+              <RadioGroup
+                value={formData.expense_type}
+                onValueChange={(value) => setFormData({ ...formData, expense_type: value as "direct" | "indirect" })}
+                className="flex gap-4"
+              >
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="direct" id="direct" />
+                  <Label htmlFor="direct" className="cursor-pointer text-sm font-normal">
+                    Directo
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="indirect" id="indirect" />
+                  <Label htmlFor="indirect" className="cursor-pointer text-sm font-normal">
+                    Indirecto
+                  </Label>
+                </div>
+              </RadioGroup>
+              <p className="text-xs text-muted-foreground">
+                Los gastos directos están vinculados a servicios específicos, los indirectos son gastos generales de
+                operación.
+              </p>
+            </div>
+
             <div className="flex items-center space-x-2">
               <Checkbox
                 id="updates_inventory"
@@ -181,6 +217,7 @@ export function ManageCategoriesDialog() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="text-xs">Nombre</TableHead>
+                  <TableHead className="text-xs text-center">Tipo</TableHead>
                   <TableHead className="text-xs text-center">Afecta Inventario</TableHead>
                   <TableHead className="text-xs text-right">Acciones</TableHead>
                 </TableRow>
@@ -188,7 +225,7 @@ export function ManageCategoriesDialog() {
               <TableBody>
                 {categories.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={3} className="text-center text-muted-foreground py-6 text-sm">
+                    <TableCell colSpan={4} className="text-center text-muted-foreground py-6 text-sm">
                       No hay categorías registradas
                     </TableCell>
                   </TableRow>
@@ -196,6 +233,17 @@ export function ManageCategoriesDialog() {
                   categories.map((category) => (
                     <TableRow key={category.id}>
                       <TableCell className="font-medium text-sm">{category.category_name}</TableCell>
+                      <TableCell className="text-center">
+                        {category.expense_type === "direct" ? (
+                          <span className="text-xs px-2 py-1 bg-blue-500/10 text-blue-700 dark:text-blue-400 rounded-full font-medium">
+                            Directo
+                          </span>
+                        ) : (
+                          <span className="text-xs px-2 py-1 bg-orange-500/10 text-orange-700 dark:text-orange-400 rounded-full font-medium">
+                            Indirecto
+                          </span>
+                        )}
+                      </TableCell>
                       <TableCell className="text-center">
                         {category.updates_inventory ? (
                           <span className="text-xs px-2 py-1 bg-green-500/10 text-green-700 dark:text-green-400 rounded-full font-medium">
