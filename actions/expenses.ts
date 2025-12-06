@@ -10,11 +10,12 @@ export async function getExpenses() {
     .from("expenses")
     .select(`
       *,
-      expense_categories!inner (
+      expense_categories (
         id,
         category_name,
         category_code,
-        updates_inventory
+        updates_inventory,
+        expense_type
       ),
       suppliers (
         id,
@@ -38,10 +39,10 @@ export async function getExpenses() {
 
   if (error) {
     console.error("[v0] Error fetching expenses:", error)
-    throw new Error(error.message)
+    return []
   }
 
-  return expenses
+  return expenses || []
 }
 
 export async function getExpenseCategories() {
@@ -55,10 +56,11 @@ export async function getExpenseCategories() {
 
   if (error) {
     console.error("[v0] Error fetching expense categories:", error)
-    throw new Error(error.message)
+    return []
   }
 
-  return categories
+  console.log("[v0] Fetched categories:", categories?.length || 0)
+  return categories || []
 }
 
 export async function getSuppliers() {
