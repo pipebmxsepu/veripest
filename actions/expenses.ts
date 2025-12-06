@@ -10,38 +10,22 @@ export async function getExpenses() {
     .from("expenses")
     .select(`
       *,
-      expense_categories (
+      expense_categories!category_id (
         id,
         category_name,
         category_code,
         updates_inventory,
         expense_type
-      ),
-      suppliers (
-        id,
-        supplier_name,
-        supplier_rut
-      ),
-      expense_items (
-        id,
-        product_id,
-        item_description,
-        quantity,
-        unit_price,
-        subtotal,
-        products (
-          id,
-          name
-        )
       )
     `)
-    .order("invoice_date", { ascending: false })
+    .order("created_at", { ascending: false })
 
   if (error) {
     console.error("[v0] Error fetching expenses:", error)
     return []
   }
 
+  console.log("[v0] Fetched expenses:", expenses?.length || 0)
   return expenses || []
 }
 
