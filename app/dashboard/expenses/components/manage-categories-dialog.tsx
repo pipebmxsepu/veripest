@@ -32,7 +32,7 @@ interface Category {
   category_name: string
   category_code: string
   updates_inventory: boolean
-  expense_type?: "direct" | "indirect" // Added expense_type to Category interface
+  expense_type?: "direct" | "indirect"
 }
 
 export function ManageCategoriesDialog() {
@@ -121,7 +121,7 @@ export function ManageCategoriesDialog() {
           Gestionar Categorías
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col">
+      <DialogContent className="w-[95vw] max-w-3xl max-h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>Gestionar Categorías de Gastos</DialogTitle>
           <DialogDescription className="text-sm">
@@ -130,11 +130,11 @@ export function ManageCategoriesDialog() {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto space-y-4">
+        <div className="flex-1 overflow-y-auto space-y-4 pr-2">
           <form onSubmit={handleSubmit} className="space-y-3 p-3 bg-muted/50 rounded-lg border">
             <h3 className="text-sm font-semibold">{editingId ? "Editar Categoría" : "Nueva Categoría"}</h3>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="name" className="text-xs font-medium">
                   Nombre de Categoría *
@@ -213,14 +213,14 @@ export function ManageCategoriesDialog() {
             </div>
           </form>
 
-          <div className="rounded-lg border overflow-x-auto">
+          <div className="rounded-lg border">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="text-xs min-w-[180px]">Nombre</TableHead>
-                  <TableHead className="text-xs text-center min-w-[100px]">Tipo</TableHead>
-                  <TableHead className="text-xs text-center min-w-[140px]">Afecta Inventario</TableHead>
-                  <TableHead className="text-xs text-center min-w-[120px]">Acciones</TableHead>
+                  <TableHead className="text-xs w-[40%]">Nombre</TableHead>
+                  <TableHead className="text-xs text-center w-[20%]">Tipo</TableHead>
+                  <TableHead className="text-xs text-center w-[20%]">Inventario</TableHead>
+                  <TableHead className="text-xs text-center w-[20%]">Acciones</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -233,37 +233,41 @@ export function ManageCategoriesDialog() {
                 ) : (
                   categories.map((category) => (
                     <TableRow key={category.id}>
-                      <TableCell className="font-medium text-sm">{category.category_name}</TableCell>
-                      <TableCell className="text-center">
+                      <TableCell className="font-medium text-sm py-2">
+                        <div className="truncate" title={category.category_name}>
+                          {category.category_name}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-center py-2">
                         {category.expense_type === "direct" ? (
-                          <span className="text-xs px-2 py-1 bg-blue-500/10 text-blue-700 dark:text-blue-400 rounded-full font-medium">
+                          <span className="text-xs px-2 py-0.5 bg-blue-500/10 text-blue-700 dark:text-blue-400 rounded-full font-medium">
                             Directo
                           </span>
                         ) : (
-                          <span className="text-xs px-2 py-1 bg-orange-500/10 text-orange-700 dark:text-orange-400 rounded-full font-medium">
+                          <span className="text-xs px-2 py-0.5 bg-orange-500/10 text-orange-700 dark:text-orange-400 rounded-full font-medium">
                             Indirecto
                           </span>
                         )}
                       </TableCell>
-                      <TableCell className="text-center">
+                      <TableCell className="text-center py-2">
                         {category.updates_inventory ? (
-                          <span className="text-xs px-2 py-1 bg-green-500/10 text-green-700 dark:text-green-400 rounded-full font-medium">
+                          <span className="text-xs px-2 py-0.5 bg-green-500/10 text-green-700 dark:text-green-400 rounded-full font-medium">
                             Sí
                           </span>
                         ) : (
-                          <span className="text-xs px-2 py-1 bg-muted text-muted-foreground rounded-full">No</span>
+                          <span className="text-xs px-2 py-0.5 bg-muted text-muted-foreground rounded-full">No</span>
                         )}
                       </TableCell>
-                      <TableCell>
-                        <div className="flex justify-center gap-1">
+                      <TableCell className="py-2">
+                        <div className="flex justify-center gap-0.5">
                           <CategoryHistoryDialog category={category} />
-                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEdit(category)}>
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(category)}>
                             <Pencil className="h-3.5 w-3.5" />
                           </Button>
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-8 w-8"
+                            className="h-7 w-7"
                             onClick={() => handleDelete(category.id)}
                           >
                             <Trash2 className="h-3.5 w-3.5 text-destructive" />
