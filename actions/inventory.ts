@@ -14,10 +14,10 @@ export async function getInventoryProducts() {
 
   if (error) {
     console.error("Error fetching inventory:", error)
-    throw new Error("Error al cargar el inventario")
+    return []
   }
 
-  return products
+  return products || []
 }
 
 export async function updateInventoryFromExpense(
