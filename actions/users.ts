@@ -1,0 +1,1045 @@
+"use server"
+
+import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
+import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
+import type { UserWithDetails, UserStats, UserFilters, UserActionResult } from "@/types/users"
+
+// Función auxiliar para verificar permisos de admin global
+async function checkGlobalAdminRole() {
+  try {
+    const supabase = createClient()
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser()
+
+    if (userError || !user) {
+      redirect("/login?message=Sesión expirada")
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("user_profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single()
+
+    if (profileError || !profile || profile.role !== "global_admin") {
+      return { success: false, message: "No tienes permisos para realizar esta acción." }
+    }
+
+    return { success: true, user }
+  } catch (error) {
+    console.error("Error checking admin role:", error)
+    return { success: false, message: "Error interno del servidor." }
+  }
+}
+
+// OBTENER TODOS LOS USUARIOS CON FILTROS
+export async function getAllUsers(filters?: UserFilters): Promise<UserWithDetails[]> {
+  const authCheck = await checkGlobalAdminRole()
+  if (!authCheck.success) {
+    return []
+  }
+
+  try {
+    const supabase = createClient()
+    const adminClient = createAdminClient()
+
+    if (!adminClient) {
+      console.error("Admin client not available. Please configure SUPABASE_SERVICE_ROLE_KEY.")
+      return []
+    }
+
+    let query = supabase.from("user_profiles").select(`
+        *,
+        company:company_id (
+          id,
+          name,
+          status
+        )
+      `)
+
+    // Aplicar filtros
+    if (filters?.role && filters.role !== "all") {
+      query = query.eq("role", filters.role)
+    }
+
+    if (filters?.status) {
+      switch (filters.status) {
+        case "active":
+          query = query.eq("is_active", true)
+          break
+        case "inactive":
+          query = query.eq("is_active", false)
+          break
+      }
+    }
+
+    if (filters?.company && filters.company !== "all") {
+      query = query.eq("company_id", filters.company)
+    }
+
+    const { data: profiles, error: profilesError } = await query.order("created_at", { ascending: false })
+
+    if (profilesError) {
+      console.error("Error fetching user profiles:", profilesError)
+      return []
+    }
+
+    // Obtener datos de auth.users para cada perfil
+    const { data: authUsers, error: authError } = await adminClient.auth.admin.listUsers()
+
+    if (authError) {
+      console.error("Error fetching auth users:", authError)
+      return []
+    }
+
+    // Combinar datos
+    const usersWithDetails: UserWithDetails[] = profiles.map((profile) => {
+      const authUser = authUsers.users.find((u) => u.id === profile.id)
+
+      return {
+        ...profile,
+        email: authUser?.email || "",
+        last_sign_in_at: authUser?.last_sign_in_at || null,
+        email_confirmed_at: authUser?.email_confirmed_at || null,
+      }
+    })
+
+    // Aplicar filtros que requieren datos de auth
+    let filteredUsers = usersWithDetails
+
+    if (filters?.search) {
+      const searchLower = filters.search.toLowerCase()
+      filteredUsers = filteredUsers.filter(
+        (user) => user.email.toLowerCase().includes(searchLower) || user.full_name?.toLowerCase().includes(searchLower),
+      )
+    }
+
+    if (filters?.status === "unconfirmed") {
+      filteredUsers = filteredUsers.filter((user) => !user.email_confirmed_at)
+    }
+
+    if (filters?.activity) {
+      const thirtyDaysAgo = new Date()
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+
+      switch (filters.activity) {
+        case "active_30_days":
+          filteredUsers = filteredUsers.filter(
+            (user) => user.last_sign_in_at && new Date(user.last_sign_in_at) > thirtyDaysAgo,
+          )
+          break
+        case "inactive_30_days":
+          filteredUsers = filteredUsers.filter(
+            (user) => !user.last_sign_in_at || new Date(user.last_sign_in_at) <= thirtyDaysAgo,
+          )
+          break
+      }
+    }
+
+    return filteredUsers
+  } catch (error) {
+    console.error("Error in getAllUsers:", error)
+    return []
+  }
+}
+
+// OBTENER ESTADÍSTICAS DE USUARIOS
+export async function getUserStats(): Promise<UserStats> {
+  const authCheck = await checkGlobalAdminRole()
+  if (!authCheck.success) {
+    return {
+      total: 0,
+      active: 0,
+      inactive: 0,
+      unconfirmed: 0,
+      active_last_30_days: 0,
+      by_role: { global_admin: 0, company_admin: 0, technician: 0 },
+    }
+  }
+
+  try {
+    const supabase = createClient()
+    const adminClient = createAdminClient()
+
+    // Obtener estadísticas básicas de perfiles
+    const { data: profiles, error: profilesError } = await supabase.from("user_profiles").select("role, is_active")
+
+    if (profilesError) {
+      console.error("Error fetching profile stats:", profilesError)
+      return {
+        total: 0,
+        active: 0,
+        inactive: 0,
+        unconfirmed: 0,
+        active_last_30_days: 0,
+        by_role: { global_admin: 0, company_admin: 0, technician: 0 },
+      }
+    }
+
+    const stats: UserStats = {
+      total: profiles.length,
+      active: profiles.filter((p) => p.is_active).length,
+      inactive: profiles.filter((p) => !p.is_active).length,
+      unconfirmed: 0,
+      active_last_30_days: 0,
+      by_role: {
+        global_admin: profiles.filter((p) => p.role === "global_admin").length,
+        company_admin: profiles.filter((p) => p.role === "company_admin").length,
+        technician: profiles.filter((p) => p.role === "technician").length,
+      },
+    }
+
+    if (adminClient) {
+      const { data: authUsers, error: authError } = await adminClient.auth.admin.listUsers()
+
+      if (authError) {
+        console.error("Error fetching auth stats:", authError)
+      } else if (authUsers) {
+        const thirtyDaysAgo = new Date()
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+
+        stats.unconfirmed = authUsers.users.filter((u) => !u.email_confirmed_at).length
+        stats.active_last_30_days = authUsers.users.filter(
+          (u) => u.last_sign_in_at && new Date(u.last_sign_in_at) > thirtyDaysAgo,
+        ).length
+      }
+    }
+
+    return stats
+  } catch (error) {
+    console.error("Error in getUserStats:", error)
+    return {
+      total: 0,
+      active: 0,
+      inactive: 0,
+      unconfirmed: 0,
+      active_last_30_days: 0,
+      by_role: { global_admin: 0, company_admin: 0, technician: 0 },
+    }
+  }
+}
+
+// ACTUALIZAR USUARIO
+export async function updateUser(formData: FormData): Promise<UserActionResult> {
+  const authCheck = await checkGlobalAdminRole()
+  if (!authCheck.success) {
+    return authCheck
+  }
+
+  try {
+    const userId = formData.get("user_id") as string
+    const full_name = formData.get("full_name") as string
+    const phone = formData.get("phone") as string
+    const role = formData.get("role") as string
+    const is_active = formData.get("is_active") === "true"
+
+    if (!userId) {
+      return { success: false, message: "ID de usuario requerido." }
+    }
+
+    const supabase = createClient()
+
+    const { data: user, error } = await supabase
+      .from("user_profiles")
+      .update({
+        full_name: full_name || null,
+        phone: phone || null,
+        role,
+        is_active,
+      })
+      .eq("id", userId)
+      .select("full_name, email")
+      .single()
+
+    if (error) {
+      console.error("Error updating user:", error)
+      return { success: false, message: "Error al actualizar el usuario." }
+    }
+
+    revalidatePath("/admin/users")
+
+    return {
+      success: true,
+      message: `Usuario ${user.full_name || "sin nombre"} actualizado exitosamente`,
+      data: user,
+    }
+  } catch (error) {
+    console.error("Error in updateUser:", error)
+    return { success: false, message: "Error inesperado al actualizar el usuario." }
+  }
+}
+
+// CAMBIAR ESTADO DE USUARIO (ACTIVAR/DESACTIVAR)
+export async function toggleUserStatus(formData: FormData): Promise<UserActionResult> {
+  const authCheck = await checkGlobalAdminRole()
+  if (!authCheck.success) {
+    return authCheck
+  }
+
+  try {
+    const userId = formData.get("user_id") as string
+    const currentStatus = formData.get("current_status") === "true"
+
+    if (!userId) {
+      return { success: false, message: "ID de usuario requerido." }
+    }
+
+    const supabase = createClient()
+
+    const newStatus = !currentStatus
+
+    const { data: user, error } = await supabase
+      .from("user_profiles")
+      .update({ is_active: newStatus })
+      .eq("id", userId)
+      .select("full_name")
+      .single()
+
+    if (error) {
+      console.error("Error toggling user status:", error)
+      return { success: false, message: "Error al cambiar el estado del usuario." }
+    }
+
+    revalidatePath("/admin/users")
+
+    const action = newStatus ? "activado" : "desactivado"
+    return {
+      success: true,
+      message: `Usuario ${user.full_name || "sin nombre"} ${action} exitosamente`,
+      data: { is_active: newStatus },
+    }
+  } catch (error) {
+    console.error("Error in toggleUserStatus:", error)
+    return { success: false, message: "Error inesperado al cambiar el estado." }
+  }
+}
+
+// RESETEAR CONTRASEÑA
+export async function resetUserPassword(formData: FormData): Promise<UserActionResult> {
+  const authCheck = await checkGlobalAdminRole()
+  if (!authCheck.success) {
+    return authCheck
+  }
+
+  try {
+    const userId = formData.get("user_id") as string
+
+    if (!userId) {
+      return { success: false, message: "ID de usuario requerido." }
+    }
+
+    const adminClient = createAdminClient()
+
+    if (!adminClient) {
+      return {
+        success: false,
+        message: "Función no disponible. Configure SUPABASE_SERVICE_ROLE_KEY en las variables de entorno.",
+      }
+    }
+
+    // Obtener email del usuario
+    const { data: authUser, error: authError } = await adminClient.auth.admin.getUserById(userId)
+
+    if (authError || !authUser.user) {
+      return { success: false, message: "Usuario no encontrado." }
+    }
+
+    // Enviar email de reset
+    const { error: resetError } = await adminClient.auth.admin.generateLink({
+      type: "recovery",
+      email: authUser.user.email!,
+    })
+
+    if (resetError) {
+      console.error("Error sending reset email:", resetError)
+      return { success: false, message: "Error al enviar el email de recuperación." }
+    }
+
+    return {
+      success: true,
+      message: `Email de recuperación enviado a ${authUser.user.email}`,
+    }
+  } catch (error) {
+    console.error("Error in resetUserPassword:", error)
+    return { success: false, message: "Error inesperado al resetear la contraseña." }
+  }
+}
+
+// ELIMINAR USUARIO
+export async function deleteUser(formData: FormData): Promise<UserActionResult> {
+  const authCheck = await checkGlobalAdminRole()
+  if (!authCheck.success) {
+    return authCheck
+  }
+
+  try {
+    const userId = formData.get("user_id") as string
+
+    if (!userId) {
+      return { success: false, message: "ID de usuario requerido." }
+    }
+
+    // No permitir eliminar el propio usuario global_admin
+    if (userId === authCheck.user?.id) {
+      return { success: false, message: "No puedes eliminar tu propio usuario." }
+    }
+
+    const supabase = createClient()
+    const adminClient = createAdminClient()
+
+    if (!adminClient) {
+      return {
+        success: false,
+        message: "Función no disponible. Configure SUPABASE_SERVICE_ROLE_KEY en las variables de entorno.",
+      }
+    }
+
+    // Verificar que no sea el último global_admin
+    const { data: globalAdmins, error: countError } = await supabase
+      .from("user_profiles")
+      .select("id")
+      .eq("role", "global_admin")
+      .eq("is_active", true)
+
+    if (countError) {
+      return { success: false, message: "Error al verificar administradores." }
+    }
+
+    const { data: userToDelete, error: userError } = await supabase
+      .from("user_profiles")
+      .select("role, full_name")
+      .eq("id", userId)
+      .single()
+
+    if (userError || !userToDelete) {
+      return { success: false, message: "Usuario no encontrado." }
+    }
+
+    if (userToDelete.role === "global_admin" && globalAdmins.length <= 1) {
+      return { success: false, message: "No se puede eliminar el último administrador global." }
+    }
+
+    // Eliminar usuario de auth (esto eliminará automáticamente el perfil por CASCADE)
+    const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId)
+
+    if (deleteError) {
+      console.error("Error deleting user:", deleteError)
+      return { success: false, message: "Error al eliminar el usuario." }
+    }
+
+    revalidatePath("/admin/users")
+
+    return {
+      success: true,
+      message: `Usuario ${userToDelete.full_name || "sin nombre"} eliminado permanentemente`,
+    }
+  } catch (error) {
+    console.error("Error in deleteUser:", error)
+    return { success: false, message: "Error inesperado al eliminar el usuario." }
+  }
+}
+
+// CREAR USUARIO
+export async function createUser(formData: FormData): Promise<UserActionResult> {
+  const authCheck = await checkGlobalAdminRole()
+  if (!authCheck.success) {
+    return authCheck
+  }
+
+  try {
+    const email = formData.get("email") as string
+    const password = formData.get("password") as string
+    const full_name = formData.get("full_name") as string
+    const phone = formData.get("phone") as string
+    const role = formData.get("role") as string
+    const company_id = formData.get("company_id") as string | null
+
+    if (!email || !password || !role) {
+      return { success: false, message: "Email, contraseña y rol son obligatorios." }
+    }
+
+    // Validar que si el rol es admin o manager, debe tener company_id
+    if ((role === "admin" || role === "manager") && !company_id) {
+      return { success: false, message: "Los usuarios admin y manager deben estar asociados a una empresa." }
+    }
+
+    // Validar que si el rol es global_admin, NO debe tener company_id
+    if (role === "global_admin" && company_id) {
+      return { success: false, message: "Los administradores globales no pueden estar asociados a una empresa." }
+    }
+
+    const supabase = createClient()
+    const adminClient = createAdminClient()
+
+    if (!adminClient) {
+      return {
+        success: false,
+        message: "Función no disponible. Configure SUPABASE_SERVICE_ROLE_KEY en las variables de entorno.",
+      }
+    }
+
+    // Verificar que el email no esté en uso
+    const { data: existingUser } = await adminClient.auth.admin.listUsers()
+    const emailExists = existingUser?.users.some((u) => u.email === email)
+
+    if (emailExists) {
+      return { success: false, message: "El email ya está registrado en el sistema." }
+    }
+
+    // Si hay company_id, verificar que la empresa existe y está activa
+    if (company_id) {
+      const { data: company, error: companyError } = await supabase
+        .from("companies")
+        .select("name, status")
+        .eq("id", company_id)
+        .single()
+
+      if (companyError || !company) {
+        return { success: false, message: "La empresa seleccionada no existe." }
+      }
+
+      if (company.status !== "active") {
+        return {
+          success: false,
+          message: "No se puede crear un usuario para una empresa que no está activa.",
+        }
+      }
+    }
+
+    // Crear usuario en auth
+    const { data: authUser, error: authError } = await adminClient.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true, // Auto-confirmar email
+    })
+
+    if (authError) {
+      console.error("Error creating auth user:", authError)
+      return { success: false, message: "Error al crear el usuario: " + authError.message }
+    }
+
+    // Crear perfil de usuario
+    const { data: profile, error: profileError } = await supabase
+      .from("user_profiles")
+      .insert({
+        id: authUser.user.id,
+        full_name: full_name || null,
+        phone: phone || null,
+        role,
+        company_id: company_id || null,
+        is_active: true,
+      })
+      .select()
+      .single()
+
+    if (profileError) {
+      console.error("Error creating user profile:", profileError)
+      await adminClient.auth.admin.deleteUser(authUser.user.id)
+      return { success: false, message: "Error al crear el perfil del usuario: " + profileError.message }
+    }
+
+    revalidatePath("/admin/users")
+
+    return {
+      success: true,
+      message: `Usuario ${full_name || email} creado exitosamente`,
+      data: profile,
+    }
+  } catch (error) {
+    console.error("Error in createUser:", error)
+    return { success: false, message: "Error inesperado al crear el usuario." }
+  }
+}
+
+// OBTENER TÉCNICOS PARA LA VISTA DE CALENDARIO
+export async function getTechnicians() {
+  try {
+    console.log("[v0] getTechnicians called")
+    const supabase = createClient()
+    const adminClient = createAdminClient()
+
+    const { data: profile } = await supabase
+      .from("user_profiles")
+      .select("company_id, role")
+      .eq("id", (await supabase.auth.getUser()).data.user?.id)
+      .single()
+
+    if (!profile) {
+      return { success: false, error: "No se pudo obtener el perfil del usuario" }
+    }
+
+    let query = supabase
+      .from("user_profiles")
+      .select("id, full_name, phone, is_active, role, rut, signature_url")
+      .eq("role", "technician")
+      .eq("is_active", true)
+      .order("full_name", { ascending: true })
+
+    // If not global admin, filter by company
+    if (profile.role !== "global_admin") {
+      query = query.eq("company_id", profile.company_id)
+    }
+
+    const { data, error } = await query
+
+    if (error) {
+      console.error("Error fetching technicians:", error)
+      return { success: false, error: error.message }
+    }
+
+    console.log(
+      "[v0] Fetched technicians:",
+      data?.map((t) => ({ id: t.id, name: t.full_name, signature_url: t.signature_url })),
+    )
+
+    // Get emails from auth.users using admin client
+    if (adminClient && data) {
+      const { data: authUsers } = await adminClient.auth.admin.listUsers()
+
+      const techniciansWithEmail = data.map((tech) => {
+        const authUser = authUsers?.users.find((u) => u.id === tech.id)
+        return {
+          ...tech,
+          email: authUser?.email || "",
+        }
+      })
+
+      return { success: true, data: techniciansWithEmail }
+    }
+
+    return { success: true, data }
+  } catch (error) {
+    console.error("Error in getTechnicians:", error)
+    return { success: false, error: "Error inesperado al obtener técnicos" }
+  }
+}
+
+// CRUD FUNCTIONS FOR TECHNICIANS
+
+// CREAR TÉCNICO
+export async function createTechnician(data: {
+  full_name: string
+  email: string
+  phone?: string
+  is_active: boolean
+}): Promise<UserActionResult> {
+  try {
+    const supabase = createClient()
+    const adminClient = createAdminClient()
+
+    if (!adminClient) {
+      return {
+        success: false,
+        message: "Función no disponible. Configure SUPABASE_SERVICE_ROLE_KEY.",
+      }
+    }
+
+    // Get current user's company
+    const { data: profile } = await supabase
+      .from("user_profiles")
+      .select("company_id, role")
+      .eq("id", (await supabase.auth.getUser()).data.user?.id)
+      .single()
+
+    if (!profile || !profile.company_id) {
+      return { success: false, message: "No se pudo obtener la empresa del usuario" }
+    }
+
+    // Check if email already exists
+    const { data: existingUser } = await adminClient.auth.admin.listUsers()
+    const emailExists = existingUser?.users.some((u) => u.email === data.email)
+
+    if (emailExists) {
+      return { success: false, message: "El email ya está registrado en el sistema" }
+    }
+
+    // Create auth user with temporary password
+    const tempPassword = Math.random().toString(36).slice(-12) + "Aa1!"
+    const { data: authUser, error: authError } = await adminClient.auth.admin.createUser({
+      email: data.email,
+      password: tempPassword,
+      email_confirm: true,
+    })
+
+    if (authError) {
+      console.error("Error creating auth user:", authError)
+      return { success: false, message: "Error al crear el usuario: " + authError.message }
+    }
+
+    // Create user profile
+    const { data: newProfile, error: profileError } = await supabase
+      .from("user_profiles")
+      .insert({
+        id: authUser.user.id,
+        full_name: data.full_name,
+        phone: data.phone || null,
+        role: "technician",
+        company_id: profile.company_id,
+        is_active: data.is_active,
+      })
+      .select()
+      .single()
+
+    if (profileError) {
+      console.error("Error creating user profile:", profileError)
+      await adminClient.auth.admin.deleteUser(authUser.user.id)
+      return { success: false, message: "Error al crear el perfil: " + profileError.message }
+    }
+
+    revalidatePath("/dashboard/technicians")
+
+    return {
+      success: true,
+      message: `Técnico ${data.full_name} creado exitosamente`,
+      data: newProfile,
+    }
+  } catch (error) {
+    console.error("Error in createTechnician:", error)
+    return { success: false, message: "Error inesperado al crear el técnico" }
+  }
+}
+
+// ACTUALIZAR TÉCNICO
+export async function updateTechnician(
+  technicianId: string,
+  data: {
+    full_name: string
+    rut: string
+    email: string
+    password?: string
+    phone?: string
+    is_active: boolean
+    signature?: File
+  },
+): Promise<UserActionResult> {
+  try {
+    console.log("[v0] updateTechnician called with:", { technicianId, hasSignature: !!data.signature })
+
+    const supabase = createClient()
+    const adminClient = createAdminClient()
+
+    if (!adminClient) {
+      return {
+        success: false,
+        message: "Función no disponible. Configure SUPABASE_SERVICE_ROLE_KEY.",
+      }
+    }
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) {
+      return { success: false, message: "Usuario no autenticado" }
+    }
+
+    const { data: profile } = await supabase.from("user_profiles").select("company_id").eq("id", user.id).single()
+
+    if (!profile || !profile.company_id) {
+      return { success: false, message: "No se pudo obtener la empresa del usuario" }
+    }
+
+    const { data: existingRut } = await supabase
+      .from("user_profiles")
+      .select("id")
+      .eq("company_id", profile.company_id)
+      .eq("rut", data.rut)
+      .neq("id", technicianId)
+      .single()
+
+    if (existingRut) {
+      return { success: false, message: "Ya existe un técnico con este RUT en tu empresa" }
+    }
+
+    let signatureUrl: string | undefined
+    if (data.signature) {
+      console.log("[v0] Uploading signature file:", data.signature.name, data.signature.type)
+
+      const fileExt = data.signature.name.split(".").pop()
+      const fileName = `${technicianId}-${Date.now()}.${fileExt}`
+      const filePath = `signatures/${profile.company_id}/${fileName}`
+
+      const { error: uploadError } = await supabase.storage
+        .from("technician-signatures")
+        .upload(filePath, data.signature, {
+          upsert: true,
+          contentType: data.signature.type,
+        })
+
+      if (uploadError) {
+        console.error("[v0] Error uploading signature:", uploadError)
+        return { success: false, message: "Error al subir la firma: " + uploadError.message }
+      }
+
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from("technician-signatures").getPublicUrl(filePath)
+      signatureUrl = publicUrl
+      console.log("[v0] Signature uploaded successfully:", signatureUrl)
+    }
+
+    const { data: authUser } = await adminClient.auth.admin.getUserById(technicianId)
+    if (authUser.user && authUser.user.email !== data.email) {
+      console.log("[v0] Updating email from", authUser.user.email, "to", data.email)
+      const { error: emailError } = await adminClient.auth.admin.updateUserById(technicianId, {
+        email: data.email,
+      })
+      if (emailError) {
+        console.error("[v0] Error updating email:", emailError)
+        return { success: false, message: "Error al actualizar el email" }
+      }
+    }
+
+    if (data.password) {
+      const { error: passwordError } = await adminClient.auth.admin.updateUserById(technicianId, {
+        password: data.password,
+      })
+      if (passwordError) {
+        console.error("[v0] Error updating password:", passwordError)
+        return { success: false, message: "Error al actualizar la contraseña" }
+      }
+    }
+
+    const updateData: any = {
+      full_name: data.full_name,
+      rut: data.rut,
+      phone: data.phone || null,
+      is_active: data.is_active,
+    }
+
+    if (signatureUrl) {
+      updateData.signature_url = signatureUrl
+    }
+
+    console.log("[v0] Updating user_profiles with:", updateData)
+
+    const { error } = await supabase
+      .from("user_profiles")
+      .update(updateData)
+      .eq("id", technicianId)
+      .eq("company_id", profile.company_id)
+
+    if (error) {
+      console.error("[v0] Error updating technician:", error)
+      return { success: false, message: "Error al actualizar el técnico: " + error.message }
+    }
+
+    console.log("[v0] Technician updated successfully")
+    revalidatePath("/dashboard/technicians")
+
+    return {
+      success: true,
+      message: `Técnico ${data.full_name} actualizado exitosamente`,
+    }
+  } catch (error) {
+    console.error("[v0] Error in updateTechnician:", error)
+    return { success: false, message: "Error inesperado al actualizar el técnico" }
+  }
+}
+
+// ELIMINAR TÉCNICO
+export async function deleteTechnician(technicianId: string): Promise<UserActionResult> {
+  try {
+    const adminClient = createAdminClient()
+
+    if (!adminClient) {
+      return {
+        success: false,
+        message: "Función no disponible. Configure SUPABASE_SERVICE_ROLE_KEY.",
+      }
+    }
+
+    // Delete user from auth (this will cascade delete the profile)
+    const { error: deleteError } = await adminClient.auth.admin.deleteUser(technicianId)
+
+    if (deleteError) {
+      console.error("Error deleting technician:", deleteError)
+      return { success: false, message: "Error al eliminar el técnico" }
+    }
+
+    revalidatePath("/dashboard/technicians")
+
+    return {
+      success: true,
+      message: "Técnico eliminado exitosamente",
+    }
+  } catch (error) {
+    console.error("Error in deleteTechnician:", error)
+    return { success: false, message: "Error inesperado al eliminar el técnico" }
+  }
+}
+
+// CREAR TÉCNICO CON VALIDACIÓN DE LÍMITE DE PLAN Y CARGA DE FIRMA
+export async function createTechnicianWithValidation(data: {
+  full_name: string
+  rut: string
+  email: string
+  password: string
+  phone?: string
+  is_active: boolean
+  signatureFile: File | null
+}): Promise<UserActionResult & { limitReached?: boolean }> {
+  try {
+    const supabase = createClient()
+    const adminClient = createAdminClient()
+
+    if (!adminClient) {
+      return {
+        success: false,
+        message: "Función no disponible. Configure SUPABASE_SERVICE_ROLE_KEY.",
+      }
+    }
+
+    // Get current user's company and profile
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) {
+      return { success: false, message: "Usuario no autenticado" }
+    }
+
+    const { data: profile } = await supabase.from("user_profiles").select("company_id, role").eq("id", user.id).single()
+
+    if (!profile || !profile.company_id) {
+      return { success: false, message: "No se pudo obtener la empresa del usuario" }
+    }
+
+    // Get company subscription and plan limits
+    const { data: subscription } = await supabase
+      .from("company_subscriptions")
+      .select(`
+        *,
+        plan:plan_id (
+          id,
+          name,
+          features
+        )
+      `)
+      .eq("company_id", profile.company_id)
+      .eq("status", "active")
+      .single()
+
+    // Get current technician count
+    const { count: currentCount } = await supabase
+      .from("user_profiles")
+      .select("*", { count: "exact", head: true })
+      .eq("company_id", profile.company_id)
+      .eq("role", "technician")
+
+    const maxTechnicians = subscription?.plan?.features?.max_technicians || 3
+
+    // Check if limit is reached
+    if (currentCount !== null && currentCount >= maxTechnicians) {
+      // Create support ticket
+      await supabase.from("support_tickets").insert({
+        company_id: profile.company_id,
+        user_name: profile.full_name || "Usuario",
+        user_email: data.email,
+        subject: "Solicitud de ampliación de límite de técnicos",
+        description: `La empresa ha alcanzado el límite de ${maxTechnicians} técnicos permitidos en su plan. Solicita ampliar la capacidad para agregar más técnicos.`,
+        category: "billing",
+        priority: "medium",
+        status: "open",
+      })
+
+      return {
+        success: false,
+        limitReached: true,
+        message: `Has alcanzado el límite de técnicos permitidos en tu plan (${maxTechnicians}). Se ha creado un ticket de soporte automáticamente. Contáctanos para ampliar tu capacidad.`,
+      }
+    }
+
+    // Check if RUT already exists in the company
+    const { data: existingRut } = await supabase
+      .from("user_profiles")
+      .select("id")
+      .eq("company_id", profile.company_id)
+      .eq("rut", data.rut)
+      .single()
+
+    if (existingRut) {
+      return { success: false, message: "Ya existe un técnico con este RUT en tu empresa" }
+    }
+
+    // Check if email already exists
+    const { data: existingUser } = await adminClient.auth.admin.listUsers()
+    const emailExists = existingUser?.users.some((u) => u.email === data.email)
+
+    if (emailExists) {
+      return { success: false, message: "El email ya está registrado en el sistema" }
+    }
+
+    // Create auth user
+    const { data: authUser, error: authError } = await adminClient.auth.admin.createUser({
+      email: data.email,
+      password: data.password,
+      email_confirm: true,
+    })
+
+    if (authError) {
+      console.error("Error creating auth user:", authError)
+      return { success: false, message: "Error al crear el usuario: " + authError.message }
+    }
+
+    let signatureUrl: string | null = null
+    if (data.signatureFile) {
+      const fileExt = data.signatureFile.name.split(".").pop()
+      const fileName = `${authUser.user.id}-signature.${fileExt}`
+      const filePath = `signatures/${profile.company_id}/${fileName}`
+
+      const { data: uploadData, error: uploadError } = await supabase.storage
+        .from("technician-signatures")
+        .upload(filePath, data.signatureFile, {
+          upsert: true,
+          contentType: data.signatureFile.type,
+        })
+
+      if (uploadError) {
+        console.error("Error uploading signature:", uploadError)
+        // Continue without signature
+      } else {
+        const {
+          data: { publicUrl },
+        } = supabase.storage.from("technician-signatures").getPublicUrl(filePath)
+        signatureUrl = publicUrl
+      }
+    }
+
+    // Create user profile
+    const { data: newProfile, error: profileError } = await supabase
+      .from("user_profiles")
+      .insert({
+        id: authUser.user.id,
+        full_name: data.full_name,
+        rut: data.rut,
+        phone: data.phone || null,
+        role: "technician",
+        company_id: profile.company_id,
+        is_active: data.is_active,
+        signature_url: signatureUrl,
+      })
+      .select()
+      .single()
+
+    if (profileError) {
+      console.error("Error creating user profile:", profileError)
+      await adminClient.auth.admin.deleteUser(authUser.user.id)
+      return { success: false, message: "Error al crear el perfil: " + profileError.message }
+    }
+
+    revalidatePath("/dashboard/technicians")
+
+    return {
+      success: true,
+      message: `Técnico ${data.full_name} creado exitosamente`,
+      data: newProfile,
+    }
+  } catch (error) {
+    console.error("Error in createTechnicianWithValidation:", error)
+    return { success: false, message: "Error inesperado al crear el técnico" }
+  }
+}

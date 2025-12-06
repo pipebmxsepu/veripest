@@ -1,0 +1,368 @@
+"use server"
+
+import { createClient } from "@/lib/supabase/server"
+import { revalidatePath } from "next/cache"
+import { redirect } from "next/navigation"
+import type { Company } from "@/types/company"
+
+// Función auxiliar para verificar el rol de global_admin
+async function checkGlobalAdminRole() {
+  console.log("DEBUG Server Action: checkGlobalAdminRole called.")
+
+  try {
+    const supabase = createClient()
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser()
+
+    if (userError) {
+      console.error("DEBUG Server Action: Auth error:", userError)
+      return { success: false, message: "Error de autenticación. Por favor inicia sesión nuevamente." }
+    }
+
+    if (!user) {
+      console.error("DEBUG Server Action: No user found")
+      redirect("/login?message=Sesión expirada. Por favor inicia sesión.")
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("user_profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single()
+
+    if (profileError) {
+      console.error("DEBUG Server Action: Profile error:", profileError)
+      return { success: false, message: "Error al verificar permisos de usuario." }
+    }
+
+    if (!profile || profile.role !== "global_admin") {
+      console.error("DEBUG Server Action: User is not global_admin")
+      return { success: false, message: "No tienes permisos para realizar esta acción." }
+    }
+
+    console.log("DEBUG Server Action: User is global_admin.")
+    return { success: true }
+  } catch (error) {
+    console.error("DEBUG Server Action: Unexpected error in checkGlobalAdminRole:", error)
+    return { success: false, message: "Error interno del servidor. Intenta nuevamente." }
+  }
+}
+
+// Función auxiliar para validar datos de empresa
+function validateCompanyData(formData: FormData) {
+  const name = formData.get("name") as string
+  const rut = formData.get("rut") as string
+  const contact_email = formData.get("contact_email") as string
+  const contact_phone = formData.get("contact_phone") as string
+  const legal_representative_rut = formData.get("legal_representative_rut") as string
+
+  // Validaciones básicas
+  if (!name || name.trim().length < 2) {
+    return { success: false, message: "El nombre de la empresa debe tener al menos 2 caracteres." }
+  }
+
+  if (!rut || rut.trim().length < 8) {
+    return { success: false, message: "El RUT de la empresa es requerido y debe ser válido." }
+  }
+
+  if (contact_email && !contact_email.includes("@")) {
+    return { success: false, message: "El email de contacto debe ser válido." }
+  }
+
+  if (!contact_phone || contact_phone.trim().length < 8) {
+    return { success: false, message: "El teléfono de contacto es requerido." }
+  }
+
+  if (!legal_representative_rut || legal_representative_rut.trim().length < 8) {
+    return { success: false, message: "El RUT del representante legal es requerido." }
+  }
+
+  // Validación de formato de RUT (básica)
+  const rutPattern = /^[0-9]+-[0-9kK]{1}$/
+  if (!rutPattern.test(rut.replace(/\./g, ""))) {
+    return { success: false, message: "El formato del RUT no es válido. Usa el formato XX.XXX.XXX-X" }
+  }
+
+  return { success: true }
+}
+
+export async function createCompany(formData: FormData) {
+  console.log("DEBUG Server Action: createCompany action called.")
+
+  // Verificar permisos
+  const authCheck = await checkGlobalAdminRole()
+  if (!authCheck.success) {
+    return authCheck
+  }
+
+  // Validar datos
+  const validation = validateCompanyData(formData)
+  if (!validation.success) {
+    return validation
+  }
+
+  try {
+    // Extraer todos los campos del formulario
+    const name = (formData.get("name") as string).trim()
+    const rut = (formData.get("rut") as string).trim()
+    const razon_social = (formData.get("razon_social") as string).trim()
+
+    // Información de contacto
+    const contact_name = (formData.get("contact_name") as string).trim()
+    const contact_phone = (formData.get("contact_phone") as string).trim()
+    const contact_email = (formData.get("contact_email") as string).trim()
+
+    // Ubicación
+    const region = formData.get("region") as string
+    const city = (formData.get("city") as string).trim()
+    const address = (formData.get("address") as string).trim()
+
+    // Información legal
+    const legal_representative = (formData.get("legal_representative") as string).trim()
+    const legal_representative_rut = (formData.get("legal_representative_rut") as string).trim()
+
+    // Información comercial
+    const company_size = formData.get("company_size") as string
+    const industry_focus = formData.get("industry_focus") as string
+    const website = formData.get("website") as string
+    const billing_email = formData.get("billing_email") as string
+
+    // Plan y configuración
+    const plan_type = formData.get("plan_type") as string
+    const notes = formData.get("notes") as string
+
+    // Determinar el estado y fecha de trial basado en el plan
+    let status: Company["status"] = "active"
+    let trial_ends_at: string | null = null
+
+    if (plan_type === "trial") {
+      status = "trial"
+      // Trial de 30 días
+      const trialEnd = new Date()
+      trialEnd.setDate(trialEnd.getDate() + 30)
+      trial_ends_at = trialEnd.toISOString()
+    }
+
+    const supabase = createClient()
+
+    // Verificar si ya existe una empresa con el mismo RUT
+    const { data: existingCompany, error: checkError } = await supabase
+      .from("companies")
+      .select("id, name")
+      .eq("rut", rut)
+      .single()
+
+    if (checkError && checkError.code !== "PGRST116") {
+      // PGRST116 = no rows found
+      console.error("Error checking existing company:", checkError)
+      return { success: false, message: "Error al verificar datos existentes." }
+    }
+
+    if (existingCompany) {
+      return {
+        success: false,
+        message: `Ya existe una empresa registrada con el RUT ${rut}: ${existingCompany.name}`,
+      }
+    }
+
+    // Crear la empresa
+    const { error } = await supabase.from("companies").insert({
+      // Información básica
+      name,
+      rut,
+      razon_social: razon_social || null,
+
+      // Información de contacto
+      contact_name,
+      contact_phone,
+      contact_email: contact_email || null,
+
+      // Ubicación
+      region,
+      city,
+      address: address || null,
+
+      // Información legal
+      legal_representative,
+      legal_representative_rut,
+
+      // Información comercial
+      company_size: company_size || null,
+      industry_focus: industry_focus || null,
+      website: website || null,
+      billing_email: billing_email || null,
+
+      // Estado y configuración
+      status,
+      trial_ends_at,
+      notes: notes || null,
+
+      // plan_id se puede asignar después basado en plan_type
+      plan_id: null,
+    })
+
+    if (error) {
+      console.error("Error creating company:", error)
+
+      // Manejar errores específicos de Supabase
+      if (error.code === "23505") {
+        // Unique constraint violation
+        return { success: false, message: "Ya existe una empresa con estos datos." }
+      } else if (error.code === "23502") {
+        // Not null violation
+        return { success: false, message: "Faltan campos requeridos." }
+      } else if (error.code === "23514") {
+        // Check constraint violation
+        return { success: false, message: "Algunos valores no son válidos." }
+      }
+
+      return { success: false, message: "Error al crear la empresa. Intenta nuevamente." }
+    }
+
+    revalidatePath("/admin/companies")
+    return {
+      success: true,
+      message: `La empresa ${name} ha sido creada exitosamente y está en período de prueba por 30 días.`,
+    }
+  } catch (error) {
+    console.error("Unexpected error in createCompany:", error)
+    return { success: false, message: "Error interno del servidor. Por favor contacta al administrador." }
+  }
+}
+
+export async function updateCompany(formData: FormData) {
+  console.log("DEBUG Server Action: updateCompany action called.")
+
+  // Verificar permisos
+  const authCheck = await checkGlobalAdminRole()
+  if (!authCheck.success) {
+    return authCheck
+  }
+
+  try {
+    const id = formData.get("id") as string
+    const name = (formData.get("name") as string).trim()
+    const rut = formData.get("rut") as string
+    const contact_email = formData.get("contact_email") as string
+    const address = formData.get("address") as string
+    const status = formData.get("status") as Company["status"]
+
+    if (!id) {
+      return { success: false, message: "ID de empresa requerido." }
+    }
+
+    if (!name || name.length < 2) {
+      return { success: false, message: "El nombre de la empresa debe tener al menos 2 caracteres." }
+    }
+
+    if (contact_email && !contact_email.includes("@")) {
+      return { success: false, message: "El email debe ser válido." }
+    }
+
+    const supabase = createClient()
+
+    // Verificar que la empresa existe
+    const { data: existingCompany, error: checkError } = await supabase
+      .from("companies")
+      .select("id, name")
+      .eq("id", id)
+      .single()
+
+    if (checkError || !existingCompany) {
+      return { success: false, message: "La empresa no existe o no se pudo encontrar." }
+    }
+
+    const { error } = await supabase
+      .from("companies")
+      .update({
+        name,
+        rut: rut || null,
+        contact_email: contact_email || null,
+        address: address || null,
+        status,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+
+    if (error) {
+      console.error("Error updating company:", error)
+
+      if (error.code === "23505") {
+        return { success: false, message: "Ya existe otra empresa con estos datos." }
+      }
+
+      return { success: false, message: "Error al actualizar la empresa." }
+    }
+
+    revalidatePath("/admin/companies")
+    return {
+      success: true,
+      message: `Los datos de ${name} han sido actualizados correctamente.`,
+    }
+  } catch (error) {
+    console.error("Unexpected error in updateCompany:", error)
+    return { success: false, message: "Error interno del servidor." }
+  }
+}
+
+export async function deleteCompany(formData: FormData) {
+  console.log("DEBUG Server Action: deleteCompany action called.")
+
+  // Verificar permisos
+  const authCheck = await checkGlobalAdminRole()
+  if (!authCheck.success) {
+    return authCheck
+  }
+
+  try {
+    const id = formData.get("id") as string
+
+    if (!id) {
+      return { success: false, message: "ID de empresa requerido." }
+    }
+
+    const supabase = createClient()
+
+    // Verificar que la empresa existe y obtener su nombre
+    const { data: existingCompany, error: checkError } = await supabase
+      .from("companies")
+      .select("id, name")
+      .eq("id", id)
+      .single()
+
+    if (checkError || !existingCompany) {
+      return { success: false, message: "La empresa no existe o ya fue eliminada." }
+    }
+
+    // TODO: Verificar si la empresa tiene datos relacionados (usuarios, servicios, etc.)
+    // Por ahora solo eliminamos la empresa
+
+    const { error } = await supabase.from("companies").delete().eq("id", id)
+
+    if (error) {
+      console.error("Error deleting company:", error)
+
+      if (error.code === "23503") {
+        // Foreign key constraint
+        return {
+          success: false,
+          message: "No se puede eliminar la empresa porque tiene datos relacionados (usuarios, servicios, etc.).",
+        }
+      }
+
+      return { success: false, message: "Error al eliminar la empresa." }
+    }
+
+    revalidatePath("/admin/companies")
+    return {
+      success: true,
+      message: `La empresa ${existingCompany.name} ha sido eliminada permanentemente.`,
+    }
+  } catch (error) {
+    console.error("Unexpected error in deleteCompany:", error)
+    return { success: false, message: "Error interno del servidor." }
+  }
+}

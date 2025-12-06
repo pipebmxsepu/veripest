@@ -1,0 +1,423 @@
+"use client"
+
+import type React from "react"
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Calendar } from "@/components/ui/calendar"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { CalendarIcon, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react"
+import { format } from "date-fns"
+import { es } from "date-fns/locale"
+import { cn } from "@/lib/utils"
+import { createService } from "@/actions/services"
+import { getClients } from "@/actions/clients"
+import { getClientLocations } from "@/actions/client-locations"
+import { getTechnicians } from "@/actions/users"
+import { toast } from "sonner"
+
+interface CreateServiceDialogProps {
+  children: React.ReactNode
+}
+
+export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [date, setDate] = useState<Date>()
+
+  // Data lists
+  const [clients, setClients] = useState<any[]>([])
+  const [locations, setLocations] = useState<any[]>([])
+  const [technicians, setTechnicians] = useState<any[]>([])
+
+  // Form fields
+  const [selectedClient, setSelectedClient] = useState("")
+  const [selectedLocation, setSelectedLocation] = useState("")
+  const [selectedServices, setSelectedServices] = useState<string[]>([])
+  const [selectedTechnicians, setSelectedTechnicians] = useState<string[]>([])
+  const [frequency, setFrequency] = useState("")
+  const [schedulingType, setSchedulingType] = useState<"weekday" | "monthday">("weekday")
+  const [time, setTime] = useState("")
+  const [internalNote, setInternalNote] = useState("")
+
+  // Client/Location data
+  const [clientData, setClientData] = useState<any>(null)
+  const [locationData, setLocationData] = useState<any>(null)
+  const [recommendedServices, setRecommendedServices] = useState<any[]>([])
+  const [requiresNotice, setRequiresNotice] = useState(false)
+  const [noticeHours, setNoticeHours] = useState(0)
+
+  useEffect(() => {
+    if (open) {
+      loadClients()
+      loadTechnicians()
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (selectedClient) {
+      loadLocations(selectedClient)
+      loadClientData(selectedClient)
+    }
+  }, [selectedClient])
+
+  useEffect(() => {
+    if (selectedLocation) {
+      loadLocationData(selectedLocation)
+    }
+  }, [selectedLocation])
+
+  async function loadClients() {
+    const result = await getClients()
+    if (result.success && result.data) {
+      setClients(result.data)
+    }
+  }
+
+  async function loadLocations(clientId: string) {
+    const result = await getClientLocations(clientId)
+    if (result.success && result.data) {
+      setLocations(result.data)
+    }
+  }
+
+  async function loadTechnicians() {
+    const result = await getTechnicians()
+    if (result.success && result.data) {
+      setTechnicians(result.data)
+    }
+  }
+
+  async function loadClientData(clientId: string) {
+    const client = clients.find((c) => c.id === clientId)
+    if (client) {
+      setClientData(client)
+      setRequiresNotice(client.requires_notice || false)
+      setNoticeHours(client.notice_hours || 0)
+    }
+  }
+
+  async function loadLocationData(locationId: string) {
+    const location = locations.find((l) => l.id === locationId)
+    if (location) {
+      setLocationData(location)
+      // Get recommended services from location.services (array of service IDs)
+      if (location.services && location.services.length > 0) {
+        setRecommendedServices(location.services)
+        // Auto-select recommended services
+        setSelectedServices(location.services)
+      }
+    }
+  }
+
+  function toggleService(serviceId: string) {
+    setSelectedServices((prev) =>
+      prev.includes(serviceId) ? prev.filter((id) => id !== serviceId) : [...prev, serviceId],
+    )
+  }
+
+  function toggleTechnician(technicianId: string) {
+    setSelectedTechnicians((prev) =>
+      prev.includes(technicianId) ? prev.filter((id) => id !== technicianId) : [...prev, technicianId],
+    )
+  }
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+
+    if (!date || !selectedClient || !selectedLocation || selectedServices.length === 0) {
+      toast.error("Por favor completa todos los campos requeridos")
+      return
+    }
+
+    if (selectedTechnicians.length === 0) {
+      toast.error("Debes asignar al menos un técnico")
+      return
+    }
+
+    if (!frequency) {
+      toast.error("Debes seleccionar una frecuencia")
+      return
+    }
+
+    if (!time) {
+      toast.error("Debes especificar la hora de inicio")
+      return
+    }
+
+    setLoading(true)
+
+    const serviceData = {
+      client_id: selectedClient,
+      location_id: selectedLocation,
+      service_ids: selectedServices,
+      technician_ids: selectedTechnicians,
+      scheduled_date: format(date, "yyyy-MM-dd"),
+      scheduled_time: time,
+      internal_note: internalNote || null,
+      frequency,
+      scheduling_type: schedulingType,
+      status: "scheduled",
+    }
+
+    const result = await createService(serviceData)
+
+    if (result.success) {
+      toast.success("Servicio creado exitosamente")
+      setOpen(false)
+      resetForm()
+      router.refresh()
+    } else {
+      toast.error(result.error || "Error al crear el servicio")
+    }
+
+    setLoading(false)
+  }
+
+  function resetForm() {
+    setDate(undefined)
+    setSelectedClient("")
+    setSelectedLocation("")
+    setSelectedServices([])
+    setSelectedTechnicians([])
+    setFrequency("")
+    setSchedulingType("weekday")
+    setTime("")
+    setInternalNote("")
+    setClientData(null)
+    setLocationData(null)
+    setRecommendedServices([])
+    setRequiresNotice(false)
+    setNoticeHours(0)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>{children}</DialogTrigger>
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Crear Nuevo Servicio</DialogTitle>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {requiresNotice && (
+            <Alert>
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>
+                Este cliente requiere aviso previo de <strong>{noticeHours} horas</strong> antes del servicio.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {/* Cliente */}
+          <div className="space-y-2">
+            <Label htmlFor="client">Cliente *</Label>
+            <Select value={selectedClient} onValueChange={setSelectedClient}>
+              <SelectTrigger>
+                <SelectValue placeholder="Seleccionar cliente" />
+              </SelectTrigger>
+              <SelectContent>
+                {clients.map((client) => (
+                  <SelectItem key={client.id} value={client.id}>
+                    {client.client_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {/* Sede */}
+          <div className="space-y-2">
+            <Label htmlFor="location">Sede *</Label>
+            <Select value={selectedLocation} onValueChange={setSelectedLocation} disabled={!selectedClient}>
+              <SelectTrigger>
+                <SelectValue placeholder="Seleccionar sede" />
+              </SelectTrigger>
+              <SelectContent>
+                {locations.map((location) => (
+                  <SelectItem key={location.id} value={location.id}>
+                    {location.location_name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {selectedLocation && (
+            <div className="space-y-2">
+              <Label>Servicios a Realizar *</Label>
+              {recommendedServices.length > 0 && (
+                <div className="flex items-center gap-2 mb-2">
+                  <CheckCircle2 className="h-4 w-4 text-green-500" />
+                  <span className="text-sm text-muted-foreground">Servicios recomendados según el contrato</span>
+                </div>
+              )}
+              <div className="grid grid-cols-2 gap-3">
+                {["desratizacion", "desinsectacion", "higienizado", "sanitizado"].map((service) => (
+                  <div key={service} className="flex items-center space-x-2">
+                    <Checkbox
+                      id={service}
+                      checked={selectedServices.includes(service)}
+                      onCheckedChange={() => toggleService(service)}
+                    />
+                    <label
+                      htmlFor={service}
+                      className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 capitalize"
+                    >
+                      {service}
+                      {recommendedServices.includes(service) && (
+                        <Badge variant="secondary" className="ml-2 text-xs">
+                          Recomendado
+                        </Badge>
+                      )}
+                    </label>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-2">
+            <Label>Técnicos Asignados *</Label>
+            <div className="grid grid-cols-2 gap-3 max-h-40 overflow-y-auto p-2 border rounded-md">
+              {technicians.map((technician) => (
+                <div key={technician.id} className="flex items-center space-x-2">
+                  <Checkbox
+                    id={technician.id}
+                    checked={selectedTechnicians.includes(technician.id)}
+                    onCheckedChange={() => toggleTechnician(technician.id)}
+                  />
+                  <label
+                    htmlFor={technician.id}
+                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                  >
+                    {technician.full_name}
+                  </label>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="frequency">Frecuencia del Servicio *</Label>
+            <Select value={frequency} onValueChange={setFrequency}>
+              <SelectTrigger>
+                <SelectValue placeholder="Seleccionar frecuencia" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="weekly">Semanal</SelectItem>
+                <SelectItem value="biweekly">Quincenal</SelectItem>
+                <SelectItem value="monthly">Mensual</SelectItem>
+                <SelectItem value="bimonthly">Bimensual</SelectItem>
+                <SelectItem value="quarterly">Trimestral</SelectItem>
+                <SelectItem value="semiannual">Semestral</SelectItem>
+                <SelectItem value="annual">Anual</SelectItem>
+                <SelectItem value="once">Una vez (sin recurrencia)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {frequency !== "once" && (
+            <div className="space-y-2">
+              <Label>Tipo de Programación *</Label>
+              <div className="space-y-3">
+                <div className="flex items-start space-x-2">
+                  <Checkbox
+                    id="weekday"
+                    checked={schedulingType === "weekday"}
+                    onCheckedChange={() => setSchedulingType("weekday")}
+                  />
+                  <div className="grid gap-1.5 leading-none">
+                    <label
+                      htmlFor="weekday"
+                      className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                    >
+                      Por día de la semana
+                    </label>
+                    <p className="text-sm text-muted-foreground">
+                      Ejemplo: Todos los jueves de la primera semana de cada mes
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-start space-x-2">
+                  <Checkbox
+                    id="monthday"
+                    checked={schedulingType === "monthday"}
+                    onCheckedChange={() => setSchedulingType("monthday")}
+                  />
+                  <div className="grid gap-1.5 leading-none">
+                    <label
+                      htmlFor="monthday"
+                      className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                    >
+                      Por día del mes
+                    </label>
+                    <p className="text-sm text-muted-foreground">
+                      Ejemplo: El 7 de cada mes (ajusta automáticamente si cae en fin de semana)
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Fecha */}
+          <div className="space-y-2">
+            <Label>Fecha del Servicio *</Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {date ? format(date, "PPP", { locale: es }) : "Seleccionar fecha"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0">
+                <Calendar mode="single" selected={date} onSelect={setDate} initialFocus locale={es} />
+              </PopoverContent>
+            </Popover>
+          </div>
+
+          {/* Hora */}
+          <div className="space-y-2">
+            <Label htmlFor="time">Hora de Inicio *</Label>
+            <Input id="time" type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="internalNote">Nota Interna para el Técnico</Label>
+            <Textarea
+              id="internalNote"
+              value={internalNote}
+              onChange={(e) => setInternalNote(e.target.value)}
+              placeholder="Instrucciones o notas especiales para el técnico..."
+              rows={3}
+            />
+          </div>
+
+          {/* Actions */}
+          <div className="flex justify-end gap-3">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={loading}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={loading}>
+              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Crear Servicio
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

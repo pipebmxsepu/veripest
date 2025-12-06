@@ -1,0 +1,399 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { Card } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { ChevronLeft, ChevronRight, Filter, CalendarIcon } from "lucide-react"
+import {
+  format,
+  startOfWeek,
+  endOfWeek,
+  eachDayOfInterval,
+  addWeeks,
+  subWeeks,
+  startOfMonth,
+  endOfMonth,
+  addMonths,
+  subMonths,
+  addDays,
+  subDays,
+  isSameDay,
+} from "date-fns"
+import { es } from "date-fns/locale"
+import { CalendarFilters } from "./calendar-filters"
+import { ServiceCard } from "./service-card"
+import { ServiceDetailDialog } from "./service-detail-dialog"
+import { getScheduledServices } from "@/actions/services"
+import { getTechnicians } from "@/actions/users"
+import { Calendar } from "@/components/ui/calendar"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { useRouter } from "next/navigation"
+
+type ViewMode = "day" | "5days" | "week" | "month"
+
+export function CalendarView() {
+  const [viewMode, setViewMode] = useState<ViewMode>("day")
+  const [currentDate, setCurrentDate] = useState(new Date())
+  const [showFilters, setShowFilters] = useState(false)
+  const [services, setServices] = useState<any[]>([])
+  const [technicians, setTechnicians] = useState<any[]>([])
+  const [selectedService, setSelectedService] = useState<any>(null)
+  const [loading, setLoading] = useState(true)
+  const router = useRouter()
+
+  // Filters
+  const [selectedTechnician, setSelectedTechnician] = useState<string>("all")
+  const [selectedServiceType, setSelectedServiceType] = useState<string>("all")
+  const [selectedClient, setSelectedClient] = useState<string>("all")
+
+  // Time slots (5 AM to 8 PM)
+  const timeSlots = Array.from({ length: 16 }, (_, i) => i + 5)
+
+  useEffect(() => {
+    loadData()
+  }, [currentDate, viewMode])
+
+  async function loadData() {
+    setLoading(true)
+    const [servicesResult, techniciansResult] = await Promise.all([getScheduledServices(), getTechnicians()])
+
+    if (servicesResult.success && servicesResult.data) {
+      setServices(servicesResult.data)
+    }
+
+    if (techniciansResult.success && techniciansResult.data) {
+      setTechnicians(techniciansResult.data)
+    }
+
+    setLoading(false)
+  }
+
+  const getDaysToShow = () => {
+    switch (viewMode) {
+      case "day":
+        return [currentDate]
+      case "5days":
+        return eachDayOfInterval({
+          start: currentDate,
+          end: addDays(currentDate, 4),
+        })
+      case "week":
+        return eachDayOfInterval({
+          start: startOfWeek(currentDate, { weekStartsOn: 1 }),
+          end: endOfWeek(currentDate, { weekStartsOn: 1 }),
+        })
+      case "month":
+        return eachDayOfInterval({ start: startOfMonth(currentDate), end: endOfMonth(currentDate) })
+      default:
+        return [currentDate]
+    }
+  }
+
+  const dateRange = getDaysToShow()
+
+  const navigate = (direction: "prev" | "next") => {
+    switch (viewMode) {
+      case "day":
+        setCurrentDate(direction === "next" ? addDays(currentDate, 1) : subDays(currentDate, 1))
+        break
+      case "5days":
+        setCurrentDate(direction === "next" ? addDays(currentDate, 5) : subDays(currentDate, 5))
+        break
+      case "week":
+        setCurrentDate(direction === "next" ? addWeeks(currentDate, 1) : subWeeks(currentDate, 1))
+        break
+      case "month":
+        setCurrentDate(direction === "next" ? addMonths(currentDate, 1) : subMonths(currentDate, 1))
+        break
+    }
+  }
+
+  const filteredServices = services.filter((service) => {
+    if (selectedTechnician !== "all" && service.technician_id !== selectedTechnician) return false
+    if (selectedServiceType !== "all" && service.service_type_id !== selectedServiceType) return false
+    if (selectedClient !== "all" && service.client_id !== selectedClient) return false
+    return true
+  })
+
+  const getServicesForTechnicianDateAndTime = (technicianId: string, date: Date, hour: number) => {
+    return filteredServices.filter((service) => {
+      if (service.technician_id !== technicianId) return false
+      if (!isSameDay(new Date(service.scheduled_date), date)) return false
+
+      if (service.scheduled_time) {
+        const [serviceHour] = service.scheduled_time.split(":").map(Number)
+        const serviceDuration = service.estimated_duration_minutes || 120
+        const serviceEndHour = serviceHour + Math.ceil(serviceDuration / 60)
+
+        return hour >= serviceHour && hour < serviceEndHour
+      }
+
+      return false
+    })
+  }
+
+  const getServicePosition = (service: any) => {
+    if (!service.scheduled_time) return { top: 0, height: 60 }
+
+    const [hour, minute] = service.scheduled_time.split(":").map(Number)
+    const duration = service.estimated_duration_minutes || 120
+
+    const minutesSinceStart = (hour - 5) * 60 + minute
+    const top = (minutesSinceStart / 60) * 60 // 60px per hour
+    const height = (duration / 60) * 60
+
+    return { top, height: Math.max(height, 40) }
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Header Controls */}
+      <Card className="p-4 shadow-sm">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="icon" onClick={() => navigate("prev")}>
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline">
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    Elegir fecha
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0">
+                  <Calendar
+                    mode="single"
+                    selected={currentDate}
+                    onSelect={(date) => date && setCurrentDate(date)}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+              <Button variant="outline" onClick={() => setCurrentDate(new Date())}>
+                Hoy
+              </Button>
+              <Button variant="outline" size="icon" onClick={() => navigate("next")}>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+            <h2 className="text-xl font-semibold">
+              {format(currentDate, "EEEE, d 'de' MMMM 'de' yyyy", { locale: es })}
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 border rounded-md">
+              <Button variant={viewMode === "day" ? "default" : "ghost"} size="sm" onClick={() => setViewMode("day")}>
+                Día
+              </Button>
+              <Button
+                variant={viewMode === "5days" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setViewMode("5days")}
+              >
+                5 días/Séc.
+              </Button>
+              <Button variant={viewMode === "week" ? "default" : "ghost"} size="sm" onClick={() => setViewMode("week")}>
+                Semana
+              </Button>
+              <Button
+                variant={viewMode === "month" ? "default" : "ghost"}
+                size="sm"
+                onClick={() => setViewMode("month")}
+              >
+                Mes
+              </Button>
+            </div>
+            <Button variant="outline" onClick={() => setShowFilters(!showFilters)}>
+              <Filter className="mr-2 h-4 w-4" />
+              Filtros
+            </Button>
+          </div>
+        </div>
+
+        {showFilters && (
+          <CalendarFilters
+            selectedTechnician={selectedTechnician}
+            setSelectedTechnician={setSelectedTechnician}
+            selectedServiceType={selectedServiceType}
+            setSelectedServiceType={setSelectedServiceType}
+            selectedClient={selectedClient}
+            setSelectedClient={setSelectedClient}
+            technicians={technicians}
+          />
+        )}
+      </Card>
+
+      {/* Calendar Grid - Day/5days/Week View with Time Slots */}
+      {viewMode !== "month" && (
+        <Card className="p-6 overflow-auto shadow-md">
+          <div className="min-w-[1200px]">
+            <div
+              className="grid gap-3 mb-4"
+              style={{ gridTemplateColumns: `100px repeat(${technicians.length}, 1fr)` }}
+            >
+              <div className="font-bold text-sm text-foreground/70 sticky left-0 bg-background z-10 flex items-center justify-center border-r-2 border-border">
+                HORA
+              </div>
+              {technicians.map((technician) => (
+                <div
+                  key={technician.id}
+                  className="text-center p-3 bg-gradient-to-b from-muted to-muted/50 rounded-lg border-2 border-border shadow-sm"
+                >
+                  <div className="flex items-center justify-center gap-2">
+                    <div
+                      className="w-4 h-4 rounded-full border-2 border-white shadow-md"
+                      style={{ backgroundColor: getTechnicianColor(technician.id) }}
+                    />
+                    <span className="text-sm font-bold text-foreground">{technician.full_name}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="relative border-2 border-border rounded-lg overflow-hidden">
+              {timeSlots.map((hour, index) => (
+                <div
+                  key={hour}
+                  className={`grid gap-3 ${index !== 0 ? "border-t-2 border-border/50" : ""}`}
+                  style={{ gridTemplateColumns: `100px repeat(${technicians.length}, 1fr)`, minHeight: "80px" }}
+                >
+                  <div className="sticky left-0 bg-gradient-to-r from-background to-muted/30 z-10 p-3 text-base font-bold text-foreground/80 flex items-start justify-center border-r-2 border-border">
+                    {hour}:00
+                  </div>
+
+                  {/* Technician Columns */}
+                  {technicians.map((technician, techIndex) => (
+                    <div
+                      key={technician.id}
+                      className={`relative p-2 ${
+                        hour >= 9 && hour < 18 ? "bg-amber-50/30 dark:bg-amber-950/10" : "bg-muted/10"
+                      } ${techIndex !== technicians.length - 1 ? "border-r border-border/30" : ""}`}
+                    >
+                      {/* Services for this technician at this time */}
+                      {getServicesForTechnicianDateAndTime(technician.id, currentDate, hour).map((service) => {
+                        const { top, height } = getServicePosition(service)
+                        const isFirstHour =
+                          service.scheduled_time && Number.parseInt(service.scheduled_time.split(":")[0]) === hour
+
+                        if (!isFirstHour) return null
+
+                        return (
+                          <div
+                            key={service.id}
+                            className="absolute left-2 right-2 cursor-pointer"
+                            style={{ top: `${top % 80}px`, height: `${height * 1.33}px` }}
+                          >
+                            <ServiceCard
+                              service={service}
+                              technicianColor={getTechnicianColor(technician.id)}
+                              onClick={() => setSelectedService(service)}
+                              compact={height < 60}
+                            />
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* Month View - Grid Layout */}
+      {viewMode === "month" && (
+        <Card className="p-6 overflow-x-auto shadow-md">
+          <div className="min-w-[1200px]">
+            {/* Header Row - Days */}
+            <div className="grid grid-cols-[200px_repeat(7,1fr)] gap-2 mb-2">
+              <div className="font-semibold text-sm text-muted-foreground">Técnico</div>
+              {dateRange.slice(0, 7).map((date) => (
+                <div key={date.toISOString()} className="text-center">
+                  <div className="font-semibold text-sm">{format(date, "EEE", { locale: es })}</div>
+                  <div className="text-xs text-muted-foreground">{format(date, "d MMM", { locale: es })}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Technician Rows */}
+            {technicians.map((technician) => (
+              <div key={technician.id} className="grid grid-cols-[200px_repeat(7,1fr)] gap-2 mb-2">
+                <div className="flex items-center p-2 bg-muted rounded-md">
+                  <div className="flex items-center gap-2">
+                    <div
+                      className="w-3 h-3 rounded-full"
+                      style={{ backgroundColor: getTechnicianColor(technician.id) }}
+                    />
+                    <span className="text-sm font-medium truncate">{technician.full_name}</span>
+                  </div>
+                </div>
+
+                {dateRange.slice(0, 7).map((date) => {
+                  const dayServices = filteredServices.filter(
+                    (service) =>
+                      service.technician_id === technician.id && isSameDay(new Date(service.scheduled_date), date),
+                  )
+                  return (
+                    <div key={date.toISOString()} className="min-h-[100px] p-2 bg-muted/30 rounded-md space-y-1">
+                      {dayServices.map((service) => (
+                        <ServiceCard
+                          key={service.id}
+                          service={service}
+                          technicianColor={getTechnicianColor(technician.id)}
+                          onClick={() => setSelectedService(service)}
+                        />
+                      ))}
+                    </div>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Empty State */}
+      {technicians.length === 0 && !loading && (
+        <Card className="p-12 shadow-md">
+          <div className="text-center text-muted-foreground">
+            <CalendarIcon className="mx-auto h-16 w-16 mb-4 opacity-30" />
+            <p className="text-xl font-semibold mb-2">No hay técnicos registrados</p>
+            <p className="text-sm mb-4">Crea técnicos para poder asignarles servicios en el calendario</p>
+            <Button onClick={() => router.push("/dashboard/technicians")}>Ir a Técnicos</Button>
+          </div>
+        </Card>
+      )}
+
+      {/* Service Detail Dialog */}
+      {selectedService && (
+        <ServiceDetailDialog
+          service={selectedService}
+          open={!!selectedService}
+          onOpenChange={(open) => !open && setSelectedService(null)}
+          onUpdate={loadData}
+        />
+      )}
+    </div>
+  )
+}
+
+// Helper function to generate consistent colors for technicians
+function getTechnicianColor(technicianId: string): string {
+  const colors = [
+    "#c026d3", // fuchsia-600 (similar to purple in image)
+    "#84cc16", // lime-500 (similar to lime/yellow in image)
+    "#ec4899", // pink-500 (similar to pink in image)
+    "#22c55e", // green-500 (similar to green in image)
+    "#3b82f6", // blue-500
+    "#f59e0b", // amber-500
+    "#ef4444", // red-500
+    "#8b5cf6", // violet-500
+  ]
+
+  const hash = technicianId.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0)
+  return colors[hash % colors.length]
+}

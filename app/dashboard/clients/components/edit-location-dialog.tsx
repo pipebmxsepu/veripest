@@ -1,0 +1,286 @@
+"use client"
+
+import type React from "react"
+
+import { useState } from "react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Switch } from "@/components/ui/switch"
+import { updateClientLocation, type ClientLocation } from "@/actions/client-locations"
+import { useToast } from "@/hooks/use-toast"
+import { Loader2, Pencil } from "lucide-react"
+import { useRouter } from "next/navigation"
+import { CHILE_REGIONS } from "@/lib/data/chile-regions"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+
+interface EditLocationDialogProps {
+  location: ClientLocation
+  children?: React.ReactNode
+}
+
+export function EditLocationDialog({ location, children }: EditLocationDialogProps) {
+  const [open, setOpen] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const { toast } = useToast()
+  const router = useRouter()
+
+  const [formData, setFormData] = useState({
+    location_name: location.location_name || "",
+    location_code: location.location_code || "",
+    address: location.address || "",
+    city: location.city || "",
+    region: location.region || "",
+    contact_person: location.contact_person || "",
+    contact_phone: location.contact_phone || "",
+    contact_email: location.contact_email || "",
+    access_instructions: location.access_instructions || "",
+    access_schedule: location.access_schedule || "",
+    requires_appointment: location.requires_appointment || false,
+    special_instructions: location.special_instructions || "",
+  })
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      const result = await updateClientLocation(location.id, formData)
+
+      if (result.success) {
+        toast({
+          title: "Sede actualizada",
+          description: "La información de la sede se actualizó correctamente",
+        })
+        setOpen(false)
+        router.refresh()
+      } else {
+        toast({
+          title: "Error",
+          description: result.error || "No se pudo actualizar la sede",
+          variant: "destructive",
+        })
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Ocurrió un error al actualizar la sede",
+        variant: "destructive",
+      })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const selectedRegionData = CHILE_REGIONS.find((r) => r.name === formData.region)
+  const cities = selectedRegionData?.comunas || []
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        {children || (
+          <Button variant="outline" size="sm">
+            <Pencil className="h-4 w-4 mr-2" />
+            Editar
+          </Button>
+        )}
+      </DialogTrigger>
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Editar Sede</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Información Básica */}
+          <div className="space-y-4">
+            <h3 className="font-semibold">Información Básica</h3>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="location_name">
+                  Nombre de la Sede <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="location_name"
+                  value={formData.location_name}
+                  onChange={(e) => setFormData({ ...formData, location_name: e.target.value })}
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="location_code">Código de Sede</Label>
+                <Input
+                  id="location_code"
+                  value={formData.location_code}
+                  onChange={(e) => setFormData({ ...formData, location_code: e.target.value })}
+                  placeholder="Ej: SEDE-001"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Ubicación */}
+          <div className="space-y-4 border-t pt-4">
+            <h3 className="font-semibold">Ubicación</h3>
+            <div className="space-y-2">
+              <Label htmlFor="address">
+                Dirección <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="address"
+                value={formData.address}
+                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                required
+              />
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="region">
+                  Región <span className="text-destructive">*</span>
+                </Label>
+                <Select
+                  value={formData.region}
+                  onValueChange={(value) =>
+                    setFormData({
+                      ...formData,
+                      region: value,
+                      city: "",
+                    })
+                  }
+                >
+                  <SelectTrigger id="region">
+                    <SelectValue placeholder="Selecciona una región" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {CHILE_REGIONS.map((region) => (
+                      <SelectItem key={region.name} value={region.name}>
+                        {region.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="city">
+                  Ciudad/Comuna <span className="text-destructive">*</span>
+                </Label>
+                <Select
+                  value={formData.city}
+                  onValueChange={(value) => setFormData({ ...formData, city: value })}
+                  disabled={!formData.region}
+                >
+                  <SelectTrigger id="city">
+                    <SelectValue placeholder="Selecciona una ciudad" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {cities.map((city) => (
+                      <SelectItem key={city.code} value={city.name}>
+                        {city.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          </div>
+
+          {/* Contacto en Sede */}
+          <div className="space-y-4 border-t pt-4">
+            <h3 className="font-semibold">Contacto en Sede</h3>
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="space-y-2">
+                <Label htmlFor="contact_person">Persona de Contacto</Label>
+                <Input
+                  id="contact_person"
+                  value={formData.contact_person}
+                  onChange={(e) => setFormData({ ...formData, contact_person: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="contact_phone">Teléfono</Label>
+                <Input
+                  id="contact_phone"
+                  type="tel"
+                  value={formData.contact_phone}
+                  onChange={(e) => setFormData({ ...formData, contact_phone: e.target.value })}
+                  placeholder="+56 9 1234 5678"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="contact_email">Email</Label>
+                <Input
+                  id="contact_email"
+                  type="email"
+                  value={formData.contact_email}
+                  onChange={(e) => setFormData({ ...formData, contact_email: e.target.value })}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Información de Acceso */}
+          <div className="space-y-4 border-t pt-4">
+            <h3 className="font-semibold">Información de Acceso</h3>
+            <div className="space-y-2">
+              <Label htmlFor="access_instructions">Instrucciones de Acceso</Label>
+              <Textarea
+                id="access_instructions"
+                value={formData.access_instructions}
+                onChange={(e) => setFormData({ ...formData, access_instructions: e.target.value })}
+                placeholder="Ej: Tocar timbre, pedir autorización en portería..."
+                rows={3}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="access_schedule">Horario de Acceso</Label>
+              <Input
+                id="access_schedule"
+                value={formData.access_schedule}
+                onChange={(e) => setFormData({ ...formData, access_schedule: e.target.value })}
+                placeholder="Ej: Lunes a Viernes 8:00 - 18:00"
+              />
+            </div>
+
+            <div className="flex items-center space-x-2">
+              <Switch
+                id="requires_appointment"
+                checked={formData.requires_appointment}
+                onCheckedChange={(checked) => setFormData({ ...formData, requires_appointment: checked })}
+              />
+              <Label htmlFor="requires_appointment" className="cursor-pointer">
+                Requiere cita previa
+              </Label>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="special_instructions">Instrucciones Especiales</Label>
+              <Textarea
+                id="special_instructions"
+                value={formData.special_instructions}
+                onChange={(e) => setFormData({ ...formData, special_instructions: e.target.value })}
+                placeholder="Cualquier información adicional importante..."
+                rows={3}
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-4 border-t">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={loading}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={loading}>
+              {loading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+              Guardar Cambios
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
