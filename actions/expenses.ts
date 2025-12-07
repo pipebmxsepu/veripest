@@ -864,23 +864,31 @@ export async function updateExpense(expenseId: string, formData: FormData) {
 export async function deleteExpense(expenseId: string) {
   const supabase = await createClient()
 
+  console.log("[v0] Deleting expense:", expenseId)
+
   const {
     data: { user },
   } = await supabase.auth.getUser()
   if (!user) {
+    console.log("[v0] Delete failed: Not authenticated")
     return { success: false, message: "No autenticado" }
   }
 
   const { data: userData } = await supabase.from("user_profiles").select("company_id").eq("id", user.id).single()
 
   // Get expense with items to revert inventory
+  console.log("[v0] Fetching expense by ID...")
   const expense = await getExpenseById(expenseId)
+  console.log("[v0] Expense found:", expense ? "yes" : "no")
+
   if (!expense) {
+    console.log("[v0] Delete failed: Expense not found")
     return { success: false, message: "Gasto no encontrado" }
   }
 
   // Revert inventory if category updates inventory
   if (expense.expense_categories?.updates_inventory && expense.items?.length > 0) {
+    console.log("[v0] Reverting inventory for", expense.items.length, "items")
     for (const item of expense.items) {
       if (item.product_id && item.total_to_inventory > 0) {
         const { data: product } = await supabase
@@ -891,6 +899,14 @@ export async function deleteExpense(expenseId: string) {
 
         if (product) {
           const revertedStock = Math.max(0, (product.main_warehouse_stock || 0) - item.total_to_inventory)
+          console.log(
+            "[v0] Reverting stock for product",
+            item.product_id,
+            "from",
+            product.main_warehouse_stock,
+            "to",
+            revertedStock,
+          )
           await supabase
             .from("inventory_products")
             .update({ main_warehouse_stock: revertedStock, updated_at: new Date().toISOString() })
@@ -913,9 +929,14 @@ export async function deleteExpense(expenseId: string) {
   }
 
   // Delete expense items first
-  await supabase.from("expense_items").delete().eq("expense_id", expenseId)
+  console.log("[v0] Deleting expense items...")
+  const { error: itemsError } = await supabase.from("expense_items").delete().eq("expense_id", expenseId)
+  if (itemsError) {
+    console.log("[v0] Error deleting expense items:", itemsError)
+  }
 
   // Delete the expense
+  console.log("[v0] Deleting expense record...")
   const { error } = await supabase.from("expenses").delete().eq("id", expenseId)
 
   if (error) {
@@ -923,6 +944,7 @@ export async function deleteExpense(expenseId: string) {
     return { success: false, message: error.message }
   }
 
+  console.log("[v0] Expense deleted successfully")
   revalidatePath("/dashboard/expenses")
   revalidatePath("/dashboard/inventory")
   return { success: true, message: "Gasto eliminado exitosamente" }
