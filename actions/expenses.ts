@@ -64,54 +64,87 @@ export async function getSuppliers() {
   return suppliers || []
 }
 
-export async function createExpense(formData: {
-  expense_category_id: string
-  supplier_id?: string
-  invoice_number: string
-  invoice_date: string
-  due_date?: string
-  total_amount: number
-  description?: string
-  notes?: string
-  items: Array<{
-    product_id?: string
-    item_description: string
-    quantity: number
-    unit_price: number
-    subtotal: number
-  }>
-  invoice_document_url?: string
-}) {
+export async function createExpense(formData: FormData) {
   const supabase = await createClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) throw new Error("No autenticado")
+  if (!user) {
+    return { success: false, message: "No autenticado" }
+  }
 
   const { data: userData } = await supabase.from("user_profiles").select("company_id").eq("id", user.id).single()
 
-  if (!userData) throw new Error("Usuario no encontrado")
+  if (!userData) {
+    return { success: false, message: "Usuario no encontrado" }
+  }
 
+  const categoryId = formData.get("category_id") as string
+  const supplierId = formData.get("supplier_id") as string
+  const newSupplierName = formData.get("new_supplier_name") as string
+  const invoiceNumber = formData.get("invoice_number") as string
+  const purchaseDate = formData.get("purchase_date") as string
+  const dueDate = formData.get("due_date") as string
+  const description = formData.get("description") as string
+  const subtotal = Number.parseFloat(formData.get("subtotal") as string) || 0
+  const taxAmount = Number.parseFloat(formData.get("tax_amount") as string) || 0
+  const totalAmount = Number.parseFloat(formData.get("total_amount") as string) || 0
+  const isPaid = formData.get("is_paid") === "true"
+  const paymentDate = formData.get("payment_date") as string
+  const updateInventory = formData.get("update_inventory") === "true"
+  const itemsJson = formData.get("items") as string
+  const items = itemsJson ? JSON.parse(itemsJson) : []
+
+  console.log("[v0] Creating expense with categoryId:", categoryId)
+  console.log("[v0] Items:", items)
+
+  if (!categoryId) {
+    return { success: false, message: "La categoría es requerida" }
+  }
+
+  // Create supplier if new supplier name is provided
+  let finalSupplierId = supplierId || null
+  if (newSupplierName && !supplierId) {
+    const { data: newSupplier, error: supplierError } = await supabase
+      .from("suppliers")
+      .insert({
+        company_id: userData.company_id,
+        supplier_name: newSupplierName,
+      })
+      .select()
+      .single()
+
+    if (supplierError) {
+      console.error("[v0] Error creating supplier:", supplierError)
+    } else {
+      finalSupplierId = newSupplier.id
+    }
+  }
+
+  // Get category info to check if it updates inventory
   const { data: category } = await supabase
     .from("expense_categories")
     .select("updates_inventory, category_code")
-    .eq("id", formData.expense_category_id)
+    .eq("id", categoryId)
     .single()
 
+  // Create the expense
   const { data: expense, error: expenseError } = await supabase
     .from("expenses")
     .insert({
       company_id: userData.company_id,
-      category_id: formData.expense_category_id,
-      supplier_id: formData.supplier_id || null,
-      invoice_number: formData.invoice_number,
-      invoice_date: formData.invoice_date,
-      due_date: formData.due_date || null,
-      total_amount: formData.total_amount,
-      payment_status: "pending",
-      notes: formData.notes || null,
-      invoice_document_url: formData.invoice_document_url || null,
+      category_id: categoryId,
+      supplier_id: finalSupplierId,
+      invoice_number: invoiceNumber,
+      purchase_date: purchaseDate || null,
+      due_date: dueDate || null,
+      subtotal: subtotal,
+      tax_amount: taxAmount,
+      total_amount: totalAmount,
+      description: description || null,
+      payment_status: isPaid ? "paid" : "pending",
+      payment_date: isPaid && paymentDate ? paymentDate : null,
       created_by: user.id,
     })
     .select()
@@ -119,48 +152,66 @@ export async function createExpense(formData: {
 
   if (expenseError) {
     console.error("[v0] Error creating expense:", expenseError)
-    throw new Error(expenseError.message)
+    return { success: false, message: expenseError.message }
   }
 
-  // Crear los items del gasto
-  if (formData.items.length > 0) {
-    const { error: itemsError } = await supabase.from("expense_items").insert(
-      formData.items.map((item) => ({
-        expense_id: expense.id,
-        product_id: item.product_id || null,
-        item_description: item.item_description,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        subtotal: item.subtotal,
-      })),
-    )
+  // Create expense items
+  if (items.length > 0) {
+    const expenseItems = items.map((item: any) => ({
+      expense_id: expense.id,
+      product_id: item.product_id || null,
+      description: item.description || item.item_description || "Item",
+      purchase_unit: item.purchase_unit || null,
+      content_per_unit: item.content_per_unit || null,
+      quantity: item.quantity || 0,
+      unit_price: item.unit_price || 0,
+      subtotal: item.subtotal || item.total_price || 0,
+      total_to_inventory: item.total_to_inventory || 0,
+    }))
+
+    const { error: itemsError } = await supabase.from("expense_items").insert(expenseItems)
 
     if (itemsError) {
       console.error("[v0] Error creating expense items:", itemsError)
-      throw new Error(itemsError.message)
+      // Don't fail the whole operation, expense was created
     }
 
-    if (category?.updates_inventory) {
-      for (const item of formData.items) {
-        if (item.product_id) {
+    // Update inventory if category is configured for it
+    if (category?.updates_inventory && updateInventory) {
+      for (const item of items) {
+        if (item.product_id && item.total_to_inventory > 0) {
+          // Get current product stock
           const { data: product } = await supabase
-            .from("products")
-            .select("current_stock, unit_cost")
+            .from("inventory_products")
+            .select("id, current_stock")
             .eq("id", item.product_id)
             .single()
 
           if (product) {
+            // Update product stock
+            const newStock = (product.current_stock || 0) + item.total_to_inventory
             const { error: updateError } = await supabase
-              .from("products")
+              .from("inventory_products")
               .update({
-                current_stock: product.current_stock + item.quantity,
-                unit_cost: item.unit_price,
+                current_stock: newStock,
                 updated_at: new Date().toISOString(),
               })
               .eq("id", item.product_id)
 
             if (updateError) {
               console.error("[v0] Error updating inventory:", updateError)
+            } else {
+              // Register inventory movement
+              await supabase.from("inventory_movements").insert({
+                company_id: userData.company_id,
+                product_id: item.product_id,
+                movement_type: "purchase",
+                quantity: item.total_to_inventory,
+                reference_type: "expense",
+                reference_id: expense.id,
+                notes: `Compra registrada - Factura: ${invoiceNumber}`,
+                created_by: user.id,
+              })
             }
           }
         }
@@ -169,7 +220,8 @@ export async function createExpense(formData: {
   }
 
   revalidatePath("/dashboard/expenses")
-  return expense
+  revalidatePath("/dashboard/inventory")
+  return { success: true, message: "Gasto registrado exitosamente", data: expense }
 }
 
 export async function updateExpensePayment(
