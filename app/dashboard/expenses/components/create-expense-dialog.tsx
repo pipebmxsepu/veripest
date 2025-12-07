@@ -375,7 +375,7 @@ export function CreateExpenseDialog() {
                     <SelectItem value="new">+ Crear nuevo proveedor</SelectItem>
                     {suppliers.map((supplier) => (
                       <SelectItem key={supplier.id} value={supplier.id}>
-                        {supplier.name}
+                        {supplier.supplier_name}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -385,17 +385,27 @@ export function CreateExpenseDialog() {
 
             {supplierId === "new" && (
               <div className="space-y-1.5">
-                <Label htmlFor="newSupplier" className="text-sm font-medium">
+                <Label htmlFor="newSupplierName" className="text-sm font-medium">
                   Nombre del Nuevo Proveedor *
                 </Label>
-                <Input
-                  id="newSupplier"
-                  value={newSupplierName}
-                  onChange={(e) => setNewSupplierName(e.target.value)}
-                  placeholder="Ingrese el nombre del proveedor"
-                  className="h-9"
-                  required
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="newSupplierName"
+                    value={newSupplierName}
+                    onChange={(e) => setNewSupplierName(e.target.value)}
+                    placeholder="Ingrese el nombre del proveedor"
+                    className="h-9"
+                  />
+                  <Badge
+                    variant="outline"
+                    className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 whitespace-nowrap"
+                  >
+                    + Crear nuevo proveedor
+                  </Badge>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Se creará un proveedor rápido. Podrás completar sus datos después en Gestionar Proveedores.
+                </p>
               </div>
             )}
 
