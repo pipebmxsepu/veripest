@@ -101,9 +101,15 @@ export async function createExpense(formData: FormData) {
     return { success: false, message: "La categoría es requerida" }
   }
 
+  let finalSupplierId: string | null = null
+
+  // Only set finalSupplierId if it's a valid UUID (not "new" or empty)
+  if (supplierId && supplierId !== "new" && supplierId.length > 10) {
+    finalSupplierId = supplierId
+  }
+
   // Create supplier if new supplier name is provided
-  let finalSupplierId = supplierId || null
-  if (newSupplierName && !supplierId) {
+  if (newSupplierName) {
     const { data: newSupplier, error: supplierError } = await supabase
       .from("suppliers")
       .insert({
