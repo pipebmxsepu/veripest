@@ -5,7 +5,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Search, CheckCircle2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Search, CheckCircle2, MoreHorizontal, Eye, CreditCard, FileText, Trash2 } from "lucide-react"
 import { RegisterPaymentDialog } from "./register-payment-dialog"
 import { ViewExpenseDialog } from "./view-expense-dialog"
 
@@ -17,23 +25,25 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
+  const [viewExpense, setViewExpense] = useState<any | null>(null)
+  const [paymentExpenseId, setPaymentExpenseId] = useState<string | null>(null)
 
   const filteredExpenses = expenses.filter((expense) => {
     const matchesSearch =
       expense.invoice_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       expense.suppliers?.supplier_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      expense.description?.toLowerCase().includes(searchTerm.toLowerCase())
+      expense.notes?.toLowerCase().includes(searchTerm.toLowerCase())
 
     const matchesStatus = statusFilter === "all" || expense.payment_status === statusFilter
 
-    const matchesCat = categoryFilter === "all" || expense.expense_categories.id === categoryFilter
+    const matchesCat = categoryFilter === "all" || expense.expense_categories?.id === categoryFilter
 
     return matchesSearch && matchesStatus && matchesCat
   })
 
-  const uniqueCategories = Array.from(new Set(expenses.map((e) => e.expense_categories.id))).map(
-    (id) => expenses.find((e) => e.expense_categories.id === id)!.expense_categories,
-  )
+  const uniqueCategories = Array.from(
+    new Set(expenses.filter((e) => e.expense_categories).map((e) => e.expense_categories.id)),
+  ).map((id) => expenses.find((e) => e.expense_categories?.id === id)!.expense_categories)
 
   const getDaysOverdue = (dueDate: string | null) => {
     if (!dueDate) return null
@@ -75,8 +85,8 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">Todos</SelectItem>
-            <SelectItem value="pendiente">Pendiente</SelectItem>
-            <SelectItem value="pagado">Pagado</SelectItem>
+            <SelectItem value="pending">Pendiente</SelectItem>
+            <SelectItem value="paid">Pagado</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -98,30 +108,37 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
           <TableBody>
             {filteredExpenses.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center">
+                <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
                   No hay gastos registrados
                 </TableCell>
               </TableRow>
             ) : (
               filteredExpenses.map((expense) => {
-                const daysOverdue = getDaysOverdue(expense.payment_due_date)
+                const daysOverdue = getDaysOverdue(expense.due_date)
+                const isPending = expense.payment_status === "pending"
                 return (
                   <TableRow key={expense.id}>
-                    <TableCell>{new Date(expense.invoice_date).toLocaleDateString("es-CL")}</TableCell>
-                    <TableCell className="font-medium">{expense.invoice_number}</TableCell>
+                    <TableCell>
+                      {expense.invoice_date ? new Date(expense.invoice_date).toLocaleDateString("es-CL") : "-"}
+                    </TableCell>
+                    <TableCell className="font-medium">{expense.invoice_number || "-"}</TableCell>
                     <TableCell>{expense.suppliers?.supplier_name || "-"}</TableCell>
                     <TableCell>
-                      <Badge variant="outline">{expense.expense_categories.category_name}</Badge>
+                      {expense.expense_categories ? (
+                        <Badge variant="outline">{expense.expense_categories.category_name}</Badge>
+                      ) : (
+                        "-"
+                      )}
                     </TableCell>
                     <TableCell className="font-semibold">
                       ${Number(expense.total_amount).toLocaleString("es-CL")}
                     </TableCell>
                     <TableCell>
-                      {expense.payment_due_date ? (
+                      {expense.due_date ? (
                         <div className="flex flex-col">
-                          <span>{new Date(expense.payment_due_date).toLocaleDateString("es-CL")}</span>
-                          {daysOverdue && expense.payment_status === "pendiente" && (
-                            <Badge variant="destructive" className="mt-1 w-fit">
+                          <span>{new Date(expense.due_date).toLocaleDateString("es-CL")}</span>
+                          {daysOverdue && isPending && (
+                            <Badge variant="destructive" className="mt-1 w-fit text-xs">
                               {daysOverdue} días vencido
                             </Badge>
                           )}
@@ -131,8 +148,8 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
                       )}
                     </TableCell>
                     <TableCell>
-                      {expense.payment_status === "pagado" ? (
-                        <Badge className="bg-green-500">
+                      {expense.payment_status === "paid" ? (
+                        <Badge className="bg-green-500/20 text-green-500 hover:bg-green-500/30">
                           <CheckCircle2 className="mr-1 h-3 w-3" />
                           Pagado
                         </Badge>
@@ -143,10 +160,39 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
                       )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex justify-end gap-2">
-                        <ViewExpenseDialog expense={expense} />
-                        {expense.payment_status === "pendiente" && <RegisterPaymentDialog expenseId={expense.id} />}
-                      </div>
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <MoreHorizontal className="h-4 w-4" />
+                            <span className="sr-only">Abrir menú</span>
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => setViewExpense(expense)}>
+                            <Eye className="mr-2 h-4 w-4" />
+                            Ver detalle
+                          </DropdownMenuItem>
+                          {isPending && (
+                            <DropdownMenuItem onClick={() => setPaymentExpenseId(expense.id)}>
+                              <CreditCard className="mr-2 h-4 w-4" />
+                              Registrar pago
+                            </DropdownMenuItem>
+                          )}
+                          {expense.invoice_document_url && (
+                            <DropdownMenuItem asChild>
+                              <a href={expense.invoice_document_url} target="_blank" rel="noopener noreferrer">
+                                <FileText className="mr-2 h-4 w-4" />
+                                Ver factura
+                              </a>
+                            </DropdownMenuItem>
+                          )}
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem className="text-destructive">
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Eliminar
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     </TableCell>
                   </TableRow>
                 )
@@ -155,6 +201,24 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
           </TableBody>
         </Table>
       </div>
+
+      {/* View Expense Dialog */}
+      {viewExpense && (
+        <ViewExpenseDialog
+          expense={viewExpense}
+          open={!!viewExpense}
+          onOpenChange={(open) => !open && setViewExpense(null)}
+        />
+      )}
+
+      {/* Register Payment Dialog */}
+      {paymentExpenseId && (
+        <RegisterPaymentDialog
+          expenseId={paymentExpenseId}
+          open={!!paymentExpenseId}
+          onOpenChange={(open) => !open && setPaymentExpenseId(null)}
+        />
+      )}
     </div>
   )
 }

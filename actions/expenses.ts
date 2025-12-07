@@ -16,6 +16,11 @@ export async function getExpenses() {
         category_code,
         updates_inventory,
         expense_type
+      ),
+      suppliers (
+        id,
+        supplier_name,
+        supplier_rut
       )
     `)
     .order("created_at", { ascending: false })

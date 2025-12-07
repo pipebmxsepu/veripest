@@ -12,15 +12,15 @@ import { registerExpensePayment } from "@/actions/expenses"
 import { toast } from "sonner"
 
 interface RegisterPaymentDialogProps {
-  expense: any
+  expenseId: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-export function RegisterPaymentDialog({ expense, open, onOpenChange }: RegisterPaymentDialogProps) {
+export function RegisterPaymentDialog({ expenseId, open, onOpenChange }: RegisterPaymentDialogProps) {
   const [loading, setLoading] = useState(false)
   const [paymentMethod, setPaymentMethod] = useState("")
-  const [amountPaid, setAmountPaid] = useState(expense?.total_amount || 0)
+  const [amountPaid, setAmountPaid] = useState(0)
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -29,7 +29,7 @@ export function RegisterPaymentDialog({ expense, open, onOpenChange }: RegisterP
     try {
       const formData = new FormData(e.currentTarget)
 
-      await registerExpensePayment(expense.id, {
+      await registerExpensePayment(expenseId, {
         payment_method: paymentMethod,
         amount_paid: amountPaid,
         payment_date: formData.get("payment_date") as string,
@@ -51,7 +51,7 @@ export function RegisterPaymentDialog({ expense, open, onOpenChange }: RegisterP
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Registrar Pago</DialogTitle>
-          <DialogDescription>Registra el pago del gasto #{expense?.id?.slice(0, 8)}</DialogDescription>
+          <DialogDescription>Registra el pago del gasto</DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -82,19 +82,7 @@ export function RegisterPaymentDialog({ expense, open, onOpenChange }: RegisterP
           </div>
 
           <div>
-            <Label htmlFor="amount_paid">Monto Pagado</Label>
-            <Input
-              id="amount_paid"
-              type="number"
-              step="0.01"
-              value={amountPaid}
-              onChange={(e) => setAmountPaid(Number.parseFloat(e.target.value))}
-              required
-            />
-          </div>
-
-          <div>
-            <Label htmlFor="payment_reference">Referencia de Pago</Label>
+            <Label htmlFor="payment_reference">Referencia de Pago (opcional)</Label>
             <Input
               id="payment_reference"
               name="payment_reference"
@@ -106,7 +94,7 @@ export function RegisterPaymentDialog({ expense, open, onOpenChange }: RegisterP
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" disabled={loading || !paymentMethod}>
               {loading ? "Registrando..." : "Registrar Pago"}
             </Button>
           </div>

@@ -26,7 +26,7 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
           <div className="grid grid-cols-2 gap-4">
             <div>
               <p className="text-sm font-medium text-muted-foreground">Categoría</p>
-              <p className="text-base">{expense.category_name}</p>
+              <p className="text-base">{expense.expense_categories?.category_name || "-"}</p>
             </div>
             <div>
               <p className="text-sm font-medium text-muted-foreground">Estado</p>
@@ -38,7 +38,7 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
 
           <div>
             <p className="text-sm font-medium text-muted-foreground">Proveedor</p>
-            <p className="text-base">{expense.supplier_name}</p>
+            <p className="text-base">{expense.suppliers?.supplier_name || "-"}</p>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
@@ -48,7 +48,7 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
             </div>
             <div>
               <p className="text-sm font-medium text-muted-foreground">Monto Total</p>
-              <p className="text-base font-semibold">${expense.total_amount?.toLocaleString("es-CL")}</p>
+              <p className="text-base font-semibold">${Number(expense.total_amount || 0).toLocaleString("es-CL")}</p>
             </div>
           </div>
 
@@ -56,21 +56,36 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
             <div>
               <p className="text-sm font-medium text-muted-foreground">Fecha de Compra</p>
               <p className="text-base">
-                {expense.purchase_date && format(new Date(expense.purchase_date), "dd/MM/yyyy", { locale: es })}
+                {expense.invoice_date ? format(new Date(expense.invoice_date), "dd/MM/yyyy", { locale: es }) : "-"}
               </p>
             </div>
             <div>
               <p className="text-sm font-medium text-muted-foreground">Vencimiento de Pago</p>
               <p className="text-base">
-                {expense.payment_due_date && format(new Date(expense.payment_due_date), "dd/MM/yyyy", { locale: es })}
+                {expense.due_date ? format(new Date(expense.due_date), "dd/MM/yyyy", { locale: es }) : "-"}
               </p>
             </div>
           </div>
 
-          {expense.description && (
+          {expense.payment_status === "paid" && expense.payment_date && (
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">Fecha de Pago</p>
+                <p className="text-base">{format(new Date(expense.payment_date), "dd/MM/yyyy", { locale: es })}</p>
+              </div>
+              {expense.payment_method && (
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">Método de Pago</p>
+                  <p className="text-base capitalize">{expense.payment_method}</p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {expense.notes && (
             <div>
-              <p className="text-sm font-medium text-muted-foreground">Descripción</p>
-              <p className="text-base">{expense.description}</p>
+              <p className="text-sm font-medium text-muted-foreground">Notas</p>
+              <p className="text-base">{expense.notes}</p>
             </div>
           )}
         </div>
