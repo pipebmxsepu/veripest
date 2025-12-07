@@ -146,12 +146,12 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
                     {items.map((item, index) => (
                       <TableRow key={item.id || index}>
                         <TableCell className="font-medium">
-                          {item.inventory_products?.product_name || item.item_description || "Item"}
+                          {item.inventory_products?.name || item.item_description || "Item"}
                         </TableCell>
                         <TableCell className="text-center capitalize">{item.purchase_unit || "-"}</TableCell>
                         <TableCell className="text-center">
                           {item.content_per_unit
-                            ? `${item.content_per_unit} ${item.inventory_products?.storage_unit || ""}`
+                            ? `${item.content_per_unit} ${item.inventory_products?.unit_of_measure || ""}`
                             : "-"}
                         </TableCell>
                         <TableCell className="text-center">{item.quantity || 0}</TableCell>
@@ -163,7 +163,7 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
                         </TableCell>
                         {updatesInventory && (
                           <TableCell className="text-right text-green-600">
-                            +{item.total_to_inventory || 0} {item.inventory_products?.storage_unit || ""}
+                            +{item.total_to_inventory || 0} {item.inventory_products?.unit_of_measure || ""}
                           </TableCell>
                         )}
                       </TableRow>

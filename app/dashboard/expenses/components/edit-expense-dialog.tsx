@@ -108,14 +108,14 @@ export function EditExpenseDialog({ expenseId, open, onOpenChange, onSuccess }: 
 
         const loadedItems = (expenseData.items || []).map((item: any) => ({
           product_id: item.product_id,
-          product_name: item.inventory_products?.product_name || item.item_description || "",
+          product_name: item.inventory_products?.name || item.item_description || "",
           purchase_unit: item.purchase_unit || "caja",
           content_per_unit: item.content_per_unit || 1,
           quantity_purchased: item.quantity || 0,
           unit_price: item.unit_price || 0,
           subtotal: item.subtotal || 0,
           total_to_inventory: item.total_to_inventory || 0,
-          storage_unit: item.storage_unit || item.inventory_products?.storage_unit || "",
+          storage_unit: item.storage_unit || item.inventory_products?.unit_of_measure || "",
         }))
         setItems(loadedItems.length > 0 ? loadedItems : [])
       }
@@ -170,8 +170,8 @@ export function EditExpenseDialog({ expenseId, open, onOpenChange, onSuccess }: 
       newItems[index] = {
         ...newItems[index],
         product_id: productId,
-        product_name: product.product_name,
-        storage_unit: product.storage_unit,
+        product_name: product.name,
+        storage_unit: product.unit_of_measure,
         is_new_product: false,
       }
       setItems(newItems)
@@ -436,9 +436,9 @@ export function EditExpenseDialog({ expenseId, open, onOpenChange, onSuccess }: 
                                             onSelect={() => selectProduct(index, product.id)}
                                           >
                                             <Package className="w-4 h-4 mr-2" />
-                                            {product.product_name}
+                                            {product.name}
                                             <span className="ml-auto text-xs text-muted-foreground">
-                                              {product.current_stock || 0} {product.storage_unit}
+                                              {product.main_warehouse_stock || 0} {product.unit_of_measure}
                                             </span>
                                           </CommandItem>
                                         ))}
