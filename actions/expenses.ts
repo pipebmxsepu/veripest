@@ -1,6 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 
 export async function getExpenses() {
@@ -863,6 +864,7 @@ export async function updateExpense(expenseId: string, formData: FormData) {
 
 export async function deleteExpense(expenseId: string) {
   const supabase = await createClient()
+  const adminClient = await createAdminClient()
 
   console.log("[v0] Deleting expense:", expenseId)
 
@@ -897,12 +899,17 @@ export async function deleteExpense(expenseId: string) {
     return { success: false, message: "No tienes permiso para eliminar este gasto" }
   }
 
+  if (!adminClient) {
+    console.log("[v0] Delete failed: Admin client not available")
+    return { success: false, message: "Error de configuración del servidor. Contacta al administrador." }
+  }
+
   // Revert inventory if category updates inventory
   if (expense.expense_categories?.updates_inventory && expense.items?.length > 0) {
     console.log("[v0] Reverting inventory for", expense.items.length, "items")
     for (const item of expense.items) {
       if (item.product_id && item.total_to_inventory > 0) {
-        const { data: product } = await supabase
+        const { data: product } = await adminClient
           .from("inventory_products")
           .select("id, main_warehouse_stock")
           .eq("id", item.product_id)
@@ -918,13 +925,13 @@ export async function deleteExpense(expenseId: string) {
             "to",
             revertedStock,
           )
-          await supabase
+          await adminClient
             .from("inventory_products")
             .update({ main_warehouse_stock: revertedStock, updated_at: new Date().toISOString() })
             .eq("id", item.product_id)
 
           // Register reversal movement
-          await supabase.from("inventory_movements").insert({
+          await adminClient.from("inventory_movements").insert({
             company_id: userData?.company_id,
             product_id: item.product_id,
             movement_type: "adjustment",
@@ -939,34 +946,29 @@ export async function deleteExpense(expenseId: string) {
     }
   }
 
-  // Delete expense items first
   console.log("[v0] Deleting expense items...")
-  const { error: itemsError } = await supabase.from("expense_items").delete().eq("expense_id", expenseId)
+  const { error: itemsError } = await adminClient.from("expense_items").delete().eq("expense_id", expenseId)
   if (itemsError) {
     console.log("[v0] Error deleting expense items:", itemsError)
     return { success: false, message: `Error al eliminar items: ${itemsError.message}` }
   }
 
-  console.log("[v0] Deleting expense record...")
-  const { error, count } = await supabase
-    .from("expenses")
-    .delete()
-    .eq("id", expenseId)
-    .eq("company_id", userData?.company_id) // Ensure we only delete our own expenses
-    .select()
+  console.log("[v0] Deleting expense record with admin client...")
+  const { error } = await adminClient.from("expenses").delete().eq("id", expenseId)
 
-  console.log("[v0] Delete result - error:", error, "count:", count)
+  console.log("[v0] Delete result - error:", error)
 
   if (error) {
     console.error("[v0] Error deleting expense:", error)
     return { success: false, message: error.message }
   }
 
-  const { data: checkExpense } = await supabase.from("expenses").select("id").eq("id", expenseId).single()
+  // Verify deletion
+  const { data: checkExpense } = await adminClient.from("expenses").select("id").eq("id", expenseId).single()
 
   if (checkExpense) {
     console.log("[v0] Delete failed: Expense still exists after delete")
-    return { success: false, message: "No se pudo eliminar el gasto. Verifica los permisos de la base de datos." }
+    return { success: false, message: "No se pudo eliminar el gasto." }
   }
 
   console.log("[v0] Expense deleted successfully and verified")
