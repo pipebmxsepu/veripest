@@ -183,13 +183,14 @@ export async function createExpense(formData: FormData) {
     const expenseItems = items.map((item: any) => ({
       expense_id: expense.id,
       product_id: item.product_id || null,
-      description: item.description || item.item_description || "Item",
+      item_description: item.product_name || item.description || item.item_description || "Item",
       purchase_unit: item.purchase_unit || null,
       content_per_unit: item.content_per_unit || null,
-      quantity: item.quantity || 0,
+      quantity: item.quantity_purchased || item.quantity || 0,
       unit_price: item.unit_price || 0,
       subtotal: item.subtotal || item.total_price || 0,
       total_to_inventory: item.total_to_inventory || 0,
+      storage_unit: item.storage_unit || null,
     }))
 
     const { error: itemsError } = await supabase.from("expense_items").insert(expenseItems)
@@ -810,13 +811,14 @@ export async function updateExpense(expenseId: string, formData: FormData) {
     const expenseItems = newItems.map((item: any) => ({
       expense_id: expenseId,
       product_id: item.product_id || null,
-      description: item.description || item.product_name || "Item",
+      item_description: item.product_name || item.description || item.item_description || "Item",
       purchase_unit: item.purchase_unit || null,
       content_per_unit: item.content_per_unit || null,
       quantity: item.quantity_purchased || item.quantity || 0,
       unit_price: item.unit_price || 0,
       subtotal: item.subtotal || item.total_price || 0,
       total_to_inventory: item.total_to_inventory || 0,
+      storage_unit: item.storage_unit || null,
     }))
 
     await supabase.from("expense_items").insert(expenseItems)

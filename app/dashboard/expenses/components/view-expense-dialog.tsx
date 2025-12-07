@@ -146,7 +146,7 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
                     {items.map((item, index) => (
                       <TableRow key={item.id || index}>
                         <TableCell className="font-medium">
-                          {item.inventory_products?.product_name || item.description || "Item"}
+                          {item.inventory_products?.product_name || item.item_description || "Item"}
                         </TableCell>
                         <TableCell className="text-center capitalize">{item.purchase_unit || "-"}</TableCell>
                         <TableCell className="text-center">

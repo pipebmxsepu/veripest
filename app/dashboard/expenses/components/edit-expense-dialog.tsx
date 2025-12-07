@@ -106,17 +106,16 @@ export function EditExpenseDialog({ expenseId, open, onOpenChange, onSuccess }: 
         setIsPaid(expenseData.payment_status === "paid")
         setPaymentDate(expenseData.payment_date || "")
 
-        // Convert items to the format we need
         const loadedItems = (expenseData.items || []).map((item: any) => ({
           product_id: item.product_id,
-          product_name: item.inventory_products?.product_name || item.description || "",
+          product_name: item.inventory_products?.product_name || item.item_description || "",
           purchase_unit: item.purchase_unit || "caja",
           content_per_unit: item.content_per_unit || 1,
           quantity_purchased: item.quantity || 0,
           unit_price: item.unit_price || 0,
           subtotal: item.subtotal || 0,
           total_to_inventory: item.total_to_inventory || 0,
-          storage_unit: item.inventory_products?.storage_unit || "",
+          storage_unit: item.storage_unit || item.inventory_products?.storage_unit || "",
         }))
         setItems(loadedItems.length > 0 ? loadedItems : [])
       }
