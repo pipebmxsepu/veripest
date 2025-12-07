@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
-import { Building2, Plus, Pencil, Eye, Trash2, Phone, Mail, MapPin, X, Loader2 } from "lucide-react"
+import { Building2, Plus, Pencil, Eye, Trash2, Phone, Mail, MapPin, X, Loader2, AlertTriangle } from "lucide-react"
 import {
   getSuppliers,
   createSupplier,
@@ -37,6 +37,7 @@ interface Supplier {
   payment_terms: string | null
   notes: string | null
   is_active: boolean
+  is_complete: boolean // Added is_complete field
 }
 
 interface SupplierExpense {
@@ -193,6 +194,8 @@ export function ManageSuppliersDialog() {
     if (!date) return "-"
     return new Date(date).toLocaleDateString("es-CL")
   }
+
+  const incompleteCount = suppliers.filter((s) => !s.is_complete).length
 
   // View supplier history modal
   if (viewingSupplier) {
@@ -461,9 +464,17 @@ export function ManageSuppliersDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="outline" size="sm" className="relative bg-transparent">
           <Building2 className="mr-2 h-4 w-4" />
           Gestionar Proveedores
+          {incompleteCount > 0 && (
+            <Badge
+              variant="destructive"
+              className="absolute -top-2 -right-2 h-5 w-5 p-0 flex items-center justify-center text-xs"
+            >
+              {incompleteCount}
+            </Badge>
+          )}
         </Button>
       </DialogTrigger>
       <DialogContent className="w-[95vw] max-w-3xl max-h-[90vh] overflow-y-auto">
@@ -475,6 +486,20 @@ export function ManageSuppliersDialog() {
         </DialogHeader>
 
         <div className="py-4">
+          {incompleteCount > 0 && (
+            <div className="mb-4 p-3 bg-orange-500/10 border border-orange-500/30 rounded-lg flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-orange-500 flex-shrink-0" />
+              <div>
+                <p className="text-sm font-medium text-orange-500">
+                  {incompleteCount} proveedor{incompleteCount > 1 ? "es" : ""} con datos incompletos
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Completa la información de los proveedores marcados para mejor trazabilidad.
+                </p>
+              </div>
+            </div>
+          )}
+
           <Button onClick={() => setIsCreating(true)} className="mb-4">
             <Plus className="mr-2 h-4 w-4" />
             Crear Proveedor
@@ -499,10 +524,20 @@ export function ManageSuppliersDialog() {
                 </thead>
                 <tbody>
                   {suppliers.map((supplier) => (
-                    <tr key={supplier.id} className="border-t">
+                    <tr key={supplier.id} className={`border-t ${!supplier.is_complete ? "bg-orange-500/5" : ""}`}>
                       <td className="p-3">
-                        <p className="font-medium truncate">{supplier.supplier_name}</p>
-                        {supplier.city && <p className="text-xs text-muted-foreground">{supplier.city}</p>}
+                        <div className="flex items-center gap-2">
+                          {!supplier.is_complete && (
+                            <AlertTriangle
+                              className="h-4 w-4 text-orange-500 flex-shrink-0"
+                              title="Datos incompletos"
+                            />
+                          )}
+                          <div>
+                            <p className="font-medium truncate">{supplier.supplier_name}</p>
+                            {supplier.city && <p className="text-xs text-muted-foreground">{supplier.city}</p>}
+                          </div>
+                        </div>
                       </td>
                       <td className="p-3 text-sm">{supplier.supplier_rut || "-"}</td>
                       <td className="p-3">

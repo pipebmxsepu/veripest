@@ -64,6 +64,23 @@ export async function getSuppliers() {
   return suppliers || []
 }
 
+export async function getIncompleteSuppliersCount() {
+  const supabase = await createClient()
+
+  const { count, error } = await supabase
+    .from("suppliers")
+    .select("*", { count: "exact", head: true })
+    .eq("is_active", true)
+    .eq("is_complete", false)
+
+  if (error) {
+    console.error("[v0] Error fetching incomplete suppliers count:", error)
+    return 0
+  }
+
+  return count || 0
+}
+
 export async function createExpense(formData: FormData) {
   const supabase = await createClient()
 
@@ -108,13 +125,13 @@ export async function createExpense(formData: FormData) {
     finalSupplierId = supplierId
   }
 
-  // Create supplier if new supplier name is provided
   if (newSupplierName) {
     const { data: newSupplier, error: supplierError } = await supabase
       .from("suppliers")
       .insert({
         company_id: userData.company_id,
         supplier_name: newSupplierName,
+        is_complete: false, // Mark as incomplete for quick creation
       })
       .select()
       .single()
@@ -322,6 +339,8 @@ export async function createSupplier(formData: {
 
   if (!userData) throw new Error("Usuario no encontrado")
 
+  const isComplete = !!(formData.supplier_rut || formData.contact_phone || formData.contact_email)
+
   const { data, error } = await supabase
     .from("suppliers")
     .insert({
@@ -335,6 +354,7 @@ export async function createSupplier(formData: {
       city: formData.city,
       payment_terms: formData.payment_terms,
       notes: formData.notes,
+      is_complete: isComplete,
     })
     .select()
     .single()
@@ -467,6 +487,8 @@ export async function updateSupplier(
 ) {
   const supabase = await createClient()
 
+  const isComplete = !!(formData.supplier_rut || formData.contact_phone || formData.contact_email)
+
   const { data, error } = await supabase
     .from("suppliers")
     .update({
@@ -479,6 +501,7 @@ export async function updateSupplier(
       city: formData.city || null,
       payment_terms: formData.payment_terms || null,
       notes: formData.notes || null,
+      is_complete: isComplete,
       updated_at: new Date().toISOString(),
     })
     .eq("id", supplierId)
