@@ -15,7 +15,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import {
   AlertDialog,
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -76,8 +75,13 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
     if (!deleteExpenseId) return
 
     setDeleting(true)
+    const expenseIdToDelete = deleteExpenseId // Guardar el ID antes de cerrar el diálogo
+
     try {
-      const result = await deleteExpense(deleteExpenseId)
+      console.log("[v0] Calling deleteExpense with ID:", expenseIdToDelete)
+      const result = await deleteExpense(expenseIdToDelete)
+      console.log("[v0] deleteExpense result:", result)
+
       if (result.success) {
         toast.success("Gasto eliminado exitosamente")
         router.refresh()
@@ -85,6 +89,7 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
         toast.error(result.message || "Error al eliminar el gasto")
       }
     } catch (error) {
+      console.error("[v0] Error in handleDelete:", error)
       toast.error("Error al eliminar el gasto")
     } finally {
       setDeleting(false)
@@ -271,7 +276,7 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
         />
       )}
 
-      <AlertDialog open={!!deleteExpenseId} onOpenChange={(open) => !open && setDeleteExpenseId(null)}>
+      <AlertDialog open={!!deleteExpenseId} onOpenChange={(open) => !open && !deleting && setDeleteExpenseId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>¿Eliminar este gasto?</AlertDialogTitle>
@@ -281,14 +286,10 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              disabled={deleting}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
+            <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+            <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
               {deleting ? "Eliminando..." : "Eliminar"}
-            </AlertDialogAction>
+            </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
