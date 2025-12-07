@@ -886,6 +886,17 @@ export async function deleteExpense(expenseId: string) {
     return { success: false, message: "Gasto no encontrado" }
   }
 
+  console.log(
+    "[v0] Verifying permissions - expense company:",
+    expense.company_id,
+    "user company:",
+    userData?.company_id,
+  )
+  if (expense.company_id !== userData?.company_id) {
+    console.log("[v0] Delete failed: Permission denied")
+    return { success: false, message: "No tienes permiso para eliminar este gasto" }
+  }
+
   // Revert inventory if category updates inventory
   if (expense.expense_categories?.updates_inventory && expense.items?.length > 0) {
     console.log("[v0] Reverting inventory for", expense.items.length, "items")
@@ -933,18 +944,32 @@ export async function deleteExpense(expenseId: string) {
   const { error: itemsError } = await supabase.from("expense_items").delete().eq("expense_id", expenseId)
   if (itemsError) {
     console.log("[v0] Error deleting expense items:", itemsError)
+    return { success: false, message: `Error al eliminar items: ${itemsError.message}` }
   }
 
-  // Delete the expense
   console.log("[v0] Deleting expense record...")
-  const { error } = await supabase.from("expenses").delete().eq("id", expenseId)
+  const { error, count } = await supabase
+    .from("expenses")
+    .delete()
+    .eq("id", expenseId)
+    .eq("company_id", userData?.company_id) // Ensure we only delete our own expenses
+    .select()
+
+  console.log("[v0] Delete result - error:", error, "count:", count)
 
   if (error) {
     console.error("[v0] Error deleting expense:", error)
     return { success: false, message: error.message }
   }
 
-  console.log("[v0] Expense deleted successfully")
+  const { data: checkExpense } = await supabase.from("expenses").select("id").eq("id", expenseId).single()
+
+  if (checkExpense) {
+    console.log("[v0] Delete failed: Expense still exists after delete")
+    return { success: false, message: "No se pudo eliminar el gasto. Verifica los permisos de la base de datos." }
+  }
+
+  console.log("[v0] Expense deleted successfully and verified")
   revalidatePath("/dashboard/expenses")
   revalidatePath("/dashboard/inventory")
   return { success: true, message: "Gasto eliminado exitosamente" }
