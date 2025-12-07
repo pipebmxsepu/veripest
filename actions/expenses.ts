@@ -625,8 +625,8 @@ export async function getExpenseItems(expenseId: string) {
       inventory_products:product_id (
         id,
         name,
-        storage_unit,
-        application_unit
+        unit_of_measure,
+        unit_of_use
       )
     `)
     .eq("expense_id", expenseId)
