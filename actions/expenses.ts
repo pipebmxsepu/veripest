@@ -450,3 +450,138 @@ export async function deleteExpenseCategory(categoryId: string) {
   revalidatePath("/dashboard/expenses")
   return { success: true, message: "Categoría eliminada exitosamente" }
 }
+
+export async function updateSupplier(
+  supplierId: string,
+  formData: {
+    supplier_name: string
+    supplier_rut?: string
+    contact_person?: string
+    contact_phone?: string
+    contact_email?: string
+    address?: string
+    city?: string
+    payment_terms?: string
+    notes?: string
+  },
+) {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("suppliers")
+    .update({
+      supplier_name: formData.supplier_name,
+      supplier_rut: formData.supplier_rut || null,
+      contact_person: formData.contact_person || null,
+      contact_phone: formData.contact_phone || null,
+      contact_email: formData.contact_email || null,
+      address: formData.address || null,
+      city: formData.city || null,
+      payment_terms: formData.payment_terms || null,
+      notes: formData.notes || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", supplierId)
+    .select()
+    .single()
+
+  if (error) {
+    console.error("[v0] Error updating supplier:", error)
+    return { success: false, message: error.message }
+  }
+
+  revalidatePath("/dashboard/expenses")
+  return { success: true, message: "Proveedor actualizado exitosamente", data }
+}
+
+export async function deleteSupplier(supplierId: string) {
+  const supabase = await createClient()
+
+  // Check if supplier is in use
+  const { data: expensesWithSupplier } = await supabase
+    .from("expenses")
+    .select("id")
+    .eq("supplier_id", supplierId)
+    .limit(1)
+
+  if (expensesWithSupplier && expensesWithSupplier.length > 0) {
+    // Deactivate instead of delete
+    const { error } = await supabase
+      .from("suppliers")
+      .update({ is_active: false, updated_at: new Date().toISOString() })
+      .eq("id", supplierId)
+
+    if (error) {
+      console.error("[v0] Error deactivating supplier:", error)
+      return { success: false, message: error.message }
+    }
+
+    revalidatePath("/dashboard/expenses")
+    return { success: true, message: "Proveedor desactivado (tiene gastos asociados)" }
+  }
+
+  const { error } = await supabase.from("suppliers").delete().eq("id", supplierId)
+
+  if (error) {
+    console.error("[v0] Error deleting supplier:", error)
+    return { success: false, message: error.message }
+  }
+
+  revalidatePath("/dashboard/expenses")
+  return { success: true, message: "Proveedor eliminado exitosamente" }
+}
+
+export async function getSupplierHistory(supplierId: string) {
+  const supabase = await createClient()
+
+  const { data: expenses, error } = await supabase
+    .from("expenses")
+    .select(`
+      *,
+      expense_categories!category_id (category_name)
+    `)
+    .eq("supplier_id", supplierId)
+    .order("invoice_date", { ascending: false })
+
+  if (error) {
+    console.error("[v0] Error fetching supplier history:", error)
+    return []
+  }
+
+  return expenses || []
+}
+
+export async function getSupplierStats(supplierId: string) {
+  const supabase = await createClient()
+
+  const { data: expenses, error } = await supabase
+    .from("expenses")
+    .select("total_amount, payment_status, invoice_date")
+    .eq("supplier_id", supplierId)
+
+  if (error) {
+    console.error("[v0] Error fetching supplier stats:", error)
+    return {
+      totalPurchases: 0,
+      totalAmount: 0,
+      pendingAmount: 0,
+      lastPurchase: null,
+    }
+  }
+
+  const totalAmount = expenses?.reduce((sum, e) => sum + (e.total_amount || 0), 0) || 0
+  const pendingAmount =
+    expenses?.filter((e) => e.payment_status === "pending").reduce((sum, e) => sum + (e.total_amount || 0), 0) || 0
+  const lastPurchase =
+    expenses?.length > 0
+      ? expenses.sort((a, b) => new Date(b.invoice_date || 0).getTime() - new Date(a.invoice_date || 0).getTime())[0]
+          ?.invoice_date
+      : null
+
+  return {
+    totalPurchases: expenses?.length || 0,
+    totalAmount,
+    pendingAmount,
+    lastPurchase,
+  }
+}

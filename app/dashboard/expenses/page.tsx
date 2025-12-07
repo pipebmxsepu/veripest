@@ -4,6 +4,7 @@ import { ExpensesStats } from "./components/expenses-stats"
 import { ExpensesTable } from "./components/expenses-table"
 import { CreateExpenseDialog } from "./components/create-expense-dialog"
 import { ManageCategoriesDialog } from "./components/manage-categories-dialog"
+import { ManageSuppliersDialog } from "./components/manage-suppliers-dialog"
 import { UpcomingPaymentsAlert } from "./components/upcoming-payments-alert"
 import { PackageSearch } from "lucide-react"
 
@@ -18,6 +19,7 @@ export default async function ExpensesPage() {
           <p className="text-muted-foreground">Gestiona y registra todos los gastos de la empresa</p>
         </div>
         <div className="flex gap-2">
+          <ManageSuppliersDialog />
           <ManageCategoriesDialog />
           <CreateExpenseDialog />
         </div>
