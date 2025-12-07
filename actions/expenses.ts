@@ -207,17 +207,17 @@ export async function createExpense(formData: FormData) {
           // Get current product stock
           const { data: product } = await supabase
             .from("inventory_products")
-            .select("id, current_stock")
+            .select("id, main_warehouse_stock")
             .eq("id", item.product_id)
             .single()
 
           if (product) {
             // Update product stock
-            const newStock = (product.current_stock || 0) + item.total_to_inventory
+            const newStock = (product.main_warehouse_stock || 0) + item.total_to_inventory
             const { error: updateError } = await supabase
               .from("inventory_products")
               .update({
-                current_stock: newStock,
+                main_warehouse_stock: newStock,
                 updated_at: new Date().toISOString(),
               })
               .eq("id", item.product_id)
@@ -624,7 +624,7 @@ export async function getExpenseItems(expenseId: string) {
       *,
       inventory_products:product_id (
         id,
-        product_name,
+        name,
         storage_unit,
         application_unit
       )
@@ -752,15 +752,15 @@ export async function updateExpense(expenseId: string, formData: FormData) {
       if (item.product_id && item.total_to_inventory > 0) {
         const { data: product } = await supabase
           .from("inventory_products")
-          .select("id, current_stock")
+          .select("id, main_warehouse_stock")
           .eq("id", item.product_id)
           .single()
 
         if (product) {
-          const revertedStock = Math.max(0, (product.current_stock || 0) - item.total_to_inventory)
+          const revertedStock = Math.max(0, (product.main_warehouse_stock || 0) - item.total_to_inventory)
           await supabase
             .from("inventory_products")
-            .update({ current_stock: revertedStock, updated_at: new Date().toISOString() })
+            .update({ main_warehouse_stock: revertedStock, updated_at: new Date().toISOString() })
             .eq("id", item.product_id)
 
           // Register reversal movement
@@ -829,15 +829,15 @@ export async function updateExpense(expenseId: string, formData: FormData) {
         if (item.product_id && item.total_to_inventory > 0) {
           const { data: product } = await supabase
             .from("inventory_products")
-            .select("id, current_stock")
+            .select("id, main_warehouse_stock")
             .eq("id", item.product_id)
             .single()
 
           if (product) {
-            const newStock = (product.current_stock || 0) + item.total_to_inventory
+            const newStock = (product.main_warehouse_stock || 0) + item.total_to_inventory
             await supabase
               .from("inventory_products")
-              .update({ current_stock: newStock, updated_at: new Date().toISOString() })
+              .update({ main_warehouse_stock: newStock, updated_at: new Date().toISOString() })
               .eq("id", item.product_id)
 
             // Register new movement
@@ -886,15 +886,15 @@ export async function deleteExpense(expenseId: string) {
       if (item.product_id && item.total_to_inventory > 0) {
         const { data: product } = await supabase
           .from("inventory_products")
-          .select("id, current_stock")
+          .select("id, main_warehouse_stock")
           .eq("id", item.product_id)
           .single()
 
         if (product) {
-          const revertedStock = Math.max(0, (product.current_stock || 0) - item.total_to_inventory)
+          const revertedStock = Math.max(0, (product.main_warehouse_stock || 0) - item.total_to_inventory)
           await supabase
             .from("inventory_products")
-            .update({ current_stock: revertedStock, updated_at: new Date().toISOString() })
+            .update({ main_warehouse_stock: revertedStock, updated_at: new Date().toISOString() })
             .eq("id", item.product_id)
 
           // Register reversal movement
