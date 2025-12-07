@@ -13,20 +13,38 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Search, CheckCircle2, MoreHorizontal, Eye, CreditCard, FileText, Trash2 } from "lucide-react"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { Search, CheckCircle2, MoreHorizontal, Eye, CreditCard, FileText, Trash2, Pencil } from "lucide-react"
 import { RegisterPaymentDialog } from "./register-payment-dialog"
 import { ViewExpenseDialog } from "./view-expense-dialog"
+import { EditExpenseDialog } from "./edit-expense-dialog"
+import { deleteExpense } from "@/actions/expenses"
+import { toast } from "sonner"
+import { useRouter } from "next/navigation"
 
 interface ExpensesTableProps {
   expenses: any[]
 }
 
 export function ExpensesTable({ expenses }: ExpensesTableProps) {
+  const router = useRouter()
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
   const [viewExpense, setViewExpense] = useState<any | null>(null)
   const [paymentExpenseId, setPaymentExpenseId] = useState<string | null>(null)
+  const [editExpenseId, setEditExpenseId] = useState<string | null>(null)
+  const [deleteExpenseId, setDeleteExpenseId] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const filteredExpenses = expenses.filter((expense) => {
     const matchesSearch =
@@ -52,6 +70,26 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
     const diffTime = today.getTime() - due.getTime()
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
     return diffDays > 0 ? diffDays : null
+  }
+
+  const handleDelete = async () => {
+    if (!deleteExpenseId) return
+
+    setDeleting(true)
+    try {
+      const result = await deleteExpense(deleteExpenseId)
+      if (result.success) {
+        toast.success("Gasto eliminado exitosamente")
+        router.refresh()
+      } else {
+        toast.error(result.message || "Error al eliminar el gasto")
+      }
+    } catch (error) {
+      toast.error("Error al eliminar el gasto")
+    } finally {
+      setDeleting(false)
+      setDeleteExpenseId(null)
+    }
   }
 
   return (
@@ -172,6 +210,10 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
                             <Eye className="mr-2 h-4 w-4" />
                             Ver detalle
                           </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => setEditExpenseId(expense.id)}>
+                            <Pencil className="mr-2 h-4 w-4" />
+                            Editar
+                          </DropdownMenuItem>
                           {isPending && (
                             <DropdownMenuItem onClick={() => setPaymentExpenseId(expense.id)}>
                               <CreditCard className="mr-2 h-4 w-4" />
@@ -187,7 +229,7 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
                             </DropdownMenuItem>
                           )}
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem className="text-destructive">
+                          <DropdownMenuItem className="text-destructive" onClick={() => setDeleteExpenseId(expense.id)}>
                             <Trash2 className="mr-2 h-4 w-4" />
                             Eliminar
                           </DropdownMenuItem>
@@ -219,6 +261,37 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
           onOpenChange={(open) => !open && setPaymentExpenseId(null)}
         />
       )}
+
+      {editExpenseId && (
+        <EditExpenseDialog
+          expenseId={editExpenseId}
+          open={!!editExpenseId}
+          onOpenChange={(open) => !open && setEditExpenseId(null)}
+          onSuccess={() => router.refresh()}
+        />
+      )}
+
+      <AlertDialog open={!!deleteExpenseId} onOpenChange={(open) => !open && setDeleteExpenseId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar este gasto?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción no se puede deshacer. Si este gasto actualizó el inventario, los cambios serán revertidos
+              automáticamente.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? "Eliminando..." : "Eliminar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
