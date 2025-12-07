@@ -86,9 +86,7 @@ export async function createExpense(formData: FormData) {
   const invoiceNumber = formData.get("invoice_number") as string
   const purchaseDate = formData.get("purchase_date") as string
   const dueDate = formData.get("due_date") as string
-  const description = formData.get("description") as string
-  const subtotal = Number.parseFloat(formData.get("subtotal") as string) || 0
-  const taxAmount = Number.parseFloat(formData.get("tax_amount") as string) || 0
+  const notes = formData.get("description") as string
   const totalAmount = Number.parseFloat(formData.get("total_amount") as string) || 0
   const isPaid = formData.get("is_paid") === "true"
   const paymentDate = formData.get("payment_date") as string
@@ -129,20 +127,17 @@ export async function createExpense(formData: FormData) {
     .eq("id", categoryId)
     .single()
 
-  // Create the expense
   const { data: expense, error: expenseError } = await supabase
     .from("expenses")
     .insert({
       company_id: userData.company_id,
       category_id: categoryId,
       supplier_id: finalSupplierId,
-      invoice_number: invoiceNumber,
-      purchase_date: purchaseDate || null,
+      invoice_number: invoiceNumber || null,
+      invoice_date: purchaseDate || null,
       due_date: dueDate || null,
-      subtotal: subtotal,
-      tax_amount: taxAmount,
       total_amount: totalAmount,
-      description: description || null,
+      notes: notes || null,
       payment_status: isPaid ? "paid" : "pending",
       payment_date: isPaid && paymentDate ? paymentDate : null,
       created_by: user.id,
