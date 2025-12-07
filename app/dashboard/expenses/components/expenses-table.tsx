@@ -34,8 +34,9 @@ interface ExpensesTableProps {
   expenses: any[]
 }
 
-export function ExpensesTable({ expenses }: ExpensesTableProps) {
+export function ExpensesTable({ expenses: initialExpenses }: ExpensesTableProps) {
   const router = useRouter()
+  const [expenses, setExpenses] = useState(initialExpenses)
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
@@ -75,7 +76,7 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
     if (!deleteExpenseId) return
 
     setDeleting(true)
-    const expenseIdToDelete = deleteExpenseId // Guardar el ID antes de cerrar el diálogo
+    const expenseIdToDelete = deleteExpenseId
 
     try {
       console.log("[v0] Calling deleteExpense with ID:", expenseIdToDelete)
@@ -84,6 +85,7 @@ export function ExpensesTable({ expenses }: ExpensesTableProps) {
 
       if (result.success) {
         toast.success("Gasto eliminado exitosamente")
+        setExpenses((prev) => prev.filter((e) => e.id !== expenseIdToDelete))
         router.refresh()
       } else {
         toast.error(result.message || "Error al eliminar el gasto")
