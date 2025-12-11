@@ -20,12 +20,12 @@ export default async function ExpensesPage() {
 
   return (
     <div className="flex flex-col gap-4 sm:gap-6 p-4 sm:p-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col gap-4">
         <div className="min-w-0">
           <h1 className="text-2xl sm:text-3xl font-bold">Gastos</h1>
           <p className="text-sm text-muted-foreground">Gestiona y registra todos los gastos de la empresa</p>
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-2 sm:pb-0 sm:overflow-visible -mx-4 px-4 sm:mx-0 sm:px-0">
+        <div className="flex flex-wrap gap-2">
           <ManageSuppliersDialog initialIncompleteCount={incompleteSuppliersCount} />
           <ManageCategoriesDialog />
           <CreateExpenseDialog />

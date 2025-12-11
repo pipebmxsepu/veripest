@@ -922,15 +922,15 @@ function ProductCombobox({
                   }}
                   className="cursor-pointer"
                 >
-                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                  <div className="flex items-center gap-2 w-full min-w-0">
                     <Package className="h-4 w-4 text-muted-foreground shrink-0" />
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-0 overflow-hidden">
                       <p className="text-xs sm:text-sm font-medium truncate">{product.name}</p>
-                      <p className="text-[10px] sm:text-xs text-muted-foreground">
+                      <p className="text-[10px] sm:text-xs text-muted-foreground truncate">
                         Stock: {product.main_warehouse_stock || 0} {product.storage_unit}
                       </p>
                     </div>
-                    <Badge variant="secondary" className="text-[10px] shrink-0">
+                    <Badge variant="secondary" className="text-[10px] shrink-0 ml-auto">
                       {product.storage_unit?.toUpperCase()}
                     </Badge>
                   </div>
@@ -950,7 +950,7 @@ function ProductCombobox({
                   }}
                 >
                   <Plus className="mr-1 h-3.5 w-3.5" />
-                  Crear nuevo: "{searchTerm}"
+                  <span className="truncate">Crear nuevo: "{searchTerm}"</span>
                 </Button>
               </div>
             )}
