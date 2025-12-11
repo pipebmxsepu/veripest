@@ -1,0 +1,648 @@
+"use server"
+
+import { createClient } from "@/lib/supabase/server"
+import { revalidatePath } from "next/cache"
+import type {
+  ServiceExecution,
+  DeviceInspection,
+  ProductApplication,
+  ServiceWithDetails,
+} from "@/types/service-execution"
+
+// Get service details for execution
+export async function getServiceForExecution(serviceId: string): Promise<{
+  success: boolean
+  data?: ServiceWithDetails
+  error?: string
+}> {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .select(`
+      *,
+      clients!inner (
+        id,
+        client_name
+      ),
+      client_locations!inner (
+        id,
+        location_name,
+        address
+      ),
+      service_types (
+        id,
+        name,
+        category
+      ),
+      technician:user_profiles!scheduled_services_technician_id_fkey (
+        id,
+        full_name
+      ),
+      service_executions (*)
+    `)
+    .eq("id", serviceId)
+    .single()
+
+  if (error) {
+    console.error("Error fetching service for execution:", error)
+    return { success: false, error: error.message }
+  }
+
+  const transformed: ServiceWithDetails = {
+    id: data.id,
+    scheduled_date: data.scheduled_date,
+    scheduled_time: data.scheduled_time,
+    status: data.status,
+    service_price: data.service_price,
+    special_instructions: data.special_instructions,
+    client_id: data.clients.id,
+    client_name: data.clients.client_name,
+    location_id: data.client_locations.id,
+    location_name: data.client_locations.location_name,
+    location_address: data.client_locations.address,
+    service_type_id: data.service_types?.id,
+    service_type_name: data.service_types?.name,
+    service_type_category: data.service_types?.category,
+    technician_id: data.technician?.id,
+    technician_name: data.technician?.full_name,
+    execution: data.service_executions?.[0] || null,
+  }
+
+  return { success: true, data: transformed }
+}
+
+// Start service execution
+export async function startServiceExecution(serviceId: string): Promise<{
+  success: boolean
+  executionId?: string
+  error?: string
+}> {
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    return { success: false, error: "No autenticado" }
+  }
+
+  // Check if execution already exists
+  const { data: existing } = await supabase
+    .from("service_executions")
+    .select("id")
+    .eq("scheduled_service_id", serviceId)
+    .single()
+
+  if (existing) {
+    return { success: true, executionId: existing.id }
+  }
+
+  // Create new execution
+  const { data: execution, error } = await supabase
+    .from("service_executions")
+    .insert({
+      scheduled_service_id: serviceId,
+      started_at: new Date().toISOString(),
+      executed_by: user.id,
+      payment_status: "pending",
+    })
+    .select()
+    .single()
+
+  if (error) {
+    console.error("Error starting execution:", error)
+    return { success: false, error: error.message }
+  }
+
+  // Update scheduled service status
+  await supabase.from("scheduled_services").update({ status: "in_progress" }).eq("id", serviceId)
+
+  revalidatePath("/dashboard/services")
+  return { success: true, executionId: execution.id }
+}
+
+// Get devices for inspection
+export async function getDevicesForInspection(
+  locationId: string,
+  executionId: string,
+): Promise<{
+  success: boolean
+  data?: DeviceInspection[]
+  error?: string
+}> {
+  const supabase = await createClient()
+
+  // First, check if we already have inspection records for this execution
+  const { data: existingInspections } = await supabase
+    .from("device_inspections")
+    .select("*")
+    .eq("service_execution_id", executionId)
+
+  if (existingInspections && existingInspections.length > 0) {
+    return { success: true, data: existingInspections }
+  }
+
+  // Get all devices from the location
+  const { data: devices, error } = await supabase
+    .from("client_location_devices")
+    .select(`
+      id,
+      device_number,
+      device_name,
+      location_detail,
+      device_types (
+        id,
+        name,
+        service_category
+      ),
+      location_zones (
+        id,
+        name
+      )
+    `)
+    .eq("location_id", locationId)
+    .eq("is_active", true)
+    .order("device_number")
+
+  if (error) {
+    console.error("Error fetching devices:", error)
+    return { success: false, error: error.message }
+  }
+
+  // Create inspection records for each device
+  const inspections: DeviceInspection[] = (devices || []).map((device) => ({
+    id: crypto.randomUUID(),
+    service_execution_id: executionId,
+    device_id: device.id,
+    device_number: device.device_number,
+    device_type: device.device_types?.name || "Desconocido",
+    zone_name: device.location_zones?.name || device.location_detail,
+    status: "pending" as const,
+    condition: null,
+    activity_level: null,
+    findings: null,
+    actions_taken: null,
+    bait_replaced: false,
+    bait_consumed_percentage: null,
+    photo_url: null,
+    inspected_at: null,
+  }))
+
+  // Insert inspection records
+  if (inspections.length > 0) {
+    const { error: insertError } = await supabase.from("device_inspections").insert(
+      inspections.map((i) => ({
+        id: i.id,
+        service_execution_id: i.service_execution_id,
+        device_id: i.device_id,
+        device_number: i.device_number,
+        device_type: i.device_type,
+        zone_name: i.zone_name,
+        status: i.status,
+      })),
+    )
+
+    if (insertError) {
+      console.error("Error creating inspection records:", insertError)
+      // Continue anyway with the inspections array
+    }
+  }
+
+  return { success: true, data: inspections }
+}
+
+// Update device inspection
+export async function updateDeviceInspection(
+  inspectionId: string,
+  data: Partial<DeviceInspection>,
+): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient()
+
+  const { error } = await supabase
+    .from("device_inspections")
+    .update({
+      ...data,
+      status: "inspected",
+      inspected_at: new Date().toISOString(),
+    })
+    .eq("id", inspectionId)
+
+  if (error) {
+    console.error("Error updating inspection:", error)
+    return { success: false, error: error.message }
+  }
+
+  return { success: true }
+}
+
+// Skip device inspection
+export async function skipDeviceInspection(
+  inspectionId: string,
+  reason: string,
+): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient()
+
+  const { error } = await supabase
+    .from("device_inspections")
+    .update({
+      status: "skipped",
+      findings: reason,
+      inspected_at: new Date().toISOString(),
+    })
+    .eq("id", inspectionId)
+
+  if (error) {
+    console.error("Error skipping inspection:", error)
+    return { success: false, error: error.message }
+  }
+
+  return { success: true }
+}
+
+// Get products for application
+export async function getProductsForApplication(): Promise<{
+  success: boolean
+  data?: any[]
+  error?: string
+}> {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("inventory_products")
+    .select("*")
+    .eq("is_active", true)
+    .gt("main_warehouse_stock", 0)
+    .order("name")
+
+  if (error) {
+    console.error("Error fetching products:", error)
+    return { success: false, error: error.message }
+  }
+
+  return { success: true, data: data || [] }
+}
+
+// Add product application and deduct from inventory
+export async function addProductApplication(
+  executionId: string,
+  productId: string,
+  quantity: number,
+  applicationMethod: string,
+  targetPest: string,
+  areasApplied: string[],
+): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    return { success: false, error: "No autenticado" }
+  }
+
+  // Get product details
+  const { data: product, error: productError } = await supabase
+    .from("inventory_products")
+    .select("*")
+    .eq("id", productId)
+    .single()
+
+  if (productError || !product) {
+    return { success: false, error: "Producto no encontrado" }
+  }
+
+  // Check stock
+  if ((product.main_warehouse_stock || 0) < quantity) {
+    return { success: false, error: "Stock insuficiente" }
+  }
+
+  // Create application record
+  const { error: appError } = await supabase.from("service_product_applications").insert({
+    service_execution_id: executionId,
+    product_id: productId,
+    product_name: product.name,
+    quantity_used: quantity,
+    unit_cost: product.average_cost_per_unit || 0,
+    application_method: applicationMethod,
+    target_pest: targetPest,
+    applied_at: new Date().toISOString(),
+  })
+
+  if (appError) {
+    console.error("Error creating application:", appError)
+    return { success: false, error: appError.message }
+  }
+
+  // Deduct from inventory
+  const newStock = (product.main_warehouse_stock || 0) - quantity
+
+  const { error: stockError } = await supabase
+    .from("inventory_products")
+    .update({
+      main_warehouse_stock: newStock,
+      low_stock_alert: newStock <= (product.minimum_stock || 0),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", productId)
+
+  if (stockError) {
+    console.error("Error updating stock:", stockError)
+    return { success: false, error: stockError.message }
+  }
+
+  // Create inventory movement
+  const { data: profile } = await supabase.from("user_profiles").select("company_id").eq("id", user.id).single()
+
+  await supabase.from("inventory_movements").insert({
+    company_id: profile?.company_id,
+    product_id: productId,
+    movement_type: "service_use",
+    quantity: quantity,
+    unit_cost: product.average_cost_per_unit || 0,
+    reference_type: "service_execution",
+    reference_id: executionId,
+    stock_after: newStock,
+    performed_by: user.id,
+    notes: `Uso en servicio - ${targetPest}`,
+  })
+
+  revalidatePath("/dashboard/inventory")
+  return { success: true }
+}
+
+// Get product applications for execution
+export async function getProductApplications(executionId: string): Promise<{
+  success: boolean
+  data?: ProductApplication[]
+  error?: string
+}> {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("service_product_applications")
+    .select("*")
+    .eq("service_execution_id", executionId)
+    .order("applied_at", { ascending: false })
+
+  if (error) {
+    console.error("Error fetching applications:", error)
+    return { success: false, error: error.message }
+  }
+
+  return { success: true, data: data || [] }
+}
+
+// Remove product application
+export async function removeProductApplication(applicationId: string): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient()
+
+  // Get application details first
+  const { data: application } = await supabase
+    .from("service_product_applications")
+    .select("*")
+    .eq("id", applicationId)
+    .single()
+
+  if (!application) {
+    return { success: false, error: "Aplicación no encontrada" }
+  }
+
+  // Delete application
+  const { error } = await supabase.from("service_product_applications").delete().eq("id", applicationId)
+
+  if (error) {
+    console.error("Error removing application:", error)
+    return { success: false, error: error.message }
+  }
+
+  // Restore inventory (add back the quantity)
+  const { data: product } = await supabase
+    .from("inventory_products")
+    .select("main_warehouse_stock")
+    .eq("id", application.product_id)
+    .single()
+
+  if (product) {
+    await supabase
+      .from("inventory_products")
+      .update({
+        main_warehouse_stock: (product.main_warehouse_stock || 0) + application.quantity_used,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", application.product_id)
+  }
+
+  revalidatePath("/dashboard/inventory")
+  return { success: true }
+}
+
+// Upload photo
+export async function uploadExecutionPhoto(
+  executionId: string,
+  photoType: "before" | "during" | "after",
+  photoUrl: string,
+): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient()
+
+  // Get current photos
+  const { data: execution } = await supabase
+    .from("service_executions")
+    .select("before_photos, during_photos, after_photos")
+    .eq("id", executionId)
+    .single()
+
+  if (!execution) {
+    return { success: false, error: "Ejecución no encontrada" }
+  }
+
+  const fieldName = `${photoType}_photos` as keyof typeof execution
+  const currentPhotos = (execution[fieldName] as string[]) || []
+  const updatedPhotos = [...currentPhotos, photoUrl]
+
+  const { error } = await supabase
+    .from("service_executions")
+    .update({ [fieldName]: updatedPhotos })
+    .eq("id", executionId)
+
+  if (error) {
+    console.error("Error uploading photo:", error)
+    return { success: false, error: error.message }
+  }
+
+  return { success: true }
+}
+
+// Save execution summary
+export async function saveExecutionSummary(
+  executionId: string,
+  data: {
+    work_description: string
+    areas_treated: string[]
+    techniques_used: string[]
+    observations: string
+    recommendations: string
+  },
+): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient()
+
+  const { error } = await supabase
+    .from("service_executions")
+    .update({
+      work_description: data.work_description,
+      areas_treated: data.areas_treated,
+      techniques_used: data.techniques_used,
+      observations: data.observations,
+      recommendations: data.recommendations,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", executionId)
+
+  if (error) {
+    console.error("Error saving summary:", error)
+    return { success: false, error: error.message }
+  }
+
+  return { success: true }
+}
+
+// Complete service with signature
+export async function completeServiceExecution(
+  executionId: string,
+  serviceId: string,
+  signatureData: {
+    signature_url: string
+    client_name: string
+    client_position: string
+    satisfaction_rating: number
+  },
+): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient()
+
+  const completedAt = new Date().toISOString()
+
+  // Get start time to calculate duration
+  const { data: execution } = await supabase
+    .from("service_executions")
+    .select("started_at")
+    .eq("id", executionId)
+    .single()
+
+  let duration = null
+  if (execution?.started_at) {
+    const start = new Date(execution.started_at)
+    const end = new Date(completedAt)
+    duration = Math.round((end.getTime() - start.getTime()) / 60000) // minutes
+  }
+
+  // Update execution
+  const { error: execError } = await supabase
+    .from("service_executions")
+    .update({
+      completed_at: completedAt,
+      actual_duration_minutes: duration,
+      client_signature_url: signatureData.signature_url,
+      client_name_signed: signatureData.client_name,
+      client_position: signatureData.client_position,
+      client_satisfaction_rating: signatureData.satisfaction_rating,
+      updated_at: completedAt,
+    })
+    .eq("id", executionId)
+
+  if (execError) {
+    console.error("Error completing execution:", execError)
+    return { success: false, error: execError.message }
+  }
+
+  // Update scheduled service status
+  const { error: serviceError } = await supabase
+    .from("scheduled_services")
+    .update({ status: "completed" })
+    .eq("id", serviceId)
+
+  if (serviceError) {
+    console.error("Error updating service status:", serviceError)
+    return { success: false, error: serviceError.message }
+  }
+
+  revalidatePath("/dashboard/services")
+  return { success: true }
+}
+
+// Get execution summary
+export async function getExecutionSummary(executionId: string): Promise<{
+  success: boolean
+  data?: {
+    execution: ServiceExecution
+    inspections: DeviceInspection[]
+    applications: ProductApplication[]
+    service: ServiceWithDetails
+  }
+  error?: string
+}> {
+  const supabase = await createClient()
+
+  const { data: execution, error } = await supabase
+    .from("service_executions")
+    .select(`
+      *,
+      scheduled_services (
+        *,
+        clients (id, client_name),
+        client_locations (id, location_name, address),
+        service_types (id, name, category),
+        technician:user_profiles!scheduled_services_technician_id_fkey (id, full_name)
+      )
+    `)
+    .eq("id", executionId)
+    .single()
+
+  if (error) {
+    console.error("Error fetching execution summary:", error)
+    return { success: false, error: error.message }
+  }
+
+  // Get inspections
+  const { data: inspections } = await supabase
+    .from("device_inspections")
+    .select("*")
+    .eq("service_execution_id", executionId)
+    .order("device_number")
+
+  // Get applications
+  const { data: applications } = await supabase
+    .from("service_product_applications")
+    .select("*")
+    .eq("service_execution_id", executionId)
+
+  const service = execution.scheduled_services
+  const transformedService: ServiceWithDetails = {
+    id: service.id,
+    scheduled_date: service.scheduled_date,
+    scheduled_time: service.scheduled_time,
+    status: service.status,
+    service_price: service.service_price,
+    special_instructions: service.special_instructions,
+    client_id: service.clients.id,
+    client_name: service.clients.client_name,
+    location_id: service.client_locations.id,
+    location_name: service.client_locations.location_name,
+    location_address: service.client_locations.address,
+    service_type_id: service.service_types?.id,
+    service_type_name: service.service_types?.name,
+    service_type_category: service.service_types?.category,
+    technician_id: service.technician?.id,
+    technician_name: service.technician?.full_name,
+    execution: execution,
+  }
+
+  return {
+    success: true,
+    data: {
+      execution,
+      inspections: inspections || [],
+      applications: applications || [],
+      service: transformedService,
+    },
+  }
+}
