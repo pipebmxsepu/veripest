@@ -9,16 +9,16 @@ export function ExpensesStats({ expenses }: ExpensesStatsProps) {
   const totalGastos = expenses.reduce((sum, expense) => sum + Number(expense.total_amount), 0)
 
   const gastosPagados = expenses
-    .filter((e) => e.payment_status === "pagado")
+    .filter((e) => e.payment_status === "paid")
     .reduce((sum, expense) => sum + Number(expense.total_amount), 0)
 
   const gastosPendientes = expenses
-    .filter((e) => e.payment_status === "pendiente")
+    .filter((e) => e.payment_status === "pending")
     .reduce((sum, expense) => sum + Number(expense.total_amount), 0)
 
   const gastosVencidos = expenses
     .filter((e) => {
-      if (e.payment_status !== "pendiente" || !e.payment_due_date) return false
+      if (e.payment_status !== "pending" || !e.payment_due_date) return false
       return new Date(e.payment_due_date) < new Date()
     })
     .reduce((sum, expense) => sum + Number(expense.total_amount), 0)
