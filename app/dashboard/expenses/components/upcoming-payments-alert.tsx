@@ -6,11 +6,13 @@ import { format } from "date-fns"
 import { es } from "date-fns/locale"
 
 interface UpcomingPaymentsAlertProps {
-  expenses: any[]
+  payments: any[]
 }
 
-export function UpcomingPaymentsAlert({ expenses }: UpcomingPaymentsAlertProps) {
-  const upcomingPayments = expenses.filter((expense) => {
+export function UpcomingPaymentsAlert({ payments }: UpcomingPaymentsAlertProps) {
+  const safePayments = Array.isArray(payments) ? payments : []
+
+  const upcomingPayments = safePayments.filter((expense) => {
     if (expense.payment_status === "paid") return false
     const dueDate = new Date(expense.payment_due_date)
     const today = new Date()

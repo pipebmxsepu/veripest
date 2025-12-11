@@ -42,7 +42,8 @@ export function CategoryHistoryDialog({ category }: CategoryHistoryDialogProps) 
     setLoading(true)
     try {
       const allExpenses = await getExpenses()
-      const categoryExpenses = allExpenses.filter((expense) => expense.category_id === category.id)
+      const safeAllExpenses = Array.isArray(allExpenses) ? allExpenses : []
+      const categoryExpenses = safeAllExpenses.filter((expense) => expense.category_id === category.id)
       setExpenses(categoryExpenses)
     } catch (error) {
       toast.error("Error al cargar los gastos")
