@@ -6,17 +6,19 @@ interface ExpensesStatsProps {
 }
 
 export function ExpensesStats({ expenses }: ExpensesStatsProps) {
-  const totalGastos = expenses.reduce((sum, expense) => sum + Number(expense.total_amount), 0)
+  const expensesList = expenses || []
 
-  const gastosPagados = expenses
+  const totalGastos = expensesList.reduce((sum, expense) => sum + Number(expense.total_amount), 0)
+
+  const gastosPagados = expensesList
     .filter((e) => e.payment_status === "paid")
     .reduce((sum, expense) => sum + Number(expense.total_amount), 0)
 
-  const gastosPendientes = expenses
+  const gastosPendientes = expensesList
     .filter((e) => e.payment_status === "pending")
     .reduce((sum, expense) => sum + Number(expense.total_amount), 0)
 
-  const gastosVencidos = expenses
+  const gastosVencidos = expensesList
     .filter((e) => {
       if (e.payment_status !== "pending" || !e.payment_due_date) return false
       return new Date(e.payment_due_date) < new Date()
