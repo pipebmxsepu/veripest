@@ -168,7 +168,7 @@ export async function createExpense(formData: FormData) {
       due_date: dueDate || null,
       total_amount: totalAmount,
       notes: notes || null,
-      payment_status: isPaid ? "paid" : "pending",
+      payment_status: isPaid ? "pagado" : "pendiente",
       payment_date: isPaid && paymentDate ? paymentDate : null,
       created_by: user.id,
     })
@@ -348,7 +348,7 @@ export async function getSupplierStats(supplierId: string) {
 
   const totalAmount = expenses?.reduce((sum, e) => sum + (e.total_amount || 0), 0) || 0
   const pendingAmount =
-    expenses?.filter((e) => e.payment_status === "pending").reduce((sum, e) => sum + (e.total_amount || 0), 0) || 0
+    expenses?.filter((e) => e.payment_status === "pendiente").reduce((sum, e) => sum + (e.total_amount || 0), 0) || 0
   const lastPurchase =
     expenses?.length > 0
       ? expenses.sort((a, b) => new Date(b.invoice_date || 0).getTime() - new Date(a.invoice_date || 0).getTime())[0]
@@ -737,7 +737,7 @@ export async function updateExpense(expenseId: string, formData: FormData) {
       due_date: dueDate || null,
       total_amount: totalAmount,
       notes: notes || null,
-      payment_status: isPaid ? "paid" : "pending",
+      payment_status: isPaid ? "pagado" : "pendiente",
       payment_date: isPaid && paymentDate ? paymentDate : null,
       updated_at: new Date().toISOString(),
     })
@@ -952,7 +952,7 @@ export async function updateExpensePayment(
   const { data, error } = await supabase
     .from("expenses")
     .update({
-      payment_status: "paid",
+      payment_status: "pagado",
       payment_date: paymentData.payment_date,
       payment_method: paymentData.payment_method,
       payment_receipt_url: paymentData.payment_receipt_url || null,
@@ -985,7 +985,7 @@ export async function getUpcomingPayments() {
       suppliers (supplier_name),
       expense_categories (category_name)
     `)
-    .eq("payment_status", "pending")
+    .eq("payment_status", "pendiente")
     .not("due_date", "is", null)
     .lte("due_date", sevenDaysFromNow.toISOString().split("T")[0])
     .order("due_date")
