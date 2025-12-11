@@ -11,6 +11,9 @@ import { PackageSearch } from "lucide-react"
 export default async function ExpensesPage() {
   const [expenses, upcomingPayments] = await Promise.all([getExpenses(), getUpcomingPayments()])
 
+  const safeExpenses = expenses || []
+  const safeUpcomingPayments = upcomingPayments || []
+
   return (
     <div className="flex flex-col gap-6 p-6">
       <div className="flex items-center justify-between">
@@ -25,10 +28,10 @@ export default async function ExpensesPage() {
         </div>
       </div>
 
-      {upcomingPayments.length > 0 && <UpcomingPaymentsAlert payments={upcomingPayments} />}
+      {safeUpcomingPayments.length > 0 && <UpcomingPaymentsAlert payments={safeUpcomingPayments} />}
 
       <Suspense fallback={<div>Cargando estadísticas...</div>}>
-        <ExpensesStats expenses={expenses} />
+        <ExpensesStats expenses={safeExpenses} />
       </Suspense>
 
       <div className="rounded-lg border bg-card">
@@ -42,7 +45,7 @@ export default async function ExpensesPage() {
             </div>
           }
         >
-          <ExpensesTable expenses={expenses} />
+          <ExpensesTable expenses={safeExpenses} />
         </Suspense>
       </div>
     </div>

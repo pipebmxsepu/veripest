@@ -36,7 +36,7 @@ interface ExpensesTableProps {
 
 export function ExpensesTable({ expenses: initialExpenses }: ExpensesTableProps) {
   const router = useRouter()
-  const [expenses, setExpenses] = useState(initialExpenses)
+  const [expenses, setExpenses] = useState(initialExpenses || [])
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
