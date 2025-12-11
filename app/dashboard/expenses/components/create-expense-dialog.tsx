@@ -889,13 +889,13 @@ function ProductCombobox({
           <Search className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[400px] p-0" align="start">
+      <PopoverContent className="w-[calc(100vw-3rem)] sm:w-[400px] p-0" align="start">
         <Command>
           <CommandInput placeholder="Buscar producto..." value={searchTerm} onValueChange={setSearchTerm} />
-          <CommandList>
+          <CommandList className="max-h-[200px] sm:max-h-[300px]">
             <CommandEmpty>
               <div className="py-3 px-2 text-center">
-                <p className="text-sm text-muted-foreground mb-2">No se encontró "{searchTerm}"</p>
+                <p className="text-xs sm:text-sm text-muted-foreground mb-2">No se encontró "{searchTerm}"</p>
                 <Button
                   type="button"
                   variant="outline"
@@ -922,11 +922,11 @@ function ProductCombobox({
                   }}
                   className="cursor-pointer"
                 >
-                  <div className="flex items-center gap-2 flex-1">
-                    <Package className="h-4 w-4 text-muted-foreground" />
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                    <Package className="h-4 w-4 text-muted-foreground shrink-0" />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium truncate">{product.name}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-xs sm:text-sm font-medium truncate">{product.name}</p>
+                      <p className="text-[10px] sm:text-xs text-muted-foreground">
                         Stock: {product.main_warehouse_stock || 0} {product.storage_unit}
                       </p>
                     </div>
@@ -943,7 +943,7 @@ function ProductCombobox({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="w-full justify-start text-muted-foreground"
+                  className="w-full justify-start text-muted-foreground text-xs sm:text-sm"
                   onClick={() => {
                     onCreateNew(searchTerm)
                     setOpen(false)

@@ -92,7 +92,7 @@ export function ManageCategoriesDialog() {
       name: category.category_name,
       code: category.category_code,
       updates_inventory: category.updates_inventory,
-      expense_type: category.expense_type || "indirect", // Include expense_type when editing
+      expense_type: category.expense_type || "indirect",
     })
   }
 
@@ -110,21 +110,22 @@ export function ManageCategoriesDialog() {
 
   const resetForm = () => {
     setEditingId(null)
-    setFormData({ name: "", code: "", updates_inventory: false, expense_type: "indirect" }) // Reset expense_type to default
+    setFormData({ name: "", code: "", updates_inventory: false, expense_type: "indirect" })
   }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline">
+        <Button variant="outline" className="whitespace-nowrap bg-transparent">
           <Settings className="mr-2 h-4 w-4" />
-          Gestionar Categorías
+          <span className="hidden sm:inline">Gestionar Categorías</span>
+          <span className="sm:hidden">Categorías</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="w-[95vw] max-w-3xl max-h-[90vh] flex flex-col">
         <DialogHeader>
-          <DialogTitle>Gestionar Categorías de Gastos</DialogTitle>
-          <DialogDescription className="text-sm">
+          <DialogTitle className="text-base sm:text-lg">Gestionar Categorías de Gastos</DialogTitle>
+          <DialogDescription className="text-xs sm:text-sm">
             Crea, edita o elimina categorías de gastos. Define si son directos o indirectos y si actualizan el
             inventario.
           </DialogDescription>
@@ -132,7 +133,7 @@ export function ManageCategoriesDialog() {
 
         <div className="flex-1 overflow-y-auto space-y-4 pr-2">
           <form onSubmit={handleSubmit} className="space-y-3 p-3 bg-muted/50 rounded-lg border">
-            <h3 className="text-sm font-semibold">{editingId ? "Editar Categoría" : "Nueva Categoría"}</h3>
+            <h3 className="text-xs sm:text-sm font-semibold">{editingId ? "Editar Categoría" : "Nueva Categoría"}</h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
@@ -173,18 +174,18 @@ export function ManageCategoriesDialog() {
               >
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="direct" id="direct" />
-                  <Label htmlFor="direct" className="cursor-pointer text-sm font-normal">
+                  <Label htmlFor="direct" className="cursor-pointer text-xs sm:text-sm font-normal">
                     Directo
                   </Label>
                 </div>
                 <div className="flex items-center space-x-2">
                   <RadioGroupItem value="indirect" id="indirect" />
-                  <Label htmlFor="indirect" className="cursor-pointer text-sm font-normal">
+                  <Label htmlFor="indirect" className="cursor-pointer text-xs sm:text-sm font-normal">
                     Indirecto
                   </Label>
                 </div>
               </RadioGroup>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[10px] sm:text-xs text-muted-foreground">
                 Los gastos directos están vinculados a servicios específicos, los indirectos son gastos generales de
                 operación.
               </p>
@@ -196,24 +197,73 @@ export function ManageCategoriesDialog() {
                 checked={formData.updates_inventory}
                 onCheckedChange={(checked) => setFormData({ ...formData, updates_inventory: checked as boolean })}
               />
-              <Label htmlFor="updates_inventory" className="cursor-pointer text-sm">
+              <Label htmlFor="updates_inventory" className="cursor-pointer text-xs sm:text-sm">
                 Actualiza inventario automáticamente
               </Label>
             </div>
 
-            <div className="flex gap-2">
-              <Button type="submit" disabled={loading} size="sm">
+            <div className="flex flex-col-reverse sm:flex-row gap-2">
+              <Button type="submit" disabled={loading} size="sm" className="w-full sm:w-auto">
                 {loading ? "Guardando..." : editingId ? "Actualizar" : "Crear"}
               </Button>
               {editingId && (
-                <Button type="button" variant="outline" onClick={resetForm} size="sm">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={resetForm}
+                  size="sm"
+                  className="w-full sm:w-auto bg-transparent"
+                >
                   Cancelar
                 </Button>
               )}
             </div>
           </form>
 
-          <div className="rounded-lg border">
+          {/* Mobile cards */}
+          <div className="block sm:hidden space-y-2">
+            {categories.length === 0 ? (
+              <p className="text-center text-muted-foreground py-6 text-sm">No hay categorías registradas</p>
+            ) : (
+              categories.map((category) => (
+                <div key={category.id} className="p-3 border rounded-lg bg-card">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-sm truncate">{category.category_name}</p>
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {category.expense_type === "direct" ? (
+                          <span className="text-[10px] px-1.5 py-0.5 bg-blue-500/10 text-blue-700 dark:text-blue-400 rounded-full font-medium">
+                            Directo
+                          </span>
+                        ) : (
+                          <span className="text-[10px] px-1.5 py-0.5 bg-orange-500/10 text-orange-700 dark:text-orange-400 rounded-full font-medium">
+                            Indirecto
+                          </span>
+                        )}
+                        {category.updates_inventory ? (
+                          <span className="text-[10px] px-1.5 py-0.5 bg-green-500/10 text-green-700 dark:text-green-400 rounded-full font-medium">
+                            Inventario
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-0.5">
+                      <CategoryHistoryDialog category={category} />
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleEdit(category)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleDelete(category.id)}>
+                        <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden sm:block rounded-lg border">
             <Table>
               <TableHeader>
                 <TableRow>
