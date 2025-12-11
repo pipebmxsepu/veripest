@@ -44,18 +44,18 @@ export function FinancialReportView({ initialReport }: FinancialReportViewProps)
   }
 
   return (
-    <div className="space-y-4 md:space-y-6">
-      <div className="flex flex-col gap-3 print:hidden sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-wrap items-center gap-2 print:hidden sm:gap-4">
         <Button variant="outline" size="sm" asChild>
           <Link href="/dashboard/finance">
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            Volver
+            <ArrowLeft className="h-4 w-4 sm:mr-2" />
+            <span className="hidden sm:inline">Volver</span>
           </Link>
         </Button>
 
-        <div className="flex gap-2">
+        <div className="flex flex-1 justify-end gap-2">
           <Select value={dateRange} onValueChange={(v) => handleDateRangeChange(v as DateRange)}>
-            <SelectTrigger className="w-full sm:w-[160px]">
+            <SelectTrigger className="w-[130px] sm:w-[180px]">
               <SelectValue placeholder="Período" />
             </SelectTrigger>
             <SelectContent>
@@ -67,7 +67,7 @@ export function FinancialReportView({ initialReport }: FinancialReportViewProps)
           </Select>
 
           <Button variant="outline" size="sm" onClick={handlePrint}>
-            <Printer className="mr-2 h-4 w-4" />
+            <Printer className="h-4 w-4 sm:mr-2" />
             <span className="hidden sm:inline">Imprimir</span>
           </Button>
         </div>
@@ -80,70 +80,71 @@ export function FinancialReportView({ initialReport }: FinancialReportViewProps)
       )}
 
       {/* Report Content */}
-      <div ref={reportRef} className="space-y-4 md:space-y-6 print:p-8">
+      <div ref={reportRef} className="space-y-4 sm:space-y-6 print:p-8">
         {/* Header */}
         <Card className="print:border-0 print:shadow-none">
-          <CardHeader className="text-center pb-2 md:pb-4">
-            <CardTitle className="text-xl md:text-2xl">Reporte Financiero</CardTitle>
-            <CardDescription className="text-sm md:text-lg">{report.period.label}</CardDescription>
+          <CardHeader className="p-4 text-center sm:p-6">
+            <CardTitle className="text-xl sm:text-2xl">Reporte Financiero</CardTitle>
+            <CardDescription className="text-sm sm:text-lg">{report.period.label}</CardDescription>
           </CardHeader>
         </Card>
 
         <Card>
-          <CardHeader className="pb-2 md:pb-4">
-            <CardTitle className="text-base md:text-lg">Resumen Ejecutivo</CardTitle>
+          <CardHeader className="p-4 sm:p-6">
+            <CardTitle className="text-base sm:text-lg">Resumen Ejecutivo</CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-2 gap-4 md:gap-6 lg:grid-cols-4">
+          <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+            <div className="grid grid-cols-2 gap-3 sm:gap-6 lg:grid-cols-4">
               <div className="text-center">
-                <p className="text-xs text-muted-foreground md:text-sm">Ingresos</p>
-                <p className="text-lg font-bold text-green-600 md:text-2xl">
+                <p className="text-xs text-muted-foreground sm:text-sm">Ingresos Totales</p>
+                <p className="text-lg font-bold text-green-600 sm:text-2xl">
                   ${report.summary.totalIncome.toLocaleString("es-CL")}
                 </p>
               </div>
               <div className="text-center">
-                <p className="text-xs text-muted-foreground md:text-sm">Gastos</p>
-                <p className="text-lg font-bold text-red-600 md:text-2xl">
+                <p className="text-xs text-muted-foreground sm:text-sm">Gastos Totales</p>
+                <p className="text-lg font-bold text-red-600 sm:text-2xl">
                   ${report.summary.totalExpenses.toLocaleString("es-CL")}
                 </p>
               </div>
               <div className="text-center">
-                <p className="text-xs text-muted-foreground md:text-sm">Utilidad</p>
+                <p className="text-xs text-muted-foreground sm:text-sm">Utilidad Neta</p>
                 <p
-                  className={`text-lg font-bold md:text-2xl ${report.summary.netProfit >= 0 ? "text-green-600" : "text-red-600"}`}
+                  className={`text-lg font-bold sm:text-2xl ${report.summary.netProfit >= 0 ? "text-green-600" : "text-red-600"}`}
                 >
                   ${Math.abs(report.summary.netProfit).toLocaleString("es-CL")}
                 </p>
               </div>
               <div className="text-center">
-                <p className="text-xs text-muted-foreground md:text-sm">Margen</p>
-                <p className="text-lg font-bold md:text-2xl">{report.summary.profitMargin.toFixed(1)}%</p>
+                <p className="text-xs text-muted-foreground sm:text-sm">Margen</p>
+                <p className="text-lg font-bold sm:text-2xl">{report.summary.profitMargin.toFixed(1)}%</p>
               </div>
             </div>
           </CardContent>
         </Card>
 
+        {/* Income Details */}
         <Card>
-          <CardHeader className="pb-2 md:pb-4">
-            <CardTitle className="text-base md:text-lg">Detalle de Ingresos</CardTitle>
+          <CardHeader className="p-4 sm:p-6">
+            <CardTitle className="text-base sm:text-lg">Detalle de Ingresos</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-3 gap-2 md:gap-4">
-              <div className="rounded-lg bg-green-50 p-2 text-center dark:bg-green-900/20 md:p-4">
-                <p className="text-[10px] text-muted-foreground md:text-sm">Cobrado</p>
-                <p className="text-sm font-bold text-green-600 md:text-xl">
+          <CardContent className="space-y-4 p-4 pt-0 sm:p-6 sm:pt-0">
+            <div className="grid grid-cols-3 gap-2 sm:gap-4">
+              <div className="rounded-lg bg-green-50 p-2 dark:bg-green-900/20 sm:p-4">
+                <p className="text-[10px] text-muted-foreground sm:text-sm">Cobrado</p>
+                <p className="text-sm font-bold text-green-600 sm:text-xl">
                   ${report.incomeDetails.paid.toLocaleString("es-CL")}
                 </p>
               </div>
-              <div className="rounded-lg bg-amber-50 p-2 text-center dark:bg-amber-900/20 md:p-4">
-                <p className="text-[10px] text-muted-foreground md:text-sm">Pendiente</p>
-                <p className="text-sm font-bold text-amber-600 md:text-xl">
+              <div className="rounded-lg bg-amber-50 p-2 dark:bg-amber-900/20 sm:p-4">
+                <p className="text-[10px] text-muted-foreground sm:text-sm">Pendiente</p>
+                <p className="text-sm font-bold text-amber-600 sm:text-xl">
                   ${report.incomeDetails.pending.toLocaleString("es-CL")}
                 </p>
               </div>
-              <div className="rounded-lg bg-red-50 p-2 text-center dark:bg-red-900/20 md:p-4">
-                <p className="text-[10px] text-muted-foreground md:text-sm">Vencido</p>
-                <p className="text-sm font-bold text-red-600 md:text-xl">
+              <div className="rounded-lg bg-red-50 p-2 dark:bg-red-900/20 sm:p-4">
+                <p className="text-[10px] text-muted-foreground sm:text-sm">Vencido</p>
+                <p className="text-sm font-bold text-red-600 sm:text-xl">
                   ${report.incomeDetails.overdue.toLocaleString("es-CL")}
                 </p>
               </div>
@@ -152,30 +153,30 @@ export function FinancialReportView({ initialReport }: FinancialReportViewProps)
             <Separator />
 
             <div>
-              <h4 className="mb-2 text-sm font-medium md:mb-3">Ingresos por Cliente</h4>
-              <div className="overflow-x-auto rounded-md border">
+              <h4 className="mb-3 text-sm font-medium sm:text-base">Ingresos por Cliente</h4>
+              <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="min-w-[120px]">Cliente</TableHead>
-                      <TableHead className="text-right">Serv.</TableHead>
-                      <TableHead className="text-right">Total</TableHead>
-                      <TableHead className="hidden text-right sm:table-cell">Cobrado</TableHead>
-                      <TableHead className="hidden text-right sm:table-cell">Pendiente</TableHead>
+                      <TableHead className="min-w-[120px] text-xs sm:text-sm">Cliente</TableHead>
+                      <TableHead className="text-right text-xs sm:text-sm">Serv.</TableHead>
+                      <TableHead className="text-right text-xs sm:text-sm">Total</TableHead>
+                      <TableHead className="hidden text-right text-xs sm:table-cell sm:text-sm">Cobrado</TableHead>
+                      <TableHead className="hidden text-right text-xs sm:table-cell sm:text-sm">Pendiente</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {report.incomeDetails.byClient.slice(0, 10).map((client) => (
                       <TableRow key={client.clientId}>
-                        <TableCell className="text-xs font-medium md:text-sm">{client.clientName}</TableCell>
-                        <TableCell className="text-right text-xs md:text-sm">{client.servicesCount}</TableCell>
-                        <TableCell className="text-right font-mono text-xs md:text-sm">
+                        <TableCell className="text-xs font-medium sm:text-sm">{client.clientName}</TableCell>
+                        <TableCell className="text-right text-xs sm:text-sm">{client.servicesCount}</TableCell>
+                        <TableCell className="text-right font-mono text-xs sm:text-sm">
                           ${client.totalIncome.toLocaleString("es-CL")}
                         </TableCell>
-                        <TableCell className="hidden text-right font-mono text-xs text-green-600 sm:table-cell md:text-sm">
+                        <TableCell className="hidden text-right font-mono text-xs text-green-600 sm:table-cell sm:text-sm">
                           ${client.paidIncome.toLocaleString("es-CL")}
                         </TableCell>
-                        <TableCell className="hidden text-right font-mono text-xs text-amber-600 sm:table-cell md:text-sm">
+                        <TableCell className="hidden text-right font-mono text-xs text-amber-600 sm:table-cell sm:text-sm">
                           ${client.pendingIncome.toLocaleString("es-CL")}
                         </TableCell>
                       </TableRow>
@@ -187,21 +188,22 @@ export function FinancialReportView({ initialReport }: FinancialReportViewProps)
           </CardContent>
         </Card>
 
+        {/* Expense Details */}
         <Card>
-          <CardHeader className="pb-2 md:pb-4">
-            <CardTitle className="text-base md:text-lg">Detalle de Gastos</CardTitle>
+          <CardHeader className="p-4 sm:p-6">
+            <CardTitle className="text-base sm:text-lg">Detalle de Gastos</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-2 md:gap-4">
-              <div className="rounded-lg bg-green-50 p-2 text-center dark:bg-green-900/20 md:p-4">
-                <p className="text-[10px] text-muted-foreground md:text-sm">Pagado</p>
-                <p className="text-sm font-bold text-green-600 md:text-xl">
+          <CardContent className="space-y-4 p-4 pt-0 sm:p-6 sm:pt-0">
+            <div className="grid grid-cols-2 gap-2 sm:gap-4">
+              <div className="rounded-lg bg-green-50 p-2 dark:bg-green-900/20 sm:p-4">
+                <p className="text-[10px] text-muted-foreground sm:text-sm">Pagado</p>
+                <p className="text-sm font-bold text-green-600 sm:text-xl">
                   ${report.expenseDetails.paid.toLocaleString("es-CL")}
                 </p>
               </div>
-              <div className="rounded-lg bg-amber-50 p-2 text-center dark:bg-amber-900/20 md:p-4">
-                <p className="text-[10px] text-muted-foreground md:text-sm">Por Pagar</p>
-                <p className="text-sm font-bold text-amber-600 md:text-xl">
+              <div className="rounded-lg bg-amber-50 p-2 dark:bg-amber-900/20 sm:p-4">
+                <p className="text-[10px] text-muted-foreground sm:text-sm">Por Pagar</p>
+                <p className="text-sm font-bold text-amber-600 sm:text-xl">
                   ${report.expenseDetails.pending.toLocaleString("es-CL")}
                 </p>
               </div>
@@ -210,26 +212,26 @@ export function FinancialReportView({ initialReport }: FinancialReportViewProps)
             <Separator />
 
             <div>
-              <h4 className="mb-2 text-sm font-medium md:mb-3">Gastos por Categoría</h4>
-              <div className="overflow-x-auto rounded-md border">
+              <h4 className="mb-3 text-sm font-medium sm:text-base">Gastos por Categoría</h4>
+              <div className="overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="min-w-[100px]">Categoría</TableHead>
-                      <TableHead className="text-right">Cant.</TableHead>
-                      <TableHead className="text-right">Monto</TableHead>
-                      <TableHead className="text-right">%</TableHead>
+                      <TableHead className="min-w-[100px] text-xs sm:text-sm">Categoría</TableHead>
+                      <TableHead className="text-right text-xs sm:text-sm">Cant.</TableHead>
+                      <TableHead className="text-right text-xs sm:text-sm">Monto</TableHead>
+                      <TableHead className="text-right text-xs sm:text-sm">%</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {report.expenseDetails.byCategory.map((category) => (
                       <TableRow key={category.category}>
-                        <TableCell className="text-xs font-medium md:text-sm">{category.categoryName}</TableCell>
-                        <TableCell className="text-right text-xs md:text-sm">{category.count}</TableCell>
-                        <TableCell className="text-right font-mono text-xs md:text-sm">
+                        <TableCell className="text-xs font-medium sm:text-sm">{category.categoryName}</TableCell>
+                        <TableCell className="text-right text-xs sm:text-sm">{category.count}</TableCell>
+                        <TableCell className="text-right font-mono text-xs sm:text-sm">
                           ${category.totalAmount.toLocaleString("es-CL")}
                         </TableCell>
-                        <TableCell className="text-right text-xs md:text-sm">
+                        <TableCell className="text-right text-xs sm:text-sm">
                           {category.percentage.toFixed(1)}%
                         </TableCell>
                       </TableRow>
@@ -241,30 +243,31 @@ export function FinancialReportView({ initialReport }: FinancialReportViewProps)
           </CardContent>
         </Card>
 
+        {/* Cash Flow */}
         <Card>
-          <CardHeader className="pb-2 md:pb-4">
-            <CardTitle className="text-base md:text-lg">Flujo de Caja</CardTitle>
-            <CardDescription className="text-xs md:text-sm">Movimientos efectivos del período</CardDescription>
+          <CardHeader className="p-4 sm:p-6">
+            <CardTitle className="text-base sm:text-lg">Flujo de Caja</CardTitle>
+            <CardDescription className="text-xs sm:text-sm">Movimientos efectivos del período</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-3 md:space-y-4">
-              <div className="flex items-center justify-between rounded-lg bg-green-50 p-3 dark:bg-green-900/20 md:p-4">
-                <span className="text-sm font-medium">Entradas</span>
-                <span className="font-mono text-base font-bold text-green-600 md:text-xl">
+          <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
+            <div className="space-y-2 sm:space-y-4">
+              <div className="flex items-center justify-between rounded-lg bg-green-50 p-3 dark:bg-green-900/20 sm:p-4">
+                <span className="text-sm font-medium sm:text-base">Entradas</span>
+                <span className="font-mono text-base font-bold text-green-600 sm:text-xl">
                   +${report.cashFlow.inflows.toLocaleString("es-CL")}
                 </span>
               </div>
-              <div className="flex items-center justify-between rounded-lg bg-red-50 p-3 dark:bg-red-900/20 md:p-4">
-                <span className="text-sm font-medium">Salidas</span>
-                <span className="font-mono text-base font-bold text-red-600 md:text-xl">
+              <div className="flex items-center justify-between rounded-lg bg-red-50 p-3 dark:bg-red-900/20 sm:p-4">
+                <span className="text-sm font-medium sm:text-base">Salidas</span>
+                <span className="font-mono text-base font-bold text-red-600 sm:text-xl">
                   -${report.cashFlow.outflows.toLocaleString("es-CL")}
                 </span>
               </div>
               <Separator />
-              <div className="flex items-center justify-between rounded-lg bg-primary/10 p-3 md:p-4">
-                <span className="text-sm font-medium">Flujo Neto</span>
+              <div className="flex items-center justify-between rounded-lg bg-primary/10 p-3 sm:p-4">
+                <span className="text-sm font-medium sm:text-base">Flujo Neto</span>
                 <span
-                  className={`font-mono text-lg font-bold md:text-2xl ${
+                  className={`font-mono text-lg font-bold sm:text-2xl ${
                     report.cashFlow.netCashFlow >= 0 ? "text-green-600" : "text-red-600"
                   }`}
                 >
@@ -276,7 +279,7 @@ export function FinancialReportView({ initialReport }: FinancialReportViewProps)
         </Card>
 
         {/* Footer */}
-        <div className="text-center text-xs text-muted-foreground print:mt-8 md:text-sm">
+        <div className="text-center text-xs text-muted-foreground print:mt-8 sm:text-sm">
           <p>
             Reporte generado el {new Date().toLocaleDateString("es-CL")} a las {new Date().toLocaleTimeString("es-CL")}
           </p>
