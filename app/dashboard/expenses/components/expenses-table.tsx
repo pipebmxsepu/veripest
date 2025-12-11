@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
@@ -36,7 +36,8 @@ interface ExpensesTableProps {
 
 export function ExpensesTable({ expenses: initialExpenses }: ExpensesTableProps) {
   const router = useRouter()
-  const [expenses, setExpenses] = useState(initialExpenses || [])
+  const safeInitialExpenses = Array.isArray(initialExpenses) ? initialExpenses : []
+  const [expenses, setExpenses] = useState<any[]>(safeInitialExpenses)
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
@@ -46,7 +47,15 @@ export function ExpensesTable({ expenses: initialExpenses }: ExpensesTableProps)
   const [deleteExpenseId, setDeleteExpenseId] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  const filteredExpenses = expenses.filter((expense) => {
+  useEffect(() => {
+    if (Array.isArray(initialExpenses)) {
+      setExpenses(initialExpenses)
+    }
+  }, [initialExpenses])
+
+  const safeExpenses = Array.isArray(expenses) ? expenses : []
+
+  const filteredExpenses = safeExpenses.filter((expense) => {
     const matchesSearch =
       expense.invoice_number?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       expense.suppliers?.supplier_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -60,8 +69,8 @@ export function ExpensesTable({ expenses: initialExpenses }: ExpensesTableProps)
   })
 
   const uniqueCategories = Array.from(
-    new Set(expenses.filter((e) => e.expense_categories).map((e) => e.expense_categories.id)),
-  ).map((id) => expenses.find((e) => e.expense_categories?.id === id)!.expense_categories)
+    new Set(safeExpenses.filter((e) => e.expense_categories).map((e) => e.expense_categories.id)),
+  ).map((id) => safeExpenses.find((e) => e.expense_categories?.id === id)!.expense_categories)
 
   const getDaysOverdue = (dueDate: string | null) => {
     if (!dueDate) return null

@@ -6,7 +6,7 @@ interface ExpensesStatsProps {
 }
 
 export function ExpensesStats({ expenses }: ExpensesStatsProps) {
-  const expensesList = expenses || []
+  const expensesList = Array.isArray(expenses) ? expenses : []
 
   const totalGastos = expensesList.reduce((sum, expense) => sum + Number(expense.total_amount), 0)
 
