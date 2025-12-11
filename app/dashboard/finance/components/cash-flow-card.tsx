@@ -16,6 +16,7 @@ export function CashFlowCard({ summary }: CashFlowCardProps) {
   const items = [
     {
       label: "Ingresos Cobrados",
+      shortLabel: "Cobrado",
       amount: paidIncome,
       icon: ArrowUpRight,
       color: "text-green-600",
@@ -23,6 +24,7 @@ export function CashFlowCard({ summary }: CashFlowCardProps) {
     },
     {
       label: "Gastos Pagados",
+      shortLabel: "Pagado",
       amount: paidExpenses,
       icon: ArrowDownRight,
       color: "text-red-600",
@@ -32,40 +34,45 @@ export function CashFlowCard({ summary }: CashFlowCardProps) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Flujo de Caja</CardTitle>
-        <CardDescription>Movimientos efectivos del período</CardDescription>
+      <CardHeader className="pb-2 md:pb-4">
+        <CardTitle className="text-base md:text-lg">Flujo de Caja</CardTitle>
+        <CardDescription className="text-xs md:text-sm">Movimientos efectivos del período</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-6">
+      <CardContent className="space-y-4 md:space-y-6">
         {items.map((item) => (
           <div key={item.label} className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className={`rounded-full p-2 ${item.bgColor}`}>
-                <item.icon className={`h-4 w-4 ${item.color}`} />
+            <div className="flex items-center gap-2 md:gap-3">
+              <div className={`rounded-full p-1.5 md:p-2 ${item.bgColor}`}>
+                <item.icon className={`h-3 w-3 md:h-4 md:w-4 ${item.color}`} />
               </div>
-              <span className="text-sm font-medium">{item.label}</span>
+              <span className="text-xs font-medium sm:hidden">{item.shortLabel}</span>
+              <span className="hidden text-sm font-medium sm:block">{item.label}</span>
             </div>
-            <span className={`font-mono font-bold ${item.color}`}>${item.amount.toLocaleString("es-CL")}</span>
+            <span className={`font-mono text-sm font-bold md:text-base ${item.color}`}>
+              ${item.amount.toLocaleString("es-CL")}
+            </span>
           </div>
         ))}
 
-        <div className="border-t pt-4">
+        <div className="border-t pt-3 md:pt-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="rounded-full bg-primary/10 p-2">
-                <Minus className="h-4 w-4 text-primary" />
+            <div className="flex items-center gap-2 md:gap-3">
+              <div className="rounded-full bg-primary/10 p-1.5 md:p-2">
+                <Minus className="h-3 w-3 text-primary md:h-4 md:w-4" />
               </div>
-              <span className="font-medium">Flujo Neto</span>
+              <span className="text-sm font-medium">Flujo Neto</span>
             </div>
-            <span className={`font-mono text-lg font-bold ${netCashFlow >= 0 ? "text-green-600" : "text-red-600"}`}>
+            <span
+              className={`font-mono text-base font-bold md:text-lg ${netCashFlow >= 0 ? "text-green-600" : "text-red-600"}`}
+            >
               ${Math.abs(netCashFlow).toLocaleString("es-CL")}
             </span>
           </div>
         </div>
 
-        <div className="rounded-lg bg-muted/50 p-4">
-          <h4 className="mb-3 text-sm font-medium">Pendientes</h4>
-          <div className="grid grid-cols-2 gap-4 text-sm">
+        <div className="rounded-lg bg-muted/50 p-3 md:p-4">
+          <h4 className="mb-2 text-xs font-medium md:mb-3 md:text-sm">Pendientes</h4>
+          <div className="grid grid-cols-2 gap-3 text-xs md:gap-4 md:text-sm">
             <div>
               <p className="text-muted-foreground">Por Cobrar</p>
               <p className="font-mono font-medium text-amber-600">${summary.pendingIncome.toLocaleString("es-CL")}</p>

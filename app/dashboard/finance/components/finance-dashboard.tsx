@@ -87,12 +87,10 @@ export function FinanceDashboard({ initialSummary }: FinanceDashboardProps) {
   }
 
   const profitColor = summary.netProfit >= 0 ? "text-green-600" : "text-red-600"
-  const profitIcon = summary.netProfit >= 0 ? TrendingUp : TrendingDown
 
   return (
-    <div className="space-y-6">
-      {/* Header with filters */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-4 md:space-y-6">
+      <div className="flex flex-col gap-3">
         <Select value={dateRange} onValueChange={(v) => handleDateRangeChange(v as DateRange)}>
           <SelectTrigger className="w-full sm:w-[180px]">
             <SelectValue placeholder="Período" />
@@ -105,12 +103,18 @@ export function FinanceDashboard({ initialSummary }: FinanceDashboardProps) {
           </SelectContent>
         </Select>
 
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={handleExport} disabled={isExporting}>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleExport}
+            disabled={isExporting}
+            className="flex-1 sm:flex-none bg-transparent"
+          >
             {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-            Exportar CSV
+            <span className="hidden xs:inline">Exportar</span> CSV
           </Button>
-          <Button variant="outline" size="sm" asChild>
+          <Button variant="outline" size="sm" asChild className="flex-1 sm:flex-none bg-transparent">
             <Link href="/dashboard/finance/reports">
               <FileText className="mr-2 h-4 w-4" />
               Reportes
@@ -126,72 +130,85 @@ export function FinanceDashboard({ initialSummary }: FinanceDashboardProps) {
         </div>
       )}
 
-      {/* Summary Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Ingresos Totales</CardTitle>
-            <ArrowUpRight className="h-4 w-4 text-green-600" />
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 md:pb-2">
+            <CardTitle className="text-xs font-medium md:text-sm">Ingresos</CardTitle>
+            <ArrowUpRight className="h-3 w-3 text-green-600 md:h-4 md:w-4" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">${summary.totalIncome.toLocaleString("es-CL")}</div>
-            <p className="text-xs text-muted-foreground">${summary.pendingIncome.toLocaleString("es-CL")} pendiente</p>
+          <CardContent className="pt-0">
+            <div className="text-lg font-bold md:text-2xl">${summary.totalIncome.toLocaleString("es-CL")}</div>
+            <p className="hidden text-xs text-muted-foreground sm:block">
+              ${summary.pendingIncome.toLocaleString("es-CL")} pendiente
+            </p>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Gastos Totales</CardTitle>
-            <ArrowDownRight className="h-4 w-4 text-red-600" />
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 md:pb-2">
+            <CardTitle className="text-xs font-medium md:text-sm">Gastos</CardTitle>
+            <ArrowDownRight className="h-3 w-3 text-red-600 md:h-4 md:w-4" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">${summary.totalExpenses.toLocaleString("es-CL")}</div>
-            <p className="text-xs text-muted-foreground">${summary.unpaidExpenses.toLocaleString("es-CL")} por pagar</p>
+          <CardContent className="pt-0">
+            <div className="text-lg font-bold md:text-2xl">${summary.totalExpenses.toLocaleString("es-CL")}</div>
+            <p className="hidden text-xs text-muted-foreground sm:block">
+              ${summary.unpaidExpenses.toLocaleString("es-CL")} por pagar
+            </p>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Utilidad Neta</CardTitle>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 md:pb-2">
+            <CardTitle className="text-xs font-medium md:text-sm">Utilidad</CardTitle>
             {summary.netProfit >= 0 ? (
-              <TrendingUp className="h-4 w-4 text-green-600" />
+              <TrendingUp className="h-3 w-3 text-green-600 md:h-4 md:w-4" />
             ) : (
-              <TrendingDown className="h-4 w-4 text-red-600" />
+              <TrendingDown className="h-3 w-3 text-red-600 md:h-4 md:w-4" />
             )}
           </CardHeader>
-          <CardContent>
-            <div className={`text-2xl font-bold ${profitColor}`}>
+          <CardContent className="pt-0">
+            <div className={`text-lg font-bold md:text-2xl ${profitColor}`}>
               ${Math.abs(summary.netProfit).toLocaleString("es-CL")}
             </div>
-            <p className="text-xs text-muted-foreground">Margen: {summary.profitMargin.toFixed(1)}%</p>
+            <p className="hidden text-xs text-muted-foreground sm:block">Margen: {summary.profitMargin.toFixed(1)}%</p>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Cobranza Vencida</CardTitle>
-            <Wallet className="h-4 w-4 text-amber-600" />
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-1 md:pb-2">
+            <CardTitle className="text-xs font-medium md:text-sm">Vencido</CardTitle>
+            <Wallet className="h-3 w-3 text-amber-600 md:h-4 md:w-4" />
           </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-amber-600">${summary.overdueIncome.toLocaleString("es-CL")}</div>
-            <p className="text-xs text-muted-foreground">Requiere atención</p>
+          <CardContent className="pt-0">
+            <div className="text-lg font-bold text-amber-600 md:text-2xl">
+              ${summary.overdueIncome.toLocaleString("es-CL")}
+            </div>
+            <p className="hidden text-xs text-muted-foreground sm:block">Requiere atención</p>
           </CardContent>
         </Card>
       </div>
 
-      {/* Charts Section */}
       <Tabs defaultValue="overview" className="space-y-4">
         <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="overview" className="flex items-center gap-2">
-            <BarChart3 className="h-4 w-4" />
+          <TabsTrigger
+            value="overview"
+            className="flex items-center justify-center gap-1 px-2 text-xs sm:gap-2 sm:text-sm"
+          >
+            <BarChart3 className="h-3 w-3 sm:h-4 sm:w-4" />
             <span className="hidden sm:inline">Resumen</span>
           </TabsTrigger>
-          <TabsTrigger value="categories" className="flex items-center gap-2">
-            <PieChart className="h-4 w-4" />
+          <TabsTrigger
+            value="categories"
+            className="flex items-center justify-center gap-1 px-2 text-xs sm:gap-2 sm:text-sm"
+          >
+            <PieChart className="h-3 w-3 sm:h-4 sm:w-4" />
             <span className="hidden sm:inline">Categorías</span>
           </TabsTrigger>
-          <TabsTrigger value="clients" className="flex items-center gap-2">
-            <DollarSign className="h-4 w-4" />
+          <TabsTrigger
+            value="clients"
+            className="flex items-center justify-center gap-1 px-2 text-xs sm:gap-2 sm:text-sm"
+          >
+            <DollarSign className="h-3 w-3 sm:h-4 sm:w-4" />
             <span className="hidden sm:inline">Clientes</span>
           </TabsTrigger>
         </TabsList>

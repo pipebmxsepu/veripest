@@ -14,11 +14,11 @@ export function ClientRanking({ clients }: ClientRankingProps) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Top Clientes</CardTitle>
-          <CardDescription>Clientes por ingresos generados</CardDescription>
+          <CardTitle className="text-base md:text-lg">Top Clientes</CardTitle>
+          <CardDescription className="text-xs md:text-sm">Clientes por ingresos generados</CardDescription>
         </CardHeader>
-        <CardContent className="flex h-[300px] items-center justify-center">
-          <p className="text-muted-foreground">No hay datos de clientes</p>
+        <CardContent className="flex h-[200px] items-center justify-center md:h-[300px]">
+          <p className="text-sm text-muted-foreground">No hay datos de clientes</p>
         </CardContent>
       </Card>
     )
@@ -28,12 +28,12 @@ export function ClientRanking({ clients }: ClientRankingProps) {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Top Clientes</CardTitle>
-        <CardDescription>Clientes por ingresos generados en el período</CardDescription>
+      <CardHeader className="pb-2 md:pb-4">
+        <CardTitle className="text-base md:text-lg">Top Clientes</CardTitle>
+        <CardDescription className="text-xs md:text-sm">Clientes por ingresos generados en el período</CardDescription>
       </CardHeader>
       <CardContent>
-        <div className="space-y-4">
+        <div className="space-y-2 md:space-y-4">
           {topClients.map((client, index) => {
             const initials = client.clientName
               .split(" ")
@@ -42,33 +42,29 @@ export function ClientRanking({ clients }: ClientRankingProps) {
               .slice(0, 2)
               .toUpperCase()
 
-            const paymentRate = client.totalIncome > 0 ? (client.paidIncome / client.totalIncome) * 100 : 0
-
             return (
-              <div key={client.clientId} className="flex items-center justify-between gap-4 rounded-lg border p-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-sm font-bold">
-                    {index + 1}
-                  </div>
-                  <Avatar className="h-10 w-10">
-                    <AvatarFallback className="bg-primary/10 text-primary">{initials}</AvatarFallback>
-                  </Avatar>
-                  <div>
-                    <p className="font-medium">{client.clientName}</p>
-                    <p className="text-sm text-muted-foreground">{client.servicesCount} servicios</p>
-                  </div>
+              <div key={client.clientId} className="flex items-center gap-2 rounded-lg border p-2 md:gap-4 md:p-3">
+                <div className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold md:h-8 md:w-8 md:text-sm">
+                  {index + 1}
                 </div>
-                <div className="text-right">
-                  <p className="font-mono font-bold">${client.totalIncome.toLocaleString("es-CL")}</p>
-                  <div className="flex items-center justify-end gap-2">
-                    {client.pendingIncome > 0 ? (
-                      <Badge variant="secondary" className="text-xs">
-                        ${client.pendingIncome.toLocaleString("es-CL")} pendiente
-                      </Badge>
-                    ) : (
-                      <Badge className="bg-green-600 text-xs">100% cobrado</Badge>
-                    )}
-                  </div>
+                <Avatar className="hidden h-8 w-8 sm:flex md:h-10 md:w-10">
+                  <AvatarFallback className="bg-primary/10 text-xs text-primary md:text-sm">{initials}</AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{client.clientName}</p>
+                  <p className="text-xs text-muted-foreground">{client.servicesCount} servicios</p>
+                </div>
+                <div className="flex flex-col items-end gap-1">
+                  <p className="font-mono text-sm font-bold md:text-base">
+                    ${client.totalIncome.toLocaleString("es-CL")}
+                  </p>
+                  {client.pendingIncome > 0 ? (
+                    <Badge variant="secondary" className="text-[10px] md:text-xs">
+                      <span className="hidden sm:inline">${client.pendingIncome.toLocaleString("es-CL")} </span>pend.
+                    </Badge>
+                  ) : (
+                    <Badge className="bg-green-600 text-[10px] md:text-xs">100%</Badge>
+                  )}
                 </div>
               </div>
             )
