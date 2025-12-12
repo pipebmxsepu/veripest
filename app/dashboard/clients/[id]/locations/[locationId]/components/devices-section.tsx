@@ -10,16 +10,7 @@ import { BulkEditDeviceDialog } from "./bulk-edit-device-dialog"
 import { getDeviceTypes, deleteDevice, deleteMultipleDevices } from "@/actions/devices"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
+import { DownloadQRPDF } from "@/components/device-qr/download-qr-pdf"
 
 interface DevicesSectionProps {
   locationId: string
@@ -106,7 +97,7 @@ export function DevicesSection({ locationId, clientId, companyId, initialDevices
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         {selectedDevices.length > 0 ? (
           <div className="flex items-center gap-2">
             <span className="text-sm text-muted-foreground">
@@ -125,10 +116,13 @@ export function DevicesSection({ locationId, clientId, companyId, initialDevices
           <div />
         )}
 
-        <Button onClick={() => setIsCreateDialogOpen(true)} size="sm">
-          <Plus className="h-4 w-4 mr-2" />
-          Agregar Dispositivos
-        </Button>
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
+          <DownloadQRPDF locationId={locationId} devices={sortedDevices} />
+          <Button onClick={() => setIsCreateDialogOpen(true)} size="sm" className="w-full sm:w-auto">
+            <Plus className="h-4 w-4 mr-2" />
+            Agregar Dispositivos
+          </Button>
+        </div>
       </div>
 
       <DevicesTable
@@ -170,7 +164,8 @@ export function DevicesSection({ locationId, clientId, companyId, initialDevices
         }}
       />
 
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+      {/* Add AlertDialog for QR download */}
+      {/* <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>¿Eliminar dispositivo?</AlertDialogTitle>
@@ -190,7 +185,7 @@ export function DevicesSection({ locationId, clientId, companyId, initialDevices
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
-      </AlertDialog>
+      </AlertDialog> */}
     </div>
   )
 }

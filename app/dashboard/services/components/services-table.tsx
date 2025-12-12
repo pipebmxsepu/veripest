@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Eye, Calendar, MapPin, User, MoreHorizontal, Play, CheckCircle2 } from "lucide-react"
+import { Eye, Calendar, MapPin, User, MoreHorizontal, Play, CheckCircle2, MapPinned } from "lucide-react"
 import { getAllServices } from "@/actions/services"
 
 const statusColors = {
@@ -130,14 +130,25 @@ export function ServicesTable() {
                       </Button>
                     )}
                     {service.status === "completed" && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => router.push(`/dashboard/services/execute/${service.id}/summary`)}
-                      >
-                        <CheckCircle2 className="h-4 w-4 mr-1" />
-                        Ver Ejecución
-                      </Button>
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => router.push(`/dashboard/services/execute/${service.id}/summary`)}
+                        >
+                          <CheckCircle2 className="h-4 w-4 mr-1" />
+                          Ver Ejecución
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => router.push(`/dashboard/services/${service.id}/verification`)}
+                          className="bg-transparent"
+                        >
+                          <MapPinned className="h-4 w-4 mr-1" />
+                          Trazabilidad
+                        </Button>
+                      </>
                     )}
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
@@ -160,6 +171,7 @@ export function ServicesTable() {
         </Table>
       </div>
 
+      {/* Mobile Cards */}
       <div className="space-y-3 md:hidden">
         {services.map((service) => (
           <Card key={service.id}>
@@ -186,11 +198,11 @@ export function ServicesTable() {
                 </div>
               </div>
 
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2">
                 {canExecute(service.status) && (
                   <Button
                     size="sm"
-                    className="flex-1 bg-emerald-600 hover:bg-emerald-700"
+                    className="w-full bg-emerald-600 hover:bg-emerald-700"
                     onClick={() => router.push(`/dashboard/services/execute/${service.id}`)}
                   >
                     <Play className="h-4 w-4 mr-1" />
@@ -198,23 +210,35 @@ export function ServicesTable() {
                   </Button>
                 )}
                 {service.status === "completed" && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="flex-1 bg-transparent"
-                    onClick={() => router.push(`/dashboard/services/execute/${service.id}/summary`)}
-                  >
-                    <CheckCircle2 className="h-4 w-4 mr-1" />
-                    Ver Ejecución
-                  </Button>
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full bg-transparent"
+                      onClick={() => router.push(`/dashboard/services/execute/${service.id}/summary`)}
+                    >
+                      <CheckCircle2 className="h-4 w-4 mr-1" />
+                      Ver Ejecución
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full bg-transparent"
+                      onClick={() => router.push(`/dashboard/services/${service.id}/verification`)}
+                    >
+                      <MapPinned className="h-4 w-4 mr-1" />
+                      Ver Trazabilidad
+                    </Button>
+                  </>
                 )}
                 <Button
                   size="sm"
                   variant="outline"
-                  className="bg-transparent"
+                  className="w-full bg-transparent"
                   onClick={() => router.push(`/dashboard/services/${service.id}`)}
                 >
-                  <Eye className="h-4 w-4" />
+                  <Eye className="h-4 w-4 mr-1" />
+                  Ver Detalle
                 </Button>
               </div>
             </CardContent>
