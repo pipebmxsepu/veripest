@@ -50,16 +50,17 @@ WHERE is_active = true
 GROUP BY service_category
 ORDER BY location_count DESC;
 
+-- Simplified query without joining clients table since it might not exist or have different name
 -- 7. Ver algunas ubicaciones con sus servicios (primeras 10)
 SELECT 
+    cl.id,
     cl.name as location_name,
-    c.name as client_name,
+    cl.client_id,
     STRING_AGG(cls.service_category, ', ') as services_configured,
     COUNT(cls.id) as service_count
 FROM client_locations cl
 LEFT JOIN client_location_services cls ON cl.id = cls.location_id AND cls.is_active = true
-LEFT JOIN company_clients c ON cl.client_id = c.id
-GROUP BY cl.id, cl.name, c.name
+GROUP BY cl.id, cl.name, cl.client_id
 ORDER BY service_count DESC
 LIMIT 10;
 
