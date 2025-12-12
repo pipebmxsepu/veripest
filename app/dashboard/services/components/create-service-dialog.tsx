@@ -203,12 +203,12 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-[95vw] sm:max-w-3xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
-          <DialogTitle>Crear Nuevo Servicio</DialogTitle>
+          <DialogTitle className="text-lg sm:text-xl">Crear Nuevo Servicio</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-6">
           {requiresNotice && (
             <Alert>
               <AlertTriangle className="h-4 w-4" />
@@ -261,7 +261,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                   <span className="text-sm text-muted-foreground">Servicios recomendados según el contrato</span>
                 </div>
               )}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {["desratizacion", "desinsectacion", "higienizado", "sanitizado"].map((service) => (
                   <div key={service} className="flex items-center space-x-2">
                     <Checkbox
@@ -288,7 +288,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
 
           <div className="space-y-2">
             <Label>Técnicos Asignados *</Label>
-            <div className="grid grid-cols-2 gap-3 max-h-40 overflow-y-auto p-2 border rounded-md">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-40 overflow-y-auto p-2 border rounded-md">
               {technicians.map((technician) => (
                 <div key={technician.id} className="flex items-center space-x-2">
                   <Checkbox
@@ -407,11 +407,17 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
           </div>
 
           {/* Actions */}
-          <div className="flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={loading}>
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+              disabled={loading}
+              className="w-full sm:w-auto"
+            >
               Cancelar
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" disabled={loading} className="w-full sm:w-auto">
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Crear Servicio
             </Button>

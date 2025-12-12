@@ -8,12 +8,12 @@ import { Search, Filter } from "lucide-react"
 
 export function ServicesFilters() {
   return (
-    <Card className="p-4">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center">
+    <Card className="p-3 sm:p-4">
+      <div className="flex flex-col gap-3 sm:gap-4 md:flex-row md:items-center">
         <div className="flex-1">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input placeholder="Buscar por cliente, sede o técnico..." className="pl-10" />
+            <Input placeholder="Buscar por cliente, sede o técnico..." className="pl-10 text-sm" />
           </div>
         </div>
 
@@ -43,9 +43,9 @@ export function ServicesFilters() {
           </SelectContent>
         </Select>
 
-        <Button variant="outline">
-          <Filter className="h-4 w-4" />
-          Más Filtros
+        <Button variant="outline" className="w-full md:w-auto bg-transparent">
+          <Filter className="h-4 w-4 mr-2" />
+          <span className="sm:inline">Más Filtros</span>
         </Button>
       </div>
     </Card>
