@@ -242,6 +242,47 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const additionalServices =
     locationServices.length > 0 ? ALL_SERVICE_CATEGORIES.filter((s) => !locationServices.includes(s.id)) : []
 
+  const getNextOccurrences = () => {
+    if (!date || frequency === "once") return []
+
+    const occurrences: Date[] = []
+    const currentDate = new Date(date)
+
+    if (schedulingType === "weekday") {
+      // Find next occurrences based on weekday and week of month
+      for (let i = 0; i < 3; i++) {
+        const nextDate = new Date(currentDate)
+        nextDate.setMonth(nextDate.getMonth() + i)
+
+        // Find the first day of the month
+        const firstDay = new Date(nextDate.getFullYear(), nextDate.getMonth(), 1)
+
+        // Calculate which day of week is the first day
+        const firstDayOfWeek = firstDay.getDay()
+
+        // Calculate the target date
+        const daysUntilTarget = (selectedDayOfWeek - firstDayOfWeek + 7) % 7
+        const weekOffset = (selectedWeekOfMonth - 1) * 7
+        const targetDate = 1 + daysUntilTarget + weekOffset
+
+        nextDate.setDate(targetDate)
+        occurrences.push(new Date(nextDate))
+      }
+    } else {
+      // Find next occurrences based on day of month
+      for (let i = 0; i < 3; i++) {
+        const nextDate = new Date(currentDate)
+        nextDate.setMonth(nextDate.getMonth() + i)
+        nextDate.setDate(
+          Math.min(selectedDayOfMonth, new Date(nextDate.getFullYear(), nextDate.getMonth() + 1, 0).getDate()),
+        )
+        occurrences.push(new Date(nextDate))
+      }
+    }
+
+    return occurrences
+  }
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>{children}</DialogTrigger>
@@ -546,9 +587,15 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
             </div>
           )}
 
-          {/* Fecha */}
+          {/* Fecha de Inicio */}
           <div className="space-y-2">
-            <Label>Fecha del Servicio *</Label>
+            <div className="flex items-center justify-between">
+              <Label>{frequency === "once" ? "Fecha del Servicio" : "Fecha de Inicio"} *</Label>
+              {frequency !== "once" && (
+                <span className="text-xs text-muted-foreground">Desde cuándo comienza la programación</span>
+              )}
+            </div>
+
             <Popover>
               <PopoverTrigger asChild>
                 <Button
@@ -563,6 +610,28 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                 <Calendar mode="single" selected={date} onSelect={setDate} initialFocus locale={es} />
               </PopoverContent>
             </Popover>
+
+            {frequency !== "once" && date && (
+              <div className="rounded-md bg-muted p-3 space-y-1">
+                <p className="text-sm font-medium">Vista previa de ejecuciones:</p>
+                <ul className="text-xs text-muted-foreground space-y-0.5">
+                  {getNextOccurrences().map((occurrence, idx) => (
+                    <li key={idx}>• {format(occurrence, "EEEE, d 'de' MMMM 'de' yyyy", { locale: es })}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {frequency !== "once" && (
+              <p className="text-xs text-muted-foreground">
+                {schedulingType === "weekday"
+                  ? "El servicio se ejecutará cada " +
+                    ["primera", "segunda", "tercera", "cuarta"][selectedWeekOfMonth - 1] +
+                    " semana del mes, los " +
+                    ["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"][selectedDayOfWeek]
+                  : "El servicio se ejecutará el día " + selectedDayOfMonth + " de cada mes"}
+              </p>
+            )}
           </div>
 
           {/* Hora */}
