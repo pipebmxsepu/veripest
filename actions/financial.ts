@@ -287,8 +287,6 @@ export async function getIncomeRecords(filter: DateFilter = { range: "month" }):
         id,
         payment_status,
         payment_date,
-        payment_method,
-        invoice_url,
         completed_at,
         scheduled_services!inner (
           id,
@@ -302,7 +300,6 @@ export async function getIncomeRecords(filter: DateFilter = { range: "month" }):
       `,
       )
       .eq("scheduled_services.company_id", companyId)
-      .eq("execution_status", "validated")
       .gte("completed_at", startDate)
       .lte("completed_at", endDate)
       .order("completed_at", { ascending: false })
@@ -349,9 +346,9 @@ export async function getIncomeRecords(filter: DateFilter = { range: "month" }):
             Number(exec.scheduled_services?.additional_costs || 0),
           paymentStatus: isOverdue ? "overdue" : (exec.payment_status as any) || "pending",
           paymentDate: exec.payment_date,
-          paymentMethod: exec.payment_method,
+          paymentMethod: null, // Removed payment_method as it's not selected
           invoiceNumber: null,
-          invoiceUrl: exec.invoice_url,
+          invoiceUrl: null,
           daysOverdue: isOverdue ? daysDiff - 30 : 0,
         }
       }) || []
