@@ -16,13 +16,16 @@ export default async function InventoryPage() {
   ])
 
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <div className="flex items-center justify-between">
+    <div className="flex flex-col gap-6 p-4 md:p-6">
+      <div className="flex flex-col gap-4">
         <div>
-          <h1 className="text-3xl font-bold">Inventario</h1>
-          <p className="text-muted-foreground">Gestiona productos químicos, stock y transferencias</p>
+          <h1 className="text-2xl md:text-3xl font-bold">Inventario</h1>
+          <p className="text-sm md:text-base text-muted-foreground">
+            Gestiona productos químicos, stock y transferencias
+          </p>
         </div>
-        <div className="flex gap-2">
+
+        <div className="flex flex-col sm:flex-row gap-2">
           <ManageWarehousesDialog />
           <TransfersDialog products={products} />
           <CreateProductDialog />
@@ -36,8 +39,8 @@ export default async function InventoryPage() {
       </Suspense>
 
       <div className="rounded-lg border bg-card">
-        <div className="border-b p-6">
-          <h2 className="text-xl font-semibold">Productos en Inventario</h2>
+        <div className="border-b p-4 md:p-6">
+          <h2 className="text-lg md:text-xl font-semibold">Productos en Inventario</h2>
         </div>
         <Suspense
           fallback={
