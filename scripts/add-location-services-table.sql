@@ -16,14 +16,15 @@ CREATE INDEX IF NOT EXISTS idx_location_services_active ON client_location_servi
 -- RLS Policies
 ALTER TABLE client_location_services ENABLE ROW LEVEL SECURITY;
 
--- Fixed: Changed 'profiles' to 'user_profiles' for global admin policy
+-- Added DROP POLICY IF EXISTS to prevent duplicate policy errors
+DROP POLICY IF EXISTS "Global admin can manage all location services" ON client_location_services;
 CREATE POLICY "Global admin can manage all location services" ON client_location_services 
 FOR ALL TO authenticated 
 USING (
     EXISTS (SELECT 1 FROM user_profiles WHERE user_profiles.id = auth.uid() AND user_profiles.role = 'global_admin')
 );
 
--- Fixed: Changed 'profiles' to 'user_profiles' for company users view policy
+DROP POLICY IF EXISTS "Company users can view their location services" ON client_location_services;
 CREATE POLICY "Company users can view their location services" ON client_location_services 
 FOR SELECT TO authenticated 
 USING (
@@ -36,7 +37,7 @@ USING (
     )
 );
 
--- Fixed: Changed 'profiles' to 'user_profiles' for company admin manage policy
+DROP POLICY IF EXISTS "Company admin can manage their location services" ON client_location_services;
 CREATE POLICY "Company admin can manage their location services" ON client_location_services 
 FOR ALL TO authenticated 
 USING (
