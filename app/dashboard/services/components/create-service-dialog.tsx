@@ -13,20 +13,26 @@ import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Badge } from "@/components/ui/badge"
-import { CalendarIcon, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react"
+import { CalendarIcon, Loader2, AlertTriangle, CheckCircle2, Plus } from "lucide-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import { cn } from "@/lib/utils"
 import { createService } from "@/actions/services"
 import { getClients } from "@/actions/clients"
-import { getClientLocations } from "@/actions/client-locations"
+import { getClientLocations, getLocationServices } from "@/actions/client-locations"
 import { getTechnicians } from "@/actions/users"
 import { toast } from "sonner"
 
 interface CreateServiceDialogProps {
   children: React.ReactNode
 }
+
+const ALL_SERVICE_CATEGORIES = [
+  { id: "desratizacion", label: "Desratización", description: "Control y eliminación de roedores" },
+  { id: "desinsectacion", label: "Desinsectación", description: "Control de insectos y plagas" },
+  { id: "higienizado", label: "Higienizado", description: "Limpieza y desinfección" },
+  { id: "sanitizado", label: "Sanitizado", description: "Sanitización profunda" },
+]
 
 export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const router = useRouter()
@@ -52,7 +58,8 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   // Client/Location data
   const [clientData, setClientData] = useState<any>(null)
   const [locationData, setLocationData] = useState<any>(null)
-  const [recommendedServices, setRecommendedServices] = useState<any[]>([])
+  const [locationServices, setLocationServices] = useState<string[]>([])
+  const [showAdditionalServices, setShowAdditionalServices] = useState(false)
   const [requiresNotice, setRequiresNotice] = useState(false)
   const [noticeHours, setNoticeHours] = useState(0)
 
@@ -73,6 +80,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   useEffect(() => {
     if (selectedLocation) {
       loadLocationData(selectedLocation)
+      loadLocationServices(selectedLocation)
     }
   }, [selectedLocation])
 
@@ -110,12 +118,18 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     const location = locations.find((l) => l.id === locationId)
     if (location) {
       setLocationData(location)
-      // Get recommended services from location.services (array of service IDs)
-      if (location.services && location.services.length > 0) {
-        setRecommendedServices(location.services)
-        // Auto-select recommended services
-        setSelectedServices(location.services)
-      }
+    }
+  }
+
+  async function loadLocationServices(locationId: string) {
+    const result = await getLocationServices(locationId)
+    if (result.success && result.data) {
+      const services = result.data.map((s: any) => s.service_category)
+      setLocationServices(services)
+      setSelectedServices(services)
+    } else {
+      setLocationServices([])
+      setSelectedServices([])
     }
   }
 
@@ -195,10 +209,17 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     setInternalNote("")
     setClientData(null)
     setLocationData(null)
-    setRecommendedServices([])
+    setLocationServices([])
+    setShowAdditionalServices(false)
     setRequiresNotice(false)
     setNoticeHours(0)
   }
+
+  const availableServices =
+    locationServices.length > 0 ? ALL_SERVICE_CATEGORIES.filter((s) => locationServices.includes(s.id)) : []
+
+  const additionalServices =
+    locationServices.length > 0 ? ALL_SERVICE_CATEGORIES.filter((s) => !locationServices.includes(s.id)) : []
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -252,38 +273,108 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
             </Select>
           </div>
 
-          {selectedLocation && (
-            <div className="space-y-2">
-              <Label>Servicios a Realizar *</Label>
-              {recommendedServices.length > 0 && (
-                <div className="flex items-center gap-2 mb-2">
+          {selectedLocation && availableServices.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <Label>Servicios a Realizar *</Label>
+                <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-green-500" />
-                  <span className="text-sm text-muted-foreground">Servicios recomendados según el contrato</span>
+                  <span className="text-sm text-muted-foreground">Servicios configurados en esta sede</span>
                 </div>
-              )}
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {["desratizacion", "desinsectacion", "higienizado", "sanitizado"].map((service) => (
-                  <div key={service} className="flex items-center space-x-2">
+                {availableServices.map((service) => (
+                  <div
+                    key={service.id}
+                    className="flex items-start space-x-3 rounded-lg border p-4 hover:bg-accent transition-colors"
+                  >
                     <Checkbox
-                      id={service}
-                      checked={selectedServices.includes(service)}
-                      onCheckedChange={() => toggleService(service)}
+                      id={service.id}
+                      checked={selectedServices.includes(service.id)}
+                      onCheckedChange={() => toggleService(service.id)}
                     />
-                    <label
-                      htmlFor={service}
-                      className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 capitalize"
-                    >
-                      {service}
-                      {recommendedServices.includes(service) && (
-                        <Badge variant="secondary" className="ml-2 text-xs">
-                          Recomendado
-                        </Badge>
-                      )}
-                    </label>
+                    <div className="flex-1">
+                      <Label htmlFor={service.id} className="font-medium cursor-pointer">
+                        {service.label}
+                      </Label>
+                      <p className="text-sm text-muted-foreground">{service.description}</p>
+                    </div>
                   </div>
                 ))}
               </div>
+
+              {additionalServices.length > 0 && (
+                <div className="space-y-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowAdditionalServices(!showAdditionalServices)}
+                    className="w-full"
+                  >
+                    <Plus className="h-4 w-4 mr-2" />
+                    {showAdditionalServices ? "Ocultar servicios adicionales" : "Agregar servicio adicional"}
+                  </Button>
+
+                  {showAdditionalServices && (
+                    <div className="space-y-3 p-4 border rounded-lg bg-muted/30">
+                      <p className="text-sm text-muted-foreground">
+                        Estos servicios no están configurados en la sede, pero puedes agregarlos si es necesario
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        {additionalServices.map((service) => (
+                          <div
+                            key={service.id}
+                            className="flex items-start space-x-3 rounded-lg border p-4 bg-background hover:bg-accent transition-colors"
+                          >
+                            <Checkbox
+                              id={`additional-${service.id}`}
+                              checked={selectedServices.includes(service.id)}
+                              onCheckedChange={() => toggleService(service.id)}
+                            />
+                            <div className="flex-1">
+                              <Label htmlFor={`additional-${service.id}`} className="font-medium cursor-pointer">
+                                {service.label}
+                              </Label>
+                              <p className="text-sm text-muted-foreground">{service.description}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
+          )}
+
+          {selectedLocation && availableServices.length === 0 && (
+            <Alert>
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription>
+                Esta sede no tiene servicios configurados. Selecciona los servicios que deseas realizar:
+              </AlertDescription>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+                {ALL_SERVICE_CATEGORIES.map((service) => (
+                  <div
+                    key={service.id}
+                    className="flex items-start space-x-3 rounded-lg border p-4 hover:bg-accent transition-colors"
+                  >
+                    <Checkbox
+                      id={service.id}
+                      checked={selectedServices.includes(service.id)}
+                      onCheckedChange={() => toggleService(service.id)}
+                    />
+                    <div className="flex-1">
+                      <Label htmlFor={service.id} className="font-medium cursor-pointer">
+                        {service.label}
+                      </Label>
+                      <p className="text-sm text-muted-foreground">{service.description}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Alert>
           )}
 
           <div className="space-y-2">
