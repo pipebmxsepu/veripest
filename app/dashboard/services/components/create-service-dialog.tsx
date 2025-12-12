@@ -148,6 +148,8 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
 
+    console.log("[v0] Form submission started")
+
     if (!date || !selectedClient || !selectedLocation || selectedServices.length === 0) {
       toast.error("Por favor completa todos los campos requeridos")
       return
@@ -183,7 +185,11 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
       status: "scheduled",
     }
 
+    console.log("[v0] Calling createService with:", serviceData)
+
     const result = await createService(serviceData)
+
+    console.log("[v0] createService result:", result)
 
     if (result.success) {
       toast.success("Servicio creado exitosamente")

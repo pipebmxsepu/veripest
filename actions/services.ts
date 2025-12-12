@@ -134,32 +134,71 @@ export async function getAllServices() {
 }
 
 export async function createService(serviceData: any) {
+  console.log("[v0] createService called with:", serviceData)
   const supabase = createClient()
 
   // Get company_id from user profile
+  const { data: userAuth } = await supabase.auth.getUser()
+  if (!userAuth.user) {
+    console.error("[v0] No authenticated user found")
+    return { success: false, error: "No se pudo autenticar al usuario" }
+  }
+
   const { data: profile } = await supabase
     .from("user_profiles")
     .select("company_id")
-    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .eq("id", userAuth.user.id)
     .single()
 
   if (!profile) {
+    console.error("[v0] No profile found for user:", userAuth.user.id)
     return { success: false, error: "No se pudo obtener el perfil del usuario" }
   }
 
-  const { data, error } = await supabase
-    .from("scheduled_services")
-    .insert({
-      ...serviceData,
-      company_id: profile.company_id,
-    })
-    .select()
-    .single()
+  console.log("[v0] User company_id:", profile.company_id)
+
+  const serviceIds = Array.isArray(serviceData.service_ids) ? serviceData.service_ids : [serviceData.service_ids]
+
+  const technicianIds = Array.isArray(serviceData.technician_ids)
+    ? serviceData.technician_ids
+    : [serviceData.technician_ids]
+
+  console.log("[v0] Creating services for:", { serviceIds, technicianIds })
+
+  const servicesToCreate = []
+
+  // Create a service for each combination of service_type and technician
+  for (const serviceTypeId of serviceIds) {
+    for (const technicianId of technicianIds) {
+      servicesToCreate.push({
+        company_id: profile.company_id,
+        client_id: serviceData.client_id,
+        location_id: serviceData.location_id,
+        service_type_id: serviceTypeId,
+        technician_id: technicianId,
+        scheduled_date: serviceData.scheduled_date,
+        scheduled_time: serviceData.scheduled_time,
+        estimated_duration_minutes: 60, // Default duration
+        service_price: 0, // Default price
+        status: serviceData.status || "scheduled",
+        special_instructions: serviceData.internal_note,
+        is_recurring: serviceData.frequency !== "once",
+        recurrence_type: serviceData.frequency !== "once" ? serviceData.frequency : null,
+        created_by: userAuth.user.id,
+      })
+    }
+  }
+
+  console.log("[v0] Services to create:", servicesToCreate.length)
+
+  const { data, error } = await supabase.from("scheduled_services").insert(servicesToCreate).select()
 
   if (error) {
-    console.error("Error creating service:", error)
+    console.error("[v0] Error creating services:", error)
     return { success: false, error: error.message }
   }
+
+  console.log("[v0] Services created successfully:", data?.length)
 
   revalidatePath("/dashboard/services")
   return { success: true, data }
