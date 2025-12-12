@@ -873,7 +873,7 @@ function ProductCombobox({
   const filteredProducts = products.filter((product) => product.name.toLowerCase().includes(searchTerm.toLowerCase()))
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={setOpen} modal={true}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -889,10 +889,10 @@ function ProductCombobox({
           <Search className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[calc(100vw-3rem)] sm:w-[400px] p-0" align="start">
+      <PopoverContent className="w-[300px] sm:w-[380px] p-0 max-h-[60vh] overflow-hidden" align="start" sideOffset={4}>
         <Command>
           <CommandInput placeholder="Buscar producto..." value={searchTerm} onValueChange={setSearchTerm} />
-          <CommandList className="max-h-[200px] sm:max-h-[300px]">
+          <CommandList className="max-h-[200px] sm:max-h-[280px] overflow-y-auto">
             <CommandEmpty>
               <div className="py-3 px-2 text-center">
                 <p className="text-xs sm:text-sm text-muted-foreground mb-2">No se encontró "{searchTerm}"</p>
@@ -920,17 +920,17 @@ function ProductCombobox({
                     setOpen(false)
                     setSearchTerm("")
                   }}
-                  className="cursor-pointer"
+                  className="cursor-pointer py-3 px-3 data-[selected=true]:bg-muted data-[selected=true]:text-foreground aria-selected:bg-muted aria-selected:text-foreground"
                 >
-                  <div className="flex items-center gap-2 w-full min-w-0">
-                    <Package className="h-4 w-4 text-muted-foreground shrink-0" />
+                  <div className="flex items-center gap-3 w-full min-w-0">
+                    <Package className="h-4 w-4 text-primary shrink-0" />
                     <div className="flex-1 min-w-0 overflow-hidden">
-                      <p className="text-xs sm:text-sm font-medium truncate">{product.name}</p>
-                      <p className="text-[10px] sm:text-xs text-muted-foreground truncate">
+                      <p className="text-sm font-medium truncate mb-1 text-foreground">{product.name}</p>
+                      <p className="text-sm text-foreground/80 truncate font-normal">
                         Stock: {product.main_warehouse_stock || 0} {product.storage_unit}
                       </p>
                     </div>
-                    <Badge variant="secondary" className="text-[10px] shrink-0 ml-auto">
+                    <Badge variant="secondary" className="text-xs shrink-0 ml-2 hidden sm:inline-flex">
                       {product.storage_unit?.toUpperCase()}
                     </Badge>
                   </div>
@@ -943,14 +943,14 @@ function ProductCombobox({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="w-full justify-start text-muted-foreground text-xs sm:text-sm"
+                  className="w-full"
                   onClick={() => {
                     onCreateNew(searchTerm)
                     setOpen(false)
                   }}
                 >
-                  <Plus className="mr-1 h-3.5 w-3.5" />
-                  <span className="truncate">Crear nuevo: "{searchTerm}"</span>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Crear nuevo: "{searchTerm}"
                 </Button>
               </div>
             )}
