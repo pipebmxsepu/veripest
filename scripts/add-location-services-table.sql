@@ -16,31 +16,34 @@ CREATE INDEX IF NOT EXISTS idx_location_services_active ON client_location_servi
 -- RLS Policies
 ALTER TABLE client_location_services ENABLE ROW LEVEL SECURITY;
 
+-- Fixed: Changed 'profiles' to 'user_profiles' for global admin policy
 CREATE POLICY "Global admin can manage all location services" ON client_location_services 
 FOR ALL TO authenticated 
 USING (
-    EXISTS (SELECT 1 FROM profiles WHERE profiles.id = auth.uid() AND profiles.role = 'global_admin')
+    EXISTS (SELECT 1 FROM user_profiles WHERE user_profiles.id = auth.uid() AND user_profiles.role = 'global_admin')
 );
 
+-- Fixed: Changed 'profiles' to 'user_profiles' for company users view policy
 CREATE POLICY "Company users can view their location services" ON client_location_services 
 FOR SELECT TO authenticated 
 USING (
     EXISTS (
         SELECT 1 FROM client_locations cl
         JOIN company_clients cc ON cl.client_id = cc.id
-        JOIN profiles p ON cc.company_id = p.company_id
+        JOIN user_profiles p ON cc.company_id = p.company_id
         WHERE cl.id = client_location_services.location_id 
         AND p.id = auth.uid()
     )
 );
 
+-- Fixed: Changed 'profiles' to 'user_profiles' for company admin manage policy
 CREATE POLICY "Company admin can manage their location services" ON client_location_services 
 FOR ALL TO authenticated 
 USING (
     EXISTS (
         SELECT 1 FROM client_locations cl
         JOIN company_clients cc ON cl.client_id = cc.id
-        JOIN profiles p ON cc.company_id = p.company_id
+        JOIN user_profiles p ON cc.company_id = p.company_id
         WHERE cl.id = client_location_services.location_id 
         AND p.id = auth.uid()
         AND p.role = 'company_admin'
