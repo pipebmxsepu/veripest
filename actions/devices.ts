@@ -3,6 +3,29 @@
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
+// Helper function to auto-register service in location
+async function ensureServiceRegistered(locationId: string, serviceCategory: string) {
+  const supabase = createClient()
+
+  // Check if service is already registered
+  const { data: existing } = await supabase
+    .from("client_location_services")
+    .select("id")
+    .eq("location_id", locationId)
+    .eq("service_category", serviceCategory)
+    .eq("is_active", true)
+    .single()
+
+  if (!existing) {
+    // Register the service automatically
+    await supabase.from("client_location_services").insert({
+      location_id: locationId,
+      service_category: serviceCategory,
+      is_active: true,
+    })
+  }
+}
+
 export async function getLocationDevices(locationId: string) {
   const supabase = createClient()
 
@@ -213,6 +236,10 @@ export async function createDevice(deviceData: {
       if (serviceType) {
         processedData.service_type_id = serviceType.id
       }
+
+      if (deviceType?.service_category) {
+        await ensureServiceRegistered(deviceData.location_id, deviceType.service_category)
+      }
     } catch (error) {
       console.error("[v0] Error linking to service type:", error)
     }
@@ -246,6 +273,17 @@ export async function createBulkDevices(
   })
 
   const supabase = createClient()
+
+  let serviceCategoryToRegister: string | null = null
+  if (devices.length > 0 && devices[0].device_type_id) {
+    const { data: deviceType } = await supabase
+      .from("device_types")
+      .select("service_category")
+      .eq("id", devices[0].device_type_id)
+      .single()
+
+    serviceCategoryToRegister = deviceType?.service_category || null
+  }
 
   const processedDevices = await Promise.all(
     devices.map(async (device, index) => {
@@ -294,41 +332,6 @@ export async function createBulkDevices(
         }
       }
 
-      if (!processedDevice.service_type_id && device.device_type_id) {
-        try {
-          const { data: client } = await supabase
-            .from("client_locations")
-            .select("client_id")
-            .eq("id", device.location_id)
-            .single()
-
-          const { data: company } = await supabase
-            .from("clients")
-            .select("company_id")
-            .eq("id", client?.client_id)
-            .single()
-
-          const { data: deviceType } = await supabase
-            .from("device_types")
-            .select("service_category")
-            .eq("id", device.device_type_id)
-            .single()
-
-          const { data: serviceType } = await supabase
-            .from("service_types")
-            .select("id")
-            .eq("company_id", company?.company_id)
-            .eq("category", deviceType?.service_category)
-            .single()
-
-          if (serviceType) {
-            processedDevice.service_type_id = serviceType.id
-          }
-        } catch (error) {
-          console.error("[v0] Error linking to service type:", error)
-        }
-      }
-
       return {
         ...processedDevice,
         installation_date: processedDevice.installation_date || new Date().toISOString().split("T")[0],
@@ -350,6 +353,10 @@ export async function createBulkDevices(
         hint: error.hint,
       })
       throw error
+    }
+
+    if (serviceCategoryToRegister && devices.length > 0) {
+      await ensureServiceRegistered(devices[0].location_id, serviceCategoryToRegister)
     }
 
     console.log("[v0] Bulk devices created successfully:", data?.length || 0, "devices")
