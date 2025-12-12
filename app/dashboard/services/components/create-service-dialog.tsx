@@ -52,6 +52,9 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const [selectedTechnicians, setSelectedTechnicians] = useState<string[]>([])
   const [frequency, setFrequency] = useState("")
   const [schedulingType, setSchedulingType] = useState<"weekday" | "monthday">("weekday")
+  const [selectedDayOfWeek, setSelectedDayOfWeek] = useState<number>(1) // 1 = Monday
+  const [selectedWeekOfMonth, setSelectedWeekOfMonth] = useState<number>(1) // First week
+  const [selectedDayOfMonth, setSelectedDayOfMonth] = useState<number>(1) // First day
   const [time, setTime] = useState("")
   const [internalNote, setInternalNote] = useState("")
 
@@ -182,6 +185,15 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
       internal_note: internalNote || null,
       frequency,
       scheduling_type: schedulingType,
+      ...(schedulingType === "weekday" &&
+        frequency !== "once" && {
+          recurrence_day_of_week: selectedDayOfWeek,
+          recurrence_week_of_month: selectedWeekOfMonth,
+        }),
+      ...(schedulingType === "monthday" &&
+        frequency !== "once" && {
+          recurrence_day_of_month: selectedDayOfMonth,
+        }),
       status: "scheduled",
     }
 
@@ -211,6 +223,9 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     setSelectedTechnicians([])
     setFrequency("")
     setSchedulingType("weekday")
+    setSelectedDayOfWeek(1)
+    setSelectedWeekOfMonth(1)
+    setSelectedDayOfMonth(1)
     setTime("")
     setInternalNote("")
     setClientData(null)
@@ -464,6 +479,70 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {frequency !== "once" && schedulingType === "weekday" && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="day-of-week">Día de la Semana *</Label>
+                <Select
+                  value={selectedDayOfWeek.toString()}
+                  onValueChange={(value) => setSelectedDayOfWeek(Number.parseInt(value))}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleccionar día" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">Lunes</SelectItem>
+                    <SelectItem value="2">Martes</SelectItem>
+                    <SelectItem value="3">Miércoles</SelectItem>
+                    <SelectItem value="4">Jueves</SelectItem>
+                    <SelectItem value="5">Viernes</SelectItem>
+                    <SelectItem value="6">Sábado</SelectItem>
+                    <SelectItem value="0">Domingo</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="week-of-month">Semana del Mes</Label>
+                <Select
+                  value={selectedWeekOfMonth.toString()}
+                  onValueChange={(value) => setSelectedWeekOfMonth(Number.parseInt(value))}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleccionar semana" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">Primera semana</SelectItem>
+                    <SelectItem value="2">Segunda semana</SelectItem>
+                    <SelectItem value="3">Tercera semana</SelectItem>
+                    <SelectItem value="4">Cuarta semana</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+
+          {frequency !== "once" && schedulingType === "monthday" && (
+            <div className="space-y-2">
+              <Label htmlFor="day-of-month">Día del Mes *</Label>
+              <Select
+                value={selectedDayOfMonth.toString()}
+                onValueChange={(value) => setSelectedDayOfMonth(Number.parseInt(value))}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Seleccionar día" />
+                </SelectTrigger>
+                <SelectContent className="max-h-[300px]">
+                  {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
+                    <SelectItem key={day} value={day.toString()}>
+                      Día {day}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           )}
 

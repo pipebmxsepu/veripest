@@ -157,39 +157,86 @@ export async function createService(serviceData: any) {
 
   console.log("[v0] User company_id:", profile.company_id)
 
-  const serviceIds = Array.isArray(serviceData.service_ids) ? serviceData.service_ids : [serviceData.service_ids]
+  const serviceCategories = Array.isArray(serviceData.service_ids) ? serviceData.service_ids : [serviceData.service_ids]
+
+  const { data: serviceTypes, error: serviceTypesError } = await supabase
+    .from("service_types")
+    .select("id, category")
+    .eq("company_id", profile.company_id)
+    .in("category", serviceCategories)
+
+  if (serviceTypesError || !serviceTypes || serviceTypes.length === 0) {
+    console.error("[v0] Error fetching service types:", serviceTypesError)
+    return { success: false, error: "No se encontraron tipos de servicio para las categorías seleccionadas" }
+  }
+
+  console.log("[v0] Found service types:", serviceTypes)
 
   const technicianIds = Array.isArray(serviceData.technician_ids)
     ? serviceData.technician_ids
     : [serviceData.technician_ids]
 
-  console.log("[v0] Creating services for:", { serviceIds, technicianIds })
+  console.log("[v0] Creating services for:", { serviceTypes, technicianIds })
 
   const servicesToCreate = []
 
+  const recurrenceTypeMap: Record<string, string> = {
+    weekly: "weekly",
+    biweekly: "weekly", // We'll set interval to 2
+    monthly: "monthly",
+    bimonthly: "monthly", // We'll set interval to 2
+    quarterly: "quarterly",
+    semiannual: "yearly", // We'll set interval to 6 months
+    annual: "yearly",
+  }
+
+  const recurrenceIntervalMap: Record<string, number> = {
+    weekly: 1,
+    biweekly: 2,
+    monthly: 1,
+    bimonthly: 2,
+    quarterly: 3,
+    semiannual: 6,
+    annual: 12,
+  }
+
   // Create a service for each combination of service_type and technician
-  for (const serviceTypeId of serviceIds) {
+  for (const serviceType of serviceTypes) {
     for (const technicianId of technicianIds) {
-      servicesToCreate.push({
+      const serviceRecord: any = {
         company_id: profile.company_id,
         client_id: serviceData.client_id,
         location_id: serviceData.location_id,
-        service_type_id: serviceTypeId,
+        service_type_id: serviceType.id,
         technician_id: technicianId,
         scheduled_date: serviceData.scheduled_date,
         scheduled_time: serviceData.scheduled_time,
-        estimated_duration_minutes: 60, // Default duration
-        service_price: 0, // Default price
+        estimated_duration_minutes: 60,
+        service_price: 0,
         status: serviceData.status || "scheduled",
         special_instructions: serviceData.internal_note,
         is_recurring: serviceData.frequency !== "once",
-        recurrence_type: serviceData.frequency !== "once" ? serviceData.frequency : null,
         created_by: userAuth.user.id,
-      })
+      }
+
+      if (serviceData.frequency !== "once") {
+        serviceRecord.recurrence_type = recurrenceTypeMap[serviceData.frequency]
+        serviceRecord.recurrence_interval = recurrenceIntervalMap[serviceData.frequency] || 1
+
+        // Add recurrence day/week based on scheduling type
+        if (serviceData.scheduling_type === "weekday" && serviceData.recurrence_day_of_week !== undefined) {
+          serviceRecord.recurrence_day_of_week = serviceData.recurrence_day_of_week
+          if (serviceData.recurrence_week_of_month) {
+            serviceRecord.recurrence_week_of_month = serviceData.recurrence_week_of_month
+          }
+        }
+      }
+
+      servicesToCreate.push(serviceRecord)
     }
   }
 
-  console.log("[v0] Services to create:", servicesToCreate.length)
+  console.log("[v0] Services to create:", servicesToCreate.length, servicesToCreate)
 
   const { data, error } = await supabase.from("scheduled_services").insert(servicesToCreate).select()
 
