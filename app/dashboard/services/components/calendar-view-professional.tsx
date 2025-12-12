@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { ChevronLeft, ChevronRight, Filter, CalendarIcon } from "lucide-react"
+import { ChevronLeft, ChevronRight, Filter, CalendarIcon, Bell } from "lucide-react"
 import {
   format,
   startOfWeek,
@@ -698,7 +698,12 @@ function DraggableServiceBlock({ service, style, onClick, color, compact = false
           <div className="font-semibold truncate flex-1" style={{ color }}>
             {service.clients?.business_name}
           </div>
-          <StatusIcon className="h-3 w-3 flex-shrink-0" style={{ color }} />
+          <div className="flex items-center gap-1">
+            {service.requires_reminder && service.reminder_status === "pending" && (
+              <Bell className="h-3 w-3 flex-shrink-0 text-orange-500" />
+            )}
+            <StatusIcon className="h-3 w-3 flex-shrink-0" style={{ color }} />
+          </div>
         </div>
 
         {!compact && (

@@ -18,6 +18,9 @@ export interface ScheduledService {
   special_instructions?: string
   created_at: string
   updated_at: string
+  requires_reminder?: boolean
+  reminder_days_before?: number
+  reminder_status?: string
 }
 
 export interface ServiceExecution {
@@ -157,7 +160,9 @@ export async function createService(serviceData: any) {
 
   console.log("[v0] User company_id:", profile.company_id)
 
-  const serviceCategories = Array.isArray(serviceData.service_ids) ? serviceData.service_ids : [serviceData.service_ids]
+  const serviceCategories = Array.isArray(serviceData.service_categories)
+    ? serviceData.service_categories
+    : [serviceData.service_categories]
 
   const { data: serviceTypes, error: serviceTypesError } = await supabase
     .from("service_types")
@@ -182,11 +187,11 @@ export async function createService(serviceData: any) {
 
   const recurrenceTypeMap: Record<string, string> = {
     weekly: "weekly",
-    biweekly: "weekly", // We'll set interval to 2
+    biweekly: "weekly",
     monthly: "monthly",
-    bimonthly: "monthly", // We'll set interval to 2
+    bimonthly: "monthly",
     quarterly: "quarterly",
-    semiannual: "yearly", // We'll set interval to 6 months
+    semiannual: "yearly",
     annual: "yearly",
   }
 
@@ -209,13 +214,16 @@ export async function createService(serviceData: any) {
         location_id: serviceData.location_id,
         service_type_id: serviceType.id,
         technician_id: technicianId,
-        scheduled_date: serviceData.scheduled_date,
-        scheduled_time: serviceData.scheduled_time,
+        scheduled_date: serviceData.service_date,
+        scheduled_time: serviceData.service_time,
         estimated_duration_minutes: 60,
         service_price: 0,
         status: serviceData.status || "scheduled",
         special_instructions: serviceData.internal_note,
         is_recurring: serviceData.frequency !== "once",
+        requires_reminder: serviceData.requires_reminder || false,
+        reminder_days_before: serviceData.reminder_days_before || null,
+        reminder_status: serviceData.requires_reminder ? "pending" : "not_needed",
         created_by: userAuth.user.id,
       }
 
@@ -224,11 +232,14 @@ export async function createService(serviceData: any) {
         serviceRecord.recurrence_interval = recurrenceIntervalMap[serviceData.frequency] || 1
 
         // Add recurrence day/week based on scheduling type
-        if (serviceData.scheduling_type === "weekday" && serviceData.recurrence_day_of_week !== undefined) {
-          serviceRecord.recurrence_day_of_week = serviceData.recurrence_day_of_week
-          if (serviceData.recurrence_week_of_month) {
-            serviceRecord.recurrence_week_of_month = serviceData.recurrence_week_of_month
+        if (serviceData.scheduling_type === "weekday" && serviceData.day_of_week !== undefined) {
+          serviceRecord.recurrence_day_of_week = serviceData.day_of_week
+          if (serviceData.week_of_month) {
+            serviceRecord.recurrence_week_of_month = serviceData.week_of_month
           }
+        } else if (serviceData.scheduling_type === "monthday" && serviceData.day_of_month !== undefined) {
+          serviceRecord.recurrence_day_of_week = null
+          serviceRecord.recurrence_week_of_month = null
         }
       }
 
@@ -387,5 +398,105 @@ export async function getUnassignedServices() {
     return { success: false, error: error.message }
   }
 
+  return { success: true, data }
+}
+
+export async function getServicesNeedingReminders() {
+  const supabase = createClient()
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .single()
+
+  if (!profile) {
+    return { success: false, error: "No se pudo obtener el perfil del usuario" }
+  }
+
+  const today = new Date()
+  const maxDate = new Date()
+  maxDate.setDate(maxDate.getDate() + 14) // Look ahead 14 days
+
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .select(`
+      *,
+      clients!inner (
+        id,
+        client_name,
+        contact_phone,
+        contact_email
+      ),
+      client_locations!inner (
+        id,
+        location_name,
+        contact_person,
+        contact_phone
+      ),
+      service_types (
+        id,
+        name,
+        category
+      ),
+      technician:user_profiles!scheduled_services_technician_id_fkey (
+        id,
+        full_name
+      )
+    `)
+    .eq("company_id", profile.company_id)
+    .eq("requires_reminder", true)
+    .eq("reminder_status", "pending")
+    .gte("scheduled_date", today.toISOString().split("T")[0])
+    .lte("scheduled_date", maxDate.toISOString().split("T")[0])
+    .in("status", ["scheduled", "confirmed"])
+    .order("scheduled_date", { ascending: true })
+
+  if (error) {
+    console.error("Error fetching services needing reminders:", error)
+    return { success: false, error: error.message }
+  }
+
+  // Calculate days until service for each
+  const transformedData = data
+    .map((service: any) => {
+      const serviceDate = new Date(service.scheduled_date)
+      const daysUntil = Math.ceil((serviceDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+      const shouldRemindToday = daysUntil <= (service.reminder_days_before || 3)
+
+      return {
+        ...service,
+        client_name: service.clients?.client_name,
+        location_name: service.client_locations?.location_name,
+        service_type_name: service.service_types?.name,
+        service_type_category: service.service_types?.category,
+        technician_name: service.technician?.full_name,
+        days_until_service: daysUntil,
+        should_remind_today: shouldRemindToday,
+        contact_phone: service.client_locations?.contact_phone || service.clients?.contact_phone,
+        contact_person: service.client_locations?.contact_person,
+      }
+    })
+    .filter((service: any) => service.should_remind_today)
+
+  return { success: true, data: transformedData }
+}
+
+export async function updateReminderStatus(serviceId: string, status: "pending" | "sent" | "confirmed" | "not_needed") {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .update({ reminder_status: status })
+    .eq("id", serviceId)
+    .select()
+    .single()
+
+  if (error) {
+    console.error("Error updating reminder status:", error)
+    return { success: false, error: error.message }
+  }
+
+  revalidatePath("/dashboard/services")
   return { success: true, data }
 }

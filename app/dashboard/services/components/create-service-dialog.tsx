@@ -13,7 +13,7 @@ import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { CalendarIcon, Loader2, AlertTriangle, CheckCircle2, Plus } from "lucide-react"
+import { CalendarIcon, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import { cn } from "@/lib/utils"
@@ -65,6 +65,8 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const [showAdditionalServices, setShowAdditionalServices] = useState(false)
   const [requiresNotice, setRequiresNotice] = useState(false)
   const [noticeHours, setNoticeHours] = useState(0)
+  const [requiresReminder, setRequiresReminder] = useState(false)
+  const [reminderDaysBefore, setReminderDaysBefore] = useState("3")
 
   useEffect(() => {
     if (open) {
@@ -76,9 +78,15 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   useEffect(() => {
     if (selectedClient) {
       loadLocations(selectedClient)
-      loadClientData(selectedClient)
+      const client = clients.find((c) => c.id === selectedClient)
+      if (client?.requires_reminder) {
+        setRequiresReminder(true)
+        setReminderDaysBefore(client.reminder_days_before?.toString() || "3")
+      }
+    } else {
+      setLocations([])
     }
-  }, [selectedClient])
+  }, [selectedClient, clients])
 
   useEffect(() => {
     if (selectedLocation) {
@@ -148,99 +156,64 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     )
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    console.log("[v0] Form submission started")
+    console.log("[v0] Starting service creation")
 
-    if (!date || !selectedClient || !selectedLocation || selectedServices.length === 0) {
-      toast.error("Por favor completa todos los campos requeridos")
+    if (!selectedClient || !selectedLocation || selectedServices.length === 0 || selectedTechnicians.length === 0) {
+      toast.error("Por favor complete todos los campos obligatorios")
       return
     }
 
-    if (selectedTechnicians.length === 0) {
-      toast.error("Debes asignar al menos un técnico")
+    if (!date || !time) {
+      toast.error("Por favor seleccione fecha y hora")
       return
     }
 
-    if (!frequency) {
-      toast.error("Debes seleccionar una frecuencia")
-      return
-    }
-
-    if (!time) {
-      toast.error("Debes especificar la hora de inicio")
+    if (frequency !== "once" && !schedulingType) {
+      toast.error("Por favor configure el tipo de programación")
       return
     }
 
     setLoading(true)
 
-    const serviceData = {
-      client_id: selectedClient,
-      location_id: selectedLocation,
-      service_ids: selectedServices,
-      technician_ids: selectedTechnicians,
-      scheduled_date: format(date, "yyyy-MM-dd"),
-      scheduled_time: time,
-      internal_note: internalNote || null,
-      frequency,
-      scheduling_type: schedulingType,
-      ...(schedulingType === "weekday" &&
-        frequency !== "once" && {
-          recurrence_day_of_week: selectedDayOfWeek,
-          recurrence_week_of_month: selectedWeekOfMonth,
-        }),
-      ...(schedulingType === "monthday" &&
-        frequency !== "once" && {
-          recurrence_day_of_month: selectedDayOfMonth,
-        }),
-      status: "scheduled",
+    try {
+      const serviceData = {
+        client_id: selectedClient,
+        location_id: selectedLocation,
+        service_categories: selectedServices,
+        technician_ids: selectedTechnicians,
+        service_date: format(date, "yyyy-MM-dd"),
+        service_time: time,
+        frequency: frequency === "once" ? null : frequency,
+        scheduling_type: frequency === "once" ? null : schedulingType,
+        day_of_week: schedulingType === "weekday" ? selectedDayOfWeek : null,
+        week_of_month: schedulingType === "weekday" ? selectedWeekOfMonth : null,
+        day_of_month: schedulingType === "monthday" ? selectedDayOfMonth : null,
+        internal_note: internalNote,
+        requires_reminder: requiresReminder,
+        reminder_days_before: requiresReminder ? Number.parseInt(reminderDaysBefore) : null,
+      }
+
+      console.log("[v0] Service data:", serviceData)
+
+      const result = await createService(serviceData)
+
+      if (result.success) {
+        toast.success("Servicio creado exitosamente")
+        setOpen(false)
+        router.refresh()
+      } else {
+        toast.error(result.error || "Error al crear servicio")
+      }
+    } catch (error) {
+      console.error("[v0] Error creating service:", error)
+      toast.error("Error inesperado al crear servicio")
+    } finally {
+      setLoading(false)
     }
-
-    console.log("[v0] Calling createService with:", serviceData)
-
-    const result = await createService(serviceData)
-
-    console.log("[v0] createService result:", result)
-
-    if (result.success) {
-      toast.success("Servicio creado exitosamente")
-      setOpen(false)
-      resetForm()
-      router.refresh()
-    } else {
-      toast.error(result.error || "Error al crear el servicio")
-    }
-
-    setLoading(false)
   }
-
-  function resetForm() {
-    setDate(undefined)
-    setSelectedClient("")
-    setSelectedLocation("")
-    setSelectedServices([])
-    setSelectedTechnicians([])
-    setFrequency("")
-    setSchedulingType("weekday")
-    setSelectedDayOfWeek(1)
-    setSelectedWeekOfMonth(1)
-    setSelectedDayOfMonth(1)
-    setTime("")
-    setInternalNote("")
-    setClientData(null)
-    setLocationData(null)
-    setLocationServices([])
-    setShowAdditionalServices(false)
-    setRequiresNotice(false)
-    setNoticeHours(0)
-  }
-
-  const availableServices =
-    locationServices.length > 0 ? ALL_SERVICE_CATEGORIES.filter((s) => locationServices.includes(s.id)) : []
-
-  const additionalServices =
-    locationServices.length > 0 ? ALL_SERVICE_CATEGORIES.filter((s) => !locationServices.includes(s.id)) : []
 
   const getNextOccurrences = () => {
     if (!date || frequency === "once") return []
@@ -335,7 +308,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
             </Select>
           </div>
 
-          {selectedLocation && availableServices.length > 0 && (
+          {selectedLocation && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Label>Servicios a Realizar *</Label>
@@ -345,78 +318,6 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {availableServices.map((service) => (
-                  <div
-                    key={service.id}
-                    className="flex items-start space-x-3 rounded-lg border p-4 hover:bg-accent transition-colors"
-                  >
-                    <Checkbox
-                      id={service.id}
-                      checked={selectedServices.includes(service.id)}
-                      onCheckedChange={() => toggleService(service.id)}
-                    />
-                    <div className="flex-1">
-                      <Label htmlFor={service.id} className="font-medium cursor-pointer">
-                        {service.label}
-                      </Label>
-                      <p className="text-sm text-muted-foreground">{service.description}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {additionalServices.length > 0 && (
-                <div className="space-y-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowAdditionalServices(!showAdditionalServices)}
-                    className="w-full"
-                  >
-                    <Plus className="h-4 w-4 mr-2" />
-                    {showAdditionalServices ? "Ocultar servicios adicionales" : "Agregar servicio adicional"}
-                  </Button>
-
-                  {showAdditionalServices && (
-                    <div className="space-y-3 p-4 border rounded-lg bg-muted/30">
-                      <p className="text-sm text-muted-foreground">
-                        Estos servicios no están configurados en la sede, pero puedes agregarlos si es necesario
-                      </p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        {additionalServices.map((service) => (
-                          <div
-                            key={service.id}
-                            className="flex items-start space-x-3 rounded-lg border p-4 bg-background hover:bg-accent transition-colors"
-                          >
-                            <Checkbox
-                              id={`additional-${service.id}`}
-                              checked={selectedServices.includes(service.id)}
-                              onCheckedChange={() => toggleService(service.id)}
-                            />
-                            <div className="flex-1">
-                              <Label htmlFor={`additional-${service.id}`} className="font-medium cursor-pointer">
-                                {service.label}
-                              </Label>
-                              <p className="text-sm text-muted-foreground">{service.description}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-
-          {selectedLocation && availableServices.length === 0 && (
-            <Alert>
-              <AlertTriangle className="h-4 w-4" />
-              <AlertDescription>
-                Esta sede no tiene servicios configurados. Selecciona los servicios que deseas realizar:
-              </AlertDescription>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
                 {ALL_SERVICE_CATEGORIES.map((service) => (
                   <div
                     key={service.id}
@@ -436,7 +337,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                   </div>
                 ))}
               </div>
-            </Alert>
+            </div>
           )}
 
           <div className="space-y-2">
@@ -641,9 +542,9 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="internalNote">Nota Interna para el Técnico</Label>
+            <Label htmlFor="internal_note">Nota Interna para el Técnico</Label>
             <Textarea
-              id="internalNote"
+              id="internal_note"
               value={internalNote}
               onChange={(e) => setInternalNote(e.target.value)}
               placeholder="Instrucciones o notas especiales para el técnico..."
@@ -651,20 +552,57 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
             />
           </div>
 
-          {/* Actions */}
-          <div className="flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-              disabled={loading}
-              className="w-full sm:w-auto"
-            >
+          <div className="space-y-3 rounded-lg border p-4 bg-muted/30">
+            <div className="flex items-start space-x-3">
+              <Checkbox
+                id="requires_reminder"
+                checked={requiresReminder}
+                onCheckedChange={(checked) => setRequiresReminder(checked as boolean)}
+              />
+              <div className="flex-1 space-y-2">
+                <Label htmlFor="requires_reminder" className="font-medium cursor-pointer text-base">
+                  Recordar para coordinar con el cliente
+                </Label>
+                <p className="text-sm text-muted-foreground">
+                  El sistema mostrará una alerta para recordarte coordinar este servicio con el cliente antes de la
+                  fecha programada
+                </p>
+
+                {requiresReminder && (
+                  <div className="pt-3 space-y-2">
+                    <Label htmlFor="reminder_days">Recordar con cuántos días de anticipación</Label>
+                    <Select value={reminderDaysBefore} onValueChange={setReminderDaysBefore}>
+                      <SelectTrigger id="reminder_days" className="w-full sm:w-48">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="1">1 día antes</SelectItem>
+                        <SelectItem value="2">2 días antes</SelectItem>
+                        <SelectItem value="3">3 días antes</SelectItem>
+                        <SelectItem value="5">5 días antes</SelectItem>
+                        <SelectItem value="7">7 días antes (1 semana)</SelectItem>
+                        <SelectItem value="14">14 días antes (2 semanas)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex gap-2 pt-4">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={loading}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={loading} className="w-full sm:w-auto">
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Crear Servicio
+            <Button type="submit" disabled={loading} className="flex-1">
+              {loading ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Creando...
+                </>
+              ) : (
+                "Crear Servicio"
+              )}
             </Button>
           </div>
         </form>
