@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CreateServiceDialog } from "./components/create-service-dialog"
 import { ServicesTable } from "./components/services-table"
 import { ServicesFilters } from "./components/services-filters"
-import { CalendarViewEnhanced } from "./components/calendar-view-enhanced"
+import { CalendarViewProfessional } from "./components/calendar-view-professional"
 
 export default function ServicesPage() {
   return (
@@ -92,7 +92,7 @@ export default function ServicesPage() {
 
         <TabsContent value="calendar" className="space-y-4">
           <Suspense fallback={<div>Cargando calendario...</div>}>
-            <CalendarViewEnhanced />
+            <CalendarViewProfessional />
           </Suspense>
         </TabsContent>
 
