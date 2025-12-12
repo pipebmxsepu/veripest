@@ -3,6 +3,8 @@ import { generateFinancialReport } from "@/actions/financial"
 import { FinancialReportView } from "./components/financial-report-view"
 import { Loader2 } from "lucide-react"
 
+export const dynamic = "force-dynamic"
+
 export const metadata = {
   title: "Reportes Financieros | VeriPest",
   description: "Generación de reportes financieros detallados",

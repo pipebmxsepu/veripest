@@ -3,6 +3,8 @@ import { getFinancialSummary } from "@/actions/financial"
 import { FinanceDashboard } from "./components/finance-dashboard"
 import { Loader2 } from "lucide-react"
 
+export const dynamic = "force-dynamic"
+
 export const metadata = {
   title: "Finanzas | VeriPest",
   description: "Dashboard financiero y análisis de rentabilidad",

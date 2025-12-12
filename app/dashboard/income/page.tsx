@@ -4,6 +4,8 @@ import { IncomeTableEnhanced } from "./components/income-table-enhanced"
 import { IncomeStatsEnhanced } from "./components/income-stats-enhanced"
 import { Loader2 } from "lucide-react"
 
+export const dynamic = "force-dynamic"
+
 export const metadata = {
   title: "Ingresos | VeriPest",
   description: "Gestión de ingresos y pagos de servicios",

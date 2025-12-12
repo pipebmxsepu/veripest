@@ -91,10 +91,7 @@ export async function getFinancialSummary(filter: DateFilter = { range: "month" 
           additional_costs,
           scheduled_date,
           company_id,
-          clients!inner (
-            id,
-            business_name
-          )
+          client_id
         )
       `,
       )
@@ -104,6 +101,14 @@ export async function getFinancialSummary(filter: DateFilter = { range: "month" 
       .lte("completed_at", endDate)
 
     if (incomeError) throw incomeError
+
+    // Get unique client IDs
+    const clientIds = [...new Set(incomeData?.map((exec) => exec.scheduled_services?.client_id).filter(Boolean))]
+
+    // Fetch client data separately
+    const { data: clientsData } = await supabase.from("clients").select("id, business_name").in("id", clientIds)
+
+    const clientsMap = new Map(clientsData?.map((c) => [c.id, c]) || [])
 
     // Get expenses
     const { data: expensesData, error: expensesError } = await supabase
@@ -140,7 +145,9 @@ export async function getFinancialSummary(filter: DateFilter = { range: "month" 
         Number(exec.scheduled_services?.service_price || 0) + Number(exec.scheduled_services?.additional_costs || 0)
       totalIncome += amount
 
-      const client = exec.scheduled_services?.clients
+      const clientId = exec.scheduled_services?.client_id
+      const client = clientId ? clientsMap.get(clientId) : null
+
       if (client) {
         if (!incomeByClient[client.id]) {
           incomeByClient[client.id] = {
@@ -289,14 +296,8 @@ export async function getIncomeRecords(filter: DateFilter = { range: "month" }):
           additional_costs,
           scheduled_date,
           company_id,
-          clients!inner (
-            id,
-            business_name
-          ),
-          client_locations!inner (
-            id,
-            location_name
-          )
+          client_id,
+          location_id
         )
       `,
       )
@@ -308,6 +309,21 @@ export async function getIncomeRecords(filter: DateFilter = { range: "month" }):
 
     if (error) throw error
 
+    // Get unique client and location IDs
+    const clientIds = [...new Set(data?.map((exec) => exec.scheduled_services?.client_id).filter(Boolean))]
+    const locationIds = [...new Set(data?.map((exec) => exec.scheduled_services?.location_id).filter(Boolean))]
+
+    // Fetch clients and locations separately
+    const { data: clientsData } = await supabase.from("clients").select("id, business_name").in("id", clientIds)
+
+    const { data: locationsData } = await supabase
+      .from("client_locations")
+      .select("id, location_name")
+      .in("id", locationIds)
+
+    const clientsMap = new Map(clientsData?.map((c) => [c.id, c]) || [])
+    const locationsMap = new Map(locationsData?.map((l) => [l.id, l]) || [])
+
     const now = new Date()
     const records: IncomeRecord[] =
       data?.map((exec) => {
@@ -315,12 +331,17 @@ export async function getIncomeRecords(filter: DateFilter = { range: "month" }):
         const daysDiff = Math.floor((now.getTime() - completedDate.getTime()) / (1000 * 60 * 60 * 24))
         const isOverdue = exec.payment_status !== "paid" && daysDiff > 30
 
+        const clientId = exec.scheduled_services?.client_id
+        const locationId = exec.scheduled_services?.location_id
+        const client = clientId ? clientsMap.get(clientId) : null
+        const location = locationId ? locationsMap.get(locationId) : null
+
         return {
           id: exec.id,
           serviceId: exec.scheduled_services?.id || "",
-          clientId: exec.scheduled_services?.clients?.id || "",
-          clientName: exec.scheduled_services?.clients?.business_name || "",
-          locationName: exec.scheduled_services?.client_locations?.location_name || "",
+          clientId: clientId || "",
+          clientName: client?.business_name || "Cliente Desconocido",
+          locationName: location?.location_name || "Sede Desconocida",
           serviceDate: exec.scheduled_services?.scheduled_date || "",
           completedDate: exec.completed_at,
           amount:
