@@ -233,3 +233,73 @@ export async function getScheduledServices() {
 
   return { success: true, data: transformedData }
 }
+
+export async function updateServiceSchedule(
+  serviceId: string,
+  updates: {
+    scheduled_date?: string
+    scheduled_time?: string
+    technician_id?: string
+  },
+) {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .update(updates)
+    .eq("id", serviceId)
+    .select()
+    .single()
+
+  if (error) {
+    console.error("Error updating service schedule:", error)
+    return { success: false, error: error.message }
+  }
+
+  revalidatePath("/dashboard/services")
+  return { success: true, data }
+}
+
+export async function getUnassignedServices() {
+  const supabase = createClient()
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .single()
+
+  if (!profile) {
+    return { success: false, error: "No se pudo obtener el perfil del usuario" }
+  }
+
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .select(`
+      *,
+      clients!inner (
+        id,
+        client_name
+      ),
+      client_locations!inner (
+        id,
+        location_name,
+        address
+      ),
+      service_types (
+        id,
+        name
+      )
+    `)
+    .eq("company_id", profile.company_id)
+    .is("technician_id", null)
+    .in("status", ["scheduled", "pending"])
+    .order("scheduled_date", { ascending: true })
+
+  if (error) {
+    console.error("Error fetching unassigned services:", error)
+    return { success: false, error: error.message }
+  }
+
+  return { success: true, data }
+}

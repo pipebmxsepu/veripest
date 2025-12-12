@@ -142,6 +142,15 @@ export function ServicesTable() {
                         <Button
                           size="sm"
                           variant="outline"
+                          onClick={() => router.push(`/dashboard/services/${service.id}/certificates`)}
+                          className="bg-transparent"
+                        >
+                          <Eye className="h-4 w-4 mr-1" />
+                          Certificados
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
                           onClick={() => router.push(`/dashboard/services/${service.id}/verification`)}
                           className="bg-transparent"
                         >
@@ -219,6 +228,15 @@ export function ServicesTable() {
                     >
                       <CheckCircle2 className="h-4 w-4 mr-1" />
                       Ver Ejecución
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="w-full bg-transparent"
+                      onClick={() => router.push(`/dashboard/services/${service.id}/certificates`)}
+                    >
+                      <Eye className="h-4 w-4 mr-1" />
+                      Descargar Certificados
                     </Button>
                     <Button
                       size="sm"
