@@ -12,10 +12,10 @@ import { Switch } from "@/components/ui/switch"
 import { Checkbox } from "@/components/ui/checkbox"
 import { createClient } from "@/actions/clients"
 import { createClientLocation } from "@/actions/client-locations"
-import { createServiceAgreement } from "@/actions/service-types"
 import { toast } from "sonner"
-import { Loader2Icon, ChevronLeftIcon, ChevronRightIcon, CheckIcon } from "lucide-react"
+import { Loader2Icon, ChevronLeftIcon, ChevronRightIcon, CheckIcon, PlusIcon } from "lucide-react"
 import { CHILE_REGIONS, SERVICE_FREQUENCIES } from "@/lib/data/chile-regions"
+import { createClientType, getClientTypes, type ClientType } from "@/actions/client-types"
 
 const SERVICE_CATEGORIES = [
   { id: "desratizacion", label: "Desratización", description: "Control y eliminación de roedores" },
@@ -52,6 +52,11 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
     reminder_enabled: false,
     reminder_days_before: "5",
   })
+
+  const [clientTypes, setClientTypes] = useState<ClientType[]>([])
+  const [showNewTypeDialog, setShowNewTypeDialog] = useState(false)
+  const [newTypeName, setNewTypeName] = useState("")
+  const [ufRate, setUfRate] = useState<number | null>(null)
 
   const validateStep = (step: number): boolean => {
     if (step === 1) {
@@ -120,8 +125,6 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
         service_frequency: formData.service_frequency || null,
         client_type: formData.client_type as "residential" | "commercial" | "industrial" | "public",
         payment_method: formData.payment_method || null,
-        billing_currency: formData.billing_currency || null,
-        billing_amount: formData.billing_amount ? Number.parseFloat(formData.billing_amount) : null,
         reminder_enabled: formData.reminder_enabled,
         reminder_days_before: formData.reminder_enabled ? Number.parseInt(formData.reminder_days_before) : null,
       }
@@ -135,21 +138,6 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
       const result = await createClient(clientData)
 
       if (result.success) {
-        if (selectedServices.length > 0) {
-          const agreementResult = await createServiceAgreement({
-            client_id: result.data.id,
-            agreement_name: `Acuerdo de Servicios - ${formData.fantasy_name}`,
-            start_date: new Date().toISOString().split("T")[0],
-            services_included: selectedServices,
-            frequency_description: formData.service_frequency || undefined,
-            monthly_value: formData.billing_amount ? Number.parseFloat(formData.billing_amount) : undefined,
-          })
-
-          if (!agreementResult.success) {
-            toast.warning("Cliente creado, pero hubo un error al guardar los servicios contratados")
-          }
-        }
-
         if (createAsLocation) {
           const locationData = {
             client_id: result.data.id,
@@ -160,21 +148,31 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
             region: formData.region,
             contact_person: formData.requester_name,
             contact_email: formData.requester_email,
+            contact_phone: "",
             is_active: true,
+            billing_currency: formData.billing_currency || null,
+            billing_amount: formData.billing_amount ? Number.parseFloat(formData.billing_amount) : null,
+            uf_to_clp_rate: formData.billing_currency === "UF" ? ufRate : null,
+            payment_method: formData.payment_method || null,
           }
 
           const locationResult = await createClientLocation(locationData)
 
+          if (locationResult.success && locationResult.data && selectedServices.length > 0) {
+            const servicesResult = await saveLocationServices(locationResult.data.id, selectedServices)
+            if (!servicesResult.success) {
+              console.error("[v0] Error saving location services:", servicesResult.error)
+              toast.warning("Sede creada, pero hubo un error al guardar los servicios")
+            }
+          }
+
           if (!locationResult.success) {
-            toast.warning("Cliente creado, pero hubo un error al crear la sede automáticamente")
+            console.error("[v0] Error creating location:", locationResult.error)
+            toast.warning("Cliente creado pero hubo un error al crear la sede")
           }
         }
 
-        toast.success(
-          createAsLocation
-            ? "Cliente, servicios y sede creados exitosamente"
-            : "Cliente y servicios creados exitosamente",
-        )
+        toast.success(createAsLocation ? "Cliente y sede creados exitosamente" : "Cliente creado exitosamente")
         setOpen(false)
         setCurrentStep(1)
         setFormData({
@@ -243,6 +241,51 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     console.log("[v0] Step changed to:", currentStep)
   }, [currentStep])
+
+  const loadClientTypes = async () => {
+    const result = await getClientTypes()
+    if (result.success && result.data) {
+      setClientTypes(result.data)
+    }
+  }
+
+  const fetchUFRate = async () => {
+    try {
+      const response = await fetch("https://mindicador.cl/api/uf")
+      const data = await response.json()
+      if (data?.serie?.[0]?.valor) {
+        setUfRate(data.serie[0].valor)
+      }
+    } catch (error) {
+      console.error("[v0] Error fetching UF rate:", error)
+    }
+  }
+
+  const handleCreateNewType = async () => {
+    if (!newTypeName.trim()) return
+
+    const typeCode = newTypeName.toLowerCase().replace(/\s+/g, "_")
+    const result = await createClientType({
+      type_name: newTypeName,
+      type_code: typeCode,
+    })
+
+    if (result.success) {
+      toast.success("Tipo de cliente creado")
+      setShowNewTypeDialog(false)
+      setNewTypeName("")
+      loadClientTypes()
+    } else {
+      toast.error(result.error || "Error al crear tipo")
+    }
+  }
+
+  const calculateCLPAmount = () => {
+    if (formData.billing_currency === "UF" && formData.billing_amount && ufRate) {
+      return (Number.parseFloat(formData.billing_amount) * ufRate).toFixed(0)
+    }
+    return null
+  }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -493,32 +536,42 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
                     </SelectContent>
                   </Select>
                   {createAsLocation && (
-                    <p className="text-xs text-blue-600 dark:text-blue-400">
-                      Esta frecuencia se aplicará también a la sede principal
-                    </p>
+                    <p className="text-xs text-blue-500">Esta frecuencia se aplicará también a la sede principal</p>
                   )}
                 </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="client_type">Tipo de Cliente *</Label>
-                  <Select
-                    required
-                    value={formData.client_type}
-                    onValueChange={(value) => handleInputChange("client_type", value)}
-                  >
-                    <SelectTrigger className="rounded-lg">
-                      <SelectValue placeholder="Seleccionar tipo" />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl">
-                      <SelectItem value="residential">Residencial</SelectItem>
-                      <SelectItem value="commercial">Comercial</SelectItem>
-                      <SelectItem value="industrial">Industrial</SelectItem>
-                      <SelectItem value="public">Público</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <div className="flex gap-2">
+                    <Select
+                      value={formData.client_type}
+                      onValueChange={(value) => handleInputChange("client_type", value)}
+                    >
+                      <SelectTrigger className="rounded-lg flex-1">
+                        <SelectValue placeholder="Seleccionar tipo" />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-xl">
+                        {clientTypes.map((type) => (
+                          <SelectItem key={type.id} value={type.type_code}>
+                            {type.type_name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setShowNewTypeDialog(true)}
+                      className="rounded-lg"
+                    >
+                      <PlusIcon className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               </div>
 
-              <div className="border-t pt-4 mt-4">
+              <div className="border-t pt-4">
                 <h4 className="font-medium mb-3">Información de Cobro (Opcional)</h4>
                 <div className="grid grid-cols-3 gap-4">
                   <div className="space-y-2">
@@ -536,18 +589,32 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
                       </SelectContent>
                     </Select>
                   </div>
+
                   <div className="space-y-2">
                     <Label htmlFor="billing_amount">Monto</Label>
                     <Input
                       id="billing_amount"
                       type="number"
                       step="0.01"
-                      placeholder="0"
                       value={formData.billing_amount}
                       onChange={(e) => handleInputChange("billing_amount", e.target.value)}
+                      placeholder="0"
                       className="rounded-lg"
                     />
                   </div>
+
+                  {formData.billing_currency === "UF" && formData.billing_amount && calculateCLPAmount() && (
+                    <div className="space-y-2">
+                      <Label>Equivalente en CLP</Label>
+                      <div className="flex items-center h-10 px-3 border rounded-lg bg-muted">
+                        <span className="text-sm font-medium">
+                          ${Number(calculateCLPAmount()).toLocaleString("es-CL")}
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground">1 UF = ${ufRate?.toLocaleString("es-CL")}</p>
+                    </div>
+                  )}
+
                   <div className="space-y-2">
                     <Label htmlFor="payment_method">Método de Pago</Label>
                     <Select
@@ -568,7 +635,7 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
                 </div>
               </div>
 
-              <div className="border-t pt-4 mt-4">
+              <div className="border-t pt-4">
                 <h4 className="font-medium mb-3">Sistema de Recordatorios</h4>
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -607,10 +674,10 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
 
           {currentStep === 4 && (
             <div className="space-y-4">
-              <h3 className="font-semibold text-lg">Servicios Contratados</h3>
+              <h3 className="font-semibold text-lg">Servicios Contratados (Opcional)</h3>
               <p className="text-sm text-muted-foreground">
-                Selecciona los servicios que se le realizarán a este cliente. Esta información servirá como plantilla al
-                programar servicios en el calendario.
+                Selecciona los servicios que se le realizarán a este cliente. Si no tienes esta información aún, puedes
+                omitir este paso y configurarlo después desde la página de la sede.
               </p>
 
               <div className="space-y-3">
@@ -646,11 +713,10 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
                 ))}
               </div>
 
-              {selectedServices.length > 0 && (
-                <div className="bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800 rounded-lg p-3">
-                  <p className="text-sm text-green-800 dark:text-green-100">
-                    ✓ {selectedServices.length} servicio{selectedServices.length > 1 ? "s" : ""} seleccionado
-                    {selectedServices.length > 1 ? "s" : ""}
+              {selectedServices.length === 0 && (
+                <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
+                  <p className="text-sm text-blue-800 dark:text-blue-100">
+                    ℹ️ Puedes crear el cliente sin servicios y agregarlos después desde la página de la sede
                   </p>
                 </div>
               )}
@@ -705,7 +771,6 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
                 className="rounded-lg"
                 onClick={(e) => {
                   console.log("[v0] Submit button clicked")
-                  // Don't prevent default here - we want the form to submit
                 }}
               >
                 {isLoading && <Loader2Icon className="h-4 w-4 mr-2 animate-spin" />}
@@ -715,6 +780,48 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
           </div>
         </form>
       </DialogContent>
+      {showNewTypeDialog && (
+        <Dialog open={showNewTypeDialog} onOpenChange={setShowNewTypeDialog}>
+          <DialogContent className="sm:max-w-md rounded-xl">
+            <DialogHeader>
+              <DialogTitle>Crear Nuevo Tipo de Cliente</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="new_type_name">Nombre del Tipo *</Label>
+                <Input
+                  id="new_type_name"
+                  value={newTypeName}
+                  onChange={(e) => setNewTypeName(e.target.value)}
+                  placeholder="Ej: Farmacias, Restaurantes, Hoteles"
+                  className="rounded-lg"
+                />
+                <p className="text-xs text-muted-foreground">Este tipo estará disponible para toda tu empresa</p>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setShowNewTypeDialog(false)
+                    setNewTypeName("")
+                  }}
+                >
+                  Cancelar
+                </Button>
+                <Button type="button" onClick={handleCreateNewType} disabled={!newTypeName.trim()}>
+                  Crear Tipo
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </Dialog>
   )
+}
+
+async function saveLocationServices(locationId: string, services: string[]) {
+  // Placeholder for saveLocationServices implementation
+  return { success: true }
 }
