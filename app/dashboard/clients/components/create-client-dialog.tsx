@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch"
 import { Checkbox } from "@/components/ui/checkbox"
 import { createClient } from "@/actions/clients"
-import { createClientLocation } from "@/actions/client-locations"
+import { createClientLocation, updateLocationServices } from "@/actions/client-locations"
 import { toast } from "sonner"
 import { Loader2Icon, ChevronLeftIcon, ChevronRightIcon, CheckIcon, PlusIcon } from "lucide-react"
 import { CHILE_REGIONS, SERVICE_FREQUENCIES } from "@/lib/data/chile-regions"
@@ -286,6 +286,15 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
     }
     return null
   }
+
+  const clpAmount = calculateCLPAmount()
+
+  useEffect(() => {
+    if (open) {
+      loadClientTypes()
+      fetchUFRate()
+    }
+  }, [open])
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -603,15 +612,15 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
                     />
                   </div>
 
-                  {formData.billing_currency === "UF" && formData.billing_amount && calculateCLPAmount() && (
+                  {formData.billing_currency === "UF" && clpAmount && (
                     <div className="space-y-2">
                       <Label>Equivalente en CLP</Label>
                       <div className="flex items-center h-10 px-3 border rounded-lg bg-muted">
-                        <span className="text-sm font-medium">
-                          ${Number(calculateCLPAmount()).toLocaleString("es-CL")}
-                        </span>
+                        <span className="text-sm font-medium">${Number(clpAmount).toLocaleString("es-CL")}</span>
                       </div>
-                      <p className="text-xs text-muted-foreground">1 UF = ${ufRate?.toLocaleString("es-CL")}</p>
+                      {ufRate && (
+                        <p className="text-xs text-muted-foreground">1 UF = ${ufRate.toLocaleString("es-CL")}</p>
+                      )}
                     </div>
                   )}
 
@@ -674,11 +683,19 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
 
           {currentStep === 4 && (
             <div className="space-y-4">
-              <h3 className="font-semibold text-lg">Servicios Contratados (Opcional)</h3>
+              <h3 className="font-semibold text-lg">Servicios Contratados</h3>
+
               <p className="text-sm text-muted-foreground">
-                Selecciona los servicios que se le realizarán a este cliente. Si no tienes esta información aún, puedes
-                omitir este paso y configurarlo después desde la página de la sede.
+                Selecciona los servicios que se le realizarán a este cliente. Esta información servirá como plantilla al
+                programar servicios en el calendario.
               </p>
+
+              <div className="bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-800 rounded-lg p-3">
+                <p className="text-sm text-blue-900 dark:text-blue-100">
+                  <strong>Nota:</strong> Este paso es opcional. Puedes crear el cliente sin servicios y agregarlos más
+                  tarde.
+                </p>
+              </div>
 
               <div className="space-y-3">
                 {SERVICE_CATEGORIES.map((category) => (
@@ -822,6 +839,11 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
 }
 
 async function saveLocationServices(locationId: string, services: string[]) {
-  // Placeholder for saveLocationServices implementation
-  return { success: true }
+  try {
+    const result = await updateLocationServices(locationId, services)
+    return result
+  } catch (error) {
+    console.error("[v0] Error in saveLocationServices:", error)
+    return { success: false, error: "Error al guardar servicios" }
+  }
 }
