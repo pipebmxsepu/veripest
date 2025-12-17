@@ -14,25 +14,25 @@ Sistema de gestión para empresas de control de plagas.
 
 Crea un archivo `.env.local` en la raíz del proyecto con las siguientes variables:
 
-\`\`\`env
+```env
 NEXT_PUBLIC_SUPABASE_URL=tu_url_de_supabase
 NEXT_PUBLIC_SUPABASE_ANON_KEY=tu_anon_key
 SUPABASE_SERVICE_ROLE_KEY=tu_service_role_key
-\`\`\`
+```
 
 Estas variables las puedes encontrar en tu dashboard de Supabase en **Settings → API**.
 
 ## Instalación
 
-\`\`\`bash
+```bash
 npm install
-\`\`\`
+```
 
 ## Desarrollo
 
-\`\`\`bash
+```bash
 npm run dev
-\`\`\`
+```
 
 Abre [http://localhost:3000](http://localhost:3000) en tu navegador.
 
