@@ -3,7 +3,7 @@ import { NextResponse } from "next/server"
 
 export async function GET(request: Request, { params }: { params: { locationId: string } }) {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Get configured services for this location
     const { data: configuredServices } = await supabase
