@@ -7,7 +7,7 @@ export interface Client {
   id: string
   company_id: string
   client_name: string
-  client_type: "residential" | "commercial" | "industrial" | "public"
+  client_type: string | null
   client_rut: string | null
   legal_representative: string | null
   contact_person: string | null

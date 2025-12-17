@@ -79,6 +79,7 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
   }
 
   const handleInputChange = (field: string, value: string | boolean) => {
+    console.log("[v0] handleInputChange called:", field, value)
     setFormData((prev) => ({ ...prev, [field]: value }))
   }
 
@@ -262,21 +263,27 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
   }
 
   const handleCreateNewType = async () => {
-    if (!newTypeName.trim()) return
+    if (!newTypeName.trim()) {
+      toast.error("El nombre del tipo es obligatorio")
+      return
+    }
 
-    const typeCode = newTypeName.toLowerCase().replace(/\s+/g, "_")
-    const result = await createClientType({
-      type_name: newTypeName,
-      type_code: typeCode,
-    })
+    try {
+      const typeCode = newTypeName.toLowerCase().replace(/\s+/g, "_")
+      const result = await createClientType(newTypeName, typeCode)
 
-    if (result.success) {
-      toast.success("Tipo de cliente creado")
-      setShowNewTypeDialog(false)
-      setNewTypeName("")
-      loadClientTypes()
-    } else {
-      toast.error(result.error || "Error al crear tipo")
+      if (result.success && result.data) {
+        toast.success("Tipo de cliente creado exitosamente")
+        setClientTypes((prev) => [...prev, result.data])
+        handleInputChange("client_type", result.data.id)
+        setShowNewTypeDialog(false)
+        setNewTypeName("")
+      } else {
+        toast.error(result.error || "Error al crear tipo de cliente")
+      }
+    } catch (error) {
+      console.error("[v0] Error creating client type:", error)
+      toast.error("Error inesperado al crear tipo")
     }
   }
 
@@ -561,7 +568,7 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
                       </SelectTrigger>
                       <SelectContent className="rounded-xl">
                         {clientTypes.map((type) => (
-                          <SelectItem key={type.id} value={type.type_code}>
+                          <SelectItem key={type.id} value={type.id}>
                             {type.type_name}
                           </SelectItem>
                         ))}
