@@ -263,7 +263,12 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
     }
   }
 
-  const handleCreateNewType = async () => {
+  const handleCreateNewType = async (e?: React.MouseEvent) => {
+    if (e) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+
     if (!newTypeName.trim()) {
       toast.error("El nombre del tipo es obligatorio")
       return
@@ -278,8 +283,14 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
 
       if (result.success && result.data) {
         toast.success("Tipo de cliente creado exitosamente")
-        setClientTypes((prev) => [...prev, result.data])
-        handleInputChange("client_type", result.data.id)
+        const newType = result.data
+        setClientTypes((prev) => [...prev, newType])
+
+        // Use setTimeout to ensure state updates before setting the form value
+        setTimeout(() => {
+          setFormData((prev) => ({ ...prev, client_type: newType.id }))
+        }, 0)
+
         setShowNewTypeDialog(false)
         setNewTypeName("")
       } else {
@@ -823,6 +834,12 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
                   onChange={(e) => setNewTypeName(e.target.value)}
                   placeholder="Ej: Farmacias, Restaurantes, Hoteles"
                   className="rounded-lg"
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && newTypeName.trim()) {
+                      e.preventDefault()
+                      handleCreateNewType()
+                    }
+                  }}
                 />
                 <p className="text-xs text-muted-foreground">Este tipo estará disponible para toda tu empresa</p>
               </div>
@@ -830,7 +847,9 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.preventDefault()
+                    e.stopPropagation()
                     setShowNewTypeDialog(false)
                     setNewTypeName("")
                   }}
