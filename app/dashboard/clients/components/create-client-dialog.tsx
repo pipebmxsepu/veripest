@@ -271,7 +271,10 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
 
     try {
       const typeCode = newTypeName.toLowerCase().replace(/\s+/g, "_")
-      const result = await createClientType(newTypeName, typeCode)
+      const result = await createClientType({
+        type_name: newTypeName,
+        type_code: typeCode,
+      })
 
       if (result.success && result.data) {
         toast.success("Tipo de cliente creado exitosamente")
