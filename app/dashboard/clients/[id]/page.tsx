@@ -11,7 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getClientLocations } from "@/actions/client-locations"
 import { CreateLocationDialog } from "../components/create-location-dialog"
 import { LocationCard } from "../components/location-card"
-import { translateServiceFrequency, translateClientType } from "@/lib/utils/translations"
+import { translateServiceFrequency } from "@/lib/utils/translations"
 import { EditClientDialog } from "../components/edit-client-dialog"
 
 export default async function ClientDetailPage({
@@ -28,9 +28,30 @@ export default async function ClientDetailPage({
     notFound()
   }
 
+  const { data: clientType } = await supabase
+    .from("client_types")
+    .select("type_name")
+    .eq("id", client.client_type)
+    .single()
+
   // Obtener sedes del cliente
   const locationsResult = await getClientLocations(params.id)
   const locations = locationsResult.success ? locationsResult.data : []
+
+  const { count: totalServices } = await supabase
+    .from("service_executions")
+    .select("*", { count: "only", head: true })
+    .in(
+      "scheduled_service_id",
+      await supabase
+        .from("scheduled_services")
+        .select("id")
+        .in(
+          "location_id",
+          locations.map((l) => l.id),
+        )
+        .then(({ data }) => (data || []).map((s) => s.id)),
+    )
 
   return (
     <div className="space-y-6">
@@ -70,7 +91,7 @@ export default async function ClientDetailPage({
                 </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Tipo de Cliente</p>
-                  <p className="font-medium">{translateClientType(client.client_type)}</p>
+                  <p className="font-medium">{clientType?.type_name || "No especificado"}</p>
                 </div>
                 {client.service_frequency && (
                   <div>
@@ -78,6 +99,20 @@ export default async function ClientDetailPage({
                     <p className="font-medium">{translateServiceFrequency(client.service_frequency)}</p>
                   </div>
                 )}
+                <div>
+                  <p className="text-sm text-muted-foreground">Total de Sedes</p>
+                  <p className="font-medium">{locations.length}</p>
+                </div>
+                {client.reminder_enabled && (
+                  <div>
+                    <p className="text-sm text-muted-foreground">Recordatorios</p>
+                    <p className="font-medium">Activo - {client.reminder_days_before} días antes</p>
+                  </div>
+                )}
+                <div>
+                  <p className="text-sm text-muted-foreground">Servicios Realizados</p>
+                  <p className="font-medium">{totalServices || 0}</p>
+                </div>
               </div>
             </Card>
 
@@ -108,6 +143,36 @@ export default async function ClientDetailPage({
               </div>
             </Card>
           </div>
+
+          {locations.some((l) => l.billing_amount) && (
+            <Card className="p-6">
+              <h2 className="text-lg font-semibold mb-4">Información de Cobro por Sede</h2>
+              <div className="space-y-3">
+                {locations
+                  .filter((l) => l.billing_amount)
+                  .map((location) => (
+                    <div key={location.id} className="flex items-center justify-between p-3 border rounded-lg">
+                      <div>
+                        <p className="font-medium">{location.location_name}</p>
+                        <p className="text-sm text-muted-foreground">{location.city}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-semibold">
+                          {location.billing_currency === "UF"
+                            ? `UF ${location.billing_amount?.toFixed(2)}`
+                            : `$${location.billing_amount?.toLocaleString("es-CL")}`}
+                        </p>
+                        {location.billing_currency === "UF" && location.billing_amount_clp && (
+                          <p className="text-sm text-muted-foreground">
+                            ${location.billing_amount_clp.toLocaleString("es-CL")} CLP
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </Card>
+          )}
         </TabsContent>
 
         <TabsContent value="locations" className="space-y-4">

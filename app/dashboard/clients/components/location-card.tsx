@@ -60,6 +60,22 @@ export function LocationCard({ location }: LocationCardProps) {
             <p className="text-sm">{location.contact_email}</p>
           </div>
         )}
+
+        {location.billing_amount && (
+          <div className="mb-4 p-3 bg-muted/50 rounded-lg">
+            <p className="text-sm text-muted-foreground mb-1">Monto de Cobro</p>
+            <p className="font-semibold">
+              {location.billing_currency === "UF"
+                ? `UF ${location.billing_amount.toFixed(2)}`
+                : `$${location.billing_amount.toLocaleString("es-CL")}`}
+            </p>
+            {location.billing_currency === "UF" && location.billing_amount_clp && (
+              <p className="text-sm text-muted-foreground">
+                ${location.billing_amount_clp.toLocaleString("es-CL")} CLP
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="flex items-center justify-between pt-4 border-t">

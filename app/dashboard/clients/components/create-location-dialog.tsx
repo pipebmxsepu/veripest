@@ -1,8 +1,7 @@
 "use client"
 
 import type React from "react"
-
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -51,6 +50,11 @@ export function CreateLocationDialog({
   const [selectedRegion, setSelectedRegion] = useState("")
   const [selectedServices, setSelectedServices] = useState<string[]>([])
   const [useClientContactInfo, setUseClientContactInfo] = useState(false)
+  const [reminderEnabled, setReminderEnabled] = useState(false)
+  const [reminderDays, setReminderDays] = useState(3)
+  const [billingCurrency, setBillingCurrency] = useState("CLP")
+  const [billingAmount, setBillingAmount] = useState("")
+  const [ufRate, setUfRate] = useState<number | null>(null)
 
   const selectedRegionData = CHILE_REGIONS.find((r) => r.name === selectedRegion)
   const hasClientContactInfo = !!(clientContactName || clientContactPhone || clientEmail)
@@ -59,6 +63,24 @@ export function CreateLocationDialog({
     setSelectedServices((prev) =>
       prev.includes(serviceId) ? prev.filter((id) => id !== serviceId) : [...prev, serviceId],
     )
+  }
+
+  useEffect(() => {
+    if (open && billingCurrency === "UF") {
+      fetchUFRate()
+    }
+  }, [open, billingCurrency])
+
+  const fetchUFRate = async () => {
+    try {
+      const response = await fetch("https://mindicador.cl/api/uf")
+      const data = await response.json()
+      if (data?.serie?.[0]?.valor) {
+        setUfRate(data.serie[0].valor)
+      }
+    } catch (error) {
+      console.error("Error fetching UF rate:", error)
+    }
   }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -85,6 +107,17 @@ export function CreateLocationDialog({
       special_instructions: formData.get("special_instructions") as string,
       is_active: true,
       services: selectedServices,
+      reminder_enabled: reminderEnabled,
+      reminder_days_before: reminderDays,
+      billing_currency: billingCurrency,
+      billing_amount: billingAmount ? Number.parseFloat(billingAmount) : null,
+      uf_to_clp_rate: billingCurrency === "UF" && ufRate ? ufRate : null,
+      billing_amount_clp:
+        billingCurrency === "UF" && billingAmount && ufRate
+          ? Number.parseFloat(billingAmount) * ufRate
+          : billingAmount
+            ? Number.parseFloat(billingAmount)
+            : null,
     }
 
     const result = await createClientLocation(locationData)
@@ -92,12 +125,19 @@ export function CreateLocationDialog({
     if (result.success) {
       toast({
         title: "Sede creada correctamente",
-        description: "La nueva sede ha sido agregada exitosamente.",
+        description:
+          selectedServices.length > 0
+            ? "La sede ha sido creada. No olvides completar los detalles de los servicios (dispositivos, zonas)."
+            : "La nueva sede ha sido agregada exitosamente.",
+        duration: selectedServices.length > 0 ? 8000 : 5000,
       })
       setOpen(false)
       setSelectedServices([])
       setSelectedRegion("")
       setUseClientContactInfo(false)
+      setReminderEnabled(false)
+      setReminderDays(3)
+      setBillingAmount("")
       router.refresh()
     } else {
       toast({
@@ -270,6 +310,84 @@ export function CreateLocationDialog({
                   className="transition-all"
                 />
               </div>
+            </div>
+          </div>
+
+          {/* Sistema de Recordatorios */}
+          <div className="space-y-4">
+            <h3 className="font-semibold">Sistema de Recordatorios</h3>
+            <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg border">
+              <div className="space-y-0.5">
+                <Label htmlFor="reminder_enabled" className="text-base font-medium cursor-pointer">
+                  Activar recordatorios antes del servicio
+                </Label>
+                <p className="text-sm text-muted-foreground">El sistema te alertará para avisar al cliente</p>
+              </div>
+              <Switch id="reminder_enabled" checked={reminderEnabled} onCheckedChange={setReminderEnabled} />
+            </div>
+            {reminderEnabled && (
+              <div className="space-y-2">
+                <Label htmlFor="reminder_days">
+                  Días de anticipación <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="reminder_days"
+                  type="number"
+                  min="1"
+                  max="30"
+                  value={reminderDays}
+                  onChange={(e) => setReminderDays(Number.parseInt(e.target.value) || 3)}
+                  placeholder="Cuántos días antes del servicio deseas recibir la alerta"
+                />
+                <p className="text-sm text-muted-foreground">
+                  Recibirás una alerta {reminderDays} {reminderDays === 1 ? "día" : "días"} antes del servicio
+                  programado
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Información de Cobro (Opcional) */}
+          <div className="space-y-4">
+            <h3 className="font-semibold">Información de Cobro (Opcional)</h3>
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="space-y-2">
+                <Label htmlFor="billing_currency">Moneda</Label>
+                <Select value={billingCurrency} onValueChange={setBillingCurrency}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="CLP">CLP (Pesos Chilenos)</SelectItem>
+                    <SelectItem value="UF">UF (Unidad de Fomento)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="billing_amount">Monto</Label>
+                <Input
+                  id="billing_amount"
+                  type="number"
+                  step="0.01"
+                  value={billingAmount}
+                  onChange={(e) => setBillingAmount(e.target.value)}
+                  placeholder={billingCurrency === "UF" ? "4.5" : "50000"}
+                />
+              </div>
+              {billingCurrency === "UF" && billingAmount && ufRate && (
+                <div className="space-y-2">
+                  <Label>Equivalente en CLP</Label>
+                  <div className="h-10 flex items-center px-3 border rounded-md bg-muted">
+                    <span className="font-medium">
+                      $
+                      {(Number.parseFloat(billingAmount) * ufRate).toLocaleString("es-CL", {
+                        maximumFractionDigits: 0,
+                      })}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">1 UF = ${ufRate.toLocaleString("es-CL")}</p>
+                </div>
+              )}
             </div>
           </div>
 

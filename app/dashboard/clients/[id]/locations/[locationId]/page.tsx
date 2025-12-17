@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { ServiceTabs } from "./components/service-tabs"
+import { IncompleteServicesAlert } from "./components/incomplete-services-alert"
 
 export default async function LocationDetailPage({
   params,
@@ -261,6 +262,27 @@ export default async function LocationDetailPage({
               </div>
             )}
           </div>
+
+          {location.billing_amount && (
+            <div className="mt-4 pt-4 border-t">
+              <p className="text-sm text-muted-foreground mb-2">Información de Cobro</p>
+              <div className="space-y-1">
+                <p className="font-semibold text-lg">
+                  {location.billing_currency === "UF"
+                    ? `UF ${location.billing_amount.toFixed(2)}`
+                    : `$${location.billing_amount.toLocaleString("es-CL")}`}
+                </p>
+                {location.billing_currency === "UF" && location.billing_amount_clp && (
+                  <p className="text-sm text-muted-foreground">
+                    Aprox. ${location.billing_amount_clp.toLocaleString("es-CL")} CLP
+                  </p>
+                )}
+                {location.payment_method && (
+                  <p className="text-sm text-muted-foreground">Método: {location.payment_method}</p>
+                )}
+              </div>
+            </div>
+          )}
         </Card>
       </div>
 
@@ -301,6 +323,8 @@ export default async function LocationDetailPage({
           serviceOnlyRecords={serviceOnlyRecords || []}
         />
       </Card>
+
+      <IncompleteServicesAlert locationId={params.locationId} clientId={params.id} />
 
       {/* Próximos Servicios Programados */}
       <Card className="p-6">

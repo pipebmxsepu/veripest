@@ -1,8 +1,7 @@
 "use client"
 
 import type React from "react"
-
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -21,6 +20,7 @@ interface EditClientDialogProps {
 export function EditClientDialog({ client, children }: EditClientDialogProps) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [clientTypes, setClientTypes] = useState<Array<{ id: string; type_name: string }>>([])
   const { toast } = useToast()
   const router = useRouter()
 
@@ -28,12 +28,40 @@ export function EditClientDialog({ client, children }: EditClientDialogProps) {
     client_name: client.client_name || "",
     fantasy_name: client.fantasy_name || "",
     client_rut: client.client_rut || "",
-    client_type: client.client_type || "commercial",
+    client_type: client.client_type || "",
     requester_name: client.requester_name || "",
     requester_email: client.requester_email || "",
     contact_phone: client.contact_phone || "",
     service_frequency: client.service_frequency || "monthly",
   })
+
+  useEffect(() => {
+    if (open) {
+      loadClientTypes()
+      setFormData({
+        client_name: client.client_name || "",
+        fantasy_name: client.fantasy_name || "",
+        client_rut: client.client_rut || "",
+        client_type: client.client_type || "",
+        requester_name: client.requester_name || "",
+        requester_email: client.requester_email || "",
+        contact_phone: client.contact_phone || "",
+        service_frequency: client.service_frequency || "monthly",
+      })
+    }
+  }, [open, client])
+
+  const loadClientTypes = async () => {
+    try {
+      const response = await fetch("/api/client-types")
+      if (response.ok) {
+        const types = await response.json()
+        setClientTypes(types)
+      }
+    } catch (error) {
+      console.error("Error loading client types:", error)
+    }
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -126,13 +154,14 @@ export function EditClientDialog({ client, children }: EditClientDialogProps) {
                 onValueChange={(value) => setFormData({ ...formData, client_type: value })}
               >
                 <SelectTrigger id="client_type">
-                  <SelectValue />
+                  <SelectValue placeholder="Seleccionar tipo" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="residential">Residencial</SelectItem>
-                  <SelectItem value="commercial">Comercial</SelectItem>
-                  <SelectItem value="industrial">Industrial</SelectItem>
-                  <SelectItem value="public">Público</SelectItem>
+                  {clientTypes.map((type) => (
+                    <SelectItem key={type.id} value={type.id}>
+                      {type.type_name}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
