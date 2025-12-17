@@ -40,6 +40,7 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
     corporate_email: "",
     requester_name: "",
     requester_email: "",
+    requester_phone: "",
     region: "",
     city: "",
     tax_address: "",
@@ -142,19 +143,18 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
         if (createAsLocation) {
           const locationData = {
             client_id: result.data.id,
-            location_name: `Sede Principal - ${formData.fantasy_name}`,
-            location_code: "SEDE-01",
+            location_name: formData.property_address,
             address: formData.property_address,
             city: formData.city,
             region: formData.region,
             contact_person: formData.requester_name,
             contact_email: formData.requester_email,
-            contact_phone: "",
+            contact_phone: formData.requester_phone || "",
             is_active: true,
             billing_currency: formData.billing_currency || null,
             billing_amount: formData.billing_amount ? Number.parseFloat(formData.billing_amount) : null,
-            uf_to_clp_rate: formData.billing_currency === "UF" ? ufRate : null,
-            payment_method: formData.payment_method || null,
+            reminder_enabled: formData.reminder_enabled || false,
+            reminder_days_before: formData.reminder_enabled ? Number.parseInt(formData.reminder_days_before) : null,
           }
 
           const locationResult = await createClientLocation(locationData)
@@ -183,6 +183,7 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
           corporate_email: "",
           requester_name: "",
           requester_email: "",
+          requester_phone: "",
           region: "",
           city: "",
           tax_address: "",
@@ -410,6 +411,16 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
                       value={formData.requester_email}
                       onChange={(e) => handleInputChange("requester_email", e.target.value)}
                       className="rounded-lg"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="requester_phone">Teléfono</Label>
+                    <Input
+                      id="requester_phone"
+                      value={formData.requester_phone}
+                      onChange={(e) => handleInputChange("requester_phone", e.target.value)}
+                      className="rounded-lg"
+                      placeholder="912345678"
                     />
                   </div>
                 </div>
