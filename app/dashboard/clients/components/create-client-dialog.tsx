@@ -701,12 +701,7 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
                 {SERVICE_CATEGORIES.map((category) => (
                   <div
                     key={category.id}
-                    className="flex items-start gap-3 p-4 border rounded-lg hover:bg-accent/50 transition-colors"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      console.log("[v0] Card clicked for:", category.id)
-                      toggleService(category.id)
-                    }}
+                    className="flex items-start gap-3 p-4 border rounded-lg hover:bg-accent/50 transition-colors cursor-pointer"
                   >
                     <Checkbox
                       id={category.id}
@@ -715,17 +710,12 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
                         console.log("[v0] Checkbox changed for:", category.id, "checked:", checked)
                         toggleService(category.id)
                       }}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                      }}
                       className="mt-1"
                     />
-                    <div className="flex-1 cursor-pointer">
-                      <Label htmlFor={category.id} className="cursor-pointer font-medium text-base">
-                        {category.label}
-                      </Label>
-                      <p className="text-sm text-muted-foreground mt-1">{category.description}</p>
-                    </div>
+                    <label htmlFor={category.id} className="flex-1 cursor-pointer">
+                      <div className="font-medium">{category.label}</div>
+                      <div className="text-sm text-muted-foreground">{category.description}</div>
+                    </label>
                   </div>
                 ))}
               </div>
