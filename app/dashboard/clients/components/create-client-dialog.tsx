@@ -138,8 +138,12 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
       }
 
       const result = await createClient(clientData)
+      console.log("[v0] createClient result:", result)
 
       if (result.success) {
+        console.log("[v0] createAsLocation flag:", createAsLocation)
+        console.log("[v0] selectedServices:", selectedServices)
+
         if (createAsLocation) {
           const locationData = {
             client_id: result.data.id,
@@ -158,7 +162,9 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
             services: selectedServices.length > 0 ? selectedServices : undefined,
           }
 
+          console.log("[v0] Creating location with data:", locationData)
           const locationResult = await createClientLocation(locationData)
+          console.log("[v0] createClientLocation result:", locationResult)
 
           if (locationResult.success) {
             toast.success("Cliente y sede creados exitosamente")
