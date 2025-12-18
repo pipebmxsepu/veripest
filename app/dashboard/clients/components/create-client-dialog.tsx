@@ -284,17 +284,19 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
       if (result.success && result.data) {
         const newType = result.data
 
-        // Update client types list first
         setClientTypes((prev) => [...prev, newType])
 
-        // Update form data to select the new type
-        handleInputChange("client_type", newType.id)
+        // Force form data update with the new type ID
+        setFormData((prev) => ({
+          ...prev,
+          client_type: newType.id,
+        }))
 
         // Close dialog and reset
         setShowNewTypeDialog(false)
         setNewTypeName("")
 
-        toast.success("Tipo de cliente creado exitosamente")
+        toast.success(`Tipo "${newType.type_name}" creado exitosamente`)
       } else {
         toast.error(result.error || "Error al crear tipo de cliente")
       }
