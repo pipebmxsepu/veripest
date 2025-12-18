@@ -155,59 +155,31 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
             billing_amount: formData.billing_amount ? Number.parseFloat(formData.billing_amount) : null,
             reminder_enabled: formData.reminder_enabled || false,
             reminder_days_before: formData.reminder_enabled ? Number.parseInt(formData.reminder_days_before) : null,
+            services: selectedServices.length > 0 ? selectedServices : undefined,
           }
 
           const locationResult = await createClientLocation(locationData)
 
-          if (locationResult.success && locationResult.data && selectedServices.length > 0) {
-            const servicesResult = await saveLocationServices(locationResult.data.id, selectedServices)
-            if (!servicesResult.success) {
-              console.error("[v0] Error saving location services:", servicesResult.error)
-              toast.warning("Sede creada, pero hubo un error al guardar los servicios")
-            }
-          }
-
-          if (!locationResult.success) {
+          if (locationResult.success) {
+            toast.success("Cliente y sede creados exitosamente")
+          } else {
             console.error("[v0] Error creating location:", locationResult.error)
-            toast.warning("Cliente creado pero hubo un error al crear la sede")
+            toast.warning("Cliente creado, pero hubo un error al crear la sede")
           }
+        } else {
+          toast.success("Cliente creado exitosamente")
         }
 
-        toast.success(createAsLocation ? "Cliente y sede creados exitosamente" : "Cliente creado exitosamente")
         setOpen(false)
-        setCurrentStep(1)
-        setFormData({
-          fantasy_name: "",
-          client_rut: "",
-          client_name: "",
-          corporate_email: "",
-          requester_name: "",
-          requester_email: "",
-          requester_phone: "",
-          region: "",
-          city: "",
-          tax_address: "",
-          property_address: "",
-          client_type: "",
-          service_frequency: "",
-          billing_currency: "",
-          billing_amount: "",
-          payment_method: "",
-          reminder_enabled: false,
-          reminder_days_before: "5",
-        })
-        setSelectedRegion("")
-        setCreateAsLocation(false)
-        setSelectedServices([])
-
+        resetForm()
         router.push(`/dashboard/clients/${result.data.id}`)
         router.refresh()
       } else {
-        toast.error(result.error || "Error al crear cliente")
+        toast.error(result.error || "Error al crear el cliente")
       }
     } catch (error) {
-      console.error("Error creating client:", error)
-      toast.error("Error inesperado al crear cliente")
+      console.error("[v0] Error in handleSubmit:", error)
+      toast.error("Error inesperado al crear el cliente")
     } finally {
       setIsLoading(false)
     }
@@ -328,6 +300,33 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
       fetchUFRate()
     }
   }, [open])
+
+  const resetForm = () => {
+    setCurrentStep(1)
+    setFormData({
+      fantasy_name: "",
+      client_rut: "",
+      client_name: "",
+      corporate_email: "",
+      requester_name: "",
+      requester_email: "",
+      requester_phone: "",
+      region: "",
+      city: "",
+      tax_address: "",
+      property_address: "",
+      client_type: "",
+      service_frequency: "",
+      billing_currency: "",
+      billing_amount: "",
+      payment_method: "",
+      reminder_enabled: false,
+      reminder_days_before: "5",
+    })
+    setSelectedRegion("")
+    setCreateAsLocation(false)
+    setSelectedServices([])
+  }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

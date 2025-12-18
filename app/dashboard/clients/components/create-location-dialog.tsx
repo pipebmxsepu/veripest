@@ -106,29 +106,22 @@ export function CreateLocationDialog({
       requires_appointment: formData.get("requires_appointment") === "on",
       special_instructions: formData.get("special_instructions") as string,
       is_active: true,
-      services: selectedServices,
+      services: selectedServices.length > 0 ? selectedServices : undefined,
       reminder_enabled: reminderEnabled,
       reminder_days_before: reminderDays,
       billing_currency: billingCurrency,
       billing_amount: billingAmount ? Number.parseFloat(billingAmount) : null,
-      uf_to_clp_rate: billingCurrency === "UF" && ufRate ? ufRate : null,
-      billing_amount_clp:
-        billingCurrency === "UF" && billingAmount && ufRate
-          ? Number.parseFloat(billingAmount) * ufRate
-          : billingAmount
-            ? Number.parseFloat(billingAmount)
-            : null,
     }
 
     const result = await createClientLocation(locationData)
 
     if (result.success) {
       toast({
-        title: "Sede creada correctamente",
+        title: "Sede creada exitosamente",
         description:
           selectedServices.length > 0
             ? "La sede ha sido creada. No olvides completar los detalles de los servicios (dispositivos, zonas)."
-            : "La nueva sede ha sido agregada exitosamente.",
+            : "La nueva sede ha sido agregada correctamente.",
         duration: selectedServices.length > 0 ? 8000 : 5000,
       })
       setOpen(false)
