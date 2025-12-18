@@ -247,7 +247,10 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
   const loadClientTypes = async () => {
     const result = await getClientTypes()
     if (result.success && result.data) {
-      setClientTypes(result.data)
+      const sortedTypes = result.data.sort((a, b) =>
+        a.type_name.localeCompare(b.type_name, "es", { sensitivity: "base" }),
+      )
+      setClientTypes(sortedTypes)
     }
   }
 
@@ -284,25 +287,29 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
       if (result.success && result.data) {
         const newType = result.data
 
-        setClientTypes((prev) => [...prev, newType])
-
-        // Force form data update with the new type ID
-        setFormData((prev) => ({
-          ...prev,
-          client_type: newType.id,
-        }))
+        setClientTypes((prev) => {
+          const updatedTypes = [...prev, newType]
+          return updatedTypes.sort((a, b) => a.type_name.localeCompare(b.type_name, "es", { sensitivity: "base" }))
+        })
 
         // Close dialog and reset
         setShowNewTypeDialog(false)
         setNewTypeName("")
 
         toast.success(`Tipo "${newType.type_name}" creado exitosamente`)
+
+        setTimeout(() => {
+          setFormData((prev) => ({
+            ...prev,
+            client_type: newType.id,
+          }))
+        }, 100)
       } else {
         toast.error(result.error || "Error al crear tipo de cliente")
       }
     } catch (error) {
-      console.error("[v0] Error creating client type:", error)
-      toast.error("Error inesperado al crear tipo")
+      console.error("Error creating client type:", error)
+      toast.error("Error al crear tipo de cliente")
     }
   }
 
