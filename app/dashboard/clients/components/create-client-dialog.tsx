@@ -282,17 +282,19 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
       })
 
       if (result.success && result.data) {
-        toast.success("Tipo de cliente creado exitosamente")
         const newType = result.data
+
+        // Update client types list first
         setClientTypes((prev) => [...prev, newType])
 
-        // Use setTimeout to ensure state updates before setting the form value
-        setTimeout(() => {
-          setFormData((prev) => ({ ...prev, client_type: newType.id }))
-        }, 0)
+        // Update form data to select the new type
+        handleInputChange("client_type", newType.id)
 
+        // Close dialog and reset
         setShowNewTypeDialog(false)
         setNewTypeName("")
+
+        toast.success("Tipo de cliente creado exitosamente")
       } else {
         toast.error(result.error || "Error al crear tipo de cliente")
       }
@@ -603,7 +605,11 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
                       type="button"
                       variant="outline"
                       size="icon"
-                      onClick={() => setShowNewTypeDialog(true)}
+                      onClick={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        setShowNewTypeDialog(true)
+                      }}
                       className="rounded-lg"
                     >
                       <PlusIcon className="h-4 w-4" />
