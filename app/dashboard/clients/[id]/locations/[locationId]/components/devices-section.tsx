@@ -17,9 +17,16 @@ interface DevicesSectionProps {
   clientId: string
   companyId: string
   initialDevices: any[]
+  serviceCategory?: string // Added serviceCategory prop to preselect service when adding devices
 }
 
-export function DevicesSection({ locationId, clientId, companyId, initialDevices }: DevicesSectionProps) {
+export function DevicesSection({
+  locationId,
+  clientId,
+  companyId,
+  initialDevices,
+  serviceCategory,
+}: DevicesSectionProps) {
   const router = useRouter()
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
@@ -141,6 +148,7 @@ export function DevicesSection({ locationId, clientId, companyId, initialDevices
         locationId={locationId}
         clientId={clientId}
         companyId={companyId}
+        preSelectedServiceCategory={serviceCategory}
       />
 
       {selectedDevice && (

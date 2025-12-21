@@ -78,6 +78,7 @@ export function ServiceTabs({ locationId, clientId, companyId, devices, serviceO
         clientId={clientId}
         companyId={companyId}
         initialDevices={categoryData.devices}
+        serviceCategory={category}
       />
     )
   }
@@ -119,6 +120,7 @@ export function ServiceTabs({ locationId, clientId, companyId, devices, serviceO
                 clientId={clientId}
                 companyId={companyId}
                 initialDevices={categoryData.devices}
+                serviceCategory={category}
               />
             )}
           </TabsContent>

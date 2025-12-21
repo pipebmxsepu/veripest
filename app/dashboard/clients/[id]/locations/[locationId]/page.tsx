@@ -90,6 +90,10 @@ export default async function LocationDetailPage({
         name,
         service_category,
         icon_name
+      ),
+      location_zones (
+        id,
+        name
       )
     `)
     .eq("location_id", params.locationId)

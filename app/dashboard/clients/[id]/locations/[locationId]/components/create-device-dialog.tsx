@@ -26,6 +26,13 @@ import { Loader2, AlertCircle, Plus } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useRouter } from "next/navigation"
 
+const SERVICE_CATEGORIES = [
+  { value: "higienizado", label: "Higienizado" },
+  { value: "sanitizacion", label: "Sanitización" },
+  { value: "desinsectacion", label: "Desinsectación" },
+  // Add other service categories here
+]
+
 interface CreateDeviceDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -33,14 +40,8 @@ interface CreateDeviceDialogProps {
   clientId: string
   companyId: string
   preSelectedServiceCategory?: string
+  preSelectedZoneId?: string // Added preSelectedZoneId to restore zone when editing higienizado
 }
-
-const SERVICE_CATEGORIES = [
-  { value: "desratizacion", label: "Desratización" },
-  { value: "higienizado", label: "Higienizado" },
-  { value: "desinsectacion", label: "Desinsectación" },
-  { value: "sanitizacion", label: "Sanitización" },
-]
 
 // Services that don't require physical devices with numbering
 const SERVICE_ONLY_CATEGORIES = ["higienizado", "sanitizacion"]
@@ -55,6 +56,7 @@ export function CreateDeviceDialog({
   clientId,
   companyId,
   preSelectedServiceCategory,
+  preSelectedZoneId,
 }: CreateDeviceDialogProps) {
   const [loading, setLoading] = useState(false)
   const [loadingTypes, setLoadingTypes] = useState(false)
@@ -105,8 +107,11 @@ export function CreateDeviceDialog({
       if (preSelectedServiceCategory) {
         setSelectedServiceCategory(preSelectedServiceCategory)
       }
+      if (preSelectedZoneId) {
+        setSelectedZoneId(preSelectedZoneId)
+      }
     }
-  }, [open, preSelectedServiceCategory])
+  }, [open, preSelectedServiceCategory, preSelectedZoneId])
 
   useEffect(() => {
     if (selectedServiceCategory) {

@@ -47,6 +47,7 @@ export function NonPointServiceSection({
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [serviceToDelete, setServiceToDelete] = useState<any>(null)
   const [preSelectedCategory, setPreSelectedCategory] = useState<string | undefined>(undefined)
+  const [preSelectedZoneId, setPreSelectedZoneId] = useState<string | undefined>(undefined)
   const [isDeleting, setIsDeleting] = useState(false)
   const router = useRouter()
 
@@ -61,6 +62,7 @@ export function NonPointServiceSection({
 
   const handleConfigureService = (service: any) => {
     setPreSelectedCategory(service.service_category)
+    setPreSelectedZoneId(service.zone_id)
     setIsCreateDialogOpen(true)
   }
 
@@ -86,6 +88,7 @@ export function NonPointServiceSection({
     setIsCreateDialogOpen(open)
     if (!open) {
       setPreSelectedCategory(undefined)
+      setPreSelectedZoneId(undefined)
     }
   }
 
@@ -202,6 +205,7 @@ export function NonPointServiceSection({
         clientId=""
         companyId={companyId}
         preSelectedServiceCategory={preSelectedCategory}
+        preSelectedZoneId={preSelectedZoneId}
       />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
