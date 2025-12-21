@@ -568,7 +568,6 @@ export async function createServiceOnly(serviceData: {
     let finalZoneId = serviceData.zone_id
 
     if (!finalZoneId && serviceData.zone) {
-      // Create new zone
       const { data: userProfile } = await supabase
         .from("user_profiles")
         .select("company_id")
@@ -606,7 +605,7 @@ export async function createServiceOnly(serviceData: {
       existingQuery = existingQuery.is("zone_id", null)
     }
 
-    const { data: existing } = await existingQuery.single()
+    const { data: existing } = await existingQuery.maybeSingle()
 
     if (existing) {
       console.log("[v0] Service already registered, updating:", existing)
@@ -665,16 +664,6 @@ export async function createServiceOnly(serviceData: {
     console.error("[v0] Exception in createServiceOnly:", error)
     throw new Error(`Error al registrar servicio: ${error.message || "Error desconocido"}`)
   }
-}
-
-export async function deleteServiceOnly(serviceId: string) {
-  const supabase = createClient()
-
-  const { error } = await supabase.from("client_location_services").update({ is_active: false }).eq("id", serviceId)
-
-  if (error) throw error
-
-  revalidatePath(`/dashboard/clients/[id]/locations/[locationId]`)
 }
 
 export async function getLocationServices(locationId: string) {
