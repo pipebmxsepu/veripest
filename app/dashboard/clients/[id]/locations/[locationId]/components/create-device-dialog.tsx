@@ -32,6 +32,7 @@ interface CreateDeviceDialogProps {
   locationId: string
   clientId: string
   companyId: string
+  preSelectedServiceCategory?: string
 }
 
 const SERVICE_CATEGORIES = [
@@ -47,7 +48,14 @@ const SERVICE_ONLY_CATEGORIES = ["higienizado", "sanitizacion"]
 // Services that can be either device-based or service-only
 const FLEXIBLE_CATEGORIES = ["desinsectacion"]
 
-export function CreateDeviceDialog({ open, onOpenChange, locationId, clientId, companyId }: CreateDeviceDialogProps) {
+export function CreateDeviceDialog({
+  open,
+  onOpenChange,
+  locationId,
+  clientId,
+  companyId,
+  preSelectedServiceCategory,
+}: CreateDeviceDialogProps) {
   const [loading, setLoading] = useState(false)
   const [loadingTypes, setLoadingTypes] = useState(false)
   const [deviceTypes, setDeviceTypes] = useState<any[]>([])
@@ -90,11 +98,15 @@ export function CreateDeviceDialog({ open, onOpenChange, locationId, clientId, c
 
   useEffect(() => {
     if (open) {
+      resetForm()
       loadDeviceTypes()
       loadZones()
       loadExistingDevices()
+      if (preSelectedServiceCategory) {
+        setSelectedServiceCategory(preSelectedServiceCategory)
+      }
     }
-  }, [open])
+  }, [open, preSelectedServiceCategory])
 
   useEffect(() => {
     if (selectedServiceCategory) {
