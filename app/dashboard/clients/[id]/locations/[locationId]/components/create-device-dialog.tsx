@@ -27,10 +27,10 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useRouter } from "next/navigation"
 
 const SERVICE_CATEGORIES = [
+  { value: "desratizacion", label: "Desratización" },
   { value: "higienizado", label: "Higienizado" },
   { value: "sanitizacion", label: "Sanitización" },
   { value: "desinsectacion", label: "Desinsectación" },
-  // Add other service categories here
 ]
 
 interface CreateDeviceDialogProps {
