@@ -557,49 +557,100 @@ export async function getLocationDevicesComplete(locationId: string) {
 export async function createServiceOnly(serviceData: {
   location_id: string
   service_category: "desratizacion" | "desinsectacion" | "higienizado" | "sanitizacion"
-  zone?: string
+  zone_id?: string
+  zone?: string // New zone name to create
   notes?: string
 }) {
   console.log("[v0] createServiceOnly called with:", serviceData)
   const supabase = createClient()
 
   try {
-    // Ensure service is registered in client_location_services
-    const { data: existing } = await supabase
+    let finalZoneId = serviceData.zone_id
+
+    if (!finalZoneId && serviceData.zone) {
+      // Create new zone
+      const { data: userProfile } = await supabase
+        .from("user_profiles")
+        .select("company_id")
+        .eq("id", (await supabase.auth.getUser()).data.user?.id)
+        .single()
+
+      const { data: newZone, error: zoneError } = await supabase
+        .from("location_zones")
+        .insert({
+          location_id: serviceData.location_id,
+          name: serviceData.zone,
+          company_id: userProfile?.company_id,
+        })
+        .select()
+        .single()
+
+      if (zoneError) {
+        console.error("[v0] Error creating zone:", zoneError)
+        throw new Error(`Error al crear la zona: ${zoneError.message}`)
+      }
+
+      finalZoneId = newZone.id
+      console.log("[v0] New zone created:", newZone)
+    }
+
+    let existingQuery = supabase
       .from("client_location_services")
-      .select("id")
+      .select("id, zone_id")
       .eq("location_id", serviceData.location_id)
       .eq("service_category", serviceData.service_category)
-      .single()
+
+    if (finalZoneId) {
+      existingQuery = existingQuery.eq("zone_id", finalZoneId)
+    } else {
+      existingQuery = existingQuery.is("zone_id", null)
+    }
+
+    const { data: existing } = await existingQuery.single()
 
     if (existing) {
-      console.log("[v0] Service already registered:", existing)
-      // Service already exists, just update last_service_date
+      console.log("[v0] Service already registered, updating:", existing)
       const { data, error } = await supabase
         .from("client_location_services")
         .update({
           last_service_date: new Date().toISOString(),
           is_active: true,
+          zone_id: finalZoneId || null,
+          notes: serviceData.notes || null,
         })
         .eq("id", existing.id)
-        .select()
+        .select(`
+          *,
+          location_zones (
+            id,
+            name
+          )
+        `)
         .single()
 
       if (error) throw error
+      console.log("[v0] Service updated successfully:", data)
       revalidatePath(`/dashboard/clients/[id]/locations/${serviceData.location_id}`)
       return data
     }
 
-    // Create new service registration
     const { data, error } = await supabase
       .from("client_location_services")
       .insert({
         location_id: serviceData.location_id,
         service_category: serviceData.service_category,
+        zone_id: finalZoneId || null,
+        notes: serviceData.notes || null,
         is_active: true,
         last_service_date: new Date().toISOString(),
       })
-      .select()
+      .select(`
+        *,
+        location_zones (
+          id,
+          name
+        )
+      `)
       .single()
 
     if (error) {

@@ -105,9 +105,11 @@ export function CreateDeviceDialog({
       loadZones()
       loadExistingDevices()
       if (preSelectedServiceCategory) {
+        console.log("[v0] Preselecting service category:", preSelectedServiceCategory)
         setSelectedServiceCategory(preSelectedServiceCategory)
       }
       if (preSelectedZoneId) {
+        console.log("[v0] Preselecting zone:", preSelectedZoneId)
         setSelectedZoneId(preSelectedZoneId)
       }
     }
@@ -208,7 +210,7 @@ export function CreateDeviceDialog({
     }
   }
 
-  const handleSubmitSingle = async (e: React.FormEvent) => {
+  async function handleSubmitSingle(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
 
@@ -220,12 +222,14 @@ export function CreateDeviceDialog({
           return
         }
 
-        // For service-only (higienizado, sanitizacion), just pass zone name
+        console.log("[v0] Creating service-only with zone_id:", selectedZoneId, "zone:", zone)
+
         await createServiceOnly({
           location_id: locationId,
           service_category: selectedServiceCategory as any,
-          zone: zone || undefined,
-          notes: locationDetail || `Servicio de ${selectedServiceCategory}`,
+          zone_id: selectedZoneId || undefined, // Pass zone_id when existing zone selected
+          zone: !selectedZoneId && zone ? zone : undefined, // Pass zone name only if creating new zone
+          notes: locationDetail || undefined,
         })
 
         toast.success("Servicio registrado correctamente")
@@ -327,26 +331,29 @@ export function CreateDeviceDialog({
   }
 
   function resetForm() {
-    setSelectedServiceCategory("")
+    if (!preSelectedServiceCategory) {
+      setSelectedServiceCategory("")
+    }
     setDeviceTypeId("")
     setDeviceNumber("")
     setDeviceName("")
     setLocationDetail("")
     setFloorLevel("")
     setZone("")
-    setSelectedZoneId("") // reset zone_id
+    if (!preSelectedZoneId) {
+      setSelectedZoneId("")
+    }
     setBulkQuantity("1")
     setBulkLocationTemplate("")
     setBulkFloorLevel("")
     setBulkZone("")
-    setSelectedBulkZoneId("") // reset bulk zone_id
+    setSelectedBulkZoneId("")
     setCreationMode("single")
     setNumberingMode("independent")
     setShowCustomZone(false)
     setShowCustomBulkZone(false)
-    setIsServiceOnly(false)
     setCorrelateTUV(false)
-    setCorrelatedDeviceId("") // reset device ID
+    setCorrelatedDeviceId("")
     setCorrelatedDeviceNumber("")
   }
 
