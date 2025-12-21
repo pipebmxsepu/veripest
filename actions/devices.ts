@@ -557,29 +557,63 @@ export async function getLocationDevicesComplete(locationId: string) {
 export async function createServiceOnly(serviceData: {
   location_id: string
   service_category: "desratizacion" | "desinsectacion" | "higienizado" | "sanitizacion"
-  zone_id: string
+  zone?: string
   notes?: string
 }) {
+  console.log("[v0] createServiceOnly called with:", serviceData)
   const supabase = createClient()
 
-  const { data, error } = await supabase
-    .from("client_location_services")
-    .insert({
-      location_id: serviceData.location_id,
-      service_category: serviceData.service_category,
-      zone_id: serviceData.zone_id,
-      notes: serviceData.notes,
-      requires_device: false,
-      is_active: true,
-      last_service_date: new Date().toISOString(),
-    })
-    .select()
-    .single()
+  try {
+    // Ensure service is registered in client_location_services
+    const { data: existing } = await supabase
+      .from("client_location_services")
+      .select("id")
+      .eq("location_id", serviceData.location_id)
+      .eq("service_category", serviceData.service_category)
+      .single()
 
-  if (error) throw error
+    if (existing) {
+      console.log("[v0] Service already registered:", existing)
+      // Service already exists, just update last_service_date
+      const { data, error } = await supabase
+        .from("client_location_services")
+        .update({
+          last_service_date: new Date().toISOString(),
+          is_active: true,
+        })
+        .eq("id", existing.id)
+        .select()
+        .single()
 
-  revalidatePath(`/dashboard/clients/[id]/locations/${serviceData.location_id}`)
-  return data
+      if (error) throw error
+      revalidatePath(`/dashboard/clients/[id]/locations/${serviceData.location_id}`)
+      return data
+    }
+
+    // Create new service registration
+    const { data, error } = await supabase
+      .from("client_location_services")
+      .insert({
+        location_id: serviceData.location_id,
+        service_category: serviceData.service_category,
+        is_active: true,
+        last_service_date: new Date().toISOString(),
+      })
+      .select()
+      .single()
+
+    if (error) {
+      console.error("[v0] Error creating service:", error)
+      throw error
+    }
+
+    console.log("[v0] Service created successfully:", data)
+    revalidatePath(`/dashboard/clients/[id]/locations/${serviceData.location_id}`)
+    return data
+  } catch (error: any) {
+    console.error("[v0] Exception in createServiceOnly:", error)
+    throw new Error(`Error al registrar servicio: ${error.message || "Error desconocido"}`)
+  }
 }
 
 export async function deleteServiceOnly(serviceId: string) {

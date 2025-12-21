@@ -215,10 +215,11 @@ export function CreateDeviceDialog({
           return
         }
 
+        // For service-only (higienizado, sanitizacion), just pass zone name
         await createServiceOnly({
           location_id: locationId,
-          service_category: selectedServiceCategory,
-          zone_id: selectedZoneId,
+          service_category: selectedServiceCategory as any,
+          zone: zone || undefined,
           notes: locationDetail || `Servicio de ${selectedServiceCategory}`,
         })
 
