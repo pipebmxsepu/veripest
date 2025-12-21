@@ -100,6 +100,12 @@ export function CreateDeviceDialog({
 
   useEffect(() => {
     if (open) {
+      resetForm()
+      loadDeviceTypes()
+      loadZones()
+      loadExistingDevices()
+
+      // Apply preselected values AFTER reset to ensure they stick
       if (preSelectedServiceCategory) {
         console.log("[v0] Preselecting service category:", preSelectedServiceCategory)
         setSelectedServiceCategory(preSelectedServiceCategory)
@@ -108,11 +114,6 @@ export function CreateDeviceDialog({
         console.log("[v0] Preselecting zone:", preSelectedZoneId)
         setSelectedZoneId(preSelectedZoneId)
       }
-
-      resetForm()
-      loadDeviceTypes()
-      loadZones()
-      loadExistingDevices()
     }
   }, [open, preSelectedServiceCategory, preSelectedZoneId])
 
