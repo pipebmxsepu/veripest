@@ -593,19 +593,12 @@ export async function createServiceOnly(serviceData: {
       console.log("[v0] New zone created:", newZone)
     }
 
-    let existingQuery = supabase
+    const { data: existing } = await supabase
       .from("client_location_services")
       .select("id, zone_id")
       .eq("location_id", serviceData.location_id)
       .eq("service_category", serviceData.service_category)
-
-    if (finalZoneId) {
-      existingQuery = existingQuery.eq("zone_id", finalZoneId)
-    } else {
-      existingQuery = existingQuery.is("zone_id", null)
-    }
-
-    const { data: existing } = await existingQuery.maybeSingle()
+      .maybeSingle()
 
     if (existing) {
       console.log("[v0] Service already registered, updating:", existing)
