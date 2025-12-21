@@ -79,7 +79,7 @@ export async function getClientLocation(locationId: string) {
 
 export async function createClientLocation(locationData: Partial<ClientLocation> & { services?: string[] }) {
   console.log("[v0] createClientLocation called with data:", locationData)
-  const supabase = await createClient()
+  const supabase = createClient()
 
   // Extract services from locationData
   const { services, ...locationFields } = locationData
