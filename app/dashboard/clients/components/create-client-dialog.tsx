@@ -125,7 +125,7 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
         tax_address: formData.tax_address,
         property_address: formData.property_address,
         service_frequency: formData.service_frequency || null,
-        client_type: formData.client_type as "residential" | "commercial" | "industrial" | "public",
+        client_type: formData.client_type || null, // This is already a UUID from the select
         payment_method: formData.payment_method || null,
         reminder_enabled: formData.reminder_enabled,
         reminder_days_before: formData.reminder_enabled ? Number.parseInt(formData.reminder_days_before) : null,
