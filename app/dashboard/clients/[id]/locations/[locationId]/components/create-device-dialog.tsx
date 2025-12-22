@@ -136,10 +136,10 @@ export function CreateDeviceDialog({
   }, [selectedServiceCategory, deviceTypes])
 
   useEffect(() => {
-    if (selectedServiceCategory && !isServiceOnly) {
+    if (selectedServiceCategory && !isServiceOnly && deviceTypeId) {
       loadNextNumber()
     }
-  }, [numberingMode, selectedServiceCategory, isServiceOnly])
+  }, [numberingMode, selectedServiceCategory, isServiceOnly, deviceTypeId])
 
   useEffect(() => {
     if (open && selectedServiceCategory && !isServiceOnly) {
@@ -170,7 +170,12 @@ export function CreateDeviceDialog({
   async function loadNextNumber() {
     try {
       const isCorrelative = numberingMode === "correlative"
-      const next = await getNextDeviceNumber(locationId, isCorrelative, isCorrelative ? clientId : undefined)
+      const next = await getNextDeviceNumber(
+        locationId,
+        isCorrelative,
+        isCorrelative ? clientId : undefined,
+        deviceTypeId || undefined,
+      )
       setNextNumber(next)
       setDeviceNumber(next.toString())
       setBulkStartNumber(next.toString())

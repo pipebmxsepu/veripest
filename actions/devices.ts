@@ -110,18 +110,27 @@ export async function getNextCRBNumber(locationId: string): Promise<string> {
   return nextNumber.toString().padStart(3, "0")
 }
 
-export async function getNextDeviceNumber(locationId: string, isCorrelative: boolean, clientId?: string) {
+export async function getNextDeviceNumber(
+  locationId: string,
+  isCorrelative: boolean,
+  clientId?: string,
+  deviceTypeId?: string,
+) {
   const supabase = createClient()
 
   if (isCorrelative && clientId) {
-    // Buscar el número más alto entre todas las sedes del cliente (solo activos)
-    const { data, error } = await supabase
+    // Buscar el número más alto entre todas las sedes del cliente (solo activos del mismo tipo)
+    let query = supabase
       .from("client_location_devices")
       .select("device_number, client_locations!inner(client_id)")
       .eq("client_locations.client_id", clientId)
       .eq("is_active", true)
-      .order("device_number", { ascending: false })
-      .limit(1)
+
+    if (deviceTypeId) {
+      query = query.eq("device_type_id", deviceTypeId)
+    }
+
+    const { data, error } = await query.order("device_number", { ascending: false }).limit(1)
 
     if (error) throw error
 
@@ -131,14 +140,18 @@ export async function getNextDeviceNumber(locationId: string, isCorrelative: boo
     }
     return 1
   } else {
-    // Buscar el número más alto solo en esta sede (solo activos)
-    const { data, error } = await supabase
+    // Buscar el número más alto solo en esta sede (solo activos del mismo tipo)
+    let query = supabase
       .from("client_location_devices")
       .select("device_number")
       .eq("location_id", locationId)
       .eq("is_active", true)
-      .order("device_number", { ascending: false })
-      .limit(1)
+
+    if (deviceTypeId) {
+      query = query.eq("device_type_id", deviceTypeId)
+    }
+
+    const { data, error } = await query.order("device_number", { ascending: false }).limit(1)
 
     if (error) throw error
 

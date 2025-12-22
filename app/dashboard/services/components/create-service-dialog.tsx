@@ -13,7 +13,7 @@ import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { CalendarIcon, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react"
+import { CalendarIcon, Loader2, AlertTriangle, CheckCircle2, Sparkles } from "lucide-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import { cn } from "@/lib/utils"
@@ -21,6 +21,8 @@ import { createService } from "@/actions/services"
 import { getClients } from "@/actions/clients"
 import { getClientLocations, getLocationServices } from "@/actions/client-locations"
 import { getTechnicians } from "@/actions/users"
+import { getSuggestedTechnicians } from "@/actions/intelligent-assignment"
+import { Badge } from "@/components/ui/badge"
 import { toast } from "sonner"
 
 interface CreateServiceDialogProps {
@@ -68,6 +70,11 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const [requiresReminder, setRequiresReminder] = useState(false)
   const [reminderDaysBefore, setReminderDaysBefore] = useState("3")
 
+  // Intelligent suggestions
+  const [suggestedTechnicians, setSuggestedTechnicians] = useState<any[]>([])
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false)
+  const [showSuggestions, setShowSuggestions] = useState(false)
+
   useEffect(() => {
     if (open) {
       loadClients()
@@ -94,6 +101,15 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
       loadLocationServices(selectedLocation)
     }
   }, [selectedLocation])
+
+  useEffect(() => {
+    if (selectedLocation && date && selectedServices.length > 0) {
+      loadIntelligentSuggestions()
+    } else {
+      setSuggestedTechnicians([])
+      setShowSuggestions(false)
+    }
+  }, [selectedLocation, date, selectedServices])
 
   async function loadClients() {
     const result = await getClients()
@@ -144,6 +160,29 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     }
   }
 
+  async function loadIntelligentSuggestions() {
+    if (!selectedLocation || !date || selectedServices.length === 0) return
+
+    setLoadingSuggestions(true)
+    try {
+      const result = await getSuggestedTechnicians({
+        location_id: selectedLocation,
+        service_date: format(date, "yyyy-MM-dd"),
+        service_category: selectedServices[0], // Use first service for suggestion
+        top_n: 3,
+      })
+
+      if (result.success && result.data) {
+        setSuggestedTechnicians(result.data)
+        setShowSuggestions(true)
+      }
+    } catch (error) {
+      console.error("Error loading suggestions:", error)
+    } finally {
+      setLoadingSuggestions(false)
+    }
+  }
+
   function toggleService(serviceId: string) {
     setSelectedServices((prev) =>
       prev.includes(serviceId) ? prev.filter((id) => id !== serviceId) : [...prev, serviceId],
@@ -154,6 +193,13 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     setSelectedTechnicians((prev) =>
       prev.includes(technicianId) ? prev.filter((id) => id !== technicianId) : [...prev, technicianId],
     )
+  }
+
+  function applyTopSuggestion() {
+    if (suggestedTechnicians.length > 0) {
+      setSelectedTechnicians([suggestedTechnicians[0].technician_id])
+      toast.success(`Técnico sugerido: ${suggestedTechnicians[0].technician_name}`)
+    }
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -341,88 +387,141 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
           )}
 
           <div className="space-y-2">
-            <Label>Técnicos Asignados *</Label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-40 overflow-y-auto p-2 border rounded-md">
-              {technicians.map((technician) => (
-                <div key={technician.id} className="flex items-center space-x-2">
-                  <Checkbox
-                    id={technician.id}
-                    checked={selectedTechnicians.includes(technician.id)}
-                    onCheckedChange={() => toggleTechnician(technician.id)}
-                  />
-                  <label
-                    htmlFor={technician.id}
-                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    {technician.full_name}
-                  </label>
+            <div className="flex items-center justify-between">
+              <Label>Técnicos Asignados *</Label>
+              {loadingSuggestions && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>Calculando sugerencias...</span>
                 </div>
-              ))}
+              )}
+              {showSuggestions && suggestedTechnicians.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={applyTopSuggestion}
+                  className="gap-2 bg-transparent"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  Auto-asignar mejor técnico
+                </Button>
+              )}
+            </div>
+
+            {/* Intelligent suggestions card */}
+            {showSuggestions && suggestedTechnicians.length > 0 && (
+              <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 space-y-3">
+                <div className="flex items-center gap-2 text-sm font-medium">
+                  <Sparkles className="h-4 w-4 text-primary" />
+                  <span>Sugerencias Inteligentes</span>
+                </div>
+                <div className="grid gap-3">
+                  {suggestedTechnicians.slice(0, 3).map((suggestion, index) => (
+                    <div
+                      key={suggestion.technician_id}
+                      className={cn(
+                        "flex items-center justify-between p-3 rounded-md border cursor-pointer transition-colors",
+                        selectedTechnicians.includes(suggestion.technician_id)
+                          ? "bg-primary/10 border-primary"
+                          : "bg-background hover:bg-accent",
+                        index === 0 && "border-primary/50",
+                      )}
+                      onClick={() => toggleTechnician(suggestion.technician_id)}
+                    >
+                      <div className="flex items-center gap-3">
+                        <Checkbox
+                          checked={selectedTechnicians.includes(suggestion.technician_id)}
+                          onCheckedChange={() => toggleTechnician(suggestion.technician_id)}
+                        />
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-medium">{suggestion.technician_name}</span>
+                            {index === 0 && (
+                              <Badge variant="default" className="text-xs">
+                                Mejor opción
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-1 flex flex-wrap gap-2">
+                            {suggestion.distance_km && <span>{suggestion.distance_km.toFixed(1)} km</span>}
+                            <span>•</span>
+                            <span className="text-green-600">Score: {suggestion.score}/100</span>
+                          </div>
+                          <div className="text-xs text-muted-foreground mt-1">
+                            {suggestion.reasons.slice(0, 2).join(" • ")}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <div className="text-sm text-muted-foreground">O selecciona manualmente:</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-40 overflow-y-auto p-2 border rounded-md">
+                {technicians.map((technician) => (
+                  <div key={technician.id} className="flex items-center space-x-2">
+                    <Checkbox
+                      id={technician.id}
+                      checked={selectedTechnicians.includes(technician.id)}
+                      onCheckedChange={() => toggleTechnician(technician.id)}
+                    />
+                    <label
+                      htmlFor={technician.id}
+                      className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
+                    >
+                      {technician.full_name}
+                    </label>
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="frequency">Frecuencia del Servicio *</Label>
-            <Select value={frequency} onValueChange={setFrequency}>
-              <SelectTrigger>
-                <SelectValue placeholder="Seleccionar frecuencia" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="weekly">Semanal</SelectItem>
-                <SelectItem value="biweekly">Quincenal</SelectItem>
-                <SelectItem value="monthly">Mensual</SelectItem>
-                <SelectItem value="bimonthly">Bimensual</SelectItem>
-                <SelectItem value="quarterly">Trimestral</SelectItem>
-                <SelectItem value="semiannual">Semestral</SelectItem>
-                <SelectItem value="annual">Anual</SelectItem>
-                <SelectItem value="once">Una vez (sin recurrencia)</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {frequency !== "once" && (
-            <div className="space-y-2">
-              <Label>Tipo de Programación *</Label>
-              <div className="space-y-3">
-                <div className="flex items-start space-x-2">
-                  <Checkbox
-                    id="weekday"
-                    checked={schedulingType === "weekday"}
-                    onCheckedChange={() => setSchedulingType("weekday")}
-                  />
-                  <div className="grid gap-1.5 leading-none">
-                    <label
-                      htmlFor="weekday"
-                      className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                    >
-                      Por día de la semana
-                    </label>
-                    <p className="text-sm text-muted-foreground">
-                      Ejemplo: Todos los jueves de la primera semana de cada mes
-                    </p>
-                  </div>
+            <Label>Tipo de Programación *</Label>
+            <div className="space-y-3">
+              <div className="flex items-start space-x-2">
+                <Checkbox
+                  id="weekday"
+                  checked={schedulingType === "weekday"}
+                  onCheckedChange={() => setSchedulingType("weekday")}
+                />
+                <div className="grid gap-1.5 leading-none">
+                  <label
+                    htmlFor="weekday"
+                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                  >
+                    Por día de la semana
+                  </label>
+                  <p className="text-sm text-muted-foreground">
+                    Ejemplo: Todos los jueves de la primera semana de cada mes
+                  </p>
                 </div>
-                <div className="flex items-start space-x-2">
-                  <Checkbox
-                    id="monthday"
-                    checked={schedulingType === "monthday"}
-                    onCheckedChange={() => setSchedulingType("monthday")}
-                  />
-                  <div className="grid gap-1.5 leading-none">
-                    <label
-                      htmlFor="monthday"
-                      className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                    >
-                      Por día del mes
-                    </label>
-                    <p className="text-sm text-muted-foreground">
-                      Ejemplo: El 7 de cada mes (ajusta automáticamente si cae en fin de semana)
-                    </p>
-                  </div>
+              </div>
+              <div className="flex items-start space-x-2">
+                <Checkbox
+                  id="monthday"
+                  checked={schedulingType === "monthday"}
+                  onCheckedChange={() => setSchedulingType("monthday")}
+                />
+                <div className="grid gap-1.5 leading-none">
+                  <label
+                    htmlFor="monthday"
+                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                  >
+                    Por día del mes
+                  </label>
+                  <p className="text-sm text-muted-foreground">
+                    Ejemplo: El 7 de cada mes (ajusta automáticamente si cae en fin de semana)
+                  </p>
                 </div>
               </div>
             </div>
-          )}
+          </div>
 
           {frequency !== "once" && schedulingType === "weekday" && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

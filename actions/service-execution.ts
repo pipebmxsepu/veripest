@@ -8,6 +8,7 @@ import type {
   ProductApplication,
   ServiceWithDetails,
 } from "@/types/service-execution"
+import { generateCertificateAutomatically } from "./automatic-certificate"
 
 // Get service details for execution
 export async function getServiceForExecution(serviceId: string): Promise<{
@@ -563,6 +564,16 @@ export async function completeServiceExecution(
   if (serviceError) {
     console.error("Error updating service status:", serviceError)
     return { success: false, error: serviceError.message }
+  }
+
+  console.log("[v0] Service completed, triggering automatic certificate generation")
+  const certResult = await generateCertificateAutomatically(executionId, serviceId)
+
+  if (certResult.success) {
+    console.log("[v0] Certificate generated automatically:", certResult.certificateNumber)
+  } else {
+    console.error("[v0] Failed to auto-generate certificate:", certResult.error)
+    // Don't fail the completion if certificate generation fails
   }
 
   revalidatePath("/dashboard/services")

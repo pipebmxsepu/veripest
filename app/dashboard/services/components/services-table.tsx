@@ -6,9 +6,18 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Eye, Calendar, MapPin, User, MoreHorizontal, Play, CheckCircle2, MapPinned } from "lucide-react"
+import { Eye, Calendar, MapPin, User, MoreHorizontal, Play, CheckCircle2, MapPinned, AlertTriangle } from "lucide-react"
 import { getAllServices } from "@/actions/services"
+import { ServiceValidationAlert } from "./service-validation-alert"
 
 const statusColors = {
   scheduled: "bg-blue-500/10 text-blue-500",
@@ -32,6 +41,9 @@ export function ServicesTable() {
   const router = useRouter()
   const [services, setServices] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [validationDialogOpen, setValidationDialogOpen] = useState(false)
+  const [selectedService, setSelectedService] = useState<any>(null)
+  const [canProceed, setCanProceed] = useState(false)
 
   useEffect(() => {
     loadServices()
@@ -48,6 +60,18 @@ export function ServicesTable() {
 
   const canExecute = (status: string) => {
     return ["scheduled", "confirmed", "in_progress"].includes(status)
+  }
+
+  function handleExecuteClick(service: any) {
+    setSelectedService(service)
+    setValidationDialogOpen(true)
+  }
+
+  function handleProceedToExecution() {
+    if (selectedService) {
+      router.push(`/dashboard/services/execute/${selectedService.id}`)
+    }
+    setValidationDialogOpen(false)
   }
 
   if (loading) {
@@ -122,7 +146,7 @@ export function ServicesTable() {
                     {canExecute(service.status) && (
                       <Button
                         size="sm"
-                        onClick={() => router.push(`/dashboard/services/execute/${service.id}`)}
+                        onClick={() => handleExecuteClick(service)}
                         className="bg-emerald-600 hover:bg-emerald-700"
                       >
                         <Play className="h-4 w-4 mr-1" />
@@ -212,7 +236,7 @@ export function ServicesTable() {
                   <Button
                     size="sm"
                     className="w-full bg-emerald-600 hover:bg-emerald-700"
-                    onClick={() => router.push(`/dashboard/services/execute/${service.id}`)}
+                    onClick={() => handleExecuteClick(service)}
                   >
                     <Play className="h-4 w-4 mr-1" />
                     Ejecutar
@@ -263,6 +287,60 @@ export function ServicesTable() {
           </Card>
         ))}
       </div>
+
+      {/* Validation Dialog */}
+      <Dialog open={validationDialogOpen} onOpenChange={setValidationDialogOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-amber-500" />
+              Validación Pre-Ejecución
+            </DialogTitle>
+            <DialogDescription>
+              Verificando requisitos antes de ejecutar el servicio. Este chequeo previene problemas en campo.
+            </DialogDescription>
+          </DialogHeader>
+
+          {selectedService && (
+            <div className="space-y-4">
+              <div className="rounded-lg border p-4 bg-muted/30">
+                <h4 className="font-medium mb-2">Servicio a Ejecutar</h4>
+                <div className="text-sm space-y-1">
+                  <p>
+                    <span className="text-muted-foreground">Cliente:</span>{" "}
+                    <span className="font-medium">{selectedService.clients?.client_name}</span>
+                  </p>
+                  <p>
+                    <span className="text-muted-foreground">Sede:</span>{" "}
+                    <span className="font-medium">{selectedService.client_locations?.location_name}</span>
+                  </p>
+                  <p>
+                    <span className="text-muted-foreground">Fecha:</span>{" "}
+                    <span className="font-medium">
+                      {new Date(selectedService.scheduled_date).toLocaleDateString("es-CL")}
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              <ServiceValidationAlert serviceId={selectedService.id} onValidationComplete={setCanProceed} />
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setValidationDialogOpen(false)}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleProceedToExecution}
+              disabled={!canProceed}
+              className="bg-emerald-600 hover:bg-emerald-700"
+            >
+              {canProceed ? "Proceder a Ejecutar" : "Resolver Problemas Primero"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }
