@@ -56,12 +56,11 @@ export function ProductApplicationStep({ executionId, onComplete }: ProductAppli
   const [dialogOpen, setDialogOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [productOpen, setProductOpen] = useState(false)
-
-  // Form state
-  const [selectedProductId, setSelectedProductId] = useState("")
-  const [quantity, setQuantity] = useState("")
-  const [applicationMethod, setApplicationMethod] = useState("")
-  const [targetPest, setTargetPest] = useState("")
+  const [technicianId, setTechnicianId] = useState<string>("")
+  const [selectedProductId, setSelectedProductId] = useState<string>("")
+  const [quantity, setQuantity] = useState<string>("")
+  const [applicationMethod, setApplicationMethod] = useState<string>("")
+  const [targetPest, setTargetPest] = useState<string>("")
 
   useEffect(() => {
     loadData()
@@ -69,17 +68,25 @@ export function ProductApplicationStep({ executionId, onComplete }: ProductAppli
 
   const loadData = async () => {
     setLoading(true)
-    const [productsResult, applicationsResult] = await Promise.all([
-      getProductsForApplication(),
-      getProductApplications(executionId),
-    ])
-
-    if (productsResult.success) {
-      setProducts(productsResult.data || [])
-    }
+    const applicationsResult = await getProductApplications(executionId)
     if (applicationsResult.success) {
       setApplications(applicationsResult.data || [])
     }
+
+    const executionResponse = await fetch(`/api/service-executions/${executionId}`)
+    if (executionResponse.ok) {
+      const executionData = await executionResponse.json()
+      const techId = executionData.technician_id
+      setTechnicianId(techId)
+
+      if (techId) {
+        const productsResult = await getProductsForApplication(techId)
+        if (productsResult.success) {
+          setProducts(productsResult.data || [])
+        }
+      }
+    }
+
     setLoading(false)
   }
 
@@ -97,8 +104,10 @@ export function ProductApplicationStep({ executionId, onComplete }: ProductAppli
       return
     }
 
-    if (selectedProduct && qty > selectedProduct.main_warehouse_stock) {
-      toast.error("Stock insuficiente")
+    if (selectedProduct && qty > (selectedProduct.technician_stock || 0)) {
+      toast.error(
+        `Stock insuficiente en bodega del técnico. Disponible: ${selectedProduct.technician_stock}${selectedProduct.application_unit}`,
+      )
       return
     }
 
@@ -106,7 +115,7 @@ export function ProductApplicationStep({ executionId, onComplete }: ProductAppli
     const result = await addProductApplication(executionId, selectedProductId, qty, applicationMethod, targetPest, [])
 
     if (result.success) {
-      toast.success("Producto agregado")
+      toast.success("Producto agregado y descontado de bodega del técnico")
       setDialogOpen(false)
       resetForm()
       loadData()
@@ -187,7 +196,7 @@ export function ProductApplicationStep({ executionId, onComplete }: ProductAppli
                     <Command>
                       <CommandInput placeholder="Buscar producto..." />
                       <CommandList>
-                        <CommandEmpty>No se encontraron productos</CommandEmpty>
+                        <CommandEmpty>No se encontraron productos en bodega del técnico</CommandEmpty>
                         <CommandGroup>
                           {products.map((product) => (
                             <CommandItem
@@ -207,7 +216,7 @@ export function ProductApplicationStep({ executionId, onComplete }: ProductAppli
                               <div className="flex-1 min-w-0">
                                 <p className="truncate">{product.name}</p>
                                 <p className="text-xs text-muted-foreground">
-                                  Stock: {product.main_warehouse_stock} {product.storage_unit}
+                                  Stock: {product.technician_stock} {product.application_unit}
                                 </p>
                               </div>
                             </CommandItem>
@@ -219,7 +228,8 @@ export function ProductApplicationStep({ executionId, onComplete }: ProductAppli
                 </Popover>
                 {selectedProduct && (
                   <p className="text-xs text-muted-foreground">
-                    Disponible: {selectedProduct.main_warehouse_stock} {selectedProduct.storage_unit}
+                    Disponible en bodega del técnico: {selectedProduct.technician_stock}{" "}
+                    {selectedProduct.application_unit}
                   </p>
                 )}
               </div>
@@ -352,9 +362,10 @@ export function ProductApplicationStep({ executionId, onComplete }: ProductAppli
       <div className="flex items-start gap-3 p-4 rounded-lg bg-blue-500/10 text-blue-600">
         <AlertTriangle className="h-5 w-5 shrink-0 mt-0.5" />
         <div className="text-sm">
-          <p className="font-medium">Los productos se descontarán del inventario</p>
+          <p className="font-medium">Los productos se descontarán de la bodega del técnico</p>
           <p className="text-blue-600/80">
-            Al agregar un producto, la cantidad se restará automáticamente del stock disponible.
+            Al agregar un producto, la cantidad se restará automáticamente del stock disponible en la bodega del técnico
+            asignado.
           </p>
         </div>
       </div>

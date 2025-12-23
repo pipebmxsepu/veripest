@@ -262,11 +262,53 @@ export async function validateServiceWithInventory(
 
   const { warnings, blockers } = baseValidation.data
 
-  // Validate specific products
+  // Get service to find assigned technician
+  const { data: service } = await supabase
+    .from("scheduled_services")
+    .select("assigned_technician_id")
+    .eq("id", service_id)
+    .single()
+
+  if (!service?.assigned_technician_id) {
+    blockers.push({
+      type: "blocker",
+      category: "technician",
+      message: "No hay técnico asignado",
+      action_required: "Asignar técnico antes de continuar",
+    })
+    return {
+      success: true,
+      data: { is_valid: false, warnings, blockers },
+    }
+  }
+
+  // Get technician's warehouse
+  const { data: warehouse } = await supabase
+    .from("technician_warehouses")
+    .select("id")
+    .eq("technician_id", service.assigned_technician_id)
+    .eq("is_active", true)
+    .single()
+
+  if (!warehouse) {
+    warnings.push({
+      type: "warning",
+      category: "inventory",
+      message: "El técnico no tiene bodega asignada",
+      severity: "high",
+      action_required: "Crear bodega para el técnico",
+    })
+    return {
+      success: true,
+      data: { is_valid: blockers.length === 0, warnings, blockers },
+    }
+  }
+
+  // Validate specific products in technician's warehouse
   for (const expectedProduct of expected_products) {
     const { data: product } = await supabase
       .from("inventory_products")
-      .select("name, main_warehouse_stock")
+      .select("name, application_unit")
       .eq("id", expectedProduct.product_id)
       .single()
 
@@ -280,12 +322,30 @@ export async function validateServiceWithInventory(
       continue
     }
 
-    if ((product.main_warehouse_stock || 0) < expectedProduct.quantity) {
+    // Check technician warehouse stock
+    const { data: techStock } = await supabase
+      .from("technician_warehouse_stock")
+      .select("current_stock")
+      .eq("warehouse_id", warehouse.id)
+      .eq("product_id", expectedProduct.product_id)
+      .single()
+
+    const availableStock = techStock?.current_stock || 0
+
+    if (availableStock < expectedProduct.quantity) {
       blockers.push({
         type: "blocker",
         category: "inventory",
-        message: `Stock insuficiente de ${product.name}. Necesario: ${expectedProduct.quantity}, Disponible: ${product.main_warehouse_stock}`,
-        action_required: "Reabastecer antes de ejecutar el servicio",
+        message: `Stock insuficiente de ${product.name} en bodega del técnico. Necesario: ${expectedProduct.quantity}${product.application_unit}, Disponible: ${availableStock}${product.application_unit}`,
+        action_required: "Transferir productos a bodega del técnico antes del servicio",
+      })
+    } else if (availableStock < expectedProduct.quantity * 1.5) {
+      warnings.push({
+        type: "warning",
+        category: "inventory",
+        message: `Stock bajo de ${product.name} en bodega del técnico`,
+        severity: "medium",
+        action_required: "Considerar recarga después del servicio",
       })
     }
   }

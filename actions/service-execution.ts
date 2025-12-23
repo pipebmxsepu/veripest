@@ -262,26 +262,70 @@ export async function skipDeviceInspection(
 }
 
 // Get products for application
-export async function getProductsForApplication(): Promise<{
+export async function getProductsForApplication(technicianId: string): Promise<{
   success: boolean
-  data?: any[]
+  data?: Array<{
+    id: string
+    name: string
+    internal_code: string | null
+    application_unit: string
+    storage_unit: string
+    technician_stock: number
+    average_cost_per_unit: number
+  }>
   error?: string
 }> {
   const supabase = await createClient()
 
-  const { data, error } = await supabase
-    .from("inventory_products")
-    .select("*")
+  // Get technician's warehouse
+  const { data: warehouse } = await supabase
+    .from("technician_warehouses")
+    .select("id")
+    .eq("technician_id", technicianId)
     .eq("is_active", true)
-    .gt("main_warehouse_stock", 0)
-    .order("name")
+    .single()
+
+  if (!warehouse) {
+    return { success: false, error: "Bodega del técnico no encontrada" }
+  }
+
+  // Get products with stock in technician's warehouse
+  const { data, error } = await supabase
+    .from("technician_warehouse_stock")
+    .select(`
+      product_id,
+      current_stock,
+      product:inventory_products!inner (
+        id,
+        name,
+        internal_code,
+        application_unit,
+        storage_unit,
+        average_cost_per_unit,
+        is_active
+      )
+    `)
+    .eq("warehouse_id", warehouse.id)
+    .gt("current_stock", 0)
 
   if (error) {
     console.error("Error fetching products:", error)
     return { success: false, error: error.message }
   }
 
-  return { success: true, data: data || [] }
+  const products = (data || [])
+    .filter((item: any) => item.product?.is_active)
+    .map((item: any) => ({
+      id: item.product.id,
+      name: item.product.name,
+      internal_code: item.product.internal_code,
+      application_unit: item.product.application_unit,
+      storage_unit: item.product.storage_unit,
+      technician_stock: item.current_stock,
+      average_cost_per_unit: item.product.average_cost_per_unit || 0,
+    }))
+
+  return { success: true, data: products }
 }
 
 // Add product application and deduct from inventory
@@ -302,7 +346,38 @@ export async function addProductApplication(
     return { success: false, error: "No autenticado" }
   }
 
-  // Get product details
+  // Get service execution to find technician
+  const { data: execution, error: execError } = await supabase
+    .from("service_executions")
+    .select(`
+      id,
+      executed_by,
+      scheduled_services!inner (
+        assigned_technician_id
+      )
+    `)
+    .eq("id", executionId)
+    .single()
+
+  if (execError || !execution) {
+    return { success: false, error: "Ejecución no encontrada" }
+  }
+
+  const technicianId = execution.scheduled_services?.assigned_technician_id || execution.executed_by
+
+  // Get technician's warehouse
+  const { data: warehouse } = await supabase
+    .from("technician_warehouses")
+    .select("id")
+    .eq("technician_id", technicianId)
+    .eq("is_active", true)
+    .single()
+
+  if (!warehouse) {
+    return { success: false, error: "Bodega del técnico no encontrada" }
+  }
+
+  // Get product details and technician stock
   const { data: product, error: productError } = await supabase
     .from("inventory_products")
     .select("*")
@@ -313,60 +388,47 @@ export async function addProductApplication(
     return { success: false, error: "Producto no encontrado" }
   }
 
-  // Check stock
-  if ((product.main_warehouse_stock || 0) < quantity) {
-    return { success: false, error: "Stock insuficiente" }
+  // Check technician warehouse stock
+  const { data: techStock } = await supabase
+    .from("technician_warehouse_stock")
+    .select("current_stock")
+    .eq("warehouse_id", warehouse.id)
+    .eq("product_id", productId)
+    .single()
+
+  const currentTechStock = techStock?.current_stock || 0
+
+  if (currentTechStock < quantity) {
+    return {
+      success: false,
+      error: `Stock insuficiente en bodega del técnico. Disponible: ${currentTechStock}${product.application_unit}, Necesario: ${quantity}${product.application_unit}`,
+    }
   }
 
-  // Create application record
-  const { error: appError } = await supabase.from("service_product_applications").insert({
+  // Get company_id
+  const { data: profile } = await supabase.from("user_profiles").select("company_id").eq("id", user.id).single()
+
+  // Create product usage record (this will trigger automatic stock deduction via DB trigger)
+  const { error: usageError } = await supabase.from("service_product_usage").insert({
     service_execution_id: executionId,
     product_id: productId,
-    product_name: product.name,
+    warehouse_id: warehouse.id,
     quantity_used: quantity,
+    quantity_unit: product.application_unit,
     unit_cost: product.average_cost_per_unit || 0,
+    total_cost: quantity * (product.average_cost_per_unit || 0),
     application_method: applicationMethod,
     target_pest: targetPest,
+    application_area: areasApplied.join(", "),
     applied_at: new Date().toISOString(),
   })
 
-  if (appError) {
-    console.error("Error creating application:", appError)
-    return { success: false, error: appError.message }
+  if (usageError) {
+    console.error("Error creating product usage:", usageError)
+    return { success: false, error: usageError.message }
   }
 
-  // Deduct from inventory
-  const newStock = (product.main_warehouse_stock || 0) - quantity
-
-  const { error: stockError } = await supabase
-    .from("inventory_products")
-    .update({
-      main_warehouse_stock: newStock,
-      low_stock_alert: newStock <= (product.minimum_stock || 0),
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", productId)
-
-  if (stockError) {
-    console.error("Error updating stock:", stockError)
-    return { success: false, error: stockError.message }
-  }
-
-  // Create inventory movement
-  const { data: profile } = await supabase.from("user_profiles").select("company_id").eq("id", user.id).single()
-
-  await supabase.from("inventory_movements").insert({
-    company_id: profile?.company_id,
-    product_id: productId,
-    movement_type: "service_use",
-    quantity: quantity,
-    unit_cost: product.average_cost_per_unit || 0,
-    reference_type: "service_execution",
-    reference_id: executionId,
-    stock_after: newStock,
-    performed_by: user.id,
-    notes: `Uso en servicio - ${targetPest}`,
-  })
+  console.log("[v0] Product usage recorded, DB trigger will deduct from technician warehouse")
 
   revalidatePath("/dashboard/inventory")
   return { success: true }
