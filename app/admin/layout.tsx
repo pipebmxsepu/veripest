@@ -34,13 +34,12 @@ export default async function AdminLayout({
 
   if (profile.role !== "global_admin") {
     console.log("Admin Layout: User is not global_admin, redirecting")
-    // Redirigir según el rol correcto
     switch (profile.role) {
       case "admin":
       case "manager":
         redirect("/company-dashboard")
       case "technician":
-        redirect("/technician/calendar")
+        redirect("/tecnico")
       default:
         redirect("/login")
     }
