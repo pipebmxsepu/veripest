@@ -33,8 +33,21 @@ export default async function TechnicianLayout({ children }: { children: React.R
     .eq("id", user.id)
     .single()
 
-  if (profileError || !profile || profile.role !== "technician") {
-    redirect("/dashboard?message=Unauthorized access")
+  if (profileError || !profile) {
+    redirect("/login")
+  }
+
+  if (profile.role !== "technician") {
+    // Si es admin, enviarlo al dashboard
+    if (profile.role === "company_admin") {
+      redirect("/dashboard")
+    }
+    // Si es global admin, enviarlo al admin
+    if (profile.role === "global_admin") {
+      redirect("/admin")
+    }
+    // Otro rol no autorizado
+    redirect("/login")
   }
 
   return (
