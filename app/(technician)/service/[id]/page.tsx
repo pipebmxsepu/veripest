@@ -1,0 +1,94 @@
+import { createClient } from "@/lib/supabase/server"
+import { redirect } from "next/navigation"
+import { ServiceExecutionFlow } from "./components/service-execution-flow"
+
+export default async function ServiceExecutionPage({ params }: { params: { id: string } }) {
+  const supabase = createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) {
+    redirect("/login")
+  }
+
+  const { data: service } = await supabase
+    .from("scheduled_services")
+    .select(
+      `
+      *,
+      client:clients(id, client_name, contact_phone),
+      location:client_locations(
+        id, 
+        location_name, 
+        address, 
+        latitude, 
+        longitude,
+        access_instructions,
+        special_instructions
+      ),
+      service_type:service_types(id, name, category),
+      execution:service_executions(*)
+    `,
+    )
+    .eq("id", params.id)
+    .eq("technician_id", user.id)
+    .single()
+
+  if (!service) {
+    redirect("/")
+  }
+
+  const { data: devices } = await supabase
+    .from("client_location_devices")
+    .select(
+      `
+      *,
+      device_type:device_types(
+        id, 
+        name, 
+        service_category,
+        requires_bait,
+        requires_product_application
+      )
+    `,
+    )
+    .eq("location_id", service.location.id)
+    .eq("is_active", true)
+    .order("device_number")
+
+  const { data: products } = await supabase
+    .from("technician_warehouse_stock")
+    .select(
+      `
+      *,
+      product:inventory_products(
+        id,
+        name,
+        storage_unit,
+        application_unit,
+        conversion_factor
+      )
+    `,
+    )
+    .eq(
+      "warehouse_id",
+      supabase
+        .from("technician_warehouses")
+        .select("id")
+        .eq("technician_id", user.id)
+        .single()
+        .then((r) => r.data?.id),
+    )
+    .gt("current_stock", 0)
+
+  return (
+    <ServiceExecutionFlow
+      service={service}
+      devices={devices || []}
+      availableProducts={products || []}
+      technicianId={user.id}
+    />
+  )
+}

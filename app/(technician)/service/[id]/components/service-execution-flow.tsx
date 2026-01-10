@@ -1,0 +1,330 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { MapPin, AlertCircle, CheckCircle2, Clock, Navigation, PlayCircle } from "lucide-react"
+import { getCurrentPosition, validateLocationProximity, type GPSCoordinates } from "@/lib/gps-validation"
+import { useRouter } from "next/navigation"
+import { DeviceInspectionStep } from "./device-inspection-step"
+import { ServiceSummaryStep } from "./service-summary-step"
+
+interface ServiceExecutionFlowProps {
+  service: any
+  devices: any[]
+  availableProducts: any[]
+  technicianId: string
+}
+
+type ExecutionStep = "start" | "inspecting" | "summary" | "completed"
+
+export function ServiceExecutionFlow({ service, devices, availableProducts, technicianId }: ServiceExecutionFlowProps) {
+  const router = useRouter()
+  const [currentStep, setCurrentStep] = useState<ExecutionStep>("start")
+  const [currentLocation, setCurrentLocation] = useState<GPSCoordinates | null>(null)
+  const [locationValidation, setLocationValidation] = useState<any>(null)
+  const [isLoadingGPS, setIsLoadingGPS] = useState(false)
+  const [executionId, setExecutionId] = useState<string | null>(service.execution?.[0]?.id || null)
+  const [inspectedDevices, setInspectedDevices] = useState<Set<string>>(new Set())
+
+  const locationCoords =
+    service.location.latitude && service.location.longitude
+      ? {
+          latitude: Number.parseFloat(service.location.latitude),
+          longitude: Number.parseFloat(service.location.longitude),
+        }
+      : null
+
+  useEffect(() => {
+    if (service.execution?.[0]) {
+      const execution = service.execution[0]
+      if (execution.execution_status === "completed") {
+        setCurrentStep("completed")
+      } else if (execution.execution_status === "in_progress") {
+        setCurrentStep("inspecting")
+      }
+    }
+  }, [service])
+
+  async function handleRequestLocation() {
+    setIsLoadingGPS(true)
+    try {
+      const coords = await getCurrentPosition()
+      setCurrentLocation(coords)
+
+      if (locationCoords) {
+        const validation = validateLocationProximity(coords, locationCoords)
+        setLocationValidation(validation)
+      } else {
+        setLocationValidation({ isValid: true, warning: "La sede no tiene coordenadas configuradas" })
+      }
+    } catch (error) {
+      setLocationValidation({
+        isValid: false,
+        error: (error as Error).message,
+      })
+    } finally {
+      setIsLoadingGPS(false)
+    }
+  }
+
+  async function handleStartService() {
+    if (!currentLocation) {
+      return
+    }
+
+    try {
+      const response = await fetch("/api/services/start-execution", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          scheduled_service_id: service.id,
+          technician_id: technicianId,
+          start_latitude: currentLocation.latitude,
+          start_longitude: currentLocation.longitude,
+          gps_accuracy: currentLocation.accuracy,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        setExecutionId(data.execution_id)
+        setCurrentStep("inspecting")
+
+        await fetch("/api/services/update-status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            service_id: service.id,
+            status: "in_progress",
+          }),
+        })
+      }
+    } catch (error) {
+      console.error("Error starting service:", error)
+    }
+  }
+
+  async function handleDeviceInspected(deviceId: string) {
+    setInspectedDevices((prev) => new Set(prev).add(deviceId))
+  }
+
+  function handleContinueToSummary() {
+    setCurrentStep("summary")
+  }
+
+  if (currentStep === "completed") {
+    return (
+      <div className="min-h-screen bg-gray-50 p-6">
+        <div className="max-w-2xl mx-auto">
+          <Card className="border-0 shadow-lg">
+            <CardContent className="p-8 text-center">
+              <CheckCircle2 className="h-16 w-16 text-green-600 mx-auto mb-4" />
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">Servicio Completado</h2>
+              <p className="text-gray-600 mb-6">Este servicio ya ha sido finalizado</p>
+              <Button onClick={() => router.push("/")} className="w-full">
+                Volver al Dashboard
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    )
+  }
+
+  if (currentStep === "summary") {
+    return (
+      <ServiceSummaryStep
+        serviceId={service.id}
+        executionId={executionId!}
+        devices={devices}
+        inspectedDevices={inspectedDevices}
+        location={currentLocation}
+        onComplete={() => {
+          setCurrentStep("completed")
+          router.push("/")
+        }}
+      />
+    )
+  }
+
+  if (currentStep === "inspecting") {
+    return (
+      <DeviceInspectionStep
+        executionId={executionId!}
+        devices={devices}
+        availableProducts={availableProducts}
+        onDeviceInspected={handleDeviceInspected}
+        onComplete={handleContinueToSummary}
+        locationCoords={locationCoords}
+      />
+    )
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 pb-6">
+      {/* Service Header */}
+      <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 mb-6">
+        <div className="max-w-4xl mx-auto">
+          <h1 className="text-2xl font-bold mb-2">{service.client.client_name}</h1>
+          <p className="text-blue-100">{service.location.location_name}</p>
+          <div className="flex items-center gap-2 mt-3">
+            <Badge className="bg-white/20 text-white border-white/30">{service.service_type.name}</Badge>
+            <Badge className="bg-white/20 text-white border-white/30">
+              <Clock className="h-3 w-3 mr-1" />
+              {service.scheduled_time || "No especificada"}
+            </Badge>
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-4xl mx-auto px-4 space-y-4">
+        {/* Location Info */}
+        <Card className="border-0 shadow-md">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MapPin className="h-5 w-5" />
+              Ubicación del Servicio
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <p className="text-sm text-gray-600 mb-1">Dirección</p>
+              <p className="font-medium">{service.location.address}</p>
+            </div>
+
+            {service.location.access_instructions && (
+              <div>
+                <p className="text-sm text-gray-600 mb-1">Instrucciones de Acceso</p>
+                <p className="text-sm">{service.location.access_instructions}</p>
+              </div>
+            )}
+
+            {service.location.special_instructions && (
+              <Alert>
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription className="text-sm">{service.location.special_instructions}</AlertDescription>
+              </Alert>
+            )}
+
+            {locationCoords && (
+              <Button
+                variant="outline"
+                className="w-full bg-transparent"
+                onClick={() => {
+                  const url = `https://www.google.com/maps/dir/?api=1&destination=${locationCoords.latitude},${locationCoords.longitude}`
+                  window.open(url, "_blank")
+                }}
+              >
+                <Navigation className="h-4 w-4 mr-2" />
+                Abrir en Google Maps
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* GPS Verification */}
+        <Card className="border-0 shadow-md">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MapPin className="h-5 w-5" />
+              Verificación de Ubicación GPS
+            </CardTitle>
+            <CardDescription>Debes estar en el lugar del servicio para continuar</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {!currentLocation && (
+              <Button onClick={handleRequestLocation} disabled={isLoadingGPS} className="w-full" size="lg">
+                {isLoadingGPS ? (
+                  <>
+                    <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
+                    Obteniendo ubicación...
+                  </>
+                ) : (
+                  <>
+                    <MapPin className="h-5 w-5 mr-2" />
+                    Activar GPS y Verificar Ubicación
+                  </>
+                )}
+              </Button>
+            )}
+
+            {currentLocation && locationValidation && (
+              <>
+                {locationValidation.isValid ? (
+                  <Alert className="border-green-200 bg-green-50">
+                    <CheckCircle2 className="h-4 w-4 text-green-600" />
+                    <AlertDescription className="text-green-800">
+                      <span className="font-medium">Ubicación verificada</span>
+                      {locationValidation.distanceMeters !== undefined && (
+                        <span className="block text-sm mt-1">
+                          Estás a {Math.round(locationValidation.distanceMeters)} metros de la sede
+                        </span>
+                      )}
+                      {locationValidation.warning && (
+                        <span className="block text-sm text-orange-700 mt-1">{locationValidation.warning}</span>
+                      )}
+                    </AlertDescription>
+                  </Alert>
+                ) : (
+                  <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertDescription>
+                      <span className="font-medium">No puedes iniciar el servicio</span>
+                      <span className="block text-sm mt-1">{locationValidation.error}</span>
+                    </AlertDescription>
+                  </Alert>
+                )}
+
+                <div className="flex gap-3">
+                  <Button variant="outline" onClick={handleRequestLocation} className="flex-1 bg-transparent">
+                    Actualizar Ubicación
+                  </Button>
+                  <Button
+                    onClick={handleStartService}
+                    disabled={!locationValidation.isValid}
+                    className="flex-1 bg-green-600 hover:bg-green-700"
+                  >
+                    <PlayCircle className="h-5 w-5 mr-2" />
+                    Iniciar Servicio
+                  </Button>
+                </div>
+              </>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Devices Preview */}
+        <Card className="border-0 shadow-md">
+          <CardHeader>
+            <CardTitle>Dispositivos a Inspeccionar</CardTitle>
+            <CardDescription>{devices.length} dispositivos en esta sede</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {devices.slice(0, 5).map((device) => (
+                <div key={device.id} className="flex items-center justify-between py-2 border-b last:border-0">
+                  <div>
+                    <p className="font-medium text-sm">
+                      {device.device_type.name} #{device.device_number}
+                    </p>
+                    <p className="text-xs text-gray-600">{device.location_detail}</p>
+                  </div>
+                  <Badge variant="secondary" className="text-xs">
+                    {device.device_type.service_category}
+                  </Badge>
+                </div>
+              ))}
+              {devices.length > 5 && (
+                <p className="text-sm text-gray-500 text-center pt-2">y {devices.length - 5} dispositivos más...</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  )
+}

@@ -2,56 +2,77 @@ import { Button } from "@/components/ui/button"
 import type React from "react"
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
+import Script from "next/script"
+
+export const metadata = {
+  title: "VeriPest Técnico",
+  description: "Portal operativo para técnicos",
+  manifest: "/manifest.json",
+  themeColor: "#2c3e50",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "VeriPest Técnico",
+  },
+}
 
 export default async function TechnicianLayout({ children }: { children: React.ReactNode }) {
-  const supabase = createClient() // Sin pasar cookies
+  const supabase = createClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
 
-  console.log("TechnicianLayout: User object:", user ? user.id : "null")
-
   if (!user) {
-    console.log("TechnicianLayout: No user found, redirecting to /login")
     redirect("/login")
   }
 
-  // Verificar el rol del usuario para asegurar que solo los técnicos accedan aquí
   const { data: profile, error: profileError } = await supabase
     .from("user_profiles")
     .select("role")
     .eq("id", user.id)
     .single()
 
-  console.log("TechnicianLayout: Profile data:", profile)
-  console.log("TechnicianLayout: Profile error:", profileError)
-
   if (profileError || !profile || profile.role !== "technician") {
-    console.error("Unauthorized access to technician area:", profileError)
-    console.log("TechnicianLayout: User is not technician, redirecting to /dashboard")
     redirect("/dashboard?message=Unauthorized access")
   }
 
-  console.log("TechnicianLayout: User is technician, showing content")
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-40 w-full border-b bg-background">
-        <div className="container flex h-16 items-center justify-between px-4 md:px-6">
-          <a className="flex items-center gap-2 font-semibold" href="#">
-            <WrenchIcon className="h-6 w-6" />
-            <span className="sr-only">VeriPest Técnico</span>
-            <span>VeriPest Técnico</span>
-          </a>
-          <form action="/auth/signout" method="post">
-            <Button variant="ghost" type="submit">
-              Cerrar Sesión
-            </Button>
-          </form>
-        </div>
-      </header>
-      <main className="flex-1">{children}</main>
-    </div>
+    <>
+      <Script id="register-sw" strategy="afterInteractive">
+        {`
+          if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+              navigator.serviceWorker.register('/sw.js')
+                .then(function(registration) {
+                  console.log('[PWA] Service Worker registered:', registration.scope);
+                })
+                .catch(function(err) {
+                  console.log('[PWA] Service Worker registration failed:', err);
+                });
+            });
+          }
+        `}
+      </Script>
+
+      <div className="flex min-h-screen flex-col">
+        <header className="sticky top-0 z-40 w-full border-b bg-background">
+          <div className="container flex h-16 items-center justify-between px-4 md:px-6">
+            <a className="flex items-center gap-2 font-semibold" href="/">
+              <WrenchIcon className="h-6 w-6" />
+              <span className="sr-only">VeriPest Técnico</span>
+              <span>VeriPest Técnico</span>
+            </a>
+            <form action="/auth/signout" method="post">
+              <Button variant="ghost" type="submit">
+                Cerrar Sesión
+              </Button>
+            </form>
+          </div>
+        </header>
+        <main className="flex-1">{children}</main>
+      </div>
+    </>
   )
 }
 
