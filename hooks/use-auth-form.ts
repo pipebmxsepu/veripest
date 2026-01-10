@@ -130,7 +130,7 @@ export function useAuthForm() {
             destination = "/dashboard"
             break
           case "technician":
-            destination = "/technician/calendar"
+            destination = "/tecnico"
             break
           default:
             setErrors({ general: `Rol no reconocido: ${profileData.role}` })
