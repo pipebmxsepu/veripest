@@ -4,14 +4,16 @@ import { Card } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft, Mail, Phone, Award, Calendar, TrendingUp, BarChart3 } from "lucide-react"
+import { ArrowLeft, Mail, Phone, Award, Calendar, TrendingUp, BarChart3, Pencil } from "lucide-react"
 import { useRouter } from "next/navigation"
+import { useState } from "react"
 import { SpecialtiesSection } from "./specialties-section"
 import { CertificationsSection } from "./certifications-section"
 import { AvailabilitySection } from "./availability-section"
 import { AbsencesSection } from "./absences-section"
 import { PerformanceSection } from "./performance-section"
 import { AnalyticsTab } from "./analytics-tab"
+import { EditTechnicianDialog } from "./edit-technician-dialog"
 
 interface TechnicianProfileProps {
   technician: any
@@ -31,6 +33,7 @@ export function TechnicianProfile({
   performance,
 }: TechnicianProfileProps) {
   const router = useRouter()
+  const [editDialogOpen, setEditDialogOpen] = useState(false)
 
   return (
     <div className="space-y-6">
@@ -42,6 +45,10 @@ export function TechnicianProfile({
           <h1 className="text-3xl font-bold">{technician.full_name}</h1>
           <p className="text-muted-foreground">{technician.role}</p>
         </div>
+        <Button variant="outline" onClick={() => setEditDialogOpen(true)}>
+          <Pencil className="h-4 w-4 mr-2" />
+          Editar Información
+        </Button>
         <Badge variant={technician.is_active ? "default" : "secondary"}>
           {technician.is_active ? "Activo" : "Inactivo"}
         </Badge>
@@ -121,6 +128,8 @@ export function TechnicianProfile({
           <AbsencesSection technicianId={technician.id} absences={absences} />
         </TabsContent>
       </Tabs>
+
+      <EditTechnicianDialog technician={technician} open={editDialogOpen} onOpenChange={setEditDialogOpen} />
     </div>
   )
 }
