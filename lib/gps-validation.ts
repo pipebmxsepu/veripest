@@ -1,5 +1,3 @@
-"use server"
-
 // Utilidades para validación GPS en el cliente y servidor
 
 export interface GPSCoordinates {
