@@ -129,7 +129,7 @@ export function TechnicianDashboard({
               </div>
             ) : (
               todayServices.map((service) => (
-                <Link key={service.id} href={`/service/${service.id}`}>
+                <Link key={service.id} href={`/tecnico/service/${service.id}`}>
                   <div className="bg-gray-50 rounded-lg p-4 hover:bg-gray-100 transition-colors cursor-pointer border border-gray-200">
                     <div className="flex items-start justify-between mb-2">
                       <div className="flex-1">

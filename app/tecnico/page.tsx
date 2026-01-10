@@ -19,9 +19,11 @@ export default async function TechnicianHomePage() {
     .eq("id", user.id)
     .single()
 
-  if (!profile || profile.role !== "technician") {
-    redirect("/dashboard")
+  if (!profile) {
+    redirect("/login")
   }
+
+  console.log("[v0] Technician page - User role:", profile.role)
 
   const today = new Date().toISOString().split("T")[0]
 
