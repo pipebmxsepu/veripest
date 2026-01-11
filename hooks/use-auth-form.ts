@@ -1,7 +1,8 @@
 "use client"
 
 import { useState, useCallback } from "react"
-import { loginAction } from "@/actions/auth"
+import { createClient } from "@/lib/supabase/client"
+import { ROLE_REDIRECTS } from "@/lib/auth-constants"
 
 interface FormData {
   email: string
@@ -80,20 +81,54 @@ export function useAuthForm() {
       setErrors({})
 
       try {
-        console.log("[v0] Calling server action for login")
-        const result = await loginAction(formData.email, formData.password)
+        console.log("[v0] Attempting login with browser client")
+        const supabase = createClient()
 
-        // If we get here, there was an error (successful logins redirect before returning)
-        if (result?.error) {
-          console.log("[v0] Server action returned error:", result.error)
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: formData.email,
+          password: formData.password,
+        })
+
+        if (error) {
+          console.log("[v0] Login error:", error.message)
           setErrors({
             general:
-              result.error === "Invalid login credentials"
+              error.message === "Invalid login credentials"
                 ? "Credenciales incorrectas. Verifica tu email y contraseña."
-                : result.error,
+                : error.message,
           })
           setIsLoading(false)
+          return
         }
+
+        if (!data.user) {
+          console.log("[v0] No user returned after login")
+          setErrors({ general: "Error al iniciar sesión" })
+          setIsLoading(false)
+          return
+        }
+
+        console.log("[v0] Login successful, user ID:", data.user.id)
+
+        const { data: profile, error: profileError } = await supabase
+          .from("user_profiles")
+          .select("role")
+          .eq("id", data.user.id)
+          .single()
+
+        if (profileError || !profile) {
+          console.log("[v0] Error fetching profile:", profileError?.message)
+          setErrors({ general: "Error al obtener información del usuario" })
+          setIsLoading(false)
+          return
+        }
+
+        console.log("[v0] User role:", profile.role)
+
+        const destination = ROLE_REDIRECTS[profile.role as keyof typeof ROLE_REDIRECTS] || "/dashboard"
+        console.log("[v0] Redirecting to:", destination)
+
+        window.location.href = destination
       } catch (error) {
         console.error("[v0] Unexpected error:", error)
         setErrors({ general: "Error inesperado. Inténtalo nuevamente." })
