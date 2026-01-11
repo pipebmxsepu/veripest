@@ -69,7 +69,10 @@ export function useAuthForm() {
 
   const handleSubmit = useCallback(
     async (onSuccess: (destination: string) => void) => {
+      console.log("[v0] Login form submitted")
+
       if (!validateForm()) {
+        console.log("[v0] Form validation failed")
         return
       }
 
@@ -78,6 +81,7 @@ export function useAuthForm() {
 
       try {
         const supabase = createClient()
+        console.log("[v0] Attempting login with email:", formData.email)
 
         // Intentar login
         const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
@@ -86,7 +90,7 @@ export function useAuthForm() {
         })
 
         if (authError) {
-          console.error("Auth error:", authError)
+          console.error("[v0] Auth error:", authError)
           setErrors({
             general:
               authError.message === "Invalid login credentials"
@@ -97,9 +101,12 @@ export function useAuthForm() {
         }
 
         if (!authData.user) {
+          console.error("[v0] No user data returned")
           setErrors({ general: "Error inesperado al iniciar sesión." })
           return
         }
+
+        console.log("[v0] Login successful, user ID:", authData.user.id)
 
         // Obtener perfil del usuario
         const { data: profileData, error: profileError } = await supabase
@@ -109,15 +116,18 @@ export function useAuthForm() {
           .single()
 
         if (profileError) {
-          console.error("Profile error:", profileError)
+          console.error("[v0] Profile error:", profileError)
           setErrors({ general: "Error al cargar el perfil del usuario." })
           return
         }
 
         if (!profileData) {
+          console.error("[v0] No profile data found")
           setErrors({ general: "No se encontró información del perfil." })
           return
         }
+
+        console.log("[v0] User role:", profileData.role)
 
         // Determinar destino según el rol
         let destination = "/dashboard"
@@ -133,14 +143,17 @@ export function useAuthForm() {
             destination = "/tecnico"
             break
           default:
+            console.error("[v0] Unknown role:", profileData.role)
             setErrors({ general: `Rol no reconocido: ${profileData.role}` })
             return
         }
 
+        console.log("[v0] Redirecting to:", destination)
+
         // Llamar callback con destino
         onSuccess(destination)
       } catch (error) {
-        console.error("Unexpected error:", error)
+        console.error("[v0] Unexpected error:", error)
         setErrors({ general: "Error inesperado. Inténtalo nuevamente." })
       } finally {
         setIsLoading(false)

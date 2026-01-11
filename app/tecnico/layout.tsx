@@ -8,12 +8,15 @@ export const metadata = {
   title: "VeriPest Técnico",
   description: "Portal operativo para técnicos",
   manifest: "/manifest.json",
-  themeColor: "#2c3e50",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
     title: "VeriPest Técnico",
   },
+}
+
+export const viewport = {
+  themeColor: "#2c3e50",
 }
 
 export default async function TechnicianLayout({ children }: { children: React.ReactNode }) {
