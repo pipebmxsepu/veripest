@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
+import { revalidatePath } from "next/cache"
 import { ROLE_REDIRECTS } from "@/lib/auth-constants"
 
 export async function loginAction(email: string, password: string) {
@@ -33,6 +34,9 @@ export async function loginAction(email: string, password: string) {
 
   const redirectPath = ROLE_REDIRECTS[role] || "/dashboard"
   console.log("[v0] Server Action: Redirecting to:", redirectPath)
+
+  revalidatePath("/", "layout")
+  revalidatePath(redirectPath, "page")
 
   // Server-side redirect ensures cookies are set
   redirect(redirectPath)
