@@ -26,8 +26,7 @@ export async function loginAction(email: string, password: string) {
 
   console.log("[v0] Server Action: Login successful, user ID:", data.user.id)
 
-  // Get user profile to determine role
-  const { data: profile } = await supabase.from("users").select("role").eq("id", data.user.id).single()
+  const { data: profile } = await supabase.from("user_profiles").select("role").eq("id", data.user.id).single()
 
   const role = profile?.role || "company_admin"
   console.log("[v0] Server Action: User role:", role)
