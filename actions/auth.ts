@@ -1,13 +1,13 @@
 "use server"
 
-import { createServerClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { ROLE_REDIRECTS } from "@/lib/auth-constants"
 
 export async function loginAction(email: string, password: string) {
   console.log("[v0] Server Action: loginAction called with email:", email)
 
-  const supabase = await createServerClient()
+  const supabase = createClient()
 
   const { data, error } = await supabase.auth.signInWithPassword({
     email,
