@@ -47,12 +47,11 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
   const onSubmit = useCallback(
     async (e: React.FormEvent) => {
       e.preventDefault()
-      await handleSubmit((destination: string) => {
-        // Redirección directa al destino final
-        router.push(destination)
+      await handleSubmit(() => {
+        // This callback is not used anymore but kept for compatibility
       })
     },
-    [handleSubmit, router],
+    [handleSubmit],
   )
 
   const onFieldBlur = useCallback(

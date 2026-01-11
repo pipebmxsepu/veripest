@@ -150,12 +150,11 @@ export function useAuthForm() {
 
         console.log("[v0] Redirecting to:", destination)
 
-        // Llamar callback con destino
-        onSuccess(destination)
+        // This forces a full page reload which guarantees Supabase session cookies are available on the server
+        window.location.href = destination
       } catch (error) {
         console.error("[v0] Unexpected error:", error)
         setErrors({ general: "Error inesperado. Inténtalo nuevamente." })
-      } finally {
         setIsLoading(false)
       }
     },
