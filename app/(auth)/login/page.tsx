@@ -17,12 +17,16 @@ interface LoginPageProps {
 }
 
 export default function LoginPage({ searchParams }: LoginPageProps) {
+  console.log("[v0] LoginPage component mounted")
+
   const [showPassword, setShowPassword] = useState(false)
   const [logoError, setLogoError] = useState(false)
   const router = useRouter()
   const { toast } = useToast()
 
   const { formData, errors, isLoading, updateField, validateField, handleSubmit } = useAuthForm()
+
+  console.log("[v0] Hook state - isLoading:", isLoading, "formData:", formData)
 
   // Mostrar toast de logout y limpiar URL
   useEffect(() => {
@@ -46,9 +50,12 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
 
   const onSubmit = useCallback(
     async (e: React.FormEvent) => {
+      console.log("[v0] onSubmit called, preventing default")
       e.preventDefault()
+      console.log("[v0] Calling handleSubmit from hook")
       await handleSubmit(() => {
         // This callback is not used anymore but kept for compatibility
+        console.log("[v0] handleSubmit callback executed (should not be called)")
       })
     },
     [handleSubmit],
