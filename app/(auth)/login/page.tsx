@@ -51,15 +51,18 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
   const onSubmit = useCallback(
     async (e: React.FormEvent) => {
       console.log("[v0] ========== FORM SUBMITTED ==========")
-      console.log("[v0] Event:", e.type)
-      console.log("[v0] onSubmit called, preventing default")
+      console.log("[v0] Event type:", e?.type)
       e.preventDefault()
-      console.log("[v0] Calling handleSubmit from hook")
-      await handleSubmit(() => {
-        // This callback is not used anymore but kept for compatibility
-        console.log("[v0] handleSubmit callback executed (should not be called)")
-      })
-      console.log("[v0] handleSubmit completed")
+      e.stopPropagation()
+      console.log("[v0] Default prevented, calling handleSubmit...")
+
+      try {
+        await handleSubmit(() => {
+          console.log("[v0] handleSubmit callback executed")
+        })
+      } catch (error) {
+        console.error("[v0] Error in onSubmit:", error)
+      }
     },
     [handleSubmit],
   )
