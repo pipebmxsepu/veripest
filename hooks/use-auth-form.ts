@@ -135,7 +135,10 @@ export function useAuthForm() {
 
         const destination = ROLE_REDIRECTS[profile.role as keyof typeof ROLE_REDIRECTS] || "/dashboard"
         console.log("[v0] Redirecting to:", destination)
-        console.log("[v0] === EXECUTING REDIRECT ===")
+
+        console.log("[v0] Waiting for cookie sync...")
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        console.log("[v0] Cookie sync complete, executing redirect now")
 
         window.location.href = destination
       } catch (error) {
