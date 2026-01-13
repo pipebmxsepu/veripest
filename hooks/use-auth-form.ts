@@ -70,24 +70,31 @@ export function useAuthForm() {
 
   const handleSubmit = useCallback(
     async (onSuccess: (destination: string) => void) => {
+      console.log("[v0] === LOGIN FLOW START ===")
       console.log("[v0] Login form submitted")
+      console.log("[v0] Form data:", { email: formData.email, hasPassword: !!formData.password })
 
       if (!validateForm()) {
-        console.log("[v0] Form validation failed")
+        console.log("[v0] Form validation failed", errors)
         return
       }
 
+      console.log("[v0] Form validation passed")
       setIsLoading(true)
       setErrors({})
 
       try {
-        console.log("[v0] Attempting login with browser client")
+        console.log("[v0] Creating Supabase client...")
         const supabase = createClient()
+        console.log("[v0] Supabase client created successfully")
 
+        console.log("[v0] Attempting login with browser client...")
         const { data, error } = await supabase.auth.signInWithPassword({
           email: formData.email,
           password: formData.password,
         })
+
+        console.log("[v0] Login response received")
 
         if (error) {
           console.log("[v0] Login error:", error.message)
@@ -110,6 +117,7 @@ export function useAuthForm() {
 
         console.log("[v0] Login successful, user ID:", data.user.id)
 
+        console.log("[v0] Fetching user profile...")
         const { data: profile, error: profileError } = await supabase
           .from("user_profiles")
           .select("role")
@@ -127,6 +135,7 @@ export function useAuthForm() {
 
         const destination = ROLE_REDIRECTS[profile.role as keyof typeof ROLE_REDIRECTS] || "/dashboard"
         console.log("[v0] Redirecting to:", destination)
+        console.log("[v0] === EXECUTING REDIRECT ===")
 
         window.location.href = destination
       } catch (error) {
@@ -135,7 +144,7 @@ export function useAuthForm() {
         setIsLoading(false)
       }
     },
-    [formData, validateForm],
+    [formData, validateForm, errors],
   )
 
   return {
