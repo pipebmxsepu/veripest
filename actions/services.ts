@@ -185,26 +185,6 @@ export async function createService(serviceData: any) {
 
   const servicesToCreate = []
 
-  const recurrenceTypeMap: Record<string, string> = {
-    weekly: "weekly",
-    biweekly: "weekly",
-    monthly: "monthly",
-    bimonthly: "monthly",
-    quarterly: "quarterly",
-    semiannual: "yearly",
-    annual: "yearly",
-  }
-
-  const recurrenceIntervalMap: Record<string, number> = {
-    weekly: 1,
-    biweekly: 2,
-    monthly: 1,
-    bimonthly: 2,
-    quarterly: 3,
-    semiannual: 6,
-    annual: 12,
-  }
-
   // Create a service for each combination of service_type and technician
   for (const serviceType of serviceTypes) {
     for (const technicianId of technicianIds) {
@@ -225,11 +205,6 @@ export async function createService(serviceData: any) {
         reminder_days_before: serviceData.reminder_days_before || null,
         reminder_status: serviceData.requires_reminder ? "pending" : "not_needed",
         created_by: userAuth.user.id,
-      }
-
-      if (serviceData.frequency !== "once") {
-        serviceRecord.recurrence_type = recurrenceTypeMap[serviceData.frequency]
-        serviceRecord.recurrence_interval = recurrenceIntervalMap[serviceData.frequency] || 1
       }
 
       servicesToCreate.push(serviceRecord)
