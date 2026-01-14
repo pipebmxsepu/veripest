@@ -230,17 +230,6 @@ export async function createService(serviceData: any) {
       if (serviceData.frequency !== "once") {
         serviceRecord.recurrence_type = recurrenceTypeMap[serviceData.frequency]
         serviceRecord.recurrence_interval = recurrenceIntervalMap[serviceData.frequency] || 1
-
-        // Add recurrence day/week based on scheduling type
-        if (serviceData.scheduling_type === "weekday" && serviceData.day_of_week !== undefined) {
-          serviceRecord.recurrence_day_of_week = serviceData.day_of_week
-          if (serviceData.week_of_month) {
-            serviceRecord.recurrence_week_of_month = serviceData.week_of_month
-          }
-        } else if (serviceData.scheduling_type === "monthday" && serviceData.day_of_month !== undefined) {
-          serviceRecord.recurrence_day_of_week = null
-          serviceRecord.recurrence_week_of_month = null
-        }
       }
 
       servicesToCreate.push(serviceRecord)
