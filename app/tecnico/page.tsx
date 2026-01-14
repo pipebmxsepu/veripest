@@ -26,9 +26,18 @@ export default function TechnicianHomePage() {
 
       const { data: profile } = await supabase
         .from("user_profiles")
-        .select("id, role, full_name, email, avatar_url, company_id")
+        .select("id, role, full_name, phone, company_id")
         .eq("id", user.id)
         .single()
+
+      // Get email from auth.users metadata
+      const profileWithEmail = profile
+        ? {
+            ...profile,
+            email: user.email || "",
+            avatar_url: user.user_metadata?.avatar_url || null,
+          }
+        : null
 
       const today = new Date().toISOString().split("T")[0]
 
@@ -74,15 +83,20 @@ export default function TechnicianHomePage() {
 
       const { data: metricsData } = await supabase
         .from("technician_performance")
-        .select("services_completed, services_cancelled, average_rating, total_income_generated")
+        .select("total_services_completed, services_on_time, services_delayed, average_rating")
         .eq("technician_id", user.id)
         .single()
 
       setData({
-        technician: profile,
+        technician: profileWithEmail,
         todayServices: todayServices || [],
         upcomingServices: upcomingServices || [],
-        metrics: metricsData,
+        metrics: metricsData || {
+          total_services_completed: 0,
+          services_on_time: 0,
+          services_delayed: 0,
+          average_rating: 0,
+        },
       })
       setIsLoading(false)
     }
