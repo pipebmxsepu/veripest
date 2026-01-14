@@ -83,9 +83,9 @@ export default function TechnicianHomePage() {
 
       const { data: metricsData } = await supabase
         .from("technician_performance")
-        .select("total_services_completed, services_on_time, services_delayed, average_rating")
+        .select("total_services_completed, services_on_time, services_delayed, client_satisfaction_score")
         .eq("technician_id", user.id)
-        .single()
+        .maybeSingle()
 
       setData({
         technician: profileWithEmail,
@@ -95,7 +95,7 @@ export default function TechnicianHomePage() {
           total_services_completed: 0,
           services_on_time: 0,
           services_delayed: 0,
-          average_rating: 0,
+          client_satisfaction_score: 0,
         },
       })
       setIsLoading(false)
