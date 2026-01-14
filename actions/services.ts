@@ -464,3 +464,69 @@ export async function updateReminderStatus(serviceId: string, status: "pending" 
   revalidatePath("/dashboard/services")
   return { success: true, data }
 }
+
+export async function getServiceById(serviceId: string) {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .select(`
+      *,
+      clients!inner (
+        id,
+        client_name
+      ),
+      client_locations!inner (
+        id,
+        location_name,
+        address
+      ),
+      service_types (
+        id,
+        name,
+        category
+      ),
+      technician:user_profiles!scheduled_services_technician_id_fkey (
+        id,
+        full_name
+      ),
+      service_recurrence_config (
+        recurrence_type
+      ),
+      service_executions (
+        id,
+        actual_start_time,
+        actual_end_time,
+        observations,
+        payment_status
+      )
+    `)
+    .eq("id", serviceId)
+    .single()
+
+  if (error) {
+    console.error("Error fetching service:", error)
+    return { success: false, error: error.message }
+  }
+
+  // Transform data to include flattened fields
+  const transformedData = {
+    ...data,
+    client_name: data.clients?.client_name,
+    location_name: data.client_locations?.location_name,
+    location_address: data.client_locations?.address,
+    service_type_name: data.service_types?.name,
+    service_type_category: data.service_types?.category,
+    technician_name: data.technician?.full_name,
+    recurrence_type: data.service_recurrence_config?.[0]?.recurrence_type,
+    actual_start_time: data.service_executions?.[0]?.actual_start_time,
+    actual_end_time: data.service_executions?.[0]?.actual_end_time,
+    observations: data.service_executions?.[0]?.observations,
+    payment_status: data.service_executions?.[0]?.payment_status || "pending",
+    device_count: 0,
+    product_count: 0,
+    photo_count: 0,
+  }
+
+  return { success: true, data: transformedData }
+}

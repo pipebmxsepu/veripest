@@ -3,9 +3,10 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Calendar, Clock, MapPin, User, DollarSign, AlertCircle, Repeat } from "lucide-react"
+import { Calendar, Clock, MapPin, User, DollarSign, AlertCircle, Repeat, ExternalLink } from "lucide-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
+import { useRouter } from "next/navigation"
 
 interface ServiceDetailDialogProps {
   service: any
@@ -15,12 +16,19 @@ interface ServiceDetailDialogProps {
 }
 
 export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: ServiceDetailDialogProps) {
+  const router = useRouter()
+
   const statusLabels = {
-    scheduled: "Programado",
-    confirmed: "Confirmado",
+    scheduled: "Planificado",
     in_progress: "En Progreso",
-    completed: "Completado",
+    pending_validation: "Por Validar",
+    completed: "Finalizado",
     cancelled: "Cancelado",
+  }
+
+  const handleViewMore = () => {
+    onOpenChange(false)
+    router.push(`/dashboard/services/${service.id}`)
   }
 
   return (
@@ -123,7 +131,10 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
             <Button variant="outline" onClick={() => onOpenChange(false)} className="w-full sm:w-auto">
               Cerrar
             </Button>
-            <Button className="w-full sm:w-auto">Editar Servicio</Button>
+            <Button onClick={handleViewMore} className="w-full sm:w-auto">
+              <ExternalLink className="mr-2 h-4 w-4" />
+              Ver Más
+            </Button>
           </div>
         </div>
       </DialogContent>
