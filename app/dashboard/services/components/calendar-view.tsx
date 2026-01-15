@@ -249,38 +249,37 @@ export function CalendarView() {
 
       {/* Calendar Grid - Day/Week View with Time Slots */}
       {viewMode !== "month" && (
-        <Card className="p-4 overflow-auto shadow-md">
-          <div className="min-w-[1000px]">
+        <Card className="p-2 sm:p-4 overflow-auto shadow-md">
+          <div className="w-full">
             <div
-              className="grid gap-2 mb-3"
+              className="grid gap-1 mb-2"
               style={{
-                gridTemplateColumns: `80px repeat(${viewMode === "week" ? technicians.length * 7 : technicians.length}, 1fr)`,
+                gridTemplateColumns: `60px repeat(${viewMode === "week" ? 7 : technicians.length}, minmax(0, 1fr))`,
               }}
             >
-              <div className="font-semibold text-xs text-muted-foreground sticky left-0 bg-background z-10 flex items-center justify-center border-r border-border">
+              <div className="font-semibold text-xs text-muted-foreground sticky left-0 bg-background z-10 flex items-center justify-center border-r border-border px-1">
                 HORA
               </div>
 
               {viewMode === "day"
-                ? // Day view: Show each technician
+                ? // Day view: Show each technician - MORE COMPACT
                   technicians.map((technician) => (
-                    <div key={technician.id} className="text-center py-2 px-3 bg-muted/50 rounded-md border">
-                      <div className="flex items-center justify-center gap-2">
+                    <div key={technician.id} className="text-center py-1 px-1 bg-muted/50 rounded-md border min-w-0">
+                      <div className="flex items-center justify-center gap-1">
                         <div
-                          className="w-3 h-3 rounded-full border border-white shadow-sm"
+                          className="w-2 h-2 rounded-full border border-white shadow-sm flex-shrink-0"
                           style={{ backgroundColor: getTechnicianColor(technician.id) }}
                         />
-                        <span className="text-sm font-semibold truncate">{technician.full_name}</span>
+                        <span className="text-xs font-semibold truncate">{technician.full_name?.split(" ")[0]}</span>
                       </div>
-                      <span className="text-xs text-muted-foreground truncate block">{technician.email}</span>
                     </div>
                   ))
-                : // Week view: Show days with date
+                : // Week view: Show days with date - MORE COMPACT
                   dateRange.map((date) => (
-                    <div key={date.toISOString()} className="text-center py-2 px-2 bg-muted/50 rounded-md border">
-                      <div className="text-xs font-semibold">{format(date, "EEE", { locale: es })}</div>
+                    <div key={date.toISOString()} className="text-center py-1 px-1 bg-muted/50 rounded-md border">
+                      <div className="text-[10px] font-semibold uppercase">{format(date, "EEE", { locale: es })}</div>
                       <div className="text-sm font-bold">{format(date, "d")}</div>
-                      <div className="text-xs text-muted-foreground">{format(date, "MMM", { locale: es })}</div>
+                      <div className="text-[10px] text-muted-foreground">{format(date, "MMM", { locale: es })}</div>
                     </div>
                   ))}
             </div>
@@ -289,13 +288,13 @@ export function CalendarView() {
               {timeSlots.map((hour, index) => (
                 <div
                   key={hour}
-                  className={`grid gap-2 ${index !== 0 ? "border-t border-border/30" : ""}`}
+                  className={`grid gap-1 ${index !== 0 ? "border-t border-border/30" : ""}`}
                   style={{
-                    gridTemplateColumns: `80px repeat(${viewMode === "week" ? technicians.length * 7 : technicians.length}, 1fr)`,
-                    minHeight: "60px",
+                    gridTemplateColumns: `60px repeat(${viewMode === "week" ? 7 : technicians.length}, minmax(0, 1fr))`,
+                    minHeight: "50px",
                   }}
                 >
-                  <div className="sticky left-0 bg-background z-10 py-2 px-2 text-sm font-semibold text-muted-foreground flex items-start justify-center border-r border-border">
+                  <div className="sticky left-0 bg-background z-10 py-1 px-1 text-xs font-semibold text-muted-foreground flex items-start justify-center border-r border-border">
                     {String(hour).padStart(2, "0")}:00
                   </div>
 
@@ -305,7 +304,7 @@ export function CalendarView() {
                       technicians.map((technician, techIndex) => (
                         <div
                           key={technician.id}
-                          className={`relative p-1 ${
+                          className={`relative p-0.5 ${
                             hour >= 8 && hour < 20 ? "bg-emerald-50/30 dark:bg-emerald-950/10" : "bg-muted/20"
                           } ${techIndex !== technicians.length - 1 ? "border-r border-border/20" : ""}`}
                         >
@@ -320,8 +319,8 @@ export function CalendarView() {
                             return (
                               <div
                                 key={service.id}
-                                className="absolute left-1 right-1 cursor-pointer z-10"
-                                style={{ top: `${top % 60}px`, height: `${height}px` }}
+                                className="absolute left-0.5 right-0.5 cursor-pointer z-10"
+                                style={{ top: `${top % 50}px`, height: `${height}px` }}
                               >
                                 <ServiceCard
                                   service={service}
@@ -338,7 +337,7 @@ export function CalendarView() {
                       dateRange.map((date, dayIndex) => (
                         <div
                           key={date.toISOString()}
-                          className={`relative p-1 ${
+                          className={`relative p-0.5 ${
                             hour >= 8 && hour < 20 ? "bg-emerald-50/30 dark:bg-emerald-950/10" : "bg-muted/20"
                           } ${dayIndex !== dateRange.length - 1 ? "border-r border-border/20" : ""}`}
                         >
@@ -355,8 +354,8 @@ export function CalendarView() {
                               return (
                                 <div
                                   key={service.id}
-                                  className="mb-1 cursor-pointer"
-                                  style={{ height: `${Math.min(height, 50)}px` }}
+                                  className="mb-0.5 cursor-pointer"
+                                  style={{ height: `${Math.min(height, 45)}px` }}
                                 >
                                   <ServiceCard
                                     service={service}
@@ -378,29 +377,31 @@ export function CalendarView() {
 
       {/* Month View - Grid Layout */}
       {viewMode === "month" && (
-        <Card className="p-6 overflow-x-auto shadow-md">
-          <div className="min-w-[1200px]">
+        <Card className="p-3 sm:p-6 overflow-x-auto shadow-md">
+          <div className="w-full">
             {/* Header Row - Days */}
-            <div className="grid grid-cols-[200px_repeat(7,1fr)] gap-2 mb-2">
-              <div className="font-semibold text-sm text-muted-foreground">Técnico</div>
+            <div className="grid grid-cols-[140px_repeat(7,minmax(0,1fr))] gap-1 sm:gap-2 mb-2">
+              <div className="font-semibold text-xs sm:text-sm text-muted-foreground">Técnico</div>
               {dateRange.slice(0, 7).map((date) => (
-                <div key={date.toISOString()} className="text-center">
-                  <div className="font-semibold text-sm">{format(date, "EEE", { locale: es })}</div>
-                  <div className="text-xs text-muted-foreground">{format(date, "d MMM", { locale: es })}</div>
+                <div key={date.toISOString()} className="text-center min-w-0">
+                  <div className="font-semibold text-xs sm:text-sm truncate">{format(date, "EEE", { locale: es })}</div>
+                  <div className="text-[10px] sm:text-xs text-muted-foreground">
+                    {format(date, "d MMM", { locale: es })}
+                  </div>
                 </div>
               ))}
             </div>
 
             {/* Technician Rows */}
             {technicians.map((technician) => (
-              <div key={technician.id} className="grid grid-cols-[200px_repeat(7,1fr)] gap-2 mb-2">
-                <div className="flex items-center p-2 bg-muted rounded-md">
-                  <div className="flex items-center gap-2">
+              <div key={technician.id} className="grid grid-cols-[140px_repeat(7,minmax(0,1fr))] gap-1 sm:gap-2 mb-2">
+                <div className="flex items-center p-1 sm:p-2 bg-muted rounded-md min-w-0">
+                  <div className="flex items-center gap-1 sm:gap-2 min-w-0">
                     <div
-                      className="w-3 h-3 rounded-full"
+                      className="w-2 h-2 sm:w-3 sm:h-3 rounded-full flex-shrink-0"
                       style={{ backgroundColor: getTechnicianColor(technician.id) }}
                     />
-                    <span className="text-sm font-medium truncate">{technician.full_name}</span>
+                    <span className="text-xs sm:text-sm font-medium truncate">{technician.full_name}</span>
                   </div>
                 </div>
 
@@ -410,7 +411,10 @@ export function CalendarView() {
                       service.technician_id === technician.id && isSameDay(new Date(service.scheduled_date), date),
                   )
                   return (
-                    <div key={date.toISOString()} className="min-h-[100px] p-2 bg-muted/30 rounded-md space-y-1">
+                    <div
+                      key={date.toISOString()}
+                      className="min-h-[80px] sm:min-h-[100px] p-1 bg-muted/30 rounded-md space-y-1 min-w-0"
+                    >
                       {dayServices.map((service) => (
                         <ServiceCard
                           key={service.id}
