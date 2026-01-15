@@ -49,10 +49,10 @@ import { Clock, MapPin, CheckCircle2, AlertCircle, Loader2 } from "lucide-react"
 
 type ViewMode = "day" | "week" | "month"
 
-const HOUR_SLOT_HEIGHT = 45 // Reduced from 60px to 45px for better fit
-const START_HOUR = 8 // Start at 8 AM
-const END_HOUR = 20 // End at 8 PM
-const HOURS_TO_SHOW = END_HOUR - START_HOUR // 12 hours
+const HOUR_SLOT_HEIGHT = 35 // Reduced to 35px to fit 24 hours without scroll
+const START_HOUR = 0 // Show all hours from 00:00
+const END_HOUR = 24 // to 23:00
+const HOURS_TO_SHOW = END_HOUR - START_HOUR // 24 hours total
 
 export function CalendarViewProfessional() {
   const [viewMode, setViewMode] = useState<ViewMode>("week")
