@@ -171,8 +171,14 @@ export function CalendarViewProfessional() {
     }
 
     if (dropData.hour !== undefined) {
-      updates.scheduled_time = `${String(dropData.hour).padStart(2, "0")}:00:00`
+      // Round to nearest hour for better snap-to behavior
+      const roundedHour = Math.round(dropData.hour)
+      updates.scheduled_time = `${String(roundedHour).padStart(2, "0")}:00:00`
     }
+
+    setServices((prevServices) =>
+      prevServices.map((service) => (service.id === serviceId ? { ...service, ...updates } : service)),
+    )
 
     const result = await updateServiceSchedule(serviceId, updates)
 
@@ -181,13 +187,14 @@ export function CalendarViewProfessional() {
         title: "Servicio actualizado",
         description: "El servicio ha sido reprogramado exitosamente",
       })
-      loadData()
     } else {
       toast({
         title: "Error",
         description: result.error || "No se pudo actualizar el servicio",
         variant: "destructive",
       })
+      // Revert optimistic update on error
+      loadData()
     }
   }
 
@@ -665,6 +672,14 @@ function DraggableServiceBlock({ service, style, onClick, color, compact = false
     id: service.id,
   })
 
+  console.log("[v0] Service data:", {
+    id: service.id,
+    clientName: service.clients?.client_name,
+    directClientName: service.client_name,
+    hasClients: !!service.clients,
+    clientsKeys: service.clients ? Object.keys(service.clients) : [],
+  })
+
   const statusIcon =
     {
       pending: AlertCircle,
@@ -673,6 +688,8 @@ function DraggableServiceBlock({ service, style, onClick, color, compact = false
     }[service.status] || Clock
 
   const StatusIcon = statusIcon
+
+  const clientName = service.clients?.client_name || service.client_name || "Sin cliente"
 
   return (
     <div
@@ -697,7 +714,7 @@ function DraggableServiceBlock({ service, style, onClick, color, compact = false
       <div className="flex flex-col h-full text-xs space-y-1">
         <div className="flex items-start justify-between gap-1">
           <div className="font-semibold truncate flex-1" style={{ color }}>
-            {service.clients?.business_name}
+            {clientName}
           </div>
           <div className="flex items-center gap-1">
             {service.requires_reminder && service.reminder_status === "pending" && (
@@ -730,9 +747,11 @@ function DraggableServiceBlock({ service, style, onClick, color, compact = false
 }
 
 function ServiceBlockOverlay({ service }: any) {
+  const clientName = service.clients?.client_name || service.client_name || "Sin cliente"
+
   return (
     <Card className="p-3 opacity-90 shadow-2xl border-2 border-primary w-64">
-      <div className="font-semibold text-sm truncate">{service.clients?.business_name}</div>
+      <div className="font-semibold text-sm truncate">{clientName}</div>
       <div className="text-xs text-muted-foreground truncate mt-1">{service.client_locations?.location_name}</div>
       <div className="text-xs text-muted-foreground mt-1">
         {service.scheduled_time?.slice(0, 5)} - {service.estimated_duration_minutes}min
