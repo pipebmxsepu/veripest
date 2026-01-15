@@ -31,7 +31,7 @@ import { useRouter } from "next/navigation"
 import { toast } from "@/components/ui/use-toast"
 import { updateServiceSchedule } from "@/actions/services"
 
-type ViewMode = "day" | "5days" | "week" | "month"
+type ViewMode = "day" | "week" | "month"
 
 export function CalendarView() {
   const [viewMode, setViewMode] = useState<ViewMode>("day")
@@ -81,11 +81,6 @@ export function CalendarView() {
     switch (viewMode) {
       case "day":
         return [currentDate]
-      case "5days":
-        return eachDayOfInterval({
-          start: currentDate,
-          end: addDays(currentDate, 4),
-        })
       case "week":
         return eachDayOfInterval({
           start: startOfWeek(currentDate, { weekStartsOn: 1 }),
@@ -104,9 +99,6 @@ export function CalendarView() {
     switch (viewMode) {
       case "day":
         setCurrentDate(direction === "next" ? addDays(currentDate, 1) : subDays(currentDate, 1))
-        break
-      case "5days":
-        setCurrentDate(direction === "next" ? addDays(currentDate, 5) : subDays(currentDate, 5))
         break
       case "week":
         setCurrentDate(direction === "next" ? addWeeks(currentDate, 1) : subWeeks(currentDate, 1))
@@ -224,13 +216,6 @@ export function CalendarView() {
               <Button variant={viewMode === "day" ? "default" : "ghost"} size="sm" onClick={() => setViewMode("day")}>
                 Día
               </Button>
-              <Button
-                variant={viewMode === "5days" ? "default" : "ghost"}
-                size="sm"
-                onClick={() => setViewMode("5days")}
-              >
-                5 días/Séc.
-              </Button>
               <Button variant={viewMode === "week" ? "default" : "ghost"} size="sm" onClick={() => setViewMode("week")}>
                 Semana
               </Button>
@@ -262,77 +247,128 @@ export function CalendarView() {
         )}
       </Card>
 
-      {/* Calendar Grid - Day/5days/Week View with Time Slots */}
+      {/* Calendar Grid - Day/Week View with Time Slots */}
       {viewMode !== "month" && (
-        <Card className="p-6 overflow-auto shadow-md">
-          <div className="min-w-[1200px]">
+        <Card className="p-4 overflow-auto shadow-md">
+          <div className="min-w-[1000px]">
             <div
-              className="grid gap-3 mb-4"
-              style={{ gridTemplateColumns: `100px repeat(${technicians.length}, 1fr)` }}
+              className="grid gap-2 mb-3"
+              style={{
+                gridTemplateColumns: `80px repeat(${viewMode === "week" ? technicians.length * 7 : technicians.length}, 1fr)`,
+              }}
             >
-              <div className="font-bold text-sm text-foreground/70 sticky left-0 bg-background z-10 flex items-center justify-center border-r-2 border-border">
+              <div className="font-semibold text-xs text-muted-foreground sticky left-0 bg-background z-10 flex items-center justify-center border-r border-border">
                 HORA
               </div>
-              {technicians.map((technician) => (
-                <div
-                  key={technician.id}
-                  className="text-center p-3 bg-gradient-to-b from-muted to-muted/50 rounded-lg border-2 border-border shadow-sm"
-                >
-                  <div className="flex items-center justify-center gap-2">
-                    <div
-                      className="w-4 h-4 rounded-full border-2 border-white shadow-md"
-                      style={{ backgroundColor: getTechnicianColor(technician.id) }}
-                    />
-                    <span className="text-sm font-bold text-foreground">{technician.full_name}</span>
-                  </div>
-                </div>
-              ))}
+
+              {viewMode === "day"
+                ? // Day view: Show each technician
+                  technicians.map((technician) => (
+                    <div key={technician.id} className="text-center py-2 px-3 bg-muted/50 rounded-md border">
+                      <div className="flex items-center justify-center gap-2">
+                        <div
+                          className="w-3 h-3 rounded-full border border-white shadow-sm"
+                          style={{ backgroundColor: getTechnicianColor(technician.id) }}
+                        />
+                        <span className="text-sm font-semibold truncate">{technician.full_name}</span>
+                      </div>
+                      <span className="text-xs text-muted-foreground truncate block">{technician.email}</span>
+                    </div>
+                  ))
+                : // Week view: Show days with date
+                  dateRange.map((date) => (
+                    <div key={date.toISOString()} className="text-center py-2 px-2 bg-muted/50 rounded-md border">
+                      <div className="text-xs font-semibold">{format(date, "EEE", { locale: es })}</div>
+                      <div className="text-sm font-bold">{format(date, "d")}</div>
+                      <div className="text-xs text-muted-foreground">{format(date, "MMM", { locale: es })}</div>
+                    </div>
+                  ))}
             </div>
 
-            <div className="relative border-2 border-border rounded-lg overflow-hidden">
+            <div className="relative border border-border rounded-lg overflow-hidden">
               {timeSlots.map((hour, index) => (
                 <div
                   key={hour}
-                  className={`grid gap-3 ${index !== 0 ? "border-t-2 border-border/50" : ""}`}
-                  style={{ gridTemplateColumns: `100px repeat(${technicians.length}, 1fr)`, minHeight: "80px" }}
+                  className={`grid gap-2 ${index !== 0 ? "border-t border-border/30" : ""}`}
+                  style={{
+                    gridTemplateColumns: `80px repeat(${viewMode === "week" ? technicians.length * 7 : technicians.length}, 1fr)`,
+                    minHeight: "60px",
+                  }}
                 >
-                  <div className="sticky left-0 bg-gradient-to-r from-background to-muted/30 z-10 p-3 text-base font-bold text-foreground/80 flex items-start justify-center border-r-2 border-border">
-                    {hour}:00
+                  <div className="sticky left-0 bg-background z-10 py-2 px-2 text-sm font-semibold text-muted-foreground flex items-start justify-center border-r border-border">
+                    {String(hour).padStart(2, "0")}:00
                   </div>
 
                   {/* Technician Columns */}
-                  {technicians.map((technician, techIndex) => (
-                    <div
-                      key={technician.id}
-                      className={`relative p-2 ${
-                        hour >= 9 && hour < 18 ? "bg-amber-50/30 dark:bg-amber-950/10" : "bg-muted/10"
-                      } ${techIndex !== technicians.length - 1 ? "border-r border-border/30" : ""}`}
-                    >
-                      {/* Services for this technician at this time */}
-                      {getServicesForTechnicianDateAndTime(technician.id, currentDate, hour).map((service) => {
-                        const { top, height } = getServicePosition(service)
-                        const isFirstHour =
-                          service.scheduled_time && Number.parseInt(service.scheduled_time.split(":")[0]) === hour
+                  {viewMode === "day"
+                    ? // Day view: One column per technician
+                      technicians.map((technician, techIndex) => (
+                        <div
+                          key={technician.id}
+                          className={`relative p-1 ${
+                            hour >= 8 && hour < 20 ? "bg-emerald-50/30 dark:bg-emerald-950/10" : "bg-muted/20"
+                          } ${techIndex !== technicians.length - 1 ? "border-r border-border/20" : ""}`}
+                        >
+                          {/* Services for this technician at this time */}
+                          {getServicesForTechnicianDateAndTime(technician.id, currentDate, hour).map((service) => {
+                            const { top, height } = getServicePosition(service)
+                            const isFirstHour =
+                              service.scheduled_time && Number.parseInt(service.scheduled_time.split(":")[0]) === hour
 
-                        if (!isFirstHour) return null
+                            if (!isFirstHour) return null
 
-                        return (
-                          <div
-                            key={service.id}
-                            className="absolute left-2 right-2 cursor-pointer"
-                            style={{ top: `${top % 80}px`, height: `${height * 1.33}px` }}
-                          >
-                            <ServiceCard
-                              service={service}
-                              technicianColor={getTechnicianColor(technician.id)}
-                              onClick={() => setSelectedService(service)}
-                              compact={height < 60}
-                            />
-                          </div>
-                        )
-                      })}
-                    </div>
-                  ))}
+                            return (
+                              <div
+                                key={service.id}
+                                className="absolute left-1 right-1 cursor-pointer z-10"
+                                style={{ top: `${top % 60}px`, height: `${height}px` }}
+                              >
+                                <ServiceCard
+                                  service={service}
+                                  technicianColor={getTechnicianColor(technician.id)}
+                                  onClick={() => setSelectedService(service)}
+                                  compact={height < 60}
+                                />
+                              </div>
+                            )
+                          })}
+                        </div>
+                      ))
+                    : // Week view: One column per day
+                      dateRange.map((date, dayIndex) => (
+                        <div
+                          key={date.toISOString()}
+                          className={`relative p-1 ${
+                            hour >= 8 && hour < 20 ? "bg-emerald-50/30 dark:bg-emerald-950/10" : "bg-muted/20"
+                          } ${dayIndex !== dateRange.length - 1 ? "border-r border-border/20" : ""}`}
+                        >
+                          {/* Show all services for this day and hour (from all technicians) */}
+                          {filteredServices
+                            .filter((service) => {
+                              if (!isSameDay(new Date(service.scheduled_date), date)) return false
+                              if (!service.scheduled_time) return false
+                              const [serviceHour] = service.scheduled_time.split(":").map(Number)
+                              return serviceHour === hour
+                            })
+                            .map((service) => {
+                              const { height } = getServicePosition(service)
+                              return (
+                                <div
+                                  key={service.id}
+                                  className="mb-1 cursor-pointer"
+                                  style={{ height: `${Math.min(height, 50)}px` }}
+                                >
+                                  <ServiceCard
+                                    service={service}
+                                    technicianColor={getTechnicianColor(service.technician_id)}
+                                    onClick={() => setSelectedService(service)}
+                                    compact={true}
+                                  />
+                                </div>
+                              )
+                            })}
+                        </div>
+                      ))}
                 </div>
               ))}
             </div>
