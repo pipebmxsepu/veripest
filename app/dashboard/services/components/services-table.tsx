@@ -6,6 +6,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
   DialogContent,
@@ -14,11 +15,34 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Eye, Calendar, MapPin, User, MoreHorizontal, Play, CheckCircle2, MapPinned, AlertTriangle } from "lucide-react"
-import { getAllServices } from "@/actions/services"
+import {
+  Eye,
+  Calendar,
+  MapPin,
+  User,
+  MoreHorizontal,
+  Play,
+  CheckCircle2,
+  MapPinned,
+  AlertTriangle,
+  Trash2,
+  X,
+} from "lucide-react"
+import { getAllServices, deleteServices } from "@/actions/services"
 import { ServiceValidationAlert } from "./service-validation-alert"
 import { ServicesFilters } from "./services-filters"
+import { toast } from "sonner"
 
 const statusColors = {
   scheduled: "bg-blue-500/10 text-blue-500",
@@ -46,6 +70,10 @@ export function ServicesTable() {
   const [validationDialogOpen, setValidationDialogOpen] = useState(false)
   const [selectedService, setSelectedService] = useState<any>(null)
   const [canProceed, setCanProceed] = useState(false)
+
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
 
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
@@ -134,6 +162,7 @@ export function ServicesTable() {
     setStatusFilter("all")
     setDateFilter("all")
     setTechnicianFilter("all")
+    setSelectedIds(new Set())
   }
 
   function groupServicesByTechnician() {
@@ -167,6 +196,49 @@ export function ServicesTable() {
     setValidationDialogOpen(false)
   }
 
+  function toggleSelection(id: string) {
+    const newSelected = new Set(selectedIds)
+    if (newSelected.has(id)) {
+      newSelected.delete(id)
+    } else {
+      newSelected.add(id)
+    }
+    setSelectedIds(newSelected)
+  }
+
+  function toggleSelectAll() {
+    if (selectedIds.size === filteredServices.length) {
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds(new Set(filteredServices.map((s) => s.id)))
+    }
+  }
+
+  function clearSelection() {
+    setSelectedIds(new Set())
+  }
+
+  async function handleBulkDelete() {
+    if (selectedIds.size === 0) return
+
+    setIsDeleting(true)
+    try {
+      const result = await deleteServices(Array.from(selectedIds))
+      if (result.success) {
+        toast.success(`${selectedIds.size} servicio(s) eliminado(s) correctamente`)
+        setSelectedIds(new Set())
+        await loadServices()
+      } else {
+        toast.error(result.error || "Error al eliminar servicios")
+      }
+    } catch (error) {
+      toast.error("Error inesperado al eliminar")
+    } finally {
+      setIsDeleting(false)
+      setDeleteDialogOpen(false)
+    }
+  }
+
   if (loading) {
     return <div className="text-center py-8">Cargando servicios...</div>
   }
@@ -185,6 +257,25 @@ export function ServicesTable() {
         technicians={technicians}
         onClearFilters={handleClearFilters}
       />
+
+      {selectedIds.size > 0 && (
+        <div className="flex items-center justify-between p-3 mb-3 rounded-lg bg-primary/10 border border-primary/20">
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-medium">
+              {selectedIds.size} servicio{selectedIds.size !== 1 ? "s" : ""} seleccionado
+              {selectedIds.size !== 1 ? "s" : ""}
+            </span>
+            <Button variant="ghost" size="sm" onClick={clearSelection}>
+              <X className="h-4 w-4 mr-1" />
+              Limpiar selección
+            </Button>
+          </div>
+          <Button variant="destructive" size="sm" onClick={() => setDeleteDialogOpen(true)}>
+            <Trash2 className="h-4 w-4 mr-1" />
+            Eliminar seleccionados
+          </Button>
+        </div>
+      )}
 
       <div className="flex items-center justify-between mb-3">
         <p className="text-sm text-muted-foreground">
@@ -209,7 +300,11 @@ export function ServicesTable() {
               </div>
               <div className="space-y-2">
                 {group.services.map((service: any) => (
-                  <div key={service.id} className="flex items-center justify-between p-2 rounded-lg border">
+                  <div key={service.id} className="flex items-center gap-3 p-2 rounded-lg border">
+                    <Checkbox
+                      checked={selectedIds.has(service.id)}
+                      onCheckedChange={() => toggleSelection(service.id)}
+                    />
                     <div className="flex-1">
                       <p className="font-medium text-sm">{service.clients?.client_name || "N/A"}</p>
                       <p className="text-xs text-muted-foreground">
@@ -231,6 +326,12 @@ export function ServicesTable() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-12">
+                  <Checkbox
+                    checked={selectedIds.size === filteredServices.length && filteredServices.length > 0}
+                    onCheckedChange={toggleSelectAll}
+                  />
+                </TableHead>
                 <TableHead>Fecha</TableHead>
                 <TableHead>Cliente</TableHead>
                 <TableHead>Sede</TableHead>
@@ -242,7 +343,13 @@ export function ServicesTable() {
             </TableHeader>
             <TableBody>
               {filteredServices.map((service) => (
-                <TableRow key={service.id}>
+                <TableRow key={service.id} className={selectedIds.has(service.id) ? "bg-primary/5" : ""}>
+                  <TableCell>
+                    <Checkbox
+                      checked={selectedIds.has(service.id)}
+                      onCheckedChange={() => toggleSelection(service.id)}
+                    />
+                  </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-2">
                       <Calendar className="h-4 w-4 text-muted-foreground" />
@@ -330,6 +437,16 @@ export function ServicesTable() {
                             <Eye className="h-4 w-4 mr-2" />
                             Ver Detalle
                           </DropdownMenuItem>
+                          <DropdownMenuItem
+                            onClick={() => {
+                              setSelectedIds(new Set([service.id]))
+                              setDeleteDialogOpen(true)
+                            }}
+                            className="text-red-600"
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Eliminar
+                          </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
@@ -341,22 +458,32 @@ export function ServicesTable() {
         </div>
       )}
 
-      {/* Mobile Cards */}
       <div className="space-y-3 md:hidden">
         {filteredServices.map((service) => (
-          <Card key={service.id}>
+          <Card key={service.id} className={selectedIds.has(service.id) ? "ring-2 ring-primary" : ""}>
             <CardContent className="p-4">
-              <div className="flex items-start justify-between gap-3 mb-3">
-                <div>
-                  <p className="font-medium">{service.clients?.client_name || "N/A"}</p>
-                  <p className="text-sm text-muted-foreground">{service.client_locations?.location_name || "N/A"}</p>
+              <div className="flex items-start gap-3 mb-3">
+                <Checkbox
+                  checked={selectedIds.has(service.id)}
+                  onCheckedChange={() => toggleSelection(service.id)}
+                  className="mt-1"
+                />
+                <div className="flex-1">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="font-medium">{service.clients?.client_name || "N/A"}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {service.client_locations?.location_name || "N/A"}
+                      </p>
+                    </div>
+                    <Badge className={statusColors[service.status as keyof typeof statusColors]}>
+                      {statusLabels[service.status as keyof typeof statusLabels]}
+                    </Badge>
+                  </div>
                 </div>
-                <Badge className={statusColors[service.status as keyof typeof statusColors]}>
-                  {statusLabels[service.status as keyof typeof statusLabels]}
-                </Badge>
               </div>
 
-              <div className="grid grid-cols-2 gap-2 text-sm mb-3">
+              <div className="grid grid-cols-2 gap-2 text-sm mb-3 ml-7">
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <Calendar className="h-4 w-4" />
                   <span>{new Date(service.scheduled_date).toLocaleDateString("es-CL")}</span>
@@ -368,7 +495,7 @@ export function ServicesTable() {
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-2 ml-7">
                 {canExecute(service.status) && (
                   <Button
                     size="sm"
@@ -425,7 +552,24 @@ export function ServicesTable() {
         ))}
       </div>
 
-      {/* Validation Dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Eliminar servicios</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción eliminará permanentemente {selectedIds.size} servicio{selectedIds.size !== 1 ? "s" : ""}{" "}
+              seleccionado{selectedIds.size !== 1 ? "s" : ""}. Esta acción no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBulkDelete} disabled={isDeleting} className="bg-red-600 hover:bg-red-700">
+              {isDeleting ? "Eliminando..." : "Eliminar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <Dialog open={validationDialogOpen} onOpenChange={setValidationDialogOpen}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>

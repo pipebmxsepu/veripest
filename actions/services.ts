@@ -516,3 +516,46 @@ export async function getServiceById(serviceId: string) {
 
   return { success: true, data: transformedData }
 }
+
+export async function deleteServices(serviceIds: string[]) {
+  const supabase = createClient()
+
+  if (!serviceIds || serviceIds.length === 0) {
+    return { success: false, error: "No se proporcionaron servicios para eliminar" }
+  }
+
+  // First delete related records
+  const { error: executionsError } = await supabase
+    .from("service_executions")
+    .delete()
+    .in("scheduled_service_id", serviceIds)
+
+  if (executionsError) {
+    console.error("Error deleting service executions:", executionsError)
+  }
+
+  // Delete recurrence configs
+  const { error: recurrenceError } = await supabase
+    .from("service_recurrence_config")
+    .delete()
+    .in("scheduled_service_id", serviceIds)
+
+  if (recurrenceError) {
+    console.error("Error deleting recurrence configs:", recurrenceError)
+  }
+
+  // Finally delete the services
+  const { error } = await supabase.from("scheduled_services").delete().in("id", serviceIds)
+
+  if (error) {
+    console.error("Error deleting services:", error)
+    return { success: false, error: error.message }
+  }
+
+  revalidatePath("/dashboard/services")
+  return { success: true, deletedCount: serviceIds.length }
+}
+
+export async function deleteService(serviceId: string) {
+  return deleteServices([serviceId])
+}
