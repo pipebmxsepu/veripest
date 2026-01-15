@@ -55,8 +55,8 @@ export function CalendarView() {
   const [selectedServiceType, setSelectedServiceType] = useState<string>("all")
   const [selectedClient, setSelectedClient] = useState<string>("all")
 
-  // Time slots (5 AM to 8 PM)
-  const timeSlots = Array.from({ length: 16 }, (_, i) => i + 5)
+  // Time slots (8 AM to 8 PM)
+  const timeSlots = Array.from({ length: 13 }, (_, i) => i + 8)
 
   useEffect(() => {
     loadData()
@@ -139,7 +139,7 @@ export function CalendarView() {
     const [hour, minute] = service.scheduled_time.split(":").map(Number)
     const duration = service.estimated_duration_minutes || 120
 
-    const minutesSinceStart = (hour - 5) * 60 + minute
+    const minutesSinceStart = (hour - 8) * 60 + minute
     const top = (minutesSinceStart / 60) * 60 // 60px per hour
     const height = (duration / 60) * 60
 
@@ -253,7 +253,7 @@ export function CalendarView() {
             <div
               className="grid gap-1 mb-2 sticky top-0 bg-background z-20"
               style={{
-                gridTemplateColumns: `60px repeat(${viewMode === "week" ? 7 : technicians.length}, minmax(0, 1fr))`,
+                gridTemplateColumns: `50px repeat(${viewMode === "week" ? 7 : technicians.length}, minmax(0, 1fr))`,
               }}
             >
               <div className="font-semibold text-xs text-muted-foreground sticky left-0 bg-background z-10 flex items-center justify-center border-r border-border px-1">
@@ -261,19 +261,22 @@ export function CalendarView() {
               </div>
 
               {viewMode === "day"
-                ? // Day view: Show each technician - MORE COMPACT
+                ? // Vista día más compacta sin emails, solo nombre e indicador
                   technicians.map((technician) => (
-                    <div key={technician.id} className="text-center py-2 px-2 bg-muted/50 rounded-md border min-w-0">
-                      <div className="flex items-center justify-center gap-2">
+                    <div
+                      key={technician.id}
+                      className="text-center py-2 px-2 bg-muted/50 rounded-t-md border-x border-t min-w-0"
+                    >
+                      <div className="flex items-center justify-center gap-1.5">
                         <div
-                          className="w-3 h-3 rounded-full border-2 border-white shadow-sm flex-shrink-0"
+                          className="w-4 h-4 rounded-full border-2 border-white shadow-sm flex-shrink-0"
                           style={{ backgroundColor: getTechnicianColor(technician.id) }}
                         />
-                        <span className="text-sm font-semibold truncate">{technician.full_name}</span>
+                        <span className="text-sm font-bold truncate">{technician.full_name?.split(" ")[0]}</span>
                       </div>
                     </div>
                   ))
-                : // Week view: Show days with date - MORE COMPACT
+                : // Week view: Show days with date
                   dateRange.map((date) => (
                     <div key={date.toISOString()} className="text-center py-1 px-1 bg-muted/50 rounded-md border">
                       <div className="text-[10px] font-semibold uppercase">{format(date, "EEE", { locale: es })}</div>
@@ -289,23 +292,23 @@ export function CalendarView() {
                   key={hour}
                   className={`grid gap-1 ${index !== 0 ? "border-t border-border/30" : ""}`}
                   style={{
-                    gridTemplateColumns: `60px repeat(${viewMode === "week" ? 7 : technicians.length}, minmax(0, 1fr))`,
-                    minHeight: "50px",
+                    gridTemplateColumns: `50px repeat(${viewMode === "week" ? 7 : technicians.length}, minmax(0, 1fr))`,
+                    minHeight: "60px",
                   }}
                 >
-                  <div className="sticky left-0 bg-background z-10 py-1 px-1 text-xs font-semibold text-muted-foreground flex items-start justify-center border-r border-border">
+                  <div className="sticky left-0 bg-background z-10 py-1 px-0.5 text-xs font-semibold text-muted-foreground flex items-start justify-center border-r border-border">
                     {String(hour).padStart(2, "0")}:00
                   </div>
 
                   {/* Technician Columns */}
                   {viewMode === "day"
-                    ? // Day view: One column per technician
+                    ? // Vista día con borde más visible entre técnicos
                       technicians.map((technician, techIndex) => (
                         <div
                           key={technician.id}
                           className={`relative p-0.5 ${
-                            hour >= 8 && hour < 20 ? "bg-emerald-50/30 dark:bg-emerald-950/10" : "bg-muted/20"
-                          } ${techIndex !== technicians.length - 1 ? "border-r border-border/20" : ""}`}
+                            hour >= 8 && hour < 18 ? "bg-emerald-50/40 dark:bg-emerald-950/20" : "bg-muted/30"
+                          } ${techIndex !== technicians.length - 1 ? "border-r-2 border-border/40" : ""}`}
                         >
                           {/* Services for this technician at this time */}
                           {getServicesForTechnicianDateAndTime(technician.id, currentDate, hour).map((service) => {
@@ -318,8 +321,8 @@ export function CalendarView() {
                             return (
                               <div
                                 key={service.id}
-                                className="absolute left-0.5 right-0.5 cursor-pointer z-10"
-                                style={{ top: `${top % 50}px`, height: `${height}px` }}
+                                className="absolute left-1 right-1 cursor-pointer z-10"
+                                style={{ top: `${top % 60}px`, height: `${height}px` }}
                               >
                                 <ServiceCard
                                   service={service}
@@ -354,7 +357,7 @@ export function CalendarView() {
                                 <div
                                   key={service.id}
                                   className="mb-0.5 cursor-pointer"
-                                  style={{ height: `${Math.min(height, 45)}px` }}
+                                  style={{ height: `${Math.min(height, 55)}px` }}
                                 >
                                   <ServiceCard
                                     service={service}
