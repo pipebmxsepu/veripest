@@ -18,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Eye, Calendar, MapPin, User, MoreHorizontal, Play, CheckCircle2, MapPinned, AlertTriangle } from "lucide-react"
 import { getAllServices } from "@/actions/services"
 import { ServiceValidationAlert } from "./service-validation-alert"
+import { ServicesFilters } from "./services-filters"
 
 const statusColors = {
   scheduled: "bg-blue-500/10 text-blue-500",
@@ -40,22 +41,114 @@ const statusLabels = {
 export function ServicesTable() {
   const router = useRouter()
   const [services, setServices] = useState<any[]>([])
+  const [filteredServices, setFilteredServices] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [validationDialogOpen, setValidationDialogOpen] = useState(false)
   const [selectedService, setSelectedService] = useState<any>(null)
   const [canProceed, setCanProceed] = useState(false)
 
+  const [searchQuery, setSearchQuery] = useState("")
+  const [statusFilter, setStatusFilter] = useState("all")
+  const [dateFilter, setDateFilter] = useState("all")
+  const [technicianFilter, setTechnicianFilter] = useState("all")
+  const [technicians, setTechnicians] = useState<Array<{ id: string; full_name: string }>>([])
+  const [groupByTechnician, setGroupByTechnician] = useState(false)
+
   useEffect(() => {
     loadServices()
   }, [])
+
+  useEffect(() => {
+    let filtered = [...services]
+
+    // Search filter
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase()
+      filtered = filtered.filter(
+        (s) =>
+          s.clients?.client_name?.toLowerCase().includes(query) ||
+          s.client_locations?.location_name?.toLowerCase().includes(query) ||
+          s.user_profiles?.full_name?.toLowerCase().includes(query),
+      )
+    }
+
+    // Status filter
+    if (statusFilter !== "all") {
+      filtered = filtered.filter((s) => s.status === statusFilter)
+    }
+
+    // Technician filter
+    if (technicianFilter !== "all") {
+      filtered = filtered.filter((s) => s.assigned_to === technicianFilter)
+    }
+
+    // Date filter
+    if (dateFilter !== "all") {
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+
+      filtered = filtered.filter((s) => {
+        const serviceDate = new Date(s.scheduled_date)
+        serviceDate.setHours(0, 0, 0, 0)
+
+        if (dateFilter === "today") {
+          return serviceDate.getTime() === today.getTime()
+        } else if (dateFilter === "week") {
+          const weekEnd = new Date(today)
+          weekEnd.setDate(today.getDate() + 7)
+          return serviceDate >= today && serviceDate <= weekEnd
+        } else if (dateFilter === "month") {
+          return serviceDate.getMonth() === today.getMonth() && serviceDate.getFullYear() === today.getFullYear()
+        }
+        return true
+      })
+    }
+
+    setFilteredServices(filtered)
+  }, [services, searchQuery, statusFilter, dateFilter, technicianFilter])
 
   async function loadServices() {
     setLoading(true)
     const result = await getAllServices()
     if (result.success && result.data) {
       setServices(result.data)
+
+      const uniqueTechs = result.data
+        .filter((s: any) => s.user_profiles?.full_name)
+        .reduce((acc: any[], curr: any) => {
+          if (!acc.find((t) => t.id === curr.assigned_to)) {
+            acc.push({
+              id: curr.assigned_to,
+              full_name: curr.user_profiles.full_name,
+            })
+          }
+          return acc
+        }, [])
+      setTechnicians(uniqueTechs)
     }
     setLoading(false)
+  }
+
+  function handleClearFilters() {
+    setSearchQuery("")
+    setStatusFilter("all")
+    setDateFilter("all")
+    setTechnicianFilter("all")
+  }
+
+  function groupServicesByTechnician() {
+    const grouped = filteredServices.reduce((acc: any, service: any) => {
+      const techId = service.assigned_to || "unassigned"
+      if (!acc[techId]) {
+        acc[techId] = {
+          technician: service.user_profiles?.full_name || "Sin asignar",
+          services: [],
+        }
+      }
+      acc[techId].services.push(service)
+      return acc
+    }, {})
+    return Object.values(grouped)
   }
 
   const canExecute = (status: string) => {
@@ -78,135 +171,179 @@ export function ServicesTable() {
     return <div className="text-center py-8">Cargando servicios...</div>
   }
 
-  if (services.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center py-12 text-center">
-        <Calendar className="h-12 w-12 text-muted-foreground mb-4" />
-        <h3 className="text-lg font-semibold mb-2">No hay servicios programados</h3>
-        <p className="text-muted-foreground mb-4">Comienza creando tu primer servicio</p>
-      </div>
-    )
-  }
-
   return (
     <>
-      {/* Desktop Table */}
-      <div className="rounded-lg border bg-card hidden md:block">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Fecha</TableHead>
-              <TableHead>Cliente</TableHead>
-              <TableHead>Sede</TableHead>
-              <TableHead>Tipo de Servicio</TableHead>
-              <TableHead>Técnico</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {services.map((service) => (
-              <TableRow key={service.id}>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <Calendar className="h-4 w-4 text-muted-foreground" />
-                    <div>
-                      <p className="font-medium">{new Date(service.scheduled_date).toLocaleDateString("es-CL")}</p>
-                      {service.scheduled_time && (
-                        <p className="text-sm text-muted-foreground">{service.scheduled_time}</p>
-                      )}
-                    </div>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <p className="font-medium">{service.clients?.client_name || "N/A"}</p>
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <MapPin className="h-4 w-4 text-muted-foreground" />
-                    <p>{service.client_locations?.location_name || "N/A"}</p>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <p>{service.service_types?.name || "N/A"}</p>
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <User className="h-4 w-4 text-muted-foreground" />
-                    <p>{service.user_profiles?.full_name || "Sin asignar"}</p>
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge className={statusColors[service.status as keyof typeof statusColors]}>
-                    {statusLabels[service.status as keyof typeof statusLabels]}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-right">
-                  <div className="flex items-center justify-end gap-2">
-                    {canExecute(service.status) && (
-                      <Button
-                        size="sm"
-                        onClick={() => handleExecuteClick(service)}
-                        className="bg-emerald-600 hover:bg-emerald-700"
-                      >
-                        <Play className="h-4 w-4 mr-1" />
-                        Ejecutar
-                      </Button>
-                    )}
-                    {service.status === "completed" && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => router.push(`/dashboard/services/execute/${service.id}/summary`)}
-                        >
-                          <CheckCircle2 className="h-4 w-4 mr-1" />
-                          Ver Ejecución
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => router.push(`/dashboard/services/${service.id}/certificates`)}
-                          className="bg-transparent"
-                        >
-                          <Eye className="h-4 w-4 mr-1" />
-                          Certificados
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => router.push(`/dashboard/services/${service.id}/verification`)}
-                          className="bg-transparent"
-                        >
-                          <MapPinned className="h-4 w-4 mr-1" />
-                          Trazabilidad
-                        </Button>
-                      </>
-                    )}
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => router.push(`/dashboard/services/${service.id}`)}>
-                          <Eye className="h-4 w-4 mr-2" />
-                          Ver Detalle
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+      <ServicesFilters
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        statusFilter={statusFilter}
+        onStatusChange={setStatusFilter}
+        dateFilter={dateFilter}
+        onDateChange={setDateFilter}
+        technicianFilter={technicianFilter}
+        onTechnicianChange={setTechnicianFilter}
+        technicians={technicians}
+        onClearFilters={handleClearFilters}
+      />
+
+      <div className="flex items-center justify-between mb-3">
+        <p className="text-sm text-muted-foreground">
+          {filteredServices.length} servicio{filteredServices.length !== 1 ? "s" : ""} encontrado
+          {filteredServices.length !== 1 ? "s" : ""}
+        </p>
+        <Button variant="outline" size="sm" onClick={() => setGroupByTechnician(!groupByTechnician)}>
+          {groupByTechnician ? "Vista Normal" : "Agrupar por Técnico"}
+        </Button>
       </div>
+
+      {groupByTechnician ? (
+        <div className="space-y-4">
+          {groupServicesByTechnician().map((group: any, idx: number) => (
+            <Card key={idx} className="p-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-lg font-semibold flex items-center gap-2">
+                  <User className="h-5 w-5" />
+                  {group.technician}
+                </h3>
+                <Badge variant="secondary">{group.services.length} servicios</Badge>
+              </div>
+              <div className="space-y-2">
+                {group.services.map((service: any) => (
+                  <div key={service.id} className="flex items-center justify-between p-2 rounded-lg border">
+                    <div className="flex-1">
+                      <p className="font-medium text-sm">{service.clients?.client_name || "N/A"}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {new Date(service.scheduled_date).toLocaleDateString("es-CL")} -{" "}
+                        {service.client_locations?.location_name}
+                      </p>
+                    </div>
+                    <Badge className={statusColors[service.status as keyof typeof statusColors]}>
+                      {statusLabels[service.status as keyof typeof statusLabels]}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-lg border bg-card hidden md:block">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Fecha</TableHead>
+                <TableHead>Cliente</TableHead>
+                <TableHead>Sede</TableHead>
+                <TableHead>Tipo de Servicio</TableHead>
+                <TableHead>Técnico</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead className="text-right">Acciones</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredServices.map((service) => (
+                <TableRow key={service.id}>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <Calendar className="h-4 w-4 text-muted-foreground" />
+                      <div>
+                        <p className="font-medium">{new Date(service.scheduled_date).toLocaleDateString("es-CL")}</p>
+                        {service.scheduled_time && (
+                          <p className="text-sm text-muted-foreground">{service.scheduled_time}</p>
+                        )}
+                      </div>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <p className="font-medium">{service.clients?.client_name || "N/A"}</p>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <MapPin className="h-4 w-4 text-muted-foreground" />
+                      <p>{service.client_locations?.location_name || "N/A"}</p>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <p>{service.service_types?.name || "N/A"}</p>
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-2">
+                      <User className="h-4 w-4 text-muted-foreground" />
+                      <p>{service.user_profiles?.full_name || "Sin asignar"}</p>
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <Badge className={statusColors[service.status as keyof typeof statusColors]}>
+                      {statusLabels[service.status as keyof typeof statusLabels]}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex items-center justify-end gap-2">
+                      {canExecute(service.status) && (
+                        <Button
+                          size="sm"
+                          onClick={() => handleExecuteClick(service)}
+                          className="bg-emerald-600 hover:bg-emerald-700"
+                        >
+                          <Play className="h-4 w-4 mr-1" />
+                          Ejecutar
+                        </Button>
+                      )}
+                      {service.status === "completed" && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => router.push(`/dashboard/services/execute/${service.id}/summary`)}
+                          >
+                            <CheckCircle2 className="h-4 w-4 mr-1" />
+                            Ver Ejecución
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => router.push(`/dashboard/services/${service.id}/certificates`)}
+                            className="bg-transparent"
+                          >
+                            <Eye className="h-4 w-4 mr-1" />
+                            Certificados
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => router.push(`/dashboard/services/${service.id}/verification`)}
+                            className="bg-transparent"
+                          >
+                            <MapPinned className="h-4 w-4 mr-1" />
+                            Trazabilidad
+                          </Button>
+                        </>
+                      )}
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => router.push(`/dashboard/services/${service.id}`)}>
+                            <Eye className="h-4 w-4 mr-2" />
+                            Ver Detalle
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
       {/* Mobile Cards */}
       <div className="space-y-3 md:hidden">
-        {services.map((service) => (
+        {filteredServices.map((service) => (
           <Card key={service.id}>
             <CardContent className="p-4">
               <div className="flex items-start justify-between gap-3 mb-3">
