@@ -49,8 +49,10 @@ import { Clock, MapPin, CheckCircle2, AlertCircle, Loader2 } from "lucide-react"
 
 type ViewMode = "day" | "week" | "month"
 
-const HOUR_SLOT_HEIGHT = 60
-const HOURS_IN_DAY = 24
+const HOUR_SLOT_HEIGHT = 45 // Reduced from 60px to 45px for better fit
+const START_HOUR = 8 // Start at 8 AM
+const END_HOUR = 20 // End at 8 PM
+const HOURS_TO_SHOW = END_HOUR - START_HOUR // 12 hours
 
 export function CalendarViewProfessional() {
   const [viewMode, setViewMode] = useState<ViewMode>("week")
@@ -75,9 +77,9 @@ export function CalendarViewProfessional() {
     }),
   )
 
-  const timeSlots = Array.from({ length: HOURS_IN_DAY }, (_, i) => ({
-    hour: i,
-    display: `${String(i).padStart(2, "0")}:00`,
+  const timeSlots = Array.from({ length: HOURS_TO_SHOW }, (_, i) => ({
+    hour: START_HOUR + i,
+    display: `${String(START_HOUR + i).padStart(2, "0")}:00`,
   }))
 
   useEffect(() => {
@@ -434,7 +436,7 @@ function TimelineView({
     if (!service.scheduled_time) return null
 
     const [hour, minute] = service.scheduled_time.split(":").map(Number)
-    const startPosition = hour + minute / 60
+    const startPosition = hour - START_HOUR + minute / 60
     const durationHours = (service.estimated_duration_minutes || 120) / 60
 
     return {
@@ -457,19 +459,19 @@ function TimelineView({
 
   return (
     <Card className="overflow-hidden">
-      <ScrollArea className="h-[calc(100vh-24rem)]">
-        <div className="p-4">
+      <ScrollArea className="h-[calc(100vh-16rem)]">
+        <div className="p-3">
           {/* Date/Technician Headers */}
           <div
-            className="grid gap-2 mb-3 sticky top-0 bg-background z-20 pb-2 border-b"
+            className="grid gap-2 mb-2 sticky top-0 bg-background z-20 pb-2 border-b"
             style={{
               gridTemplateColumns:
                 viewMode === "day"
-                  ? `100px repeat(${technicians.length}, minmax(200px, 1fr))`
-                  : `100px repeat(${dateRange.length}, minmax(150px, 1fr))`,
+                  ? `50px repeat(${technicians.length}, minmax(200px, 1fr))`
+                  : `50px repeat(${dateRange.length}, minmax(150px, 1fr))`,
             }}
           >
-            <div className="font-bold text-sm text-muted-foreground flex items-center justify-center">HORA</div>
+            <div className="font-bold text-xs text-muted-foreground flex items-center justify-center">HORA</div>
 
             {viewMode === "day"
               ? technicians.map((tech: any, index: number) => (
@@ -479,7 +481,7 @@ function TimelineView({
                     style={{ borderColor: technicianColors[index % technicianColors.length] }}
                   >
                     <div
-                      className="w-4 h-4 rounded-full mx-auto mb-1"
+                      className="w-3 h-3 rounded-full mx-auto mb-1"
                       style={{ backgroundColor: technicianColors[index % technicianColors.length] }}
                     />
                     <div className="font-semibold text-sm truncate">{tech.full_name.split(" ")[0]}</div>
@@ -506,8 +508,8 @@ function TimelineView({
             style={{
               gridTemplateColumns:
                 viewMode === "day"
-                  ? `100px repeat(${technicians.length}, minmax(200px, 1fr))`
-                  : `100px repeat(${dateRange.length}, minmax(150px, 1fr))`,
+                  ? `50px repeat(${technicians.length}, minmax(200px, 1fr))`
+                  : `50px repeat(${dateRange.length}, minmax(150px, 1fr))`,
             }}
           >
             {/* Time Labels Column */}
@@ -515,7 +517,7 @@ function TimelineView({
               {timeSlots.map((slot: any) => (
                 <div
                   key={slot.hour}
-                  className="flex items-start justify-end pr-3 text-xs text-muted-foreground font-medium"
+                  className="flex items-start justify-end pr-2 text-xs text-muted-foreground font-medium"
                   style={{ height: `${HOUR_SLOT_HEIGHT}px` }}
                 >
                   {slot.display}
