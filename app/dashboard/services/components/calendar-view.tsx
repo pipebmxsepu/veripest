@@ -263,13 +263,13 @@ export function CalendarView() {
               {viewMode === "day"
                 ? // Day view: Show each technician - MORE COMPACT
                   technicians.map((technician) => (
-                    <div key={technician.id} className="text-center py-1 px-1 bg-muted/50 rounded-md border min-w-0">
-                      <div className="flex items-center justify-center gap-1">
+                    <div key={technician.id} className="text-center py-2 px-2 bg-muted/50 rounded-md border min-w-0">
+                      <div className="flex items-center justify-center gap-2">
                         <div
-                          className="w-2 h-2 rounded-full border border-white shadow-sm flex-shrink-0"
+                          className="w-3 h-3 rounded-full border-2 border-white shadow-sm flex-shrink-0"
                           style={{ backgroundColor: getTechnicianColor(technician.id) }}
                         />
-                        <span className="text-xs font-semibold truncate">{technician.full_name?.split(" ")[0]}</span>
+                        <span className="text-sm font-semibold truncate">{technician.full_name}</span>
                       </div>
                     </div>
                   ))
