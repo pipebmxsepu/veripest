@@ -28,6 +28,8 @@ import { getTechnicians } from "@/actions/users"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useRouter } from "next/navigation"
+import { toast } from "@/components/ui/use-toast"
+import { updateServiceSchedule } from "@/actions/services"
 
 type ViewMode = "day" | "5days" | "week" | "month"
 
@@ -40,6 +42,13 @@ export function CalendarView() {
   const [selectedService, setSelectedService] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const router = useRouter()
+
+  // Optimistic update for drag-and-drop
+  const [optimisticServices, setOptimisticServices] = useState<any[]>([])
+
+  useEffect(() => {
+    setOptimisticServices(services)
+  }, [services])
 
   // Filters
   const [selectedTechnician, setSelectedTechnician] = useState<string>("all")
@@ -108,7 +117,7 @@ export function CalendarView() {
     }
   }
 
-  const filteredServices = services.filter((service) => {
+  const filteredServices = optimisticServices.filter((service) => {
     if (selectedTechnician !== "all" && service.technician_id !== selectedTechnician) return false
     if (selectedServiceType !== "all" && service.service_type_id !== selectedServiceType) return false
     if (selectedClient !== "all" && service.client_id !== selectedClient) return false
@@ -143,6 +152,33 @@ export function CalendarView() {
     const height = (duration / 60) * 60
 
     return { top, height: Math.max(height, 40) }
+  }
+
+  async function handleServiceMove(serviceId: string, newDate: Date, newTechnicianId?: string) {
+    // Optimistically update UI
+    setOptimisticServices((prev) =>
+      prev.map((s) =>
+        s.id === serviceId
+          ? { ...s, scheduled_date: format(newDate, "yyyy-MM-dd"), technician_id: newTechnicianId || s.technician_id }
+          : s,
+      ),
+    )
+
+    // Update in database
+    const result = await updateServiceSchedule(serviceId, {
+      scheduled_date: format(newDate, "yyyy-MM-dd"),
+      ...(newTechnicianId && { technician_id: newTechnicianId }),
+    })
+
+    if (!result.success) {
+      // Revert on error
+      setOptimisticServices(services)
+      toast({
+        title: "Error",
+        description: "No se pudo actualizar el servicio",
+        variant: "destructive",
+      })
+    }
   }
 
   return (
