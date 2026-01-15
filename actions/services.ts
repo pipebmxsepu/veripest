@@ -137,13 +137,11 @@ export async function getAllServices() {
 }
 
 export async function createService(serviceData: any) {
-  console.log("[v0] createService called with:", serviceData)
   const supabase = createClient()
 
   // Get company_id from user profile
   const { data: userAuth } = await supabase.auth.getUser()
   if (!userAuth.user) {
-    console.error("[v0] No authenticated user found")
     return { success: false, error: "No se pudo autenticar al usuario" }
   }
 
@@ -154,73 +152,61 @@ export async function createService(serviceData: any) {
     .single()
 
   if (!profile) {
-    console.error("[v0] No profile found for user:", userAuth.user.id)
     return { success: false, error: "No se pudo obtener el perfil del usuario" }
   }
 
-  console.log("[v0] User company_id:", profile.company_id)
-
+  // This prevents creating multiple services for the same visit
   const serviceCategories = Array.isArray(serviceData.service_categories)
     ? serviceData.service_categories
     : [serviceData.service_categories]
-
-  const { data: serviceTypes, error: serviceTypesError } = await supabase
-    .from("service_types")
-    .select("id, category")
-    .eq("company_id", profile.company_id)
-    .in("category", serviceCategories)
-
-  if (serviceTypesError || !serviceTypes || serviceTypes.length === 0) {
-    console.error("[v0] Error fetching service types:", serviceTypesError)
-    return { success: false, error: "No se encontraron tipos de servicio para las categorías seleccionadas" }
-  }
-
-  console.log("[v0] Found service types:", serviceTypes)
 
   const technicianIds = Array.isArray(serviceData.technician_ids)
     ? serviceData.technician_ids
     : [serviceData.technician_ids]
 
-  console.log("[v0] Creating services for:", { serviceTypes, technicianIds })
-
+  // Instead of one service per category per technician
   const servicesToCreate = []
 
-  // Create a service for each combination of service_type and technician
-  for (const serviceType of serviceTypes) {
-    for (const technicianId of technicianIds) {
-      const serviceRecord: any = {
-        company_id: profile.company_id,
-        client_id: serviceData.client_id,
-        location_id: serviceData.location_id,
-        service_type_id: serviceType.id,
-        technician_id: technicianId,
-        scheduled_date: serviceData.service_date,
-        scheduled_time: serviceData.service_time,
-        estimated_duration_minutes: 60,
-        service_price: 0,
-        status: serviceData.status || "scheduled",
-        special_instructions: serviceData.internal_note,
-        is_recurring: serviceData.frequency !== "once",
-        requires_reminder: serviceData.requires_reminder || false,
-        reminder_days_before: serviceData.reminder_days_before || null,
-        reminder_status: serviceData.requires_reminder ? "pending" : "not_needed",
-        created_by: userAuth.user.id,
-      }
+  for (const technicianId of technicianIds) {
+    // Get the first service type ID for reference (or create generic one)
+    const { data: serviceType } = await supabase
+      .from("service_types")
+      .select("id")
+      .eq("company_id", profile.company_id)
+      .in("category", serviceCategories)
+      .limit(1)
+      .single()
 
-      servicesToCreate.push(serviceRecord)
+    const serviceRecord: any = {
+      company_id: profile.company_id,
+      client_id: serviceData.client_id,
+      location_id: serviceData.location_id,
+      service_type_id: serviceType?.id || null,
+      service_categories: serviceCategories,
+      technician_id: technicianId,
+      scheduled_date: serviceData.service_date,
+      scheduled_time: serviceData.service_time,
+      estimated_duration_minutes: 60,
+      service_price: 0,
+      status: "scheduled",
+      special_instructions: serviceData.internal_note,
+      is_recurring: serviceData.frequency !== "once",
+      recurrence_frequency: serviceData.frequency !== "once" ? serviceData.frequency : null,
+      requires_reminder: serviceData.requires_reminder || false,
+      reminder_days_before: serviceData.reminder_days_before || null,
+      reminder_status: serviceData.requires_reminder ? "pending" : "not_needed",
+      created_by: userAuth.user.id,
     }
-  }
 
-  console.log("[v0] Services to create:", servicesToCreate.length, servicesToCreate)
+    servicesToCreate.push(serviceRecord)
+  }
 
   const { data, error } = await supabase.from("scheduled_services").insert(servicesToCreate).select()
 
   if (error) {
-    console.error("[v0] Error creating services:", error)
+    console.error("Error creating services:", error)
     return { success: false, error: error.message }
   }
-
-  console.log("[v0] Services created successfully:", data?.length)
 
   revalidatePath("/dashboard/services")
   return { success: true, data }

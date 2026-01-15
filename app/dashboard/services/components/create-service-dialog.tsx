@@ -36,6 +36,15 @@ const ALL_SERVICE_CATEGORIES = [
   { id: "sanitizado", label: "Sanitizado", description: "Sanitización profunda" },
 ]
 
+const FREQUENCY_OPTIONS = [
+  { id: "once", label: "Una sola vez", description: "Servicio único sin repetición" },
+  { id: "monthly", label: "Mensual", description: "Una vez al mes" },
+  { id: "bimonthly", label: "Bimensual", description: "Cada 2 meses" },
+  { id: "quarterly", label: "Trimestral", description: "Cada 3 meses" },
+  { id: "biannual", label: "Semestral", description: "Cada 6 meses" },
+  { id: "annual", label: "Anual", description: "Una vez al año" },
+]
+
 export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -52,11 +61,11 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const [selectedLocation, setSelectedLocation] = useState("")
   const [selectedServices, setSelectedServices] = useState<string[]>([])
   const [selectedTechnicians, setSelectedTechnicians] = useState<string[]>([])
-  const [frequency, setFrequency] = useState("")
+  const [frequency, setFrequency] = useState("once")
   const [schedulingType, setSchedulingType] = useState<"weekday" | "monthday">("weekday")
-  const [selectedDayOfWeek, setSelectedDayOfWeek] = useState<number>(1) // 1 = Monday
-  const [selectedWeekOfMonth, setSelectedWeekOfMonth] = useState<number>(1) // First week
-  const [selectedDayOfMonth, setSelectedDayOfMonth] = useState<number>(1) // First day
+  const [selectedDayOfWeek, setSelectedDayOfWeek] = useState<number>(1)
+  const [selectedWeekOfMonth, setSelectedWeekOfMonth] = useState<number>(1)
+  const [selectedDayOfMonth, setSelectedDayOfMonth] = useState<number>(1)
   const [time, setTime] = useState("")
   const [internalNote, setInternalNote] = useState("")
 
@@ -168,7 +177,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
       const result = await getSuggestedTechnicians({
         location_id: selectedLocation,
         service_date: format(date, "yyyy-MM-dd"),
-        service_category: selectedServices[0], // Use first service for suggestion
+        service_category: selectedServices[0],
         top_n: 3,
       })
 
@@ -202,10 +211,22 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     }
   }
 
+  function resetForm() {
+    setSelectedClient("")
+    setSelectedLocation("")
+    setSelectedServices([])
+    setSelectedTechnicians([])
+    setFrequency("once")
+    setSchedulingType("weekday")
+    setDate(undefined)
+    setTime("")
+    setInternalNote("")
+    setRequiresReminder(false)
+    setReminderDaysBefore("3")
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-
-    console.log("[v0] Starting service creation")
 
     if (!selectedClient || !selectedLocation || selectedServices.length === 0 || selectedTechnicians.length === 0) {
       toast.error("Por favor complete todos los campos obligatorios")
@@ -214,11 +235,6 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
 
     if (!date || !time) {
       toast.error("Por favor seleccione fecha y hora")
-      return
-    }
-
-    if (frequency !== "once" && !schedulingType) {
-      toast.error("Por favor configure el tipo de programación")
       return
     }
 
@@ -232,29 +248,32 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
         technician_ids: selectedTechnicians,
         service_date: format(date, "yyyy-MM-dd"),
         service_time: time,
-        frequency: frequency === "once" ? null : frequency,
-        scheduling_type: frequency === "once" ? null : schedulingType,
-        day_of_week: schedulingType === "weekday" ? selectedDayOfWeek : null,
-        week_of_month: schedulingType === "weekday" ? selectedWeekOfMonth : null,
-        day_of_month: schedulingType === "monthday" ? selectedDayOfMonth : null,
+        frequency: frequency,
+        scheduling_type: frequency !== "once" ? schedulingType : null,
+        day_of_week: frequency !== "once" && schedulingType === "weekday" ? selectedDayOfWeek : null,
+        week_of_month: frequency !== "once" && schedulingType === "weekday" ? selectedWeekOfMonth : null,
+        day_of_month: frequency !== "once" && schedulingType === "monthday" ? selectedDayOfMonth : null,
         internal_note: internalNote,
         requires_reminder: requiresReminder,
         reminder_days_before: requiresReminder ? Number.parseInt(reminderDaysBefore) : null,
       }
 
-      console.log("[v0] Service data:", serviceData)
-
       const result = await createService(serviceData)
 
       if (result.success) {
-        toast.success("Servicio creado exitosamente")
+        const serviceCount = result.data?.length || 1
+        toast.success(`${serviceCount === 1 ? "Servicio creado" : `${serviceCount} servicios creados`} exitosamente`, {
+          description: `Para ${clients.find((c) => c.id === selectedClient)?.client_name || "el cliente"}`,
+          duration: 4000,
+        })
+        resetForm()
         setOpen(false)
         router.refresh()
       } else {
         toast.error(result.error || "Error al crear servicio")
       }
     } catch (error) {
-      console.error("[v0] Error creating service:", error)
+      console.error("Error creating service:", error)
       toast.error("Error inesperado al crear servicio")
     } finally {
       setLoading(false)
@@ -267,19 +286,23 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     const occurrences: Date[] = []
     const currentDate = new Date(date)
 
+    const monthsPerFrequency: Record<string, number> = {
+      monthly: 1,
+      bimonthly: 2,
+      quarterly: 3,
+      biannual: 6,
+      annual: 12,
+    }
+
+    const monthStep = monthsPerFrequency[frequency] || 1
+
     if (schedulingType === "weekday") {
-      // Find next occurrences based on weekday and week of month
       for (let i = 0; i < 3; i++) {
         const nextDate = new Date(currentDate)
-        nextDate.setMonth(nextDate.getMonth() + i)
+        nextDate.setMonth(nextDate.getMonth() + i * monthStep)
 
-        // Find the first day of the month
         const firstDay = new Date(nextDate.getFullYear(), nextDate.getMonth(), 1)
-
-        // Calculate which day of week is the first day
         const firstDayOfWeek = firstDay.getDay()
-
-        // Calculate the target date
         const daysUntilTarget = (selectedDayOfWeek - firstDayOfWeek + 7) % 7
         const weekOffset = (selectedWeekOfMonth - 1) * 7
         const targetDate = 1 + daysUntilTarget + weekOffset
@@ -288,10 +311,9 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
         occurrences.push(new Date(nextDate))
       }
     } else {
-      // Find next occurrences based on day of month
       for (let i = 0; i < 3; i++) {
         const nextDate = new Date(currentDate)
-        nextDate.setMonth(nextDate.getMonth() + i)
+        nextDate.setMonth(nextDate.getMonth() + i * monthStep)
         nextDate.setDate(
           Math.min(selectedDayOfMonth, new Date(nextDate.getFullYear(), nextDate.getMonth() + 1, 0).getDate()),
         )
@@ -303,7 +325,13 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(isOpen) => {
+        setOpen(isOpen)
+        if (!isOpen) resetForm()
+      }}
+    >
       <DialogTrigger asChild>{children}</DialogTrigger>
       <DialogContent className="max-w-[95vw] sm:max-w-3xl max-h-[90vh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
@@ -409,7 +437,6 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
               )}
             </div>
 
-            {/* Intelligent suggestions card */}
             {showSuggestions && suggestedTechnicians.length > 0 && (
               <div className="bg-primary/5 border border-primary/20 rounded-lg p-4 space-y-3">
                 <div className="flex items-center gap-2 text-sm font-medium">
@@ -482,57 +509,75 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
           </div>
 
           <div className="space-y-2">
-            <Label>Tipo de Programación *</Label>
-            <div className="space-y-3">
-              <div className="flex items-start space-x-2">
-                <Checkbox
-                  id="weekday"
-                  checked={schedulingType === "weekday"}
-                  onCheckedChange={() => setSchedulingType("weekday")}
-                />
-                <div className="grid gap-1.5 leading-none">
-                  <label
-                    htmlFor="weekday"
-                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    Por día de la semana
-                  </label>
-                  <p className="text-sm text-muted-foreground">
-                    Ejemplo: Todos los jueves de la primera semana de cada mes
-                  </p>
+            <Label>Frecuencia del Servicio *</Label>
+            <Select value={frequency} onValueChange={setFrequency}>
+              <SelectTrigger>
+                <SelectValue placeholder="Seleccionar frecuencia" />
+              </SelectTrigger>
+              <SelectContent>
+                {FREQUENCY_OPTIONS.map((option) => (
+                  <SelectItem key={option.id} value={option.id}>
+                    <div className="flex flex-col">
+                      <span>{option.label}</span>
+                      <span className="text-xs text-muted-foreground">{option.description}</span>
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {frequency !== "once" && (
+            <div className="space-y-2">
+              <Label>Tipo de Programación *</Label>
+              <div className="space-y-3">
+                <div className="flex items-start space-x-2">
+                  <Checkbox
+                    id="weekday"
+                    checked={schedulingType === "weekday"}
+                    onCheckedChange={() => setSchedulingType("weekday")}
+                  />
+                  <div className="grid gap-1.5 leading-none">
+                    <label
+                      htmlFor="weekday"
+                      className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                    >
+                      Por día de la semana
+                    </label>
+                    <p className="text-sm text-muted-foreground">Ejemplo: Todos los jueves de la primera semana</p>
+                  </div>
                 </div>
-              </div>
-              <div className="flex items-start space-x-2">
-                <Checkbox
-                  id="monthday"
-                  checked={schedulingType === "monthday"}
-                  onCheckedChange={() => setSchedulingType("monthday")}
-                />
-                <div className="grid gap-1.5 leading-none">
-                  <label
-                    htmlFor="monthday"
-                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    Por día del mes
-                  </label>
-                  <p className="text-sm text-muted-foreground">
-                    Ejemplo: El 7 de cada mes (ajusta automáticamente si cae en fin de semana)
-                  </p>
+                <div className="flex items-start space-x-2">
+                  <Checkbox
+                    id="monthday"
+                    checked={schedulingType === "monthday"}
+                    onCheckedChange={() => setSchedulingType("monthday")}
+                  />
+                  <div className="grid gap-1.5 leading-none">
+                    <label
+                      htmlFor="monthday"
+                      className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                    >
+                      Por día del mes
+                    </label>
+                    <p className="text-sm text-muted-foreground">Ejemplo: Todos los días 15 de cada mes</p>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          )}
 
+          {/* Weekday scheduling options */}
           {frequency !== "once" && schedulingType === "weekday" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="day-of-week">Día de la Semana *</Label>
+                <Label>Día de la Semana</Label>
                 <Select
                   value={selectedDayOfWeek.toString()}
-                  onValueChange={(value) => setSelectedDayOfWeek(Number.parseInt(value))}
+                  onValueChange={(v) => setSelectedDayOfWeek(Number.parseInt(v))}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar día" />
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="1">Lunes</SelectItem>
@@ -545,15 +590,14 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                   </SelectContent>
                 </Select>
               </div>
-
               <div className="space-y-2">
-                <Label htmlFor="week-of-month">Semana del Mes</Label>
+                <Label>Semana del Mes</Label>
                 <Select
                   value={selectedWeekOfMonth.toString()}
-                  onValueChange={(value) => setSelectedWeekOfMonth(Number.parseInt(value))}
+                  onValueChange={(v) => setSelectedWeekOfMonth(Number.parseInt(v))}
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar semana" />
+                    <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="1">Primera semana</SelectItem>
@@ -566,20 +610,21 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
             </div>
           )}
 
+          {/* Day of month scheduling options */}
           {frequency !== "once" && schedulingType === "monthday" && (
             <div className="space-y-2">
-              <Label htmlFor="day-of-month">Día del Mes *</Label>
+              <Label>Día del Mes</Label>
               <Select
                 value={selectedDayOfMonth.toString()}
-                onValueChange={(value) => setSelectedDayOfMonth(Number.parseInt(value))}
+                onValueChange={(v) => setSelectedDayOfMonth(Number.parseInt(v))}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar día" />
+                  <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="max-h-[300px]">
-                  {Array.from({ length: 31 }, (_, i) => i + 1).map((day) => (
-                    <SelectItem key={day} value={day.toString()}>
-                      Día {day}
+                <SelectContent>
+                  {Array.from({ length: 28 }, (_, i) => (
+                    <SelectItem key={i + 1} value={(i + 1).toString()}>
+                      Día {i + 1}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -587,113 +632,97 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
             </div>
           )}
 
-          {/* Fecha de Inicio */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label>{frequency === "once" ? "Fecha del Servicio" : "Fecha de Inicio"} *</Label>
-              {frequency !== "once" && (
-                <span className="text-xs text-muted-foreground">Desde cuándo comienza la programación</span>
-              )}
+          {/* Preview next occurrences */}
+          {frequency !== "once" && date && (
+            <div className="bg-muted/50 rounded-lg p-4 space-y-2">
+              <Label className="text-sm font-medium">Próximas visitas programadas:</Label>
+              <div className="flex flex-wrap gap-2">
+                {getNextOccurrences().map((occurrence, index) => (
+                  <Badge key={index} variant="outline" className="text-xs">
+                    {format(occurrence, "dd MMM yyyy", { locale: es })}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Date and Time */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>{frequency === "once" ? "Fecha del Servicio *" : "Fecha Primera Visita *"}</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {date ? format(date, "PPP", { locale: es }) : "Seleccionar fecha"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar mode="single" selected={date} onSelect={setDate} locale={es} initialFocus />
+                </PopoverContent>
+              </Popover>
             </div>
 
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  variant="outline"
-                  className={cn("w-full justify-start text-left font-normal", !date && "text-muted-foreground")}
-                >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {date ? format(date, "PPP", { locale: es }) : "Seleccionar fecha"}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0">
-                <Calendar mode="single" selected={date} onSelect={setDate} initialFocus locale={es} />
-              </PopoverContent>
-            </Popover>
-
-            {frequency !== "once" && date && (
-              <div className="rounded-md bg-muted p-3 space-y-1">
-                <p className="text-sm font-medium">Vista previa de ejecuciones:</p>
-                <ul className="text-xs text-muted-foreground space-y-0.5">
-                  {getNextOccurrences().map((occurrence, idx) => (
-                    <li key={idx}>• {format(occurrence, "EEEE, d 'de' MMMM 'de' yyyy", { locale: es })}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {frequency !== "once" && (
-              <p className="text-xs text-muted-foreground">
-                {schedulingType === "weekday"
-                  ? "El servicio se ejecutará cada " +
-                    ["primera", "segunda", "tercera", "cuarta"][selectedWeekOfMonth - 1] +
-                    " semana del mes, los " +
-                    ["domingos", "lunes", "martes", "miércoles", "jueves", "viernes", "sábados"][selectedDayOfWeek]
-                  : "El servicio se ejecutará el día " + selectedDayOfMonth + " de cada mes"}
-              </p>
-            )}
+            <div className="space-y-2">
+              <Label htmlFor="time">Hora del Servicio *</Label>
+              <Input id="time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+            </div>
           </div>
 
-          {/* Hora */}
-          <div className="space-y-2">
-            <Label htmlFor="time">Hora de Inicio *</Label>
-            <Input id="time" type="time" value={time} onChange={(e) => setTime(e.target.value)} required />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="internal_note">Nota Interna para el Técnico</Label>
-            <Textarea
-              id="internal_note"
-              value={internalNote}
-              onChange={(e) => setInternalNote(e.target.value)}
-              placeholder="Instrucciones o notas especiales para el técnico..."
-              rows={3}
-            />
-          </div>
-
-          <div className="space-y-3 rounded-lg border p-4 bg-muted/30">
-            <div className="flex items-start space-x-3">
+          {/* Reminder */}
+          <div className="space-y-3">
+            <div className="flex items-center space-x-2">
               <Checkbox
-                id="requires_reminder"
+                id="reminder"
                 checked={requiresReminder}
                 onCheckedChange={(checked) => setRequiresReminder(checked as boolean)}
               />
-              <div className="flex-1 space-y-2">
-                <Label htmlFor="requires_reminder" className="font-medium cursor-pointer text-base">
-                  Recordar para coordinar con el cliente
-                </Label>
-                <p className="text-sm text-muted-foreground">
-                  El sistema mostrará una alerta para recordarte coordinar este servicio con el cliente antes de la
-                  fecha programada
-                </p>
-
-                {requiresReminder && (
-                  <div className="pt-3 space-y-2">
-                    <Label htmlFor="reminder_days">Recordar con cuántos días de anticipación</Label>
-                    <Select value={reminderDaysBefore} onValueChange={setReminderDaysBefore}>
-                      <SelectTrigger id="reminder_days" className="w-full sm:w-48">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">1 día antes</SelectItem>
-                        <SelectItem value="2">2 días antes</SelectItem>
-                        <SelectItem value="3">3 días antes</SelectItem>
-                        <SelectItem value="5">5 días antes</SelectItem>
-                        <SelectItem value="7">7 días antes (1 semana)</SelectItem>
-                        <SelectItem value="14">14 días antes (2 semanas)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
-              </div>
+              <Label htmlFor="reminder" className="cursor-pointer">
+                Requiere recordatorio al cliente
+              </Label>
             </div>
+            {requiresReminder && (
+              <div className="ml-6">
+                <Label htmlFor="reminderDays" className="text-sm">
+                  Días antes del servicio
+                </Label>
+                <Select value={reminderDaysBefore} onValueChange={setReminderDaysBefore}>
+                  <SelectTrigger className="w-32 mt-1">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="1">1 día</SelectItem>
+                    <SelectItem value="2">2 días</SelectItem>
+                    <SelectItem value="3">3 días</SelectItem>
+                    <SelectItem value="5">5 días</SelectItem>
+                    <SelectItem value="7">7 días</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
 
-          <div className="flex gap-2 pt-4">
+          {/* Internal Note */}
+          <div className="space-y-2">
+            <Label htmlFor="internalNote">Nota Interna (opcional)</Label>
+            <Textarea
+              id="internalNote"
+              placeholder="Agregar notas internas sobre el servicio..."
+              value={internalNote}
+              onChange={(e) => setInternalNote(e.target.value)}
+              rows={2}
+            />
+          </div>
+
+          {/* Actions */}
+          <div className="flex justify-end gap-3 pt-4 border-t">
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={loading}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={loading} className="flex-1">
+            <Button type="submit" disabled={loading}>
               {loading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
