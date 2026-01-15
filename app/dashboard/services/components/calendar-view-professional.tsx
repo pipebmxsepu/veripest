@@ -475,15 +475,14 @@ function TimelineView({
               ? technicians.map((tech: any, index: number) => (
                   <div
                     key={tech.id}
-                    className="text-center p-3 rounded-lg border"
+                    className="text-center p-2 rounded-lg border"
                     style={{ borderColor: technicianColors[index % technicianColors.length] }}
                   >
                     <div
-                      className="w-3 h-3 rounded-full mx-auto mb-2"
+                      className="w-4 h-4 rounded-full mx-auto mb-1"
                       style={{ backgroundColor: technicianColors[index % technicianColors.length] }}
                     />
-                    <div className="font-semibold text-sm truncate">{tech.full_name}</div>
-                    <div className="text-xs text-muted-foreground truncate">{tech.email}</div>
+                    <div className="font-semibold text-sm truncate">{tech.full_name.split(" ")[0]}</div>
                   </div>
                 ))
               : dateRange.map((date: Date) => {
