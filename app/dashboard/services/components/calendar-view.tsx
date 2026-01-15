@@ -247,12 +247,11 @@ export function CalendarView() {
         )}
       </Card>
 
-      {/* Calendar Grid - Day/Week View with Time Slots */}
       {viewMode !== "month" && (
-        <Card className="p-2 sm:p-4 overflow-auto shadow-md">
-          <div className="w-full">
+        <Card className="p-2 sm:p-4 shadow-md" style={{ height: "calc(100vh - 280px)" }}>
+          <div className="h-full overflow-auto">
             <div
-              className="grid gap-1 mb-2"
+              className="grid gap-1 mb-2 sticky top-0 bg-background z-20"
               style={{
                 gridTemplateColumns: `60px repeat(${viewMode === "week" ? 7 : technicians.length}, minmax(0, 1fr))`,
               }}
@@ -375,59 +374,54 @@ export function CalendarView() {
         </Card>
       )}
 
-      {/* Month View - Grid Layout */}
       {viewMode === "month" && (
-        <Card className="p-3 sm:p-6 overflow-x-auto shadow-md">
-          <div className="w-full">
+        <Card className="p-3 sm:p-6 shadow-md" style={{ height: "calc(100vh - 280px)" }}>
+          <div className="h-full overflow-auto">
             {/* Header Row - Days */}
-            <div className="grid grid-cols-[140px_repeat(7,minmax(0,1fr))] gap-1 sm:gap-2 mb-2">
-              <div className="font-semibold text-xs sm:text-sm text-muted-foreground">Técnico</div>
+            <div className="grid grid-cols-7 gap-1 mb-2 sticky top-0 bg-background z-10">
               {dateRange.slice(0, 7).map((date) => (
-                <div key={date.toISOString()} className="text-center min-w-0">
-                  <div className="font-semibold text-xs sm:text-sm truncate">{format(date, "EEE", { locale: es })}</div>
-                  <div className="text-[10px] sm:text-xs text-muted-foreground">
-                    {format(date, "d MMM", { locale: es })}
-                  </div>
+                <div key={date.toISOString()} className="text-center py-1 px-1 bg-muted/50 rounded border">
+                  <div className="font-semibold text-xs uppercase">{format(date, "EEE", { locale: es })}</div>
+                  <div className="text-lg font-bold">{format(date, "d")}</div>
+                  <div className="text-[10px] text-muted-foreground">{format(date, "MMM", { locale: es })}</div>
                 </div>
               ))}
             </div>
 
-            {/* Technician Rows */}
-            {technicians.map((technician) => (
-              <div key={technician.id} className="grid grid-cols-[140px_repeat(7,minmax(0,1fr))] gap-1 sm:gap-2 mb-2">
-                <div className="flex items-center p-1 sm:p-2 bg-muted rounded-md min-w-0">
-                  <div className="flex items-center gap-1 sm:gap-2 min-w-0">
-                    <div
-                      className="w-2 h-2 sm:w-3 sm:h-3 rounded-full flex-shrink-0"
-                      style={{ backgroundColor: getTechnicianColor(technician.id) }}
-                    />
-                    <span className="text-xs sm:text-sm font-medium truncate">{technician.full_name}</span>
-                  </div>
-                </div>
+            <div className="grid grid-cols-7 gap-1" style={{ gridAutoRows: "minmax(90px, 1fr)" }}>
+              {dateRange.map((date) => {
+                const dayServices = filteredServices.filter((service) =>
+                  isSameDay(new Date(service.scheduled_date), date),
+                )
+                const isToday = isSameDay(date, new Date())
 
-                {dateRange.slice(0, 7).map((date) => {
-                  const dayServices = filteredServices.filter(
-                    (service) =>
-                      service.technician_id === technician.id && isSameDay(new Date(service.scheduled_date), date),
-                  )
-                  return (
-                    <div
-                      key={date.toISOString()}
-                      className="min-h-[80px] sm:min-h-[100px] p-1 bg-muted/30 rounded-md space-y-1 min-w-0"
-                    >
-                      {dayServices.map((service) => (
+                return (
+                  <div
+                    key={date.toISOString()}
+                    className={`p-1 bg-muted/30 rounded-md space-y-1 overflow-hidden ${
+                      isToday ? "ring-2 ring-primary" : "border border-border/50"
+                    }`}
+                  >
+                    <div className="text-xs font-semibold text-muted-foreground mb-1">{format(date, "d")}</div>
+                    {dayServices.slice(0, 3).map((service) => (
+                      <div key={service.id} className="mb-1">
                         <ServiceCard
-                          key={service.id}
                           service={service}
-                          technicianColor={getTechnicianColor(technician.id)}
+                          technicianColor={getTechnicianColor(service.technician_id)}
                           onClick={() => setSelectedService(service)}
+                          compact={true}
                         />
-                      ))}
-                    </div>
-                  )
-                })}
-              </div>
-            ))}
+                      </div>
+                    ))}
+                    {dayServices.length > 3 && (
+                      <div className="text-[10px] text-muted-foreground font-semibold text-center">
+                        +{dayServices.length - 3} más
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
           </div>
         </Card>
       )}
