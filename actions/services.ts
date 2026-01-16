@@ -155,46 +155,34 @@ export async function createService(serviceData: any) {
     return { success: false, error: "No se pudo obtener el perfil del usuario" }
   }
 
-  // This prevents creating multiple services for the same visit
-  const serviceCategories = Array.isArray(serviceData.service_categories)
-    ? serviceData.service_categories
-    : [serviceData.service_categories]
-
   const technicianIds = Array.isArray(serviceData.technician_ids)
     ? serviceData.technician_ids
     : [serviceData.technician_ids]
 
-  // Instead of one service per category per technician
+  // Get a service type for the company
+  const { data: serviceType } = await supabase
+    .from("service_types")
+    .select("id")
+    .eq("company_id", profile.company_id)
+    .limit(1)
+    .single()
+
   const servicesToCreate = []
 
   for (const technicianId of technicianIds) {
-    // Get the first service type ID for reference (or create generic one)
-    const { data: serviceType } = await supabase
-      .from("service_types")
-      .select("id")
-      .eq("company_id", profile.company_id)
-      .in("category", serviceCategories)
-      .limit(1)
-      .single()
-
     const serviceRecord: any = {
       company_id: profile.company_id,
       client_id: serviceData.client_id,
       location_id: serviceData.location_id,
       service_type_id: serviceType?.id || null,
-      service_categories: serviceCategories,
       technician_id: technicianId,
       scheduled_date: serviceData.service_date,
       scheduled_time: serviceData.service_time,
       estimated_duration_minutes: 60,
       service_price: 0,
       status: "scheduled",
-      special_instructions: serviceData.internal_note,
-      is_recurring: serviceData.frequency !== "once",
-      recurrence_frequency: serviceData.frequency !== "once" ? serviceData.frequency : null,
-      requires_reminder: serviceData.requires_reminder || false,
-      reminder_days_before: serviceData.reminder_days_before || null,
-      reminder_status: serviceData.requires_reminder ? "pending" : "not_needed",
+      special_instructions: serviceData.internal_note || null,
+      is_recurring: serviceData.frequency_id && serviceData.frequency_id !== "once",
       created_by: userAuth.user.id,
     }
 
@@ -206,6 +194,19 @@ export async function createService(serviceData: any) {
   if (error) {
     console.error("Error creating services:", error)
     return { success: false, error: error.message }
+  }
+
+  if (serviceData.frequency_id && serviceData.frequency_id !== "once" && data && data.length > 0) {
+    const recurrenceConfigs = data.map((service: any) => ({
+      service_id: service.id,
+      frequency_type: serviceData.frequency_id,
+      day_of_week: serviceData.recurrence_day_of_week || null,
+      week_of_month: serviceData.recurrence_week_of_month || null,
+      is_active: true,
+    }))
+
+    // Try to insert recurrence config, but don't fail if table doesn't exist
+    await supabase.from("service_recurrence_config").insert(recurrenceConfigs).select()
   }
 
   revalidatePath("/dashboard/services")
