@@ -271,6 +271,14 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     try {
       const selectedFrequency = frequencies.find((f: any) => f.code === frequency)
       const frequencyDays = selectedFrequency?.days_interval || 0
+      const isRecurringService = selectedFrequency && selectedFrequency.days_interval > 0
+
+      let scheduledDates: string[] = [format(date, "yyyy-MM-dd")]
+
+      if (isRecurringService) {
+        const occurrences = getNextOccurrences()
+        scheduledDates = occurrences.map((d) => format(d, "yyyy-MM-dd"))
+      }
 
       const serviceData = {
         client_id: selectedClient,
@@ -279,21 +287,22 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
         technician_ids: selectedTechnicians,
         service_date: format(date, "yyyy-MM-dd"),
         service_time: time,
-        frequency: frequency,
+        frequency_id: frequency,
         frequency_days: frequencyDays,
-        scheduling_type: isRecurring ? schedulingType : null,
-        day_of_week: isRecurring && schedulingType === "weekday" ? selectedDayOfWeek : null,
-        week_of_month: isRecurring && schedulingType === "weekday" ? selectedWeekOfMonth : null,
-        day_of_month: isRecurring && schedulingType === "monthday" ? selectedDayOfMonth : null,
+        scheduling_type: isRecurringService ? schedulingType : null,
+        recurrence_day_of_week: isRecurringService && schedulingType === "weekday" ? selectedDayOfWeek : null,
+        recurrence_week_of_month: isRecurringService && schedulingType === "weekday" ? selectedWeekOfMonth : null,
+        day_of_month: isRecurringService && schedulingType === "monthday" ? selectedDayOfMonth : null,
         internal_note: internalNote,
         requires_reminder: requiresReminder,
         reminder_days_before: requiresReminder ? Number.parseInt(reminderDaysBefore) : null,
+        scheduled_dates: scheduledDates,
       }
 
       const result = await createService(serviceData)
 
       if (result.success) {
-        const serviceCount = result.data?.length || 1
+        const serviceCount = result.count || result.data?.length || 1
         toast.success(`${serviceCount === 1 ? "Servicio creado" : `${serviceCount} servicios creados`} exitosamente`, {
           description: `Para ${clients.find((c) => c.id === selectedClient)?.client_name || "el cliente"}`,
           duration: 4000,
@@ -345,7 +354,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     } else {
       // Para programación por día del mes (ej: día 15)
       for (let i = 1; i < 3; i++) {
-        const nextDate = new Date(firstVisitDate)
+        const nextDate = new Date(date)
         nextDate.setMonth(nextDate.getMonth() + i * monthStep)
         // Ajustar si el día no existe en ese mes (ej: 31 en febrero)
         const lastDayOfMonth = new Date(nextDate.getFullYear(), nextDate.getMonth() + 1, 0).getDate()

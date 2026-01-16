@@ -167,27 +167,90 @@ export async function createService(serviceData: any) {
     .limit(1)
     .single()
 
+  const scheduledDates: string[] = [serviceData.service_date]
+
+  if (serviceData.frequency_id && serviceData.frequency_id !== "once" && serviceData.scheduled_dates) {
+    // Use dates passed from frontend (calculated preview dates)
+    scheduledDates.length = 0
+    scheduledDates.push(...serviceData.scheduled_dates)
+  } else if (serviceData.frequency_id && serviceData.frequency_id !== "once") {
+    // Calculate dates based on frequency if not passed from frontend
+    const { data: frequency } = await supabase
+      .from("service_frequencies")
+      .select("days_interval")
+      .eq("id", serviceData.frequency_id)
+      .single()
+
+    if (frequency && frequency.days_interval > 0) {
+      const baseDate = new Date(serviceData.service_date)
+      const monthsInterval = Math.round(frequency.days_interval / 30)
+
+      // Generate next occurrences based on scheduling type
+      for (let i = 1; i < 12; i++) {
+        // Create up to 12 future services (1 year)
+        let nextDate: Date
+
+        if (
+          serviceData.scheduling_type === "weekday" &&
+          serviceData.recurrence_week_of_month &&
+          serviceData.recurrence_day_of_week
+        ) {
+          // Calculate specific day of week in specific week of month
+          const targetMonth = new Date(baseDate)
+          targetMonth.setMonth(targetMonth.getMonth() + monthsInterval * i)
+
+          const weekOfMonth = Number.parseInt(serviceData.recurrence_week_of_month)
+          const dayOfWeek = Number.parseInt(serviceData.recurrence_day_of_week)
+
+          // Find first day of target month
+          const firstDay = new Date(targetMonth.getFullYear(), targetMonth.getMonth(), 1)
+          const firstDayOfWeek = firstDay.getDay()
+
+          // Calculate offset to target day
+          let dayOffset = dayOfWeek - firstDayOfWeek
+          if (dayOffset < 0) dayOffset += 7
+
+          // Add weeks
+          const targetDay = 1 + dayOffset + (weekOfMonth - 1) * 7
+          nextDate = new Date(targetMonth.getFullYear(), targetMonth.getMonth(), targetDay)
+        } else {
+          // Simple monthly recurrence - same day of month
+          nextDate = new Date(baseDate)
+          nextDate.setMonth(nextDate.getMonth() + monthsInterval * i)
+        }
+
+        scheduledDates.push(nextDate.toISOString().split("T")[0])
+      }
+    }
+  }
+
   const servicesToCreate = []
 
   for (const technicianId of technicianIds) {
-    const serviceRecord: any = {
-      company_id: profile.company_id,
-      client_id: serviceData.client_id,
-      location_id: serviceData.location_id,
-      service_type_id: serviceType?.id || null,
-      technician_id: technicianId,
-      scheduled_date: serviceData.service_date,
-      scheduled_time: serviceData.service_time,
-      estimated_duration_minutes: 60,
-      service_price: 0,
-      status: "scheduled",
-      special_instructions: serviceData.internal_note || null,
-      is_recurring: serviceData.frequency_id && serviceData.frequency_id !== "once",
-      created_by: userAuth.user.id,
-    }
+    for (const scheduledDate of scheduledDates) {
+      const serviceRecord: any = {
+        company_id: profile.company_id,
+        client_id: serviceData.client_id,
+        location_id: serviceData.location_id,
+        service_type_id: serviceType?.id || null,
+        technician_id: technicianId,
+        scheduled_date: scheduledDate,
+        scheduled_time: serviceData.service_time,
+        estimated_duration_minutes: 60,
+        service_price: 0,
+        status: "scheduled",
+        special_instructions: serviceData.internal_note || null,
+        is_recurring: serviceData.frequency_id && serviceData.frequency_id !== "once",
+        created_by: userAuth.user.id,
+      }
 
-    servicesToCreate.push(serviceRecord)
+      servicesToCreate.push(serviceRecord)
+    }
   }
+
+  console.log(
+    `[v0] Creating ${servicesToCreate.length} services for ${technicianIds.length} technicians and ${scheduledDates.length} dates`,
+  )
 
   const { data, error } = await supabase.from("scheduled_services").insert(servicesToCreate).select()
 
@@ -196,6 +259,7 @@ export async function createService(serviceData: any) {
     return { success: false, error: error.message }
   }
 
+  // Save recurrence config for reference
   if (serviceData.frequency_id && serviceData.frequency_id !== "once" && data && data.length > 0) {
     const recurrenceConfigs = data.map((service: any) => ({
       service_id: service.id,
@@ -210,7 +274,7 @@ export async function createService(serviceData: any) {
   }
 
   revalidatePath("/dashboard/services")
-  return { success: true, data }
+  return { success: true, data, count: servicesToCreate.length }
 }
 
 export async function getScheduledServices() {
