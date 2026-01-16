@@ -254,27 +254,23 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-
-    if (!selectedClient || !selectedLocation || selectedServices.length === 0 || selectedTechnicians.length === 0) {
-      toast.error("Por favor complete todos los campos obligatorios")
-      return
-    }
-
-    if (!date || !time) {
-      toast.error("Por favor seleccione fecha y hora")
-      return
-    }
-
-    if (!frequency) {
-      toast.error("Por favor seleccione la frecuencia del servicio")
+    if (
+      !selectedClient ||
+      !selectedLocation ||
+      selectedServices.length === 0 ||
+      selectedTechnicians.length === 0 ||
+      !date ||
+      !time ||
+      !frequency
+    ) {
+      toast.error("Por favor completa todos los campos obligatorios")
       return
     }
 
     setLoading(true)
-
     try {
       const selectedFrequency = frequencies.find((f: any) => f.code === frequency)
-      const isRecurring = selectedFrequency?.months_interval > 0
+      const frequencyDays = selectedFrequency?.days_interval || 0
 
       const serviceData = {
         client_id: selectedClient,
@@ -284,7 +280,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
         service_date: format(date, "yyyy-MM-dd"),
         service_time: time,
         frequency: frequency,
-        frequency_months: selectedFrequency?.months_interval || 0,
+        frequency_days: frequencyDays,
         scheduling_type: isRecurring ? schedulingType : null,
         day_of_week: isRecurring && schedulingType === "weekday" ? selectedDayOfWeek : null,
         week_of_month: isRecurring && schedulingType === "weekday" ? selectedWeekOfMonth : null,
@@ -320,11 +316,11 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     if (!date || !frequency) return []
 
     const selectedFrequency = frequencies.find((f: any) => f.code === frequency)
-    if (!selectedFrequency || selectedFrequency.months_interval === 0) return []
+    if (!selectedFrequency || selectedFrequency.days_interval === 0) return []
 
     const occurrences: Date[] = []
     const currentDate = new Date(date)
-    const monthStep = selectedFrequency.months_interval
+    const monthStep = Math.round(selectedFrequency.days_interval / 30) || 1
 
     if (schedulingType === "weekday") {
       for (let i = 0; i < 3; i++) {
@@ -355,7 +351,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   }
 
   const selectedFrequency = frequencies.find((f: any) => f.code === frequency)
-  const isRecurring = selectedFrequency?.months_interval > 0
+  const isRecurring = selectedFrequency?.days_interval > 0
 
   return (
     <Dialog

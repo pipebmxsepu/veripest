@@ -12,7 +12,7 @@ export async function getServiceFrequencies() {
     .from("service_frequencies")
     .select("*")
     .eq("is_active", true)
-    .order("display_order", { ascending: true })
+    .order("sort_order", { ascending: true })
 
   if (error) {
     console.error("Error fetching service frequencies:", error)
@@ -193,7 +193,7 @@ export async function getAllSystemConfig() {
 export async function createServiceFrequency(data: {
   name: string
   code: string
-  months_interval: number
+  days_interval: number
   description?: string
 }) {
   const supabase = await createClient()
@@ -220,7 +220,7 @@ export async function updateServiceFrequency(
   data: Partial<{
     name: string
     code: string
-    months_interval: number
+    days_interval: number
     description: string
     is_active: boolean
     sort_order: number
