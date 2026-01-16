@@ -319,30 +319,37 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     if (!selectedFrequency || selectedFrequency.days_interval === 0) return []
 
     const occurrences: Date[] = []
-    const currentDate = new Date(date)
+    const firstVisitDate = new Date(date)
     const monthStep = Math.round(selectedFrequency.days_interval / 30) || 1
 
-    if (schedulingType === "weekday") {
-      for (let i = 0; i < 3; i++) {
-        const nextDate = new Date(currentDate)
-        nextDate.setMonth(nextDate.getMonth() + i * monthStep)
+    // La primera visita es siempre la fecha seleccionada
+    occurrences.push(new Date(firstVisitDate))
 
-        const firstDay = new Date(nextDate.getFullYear(), nextDate.getMonth(), 1)
+    if (schedulingType === "weekday") {
+      // Para programación por día de la semana (ej: 2do miércoles)
+      // Calculamos las siguientes ocurrencias a partir del mes SIGUIENTE a la primera visita
+      for (let i = 1; i < 3; i++) {
+        const targetMonth = new Date(firstVisitDate)
+        targetMonth.setMonth(targetMonth.getMonth() + i * monthStep)
+
+        // Calcular el día específico (ej: 2do miércoles del mes)
+        const firstDay = new Date(targetMonth.getFullYear(), targetMonth.getMonth(), 1)
         const firstDayOfWeek = firstDay.getDay()
         const daysUntilTarget = (selectedDayOfWeek - firstDayOfWeek + 7) % 7
         const weekOffset = (selectedWeekOfMonth - 1) * 7
         const targetDate = 1 + daysUntilTarget + weekOffset
 
-        nextDate.setDate(targetDate)
-        occurrences.push(new Date(nextDate))
+        const nextDate = new Date(targetMonth.getFullYear(), targetMonth.getMonth(), targetDate)
+        occurrences.push(nextDate)
       }
     } else {
-      for (let i = 0; i < 3; i++) {
-        const nextDate = new Date(currentDate)
+      // Para programación por día del mes (ej: día 15)
+      for (let i = 1; i < 3; i++) {
+        const nextDate = new Date(firstVisitDate)
         nextDate.setMonth(nextDate.getMonth() + i * monthStep)
-        nextDate.setDate(
-          Math.min(selectedDayOfMonth, new Date(nextDate.getFullYear(), nextDate.getMonth() + 1, 0).getDate()),
-        )
+        // Ajustar si el día no existe en ese mes (ej: 31 en febrero)
+        const lastDayOfMonth = new Date(nextDate.getFullYear(), nextDate.getMonth() + 1, 0).getDate()
+        nextDate.setDate(Math.min(selectedDayOfMonth, lastDayOfMonth))
         occurrences.push(new Date(nextDate))
       }
     }
