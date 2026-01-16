@@ -12,14 +12,14 @@ export async function getServiceFrequencies() {
     .from("service_frequencies")
     .select("*")
     .eq("is_active", true)
-    .order("sort_order", { ascending: true })
+    .order("display_order", { ascending: true })
 
   if (error) {
     console.error("Error fetching service frequencies:", error)
-    return []
+    return { success: false, data: [], error: error.message }
   }
 
-  return data || []
+  return { success: true, data: data || [] }
 }
 
 // =====================================================
@@ -36,10 +36,10 @@ export async function getServiceStatuses() {
 
   if (error) {
     console.error("Error fetching service statuses:", error)
-    return []
+    return { success: false, data: [], error: error.message }
   }
 
-  return data || []
+  return { success: true, data: data || [] }
 }
 
 // =====================================================
@@ -56,10 +56,10 @@ export async function getClientStatuses() {
 
   if (error) {
     console.error("Error fetching client statuses:", error)
-    return []
+    return { success: false, data: [], error: error.message }
   }
 
-  return data || []
+  return { success: true, data: data || [] }
 }
 
 // =====================================================
@@ -76,10 +76,10 @@ export async function getUnitsOfMeasure() {
 
   if (error) {
     console.error("Error fetching units of measure:", error)
-    return []
+    return { success: false, data: [], error: error.message }
   }
 
-  return data || []
+  return { success: true, data: data || [] }
 }
 
 // =====================================================
@@ -96,10 +96,10 @@ export async function getPaymentMethods() {
 
   if (error) {
     console.error("Error fetching payment methods:", error)
-    return []
+    return { success: false, data: [], error: error.message }
   }
 
-  return data || []
+  return { success: true, data: data || [] }
 }
 
 // =====================================================
@@ -116,10 +116,10 @@ export async function getPestConditions() {
 
   if (error) {
     console.error("Error fetching pest conditions:", error)
-    return []
+    return { success: false, data: [], error: error.message }
   }
 
-  return data || []
+  return { success: true, data: data || [] }
 }
 
 // =====================================================
@@ -136,10 +136,10 @@ export async function getDocumentTypes() {
 
   if (error) {
     console.error("Error fetching document types:", error)
-    return []
+    return { success: false, data: [], error: error.message }
   }
 
-  return data || []
+  return { success: true, data: data || [] }
 }
 
 // =====================================================
@@ -152,10 +152,10 @@ export async function getWeekDays() {
 
   if (error) {
     console.error("Error fetching week days:", error)
-    return []
+    return { success: false, data: [], error: error.message }
   }
 
-  return data || []
+  return { success: true, data: data || [] }
 }
 
 // =====================================================

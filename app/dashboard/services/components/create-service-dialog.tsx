@@ -103,14 +103,32 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     if (selectedClient) {
       loadLocations(selectedClient)
       const client = clients.find((c) => c.id === selectedClient)
-      if (client?.requires_reminder) {
-        setRequiresReminder(true)
-        setReminderDaysBefore(client.reminder_days_before?.toString() || "3")
+      if (client) {
+        if (client.service_frequency && frequencies.length > 0) {
+          // Match by name (case insensitive) since client stores frequency name
+          const matchingFreq = frequencies.find(
+            (f: any) =>
+              f.name.toLowerCase() === client.service_frequency?.toLowerCase() ||
+              f.code.toLowerCase() === client.service_frequency?.toLowerCase(),
+          )
+          if (matchingFreq) {
+            setFrequency(matchingFreq.code)
+          }
+        }
+
+        if (client.requires_reminder) {
+          setRequiresReminder(true)
+          setReminderDaysBefore(client.reminder_days_before?.toString() || "3")
+        }
       }
     } else {
       setLocations([])
+      const onceFreq = frequencies.find((f: any) => f.code === "once")
+      if (onceFreq) {
+        setFrequency(onceFreq.code)
+      }
     }
-  }, [selectedClient, clients])
+  }, [selectedClient, clients, frequencies])
 
   useEffect(() => {
     if (selectedLocation) {
