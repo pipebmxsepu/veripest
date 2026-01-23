@@ -339,17 +339,30 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
       // Para programación por día de la semana (ej: 2do miércoles)
       // Calculamos las siguientes ocurrencias a partir del mes SIGUIENTE a la primera visita
       for (let i = 1; i < occurrenceCount; i++) {
-        const targetMonth = new Date(firstVisitDate)
-        targetMonth.setMonth(targetMonth.getMonth() + i * monthStep)
+        // Calcular el año y mes objetivo sumando el intervalo de meses
+        const baseYear = firstVisitDate.getFullYear()
+        const baseMonth = firstVisitDate.getMonth()
+        const targetMonthNumber = baseMonth + (i * monthStep)
+        
+        // Obtener año y mes corregido (puede pasar al siguiente año)
+        const targetYear = baseYear + Math.floor(targetMonthNumber / 12)
+        const targetMonth = targetMonthNumber % 12
 
-        // Calcular el día específico (ej: 2do miércoles del mes)
-        const firstDay = new Date(targetMonth.getFullYear(), targetMonth.getMonth(), 1)
-        const firstDayOfWeek = firstDay.getDay()
-        const daysUntilTarget = (selectedDayOfWeek - firstDayOfWeek + 7) % 7
-        const weekOffset = (selectedWeekOfMonth - 1) * 7
-        const targetDate = 1 + daysUntilTarget + weekOffset
+        // Primer día del mes objetivo
+        const firstDayOfMonth = new Date(targetYear, targetMonth, 1)
+        const firstDayOfWeek = firstDayOfMonth.getDay() // 0=domingo, 1=lunes, etc.
 
-        const nextDate = new Date(targetMonth.getFullYear(), targetMonth.getMonth(), targetDate)
+        // Calcular cuántos días hay que avanzar desde el día 1 hasta el día de semana objetivo
+        let daysToAdd = selectedDayOfWeek - firstDayOfWeek
+        if (daysToAdd < 0) {
+          daysToAdd += 7
+        }
+
+        // Agregar las semanas adicionales (ej: si es la 2da semana, agregar 7 días más)
+        daysToAdd += (selectedWeekOfMonth - 1) * 7
+
+        // Fecha final
+        const nextDate = new Date(targetYear, targetMonth, 1 + daysToAdd)
         occurrences.push(nextDate)
       }
     } else {
