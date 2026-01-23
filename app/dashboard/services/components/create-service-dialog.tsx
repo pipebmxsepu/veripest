@@ -61,6 +61,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const [selectedDayOfWeek, setSelectedDayOfWeek] = useState<number>(1)
   const [selectedWeekOfMonth, setSelectedWeekOfMonth] = useState<number>(1)
   const [selectedDayOfMonth, setSelectedDayOfMonth] = useState<number>(1)
+  const [occurrenceCount, setOccurrenceCount] = useState<number>(3) // Default: 3 occurrences
   const [time, setTime] = useState("")
   const [internalNote, setInternalNote] = useState("")
 
@@ -337,7 +338,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     if (schedulingType === "weekday") {
       // Para programación por día de la semana (ej: 2do miércoles)
       // Calculamos las siguientes ocurrencias a partir del mes SIGUIENTE a la primera visita
-      for (let i = 1; i < 3; i++) {
+      for (let i = 1; i < occurrenceCount; i++) {
         const targetMonth = new Date(firstVisitDate)
         targetMonth.setMonth(targetMonth.getMonth() + i * monthStep)
 
@@ -353,7 +354,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
       }
     } else {
       // Para programación por día del mes (ej: día 15)
-      for (let i = 1; i < 3; i++) {
+      for (let i = 1; i < occurrenceCount; i++) {
         const nextDate = new Date(date)
         nextDate.setMonth(nextDate.getMonth() + i * monthStep)
         // Ajustar si el día no existe en ese mes (ej: 31 en febrero)
@@ -585,6 +586,21 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                   <SelectContent>
                     <SelectItem value="weekday">Por día de la semana (ej: 2do jueves)</SelectItem>
                     <SelectItem value="monthday">Por día del mes (ej: día 15)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-sm">¿Cuántas visitas programar?</Label>
+                <Select value={occurrenceCount.toString()} onValueChange={(v) => setOccurrenceCount(Number(v))}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="3">3 visitas</SelectItem>
+                    <SelectItem value="6">6 visitas (medio año)</SelectItem>
+                    <SelectItem value="12">12 visitas (1 año)</SelectItem>
+                    <SelectItem value="24">24 visitas (2 años)</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
