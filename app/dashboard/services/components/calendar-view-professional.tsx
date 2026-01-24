@@ -111,9 +111,17 @@ export function CalendarViewProfessional() {
           end: endOfWeek(currentDate, { weekStartsOn: 1 }),
         })
       case "month":
-        const start = startOfMonth(currentDate)
-        const end = endOfMonth(currentDate)
-        return eachDayOfInterval({ start, end })
+        // Obtener el primer y último día del mes
+        const monthStart = startOfMonth(currentDate)
+        const monthEnd = endOfMonth(currentDate)
+        
+        // Obtener el inicio de la semana del primer día (para incluir días del mes anterior si es necesario)
+        const calendarStart = startOfWeek(monthStart, { weekStartsOn: 1 }) // 1 = lunes
+        
+        // Obtener el fin de la semana del último día (para incluir días del mes siguiente si es necesario)
+        const calendarEnd = endOfWeek(monthEnd, { weekStartsOn: 1 })
+        
+        return eachDayOfInterval({ start: calendarStart, end: calendarEnd })
       default:
         return [currentDate]
     }
