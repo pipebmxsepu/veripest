@@ -428,10 +428,10 @@ function MonthView({
                       key={service.id}
                       className="text-xs p-2 rounded bg-primary/10 hover:bg-primary/20 cursor-pointer truncate border border-primary/20"
                       onClick={() => onServiceClick(service)}
-                      title={service.clients?.business_name || service.clients?.client_name || "Sin cliente"}
+                      title={service.clients?.fantasy_name || service.clients?.business_name || service.clients?.client_name || "Sin cliente"}
                     >
                       <div className="font-medium truncate flex-1" style={{ color: "hsl(var(--chart-1))" }}>
-                        {service.clients?.business_name || service.clients?.client_name || "Sin cliente"}
+                        {service.clients?.fantasy_name || service.clients?.business_name || service.clients?.client_name || "Sin cliente"}
                       </div>
                       <div className="text-muted-foreground truncate">{service.scheduled_time?.slice(0, 5)}</div>
                     </div>
@@ -474,7 +474,7 @@ function MonthView({
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1 space-y-1">
                     <div className="font-semibold text-base">
-                      {service.clients?.business_name || service.clients?.client_name || "Sin cliente"}
+                      {service.clients?.fantasy_name || service.clients?.business_name || service.clients?.client_name || "Sin cliente"}
                     </div>
                     <div className="text-sm text-muted-foreground">
                       {service.client_locations?.location_name || "Sin sede"}
