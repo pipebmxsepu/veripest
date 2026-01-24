@@ -1,5 +1,12 @@
 "use client"
 
+import { Badge } from "@/components/ui/badge"
+import { User } from "lucide-react" // Import the User component
+
+import { DialogTitle } from "@/components/ui/dialog"
+import { DialogHeader } from "@/components/ui/dialog"
+import { DialogContent } from "@/components/ui/dialog"
+import { Dialog } from "@/components/ui/dialog"
 import { useState, useEffect } from "react"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -377,61 +384,134 @@ function MonthView({
   services: any[]
   onServiceClick: (service: any) => void
 }) {
+  const [selectedDate, setSelectedDate] = useState<Date | null>(null)
+  const [showDayDialog, setShowDayDialog] = useState(false)
+
   const getServicesForDate = (date: Date) => {
     return services.filter((s) => isSameDay(parseISO(s.scheduled_date), date))
   }
 
+  const selectedDateServices = selectedDate ? getServicesForDate(selectedDate) : []
+
   return (
-    <Card className="p-4 overflow-auto">
-      <div className="grid grid-cols-7 gap-2 mb-2">
-        {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((day) => (
-          <div key={day} className="text-center font-semibold text-sm text-muted-foreground p-2">
-            {day}
-          </div>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-7 gap-2">
-        {dateRange.map((date) => {
-          const dayServices = getServicesForDate(date)
-          const isCurrentMonth = isSameMonth(date, currentDate)
-          const isTodayDate = isToday(date)
-
-          return (
-            <div
-              key={date.toISOString()}
-              className={cn(
-                "border rounded-lg p-2 min-h-[120px] transition-colors",
-                !isCurrentMonth && "bg-muted/20 opacity-50",
-                isTodayDate && "ring-2 ring-primary bg-primary/5",
-              )}
-            >
-              <div className={cn("text-base font-semibold mb-2", isTodayDate && "text-primary")}>
-                {format(date, "d")}
-              </div>
-              <div className="space-y-1">
-                {dayServices.slice(0, 3).map((service) => (
-                  <div
-                    key={service.id}
-                    className="text-xs p-2 rounded bg-primary/10 hover:bg-primary/20 cursor-pointer truncate border border-primary/20"
-                    onClick={() => onServiceClick(service)}
-                    title={service.clients?.business_name}
-                  >
-                    <div className="font-medium truncate">{service.clients?.business_name}</div>
-                    <div className="text-muted-foreground truncate">{service.scheduled_time?.slice(0, 5)}</div>
-                  </div>
-                ))}
-                {dayServices.length > 3 && (
-                  <div className="text-xs text-center text-muted-foreground font-medium pt-1">
-                    +{dayServices.length - 3} más
-                  </div>
-                )}
-              </div>
+    <>
+      <Card className="p-4 overflow-auto">
+        <div className="grid grid-cols-7 gap-2 mb-2">
+          {["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"].map((day) => (
+            <div key={day} className="text-center font-semibold text-sm text-muted-foreground p-2">
+              {day}
             </div>
-          )
-        })}
-      </div>
-    </Card>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-7 gap-2">
+          {dateRange.map((date) => {
+            const dayServices = getServicesForDate(date)
+            const isCurrentMonth = isSameMonth(date, currentDate)
+            const isTodayDate = isToday(date)
+
+            return (
+              <div
+                key={date.toISOString()}
+                className={cn(
+                  "border rounded-lg p-2 min-h-[120px] transition-colors",
+                  !isCurrentMonth && "bg-muted/20 opacity-50",
+                  isTodayDate && "ring-2 ring-primary bg-primary/5",
+                )}
+              >
+                <div className={cn("text-base font-semibold mb-2", isTodayDate && "text-primary")}>
+                  {format(date, "d")}
+                </div>
+                <div className="space-y-1">
+                  {dayServices.slice(0, 3).map((service) => (
+                    <div
+                      key={service.id}
+                      className="text-xs p-2 rounded bg-primary/10 hover:bg-primary/20 cursor-pointer truncate border border-primary/20"
+                      onClick={() => onServiceClick(service)}
+                      title={service.clients?.business_name || service.clients?.client_name || "Sin cliente"}
+                    >
+                      <div className="font-medium truncate flex-1" style={{ color: "hsl(var(--chart-1))" }}>
+                        {service.clients?.business_name || service.clients?.client_name || "Sin cliente"}
+                      </div>
+                      <div className="text-muted-foreground truncate">{service.scheduled_time?.slice(0, 5)}</div>
+                    </div>
+                  ))}
+                  {dayServices.length > 3 && (
+                    <button
+                      className="w-full text-xs text-center text-primary hover:text-primary/80 font-medium pt-1 transition-colors"
+                      onClick={() => {
+                        setSelectedDate(date)
+                        setShowDayDialog(true)
+                      }}
+                    >
+                      +{dayServices.length - 3} más
+                    </button>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </Card>
+
+      <Dialog open={showDayDialog} onOpenChange={setShowDayDialog}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-auto">
+          <DialogHeader>
+            <DialogTitle>
+              Servicios del {selectedDate && format(selectedDate, "d 'de' MMMM 'de' yyyy", { locale: es })}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-2 mt-4">
+            {selectedDateServices.map((service) => (
+              <Card
+                key={service.id}
+                className="p-4 hover:bg-accent cursor-pointer transition-colors"
+                onClick={() => {
+                  setShowDayDialog(false)
+                  onServiceClick(service)
+                }}
+              >
+                <div className="flex items-start justify-between gap-4">
+                  <div className="flex-1 space-y-1">
+                    <div className="font-semibold text-base">
+                      {service.clients?.business_name || service.clients?.client_name || "Sin cliente"}
+                    </div>
+                    <div className="text-sm text-muted-foreground">
+                      {service.client_locations?.location_name || "Sin sede"}
+                    </div>
+                    <div className="flex items-center gap-4 text-sm">
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-4 w-4" />
+                        {service.scheduled_time?.slice(0, 5)} - {service.estimated_duration_minutes || 60} min
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <User className="h-4 w-4" />
+                        {service.user_profiles?.full_name || "Sin técnico"}
+                      </span>
+                    </div>
+                  </div>
+                  <Badge
+                    variant={
+                      service.status === "completed"
+                        ? "default"
+                        : service.status === "in_progress"
+                          ? "secondary"
+                          : "outline"
+                    }
+                  >
+                    {service.status === "completed"
+                      ? "Completado"
+                      : service.status === "in_progress"
+                        ? "En progreso"
+                        : "Pendiente"}
+                  </Badge>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 
