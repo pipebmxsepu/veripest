@@ -3,6 +3,29 @@
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
+// Helper function to auto-register service in location
+async function ensureServiceRegistered(locationId: string, serviceCategory: string) {
+  const supabase = createClient()
+
+  // Check if service is already registered
+  const { data: existing } = await supabase
+    .from("client_location_services")
+    .select("id")
+    .eq("location_id", locationId)
+    .eq("service_category", serviceCategory)
+    .eq("is_active", true)
+    .single()
+
+  if (!existing) {
+    // Register the service automatically
+    await supabase.from("client_location_services").insert({
+      location_id: locationId,
+      service_category: serviceCategory,
+      is_active: true,
+    })
+  }
+}
+
 export async function getLocationDevices(locationId: string) {
   const supabase = createClient()
 
@@ -87,18 +110,27 @@ export async function getNextCRBNumber(locationId: string): Promise<string> {
   return nextNumber.toString().padStart(3, "0")
 }
 
-export async function getNextDeviceNumber(locationId: string, isCorrelative: boolean, clientId?: string) {
+export async function getNextDeviceNumber(
+  locationId: string,
+  isCorrelative: boolean,
+  clientId?: string,
+  deviceTypeId?: string,
+) {
   const supabase = createClient()
 
   if (isCorrelative && clientId) {
-    // Buscar el número más alto entre todas las sedes del cliente (solo activos)
-    const { data, error } = await supabase
+    // Buscar el número más alto entre todas las sedes del cliente (solo activos del mismo tipo)
+    let query = supabase
       .from("client_location_devices")
       .select("device_number, client_locations!inner(client_id)")
       .eq("client_locations.client_id", clientId)
       .eq("is_active", true)
-      .order("device_number", { ascending: false })
-      .limit(1)
+
+    if (deviceTypeId) {
+      query = query.eq("device_type_id", deviceTypeId)
+    }
+
+    const { data, error } = await query.order("device_number", { ascending: false }).limit(1)
 
     if (error) throw error
 
@@ -108,14 +140,18 @@ export async function getNextDeviceNumber(locationId: string, isCorrelative: boo
     }
     return 1
   } else {
-    // Buscar el número más alto solo en esta sede (solo activos)
-    const { data, error } = await supabase
+    // Buscar el número más alto solo en esta sede (solo activos del mismo tipo)
+    let query = supabase
       .from("client_location_devices")
       .select("device_number")
       .eq("location_id", locationId)
       .eq("is_active", true)
-      .order("device_number", { ascending: false })
-      .limit(1)
+
+    if (deviceTypeId) {
+      query = query.eq("device_type_id", deviceTypeId)
+    }
+
+    const { data, error } = await query.order("device_number", { ascending: false }).limit(1)
 
     if (error) throw error
 
@@ -213,6 +249,10 @@ export async function createDevice(deviceData: {
       if (serviceType) {
         processedData.service_type_id = serviceType.id
       }
+
+      if (deviceType?.service_category) {
+        await ensureServiceRegistered(deviceData.location_id, deviceType.service_category)
+      }
     } catch (error) {
       console.error("[v0] Error linking to service type:", error)
     }
@@ -246,6 +286,17 @@ export async function createBulkDevices(
   })
 
   const supabase = createClient()
+
+  let serviceCategoryToRegister: string | null = null
+  if (devices.length > 0 && devices[0].device_type_id) {
+    const { data: deviceType } = await supabase
+      .from("device_types")
+      .select("service_category")
+      .eq("id", devices[0].device_type_id)
+      .single()
+
+    serviceCategoryToRegister = deviceType?.service_category || null
+  }
 
   const processedDevices = await Promise.all(
     devices.map(async (device, index) => {
@@ -294,41 +345,6 @@ export async function createBulkDevices(
         }
       }
 
-      if (!processedDevice.service_type_id && device.device_type_id) {
-        try {
-          const { data: client } = await supabase
-            .from("client_locations")
-            .select("client_id")
-            .eq("id", device.location_id)
-            .single()
-
-          const { data: company } = await supabase
-            .from("clients")
-            .select("company_id")
-            .eq("id", client?.client_id)
-            .single()
-
-          const { data: deviceType } = await supabase
-            .from("device_types")
-            .select("service_category")
-            .eq("id", device.device_type_id)
-            .single()
-
-          const { data: serviceType } = await supabase
-            .from("service_types")
-            .select("id")
-            .eq("company_id", company?.company_id)
-            .eq("category", deviceType?.service_category)
-            .single()
-
-          if (serviceType) {
-            processedDevice.service_type_id = serviceType.id
-          }
-        } catch (error) {
-          console.error("[v0] Error linking to service type:", error)
-        }
-      }
-
       return {
         ...processedDevice,
         installation_date: processedDevice.installation_date || new Date().toISOString().split("T")[0],
@@ -350,6 +366,10 @@ export async function createBulkDevices(
         hint: error.hint,
       })
       throw error
+    }
+
+    if (serviceCategoryToRegister && devices.length > 0) {
+      await ensureServiceRegistered(devices[0].location_id, serviceCategoryToRegister)
     }
 
     console.log("[v0] Bulk devices created successfully:", data?.length || 0, "devices")
@@ -550,39 +570,106 @@ export async function getLocationDevicesComplete(locationId: string) {
 export async function createServiceOnly(serviceData: {
   location_id: string
   service_category: "desratizacion" | "desinsectacion" | "higienizado" | "sanitizacion"
-  zone_id: string
+  zone_id?: string
+  zone?: string // New zone name to create
   notes?: string
 }) {
+  console.log("[v0] createServiceOnly called with:", serviceData)
   const supabase = createClient()
 
-  const { data, error } = await supabase
-    .from("client_location_services")
-    .insert({
-      location_id: serviceData.location_id,
-      service_category: serviceData.service_category,
-      zone_id: serviceData.zone_id,
-      notes: serviceData.notes,
-      requires_device: false,
-      is_active: true,
-      last_service_date: new Date().toISOString(),
-    })
-    .select()
-    .single()
+  try {
+    let finalZoneId = serviceData.zone_id
 
-  if (error) throw error
+    if (!finalZoneId && serviceData.zone) {
+      const { data: userProfile } = await supabase
+        .from("user_profiles")
+        .select("company_id")
+        .eq("id", (await supabase.auth.getUser()).data.user?.id)
+        .single()
 
-  revalidatePath(`/dashboard/clients/[id]/locations/${serviceData.location_id}`)
-  return data
-}
+      const { data: newZone, error: zoneError } = await supabase
+        .from("location_zones")
+        .insert({
+          location_id: serviceData.location_id,
+          name: serviceData.zone,
+          company_id: userProfile?.company_id,
+        })
+        .select()
+        .single()
 
-export async function deleteServiceOnly(serviceId: string) {
-  const supabase = createClient()
+      if (zoneError) {
+        console.error("[v0] Error creating zone:", zoneError)
+        throw new Error(`Error al crear la zona: ${zoneError.message}`)
+      }
 
-  const { error } = await supabase.from("client_location_services").update({ is_active: false }).eq("id", serviceId)
+      finalZoneId = newZone.id
+      console.log("[v0] New zone created:", newZone)
+    }
 
-  if (error) throw error
+    const { data: existing } = await supabase
+      .from("client_location_services")
+      .select("id, zone_id")
+      .eq("location_id", serviceData.location_id)
+      .eq("service_category", serviceData.service_category)
+      .maybeSingle()
 
-  revalidatePath(`/dashboard/clients/[id]/locations/[locationId]`)
+    if (existing) {
+      console.log("[v0] Service already registered, updating:", existing)
+      const { data, error } = await supabase
+        .from("client_location_services")
+        .update({
+          last_service_date: new Date().toISOString(),
+          is_active: true,
+          zone_id: finalZoneId || null,
+          notes: serviceData.notes || null,
+        })
+        .eq("id", existing.id)
+        .select(`
+          *,
+          location_zones (
+            id,
+            name
+          )
+        `)
+        .single()
+
+      if (error) throw error
+      console.log("[v0] Service updated successfully:", data)
+      revalidatePath(`/dashboard/clients/[id]/locations/${serviceData.location_id}`)
+      return data
+    }
+
+    const { data, error } = await supabase
+      .from("client_location_services")
+      .insert({
+        location_id: serviceData.location_id,
+        service_category: serviceData.service_category,
+        zone_id: finalZoneId || null,
+        notes: serviceData.notes || null,
+        is_active: true,
+        last_service_date: new Date().toISOString(),
+      })
+      .select(`
+        *,
+        location_zones (
+          id,
+          name
+        )
+      `)
+      .single()
+
+    if (error) {
+      console.error("[v0] Error creating service:", error)
+      throw error
+    }
+
+    console.log("[v0] Service created successfully:", data)
+    revalidatePath(`/dashboard/clients/[id]/locations/${serviceData.location_id}`)
+    return data
+  } catch (error: any) {
+    console.error("[v0] Exception in createServiceOnly:", error)
+    throw new Error(`Error al registrar servicio: ${error.message || "Error desconocido"}`)
+  }
 }
 
 export async function getLocationServices(locationId: string) {

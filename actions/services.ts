@@ -18,6 +18,9 @@ export interface ScheduledService {
   special_instructions?: string
   created_at: string
   updated_at: string
+  requires_reminder?: boolean
+  reminder_days_before?: number
+  reminder_status?: string
 }
 
 export interface ServiceExecution {
@@ -137,32 +140,110 @@ export async function createService(serviceData: any) {
   const supabase = createClient()
 
   // Get company_id from user profile
+  const { data: userAuth } = await supabase.auth.getUser()
+  if (!userAuth.user) {
+    return { success: false, error: "No se pudo autenticar al usuario" }
+  }
+
   const { data: profile } = await supabase
     .from("user_profiles")
     .select("company_id")
-    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .eq("id", userAuth.user.id)
     .single()
 
   if (!profile) {
     return { success: false, error: "No se pudo obtener el perfil del usuario" }
   }
 
-  const { data, error } = await supabase
-    .from("scheduled_services")
-    .insert({
-      ...serviceData,
-      company_id: profile.company_id,
-    })
-    .select()
+  const technicianIds = Array.isArray(serviceData.technician_ids)
+    ? serviceData.technician_ids
+    : [serviceData.technician_ids]
+
+  // Get a service type for the company
+  const { data: serviceType } = await supabase
+    .from("service_types")
+    .select("id")
+    .eq("company_id", profile.company_id)
+    .limit(1)
     .single()
 
+  const scheduledDates: string[] = serviceData.scheduled_dates || [serviceData.service_date]
+
+  const servicesToCreate = []
+  const technicianAssignments = []
+
+  // Create ONE service per date (not per technician)
+  for (const scheduledDate of scheduledDates) {
+    const serviceRecord: any = {
+      company_id: profile.company_id,
+      client_id: serviceData.client_id,
+      location_id: serviceData.location_id,
+      service_type_id: serviceType?.id || null,
+      technician_id: technicianIds[0], // Primary technician
+      scheduled_date: scheduledDate,
+      scheduled_time: serviceData.service_time,
+      estimated_duration_minutes: 60,
+      service_price: 0,
+      status: "scheduled",
+      special_instructions: serviceData.internal_note || null,
+      is_recurring: serviceData.frequency_id && serviceData.frequency_id !== "once",
+      created_by: userAuth.user.id,
+    }
+
+    servicesToCreate.push(serviceRecord)
+  }
+
+  console.log(
+    `[v0] Creating ${servicesToCreate.length} services for ${scheduledDates.length} dates with ${technicianIds.length} technician(s) each`,
+  )
+
+  const { data, error } = await supabase.from("scheduled_services").insert(servicesToCreate).select()
+
   if (error) {
-    console.error("Error creating service:", error)
+    console.error("Error creating services:", error)
     return { success: false, error: error.message }
   }
 
+  // Assign all technicians to each service
+  if (data && data.length > 0 && technicianIds.length > 0) {
+    const technicianAssignments = []
+    for (const service of data) {
+      for (let i = 0; i < technicianIds.length; i++) {
+        technicianAssignments.push({
+          scheduled_service_id: service.id,
+          technician_id: technicianIds[i],
+          is_primary: i === 0, // First technician is primary
+        })
+      }
+    }
+
+    // Insert technician assignments
+    const { error: assignmentError } = await supabase
+      .from("service_assigned_technicians")
+      .insert(technicianAssignments)
+
+    if (assignmentError) {
+      console.error("Error assigning technicians:", assignmentError)
+      // Don't fail the whole operation, just log the error
+    }
+  }
+
+  // Save recurrence config for reference
+  if (serviceData.frequency_id && serviceData.frequency_id !== "once" && data && data.length > 0) {
+    const recurrenceConfigs = data.map((service: any) => ({
+      service_id: service.id,
+      frequency_type: serviceData.frequency_id,
+      day_of_week: serviceData.recurrence_day_of_week || null,
+      week_of_month: serviceData.recurrence_week_of_month || null,
+      is_active: true,
+    }))
+
+    // Try to insert recurrence config, but don't fail if table doesn't exist
+    await supabase.from("service_recurrence_config").insert(recurrenceConfigs).select()
+  }
+
   revalidatePath("/dashboard/services")
-  return { success: true, data }
+  return { success: true, data, count: servicesToCreate.length }
 }
 
 export async function getScheduledServices() {
@@ -232,4 +313,283 @@ export async function getScheduledServices() {
   }))
 
   return { success: true, data: transformedData }
+}
+
+export async function updateServiceSchedule(
+  serviceId: string,
+  updates: {
+    scheduled_date?: string
+    scheduled_time?: string
+    technician_id?: string
+  },
+) {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .update(updates)
+    .eq("id", serviceId)
+    .select()
+    .single()
+
+  if (error) {
+    console.error("Error updating service schedule:", error)
+    return { success: false, error: error.message }
+  }
+
+  revalidatePath("/dashboard/services")
+  return { success: true, data }
+}
+
+export async function getUnassignedServices() {
+  const supabase = createClient()
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .single()
+
+  if (!profile) {
+    return { success: false, error: "No se pudo obtener el perfil del usuario" }
+  }
+
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .select(`
+      *,
+      clients!inner (
+        id,
+        client_name
+      ),
+      client_locations!inner (
+        id,
+        location_name,
+        address
+      ),
+      service_types (
+        id,
+        name
+      )
+    `)
+    .eq("company_id", profile.company_id)
+    .is("technician_id", null)
+    .in("status", ["scheduled", "pending"])
+    .order("scheduled_date", { ascending: true })
+
+  if (error) {
+    console.error("Error fetching unassigned services:", error)
+    return { success: false, error: error.message }
+  }
+
+  return { success: true, data }
+}
+
+export async function getServicesNeedingReminders() {
+  const supabase = createClient()
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .single()
+
+  if (!profile) {
+    return { success: false, error: "No se pudo obtener el perfil del usuario" }
+  }
+
+  const today = new Date()
+  const maxDate = new Date()
+  maxDate.setDate(maxDate.getDate() + 14) // Look ahead 14 days
+
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .select(`
+      *,
+      clients!inner (
+        id,
+        client_name,
+        contact_phone,
+        contact_email
+      ),
+      client_locations!inner (
+        id,
+        location_name,
+        contact_person,
+        contact_phone
+      ),
+      service_types (
+        id,
+        name,
+        category
+      ),
+      technician:user_profiles!scheduled_services_technician_id_fkey (
+        id,
+        full_name
+      )
+    `)
+    .eq("company_id", profile.company_id)
+    .eq("requires_reminder", true)
+    .eq("reminder_status", "pending")
+    .gte("scheduled_date", today.toISOString().split("T")[0])
+    .lte("scheduled_date", maxDate.toISOString().split("T")[0])
+    .in("status", ["scheduled", "confirmed"])
+    .order("scheduled_date", { ascending: true })
+
+  if (error) {
+    console.error("Error fetching services needing reminders:", error)
+    return { success: false, error: error.message }
+  }
+
+  // Calculate days until service for each
+  const transformedData = data
+    .map((service: any) => {
+      const serviceDate = new Date(service.scheduled_date)
+      const daysUntil = Math.ceil((serviceDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
+      const shouldRemindToday = daysUntil <= (service.reminder_days_before || 3)
+
+      return {
+        ...service,
+        client_name: service.clients?.client_name,
+        location_name: service.client_locations?.location_name,
+        service_type_name: service.service_types?.name,
+        service_type_category: service.service_types?.category,
+        technician_name: service.technician?.full_name,
+        days_until_service: daysUntil,
+        should_remind_today: shouldRemindToday,
+        contact_phone: service.client_locations?.contact_phone || service.clients?.contact_phone,
+        contact_person: service.client_locations?.contact_person,
+      }
+    })
+    .filter((service: any) => service.should_remind_today)
+
+  return { success: true, data: transformedData }
+}
+
+export async function updateReminderStatus(serviceId: string, status: "pending" | "sent" | "confirmed" | "not_needed") {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .update({ reminder_status: status })
+    .eq("id", serviceId)
+    .select()
+    .single()
+
+  if (error) {
+    console.error("Error updating reminder status:", error)
+    return { success: false, error: error.message }
+  }
+
+  revalidatePath("/dashboard/services")
+  return { success: true, data }
+}
+
+export async function getServiceById(serviceId: string) {
+  const supabase = createClient()
+
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .select(`
+      *,
+      clients!inner (
+        id,
+        client_name
+      ),
+      client_locations!inner (
+        id,
+        location_name,
+        address
+      ),
+      service_types (
+        id,
+        name,
+        category
+      ),
+      technician:user_profiles!scheduled_services_technician_id_fkey (
+        id,
+        full_name
+      ),
+      service_recurrence_config (
+        recurrence_type
+      ),
+      service_executions (
+        id,
+        actual_start_time,
+        actual_end_time,
+        observations,
+        payment_status
+      )
+    `)
+    .eq("id", serviceId)
+    .single()
+
+  if (error) {
+    console.error("Error fetching service:", error)
+    return { success: false, error: error.message }
+  }
+
+  // Transform data to include flattened fields
+  const transformedData = {
+    ...data,
+    client_name: data.clients?.client_name,
+    location_name: data.client_locations?.location_name,
+    location_address: data.client_locations?.address,
+    service_type_name: data.service_types?.name,
+    service_type_category: data.service_types?.category,
+    technician_name: data.technician?.full_name,
+    recurrence_type: data.service_recurrence_config?.[0]?.recurrence_type,
+    actual_start_time: data.service_executions?.[0]?.actual_start_time,
+    actual_end_time: data.service_executions?.[0]?.actual_end_time,
+    observations: data.service_executions?.[0]?.observations,
+    payment_status: data.service_executions?.[0]?.payment_status || "pending",
+    device_count: 0,
+    product_count: 0,
+    photo_count: 0,
+  }
+
+  return { success: true, data: transformedData }
+}
+
+export async function deleteServices(serviceIds: string[]) {
+  const supabase = createClient()
+
+  if (!serviceIds || serviceIds.length === 0) {
+    return { success: false, error: "No se proporcionaron servicios para eliminar" }
+  }
+
+  // First delete related records
+  const { error: executionsError } = await supabase
+    .from("service_executions")
+    .delete()
+    .in("scheduled_service_id", serviceIds)
+
+  if (executionsError) {
+    console.error("Error deleting service executions:", executionsError)
+  }
+
+  // Delete recurrence configs
+  const { error: recurrenceError } = await supabase
+    .from("service_recurrence_config")
+    .delete()
+    .in("scheduled_service_id", serviceIds)
+
+  if (recurrenceError) {
+    console.error("Error deleting recurrence configs:", recurrenceError)
+  }
+
+  // Finally delete the services
+  const { error } = await supabase.from("scheduled_services").delete().in("id", serviceIds)
+
+  if (error) {
+    console.error("Error deleting services:", error)
+    return { success: false, error: error.message }
+  }
+
+  revalidatePath("/dashboard/services")
+  return { success: true, deletedCount: serviceIds.length }
+}
+
+export async function deleteService(serviceId: string) {
+  return deleteServices([serviceId])
 }

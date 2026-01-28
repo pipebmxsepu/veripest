@@ -1,6 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 
 export async function getExpenses() {
@@ -10,38 +11,28 @@ export async function getExpenses() {
     .from("expenses")
     .select(`
       *,
-      expense_categories!inner (
+      expense_categories!category_id (
         id,
         category_name,
         category_code,
-        updates_inventory
+        updates_inventory,
+        expense_type
       ),
       suppliers (
         id,
         supplier_name,
         supplier_rut
-      ),
-      expense_items (
-        id,
-        product_id,
-        item_description,
-        quantity,
-        unit_price,
-        subtotal,
-        products (
-          id,
-          name
-        )
       )
     `)
-    .order("invoice_date", { ascending: false })
+    .order("created_at", { ascending: false })
 
   if (error) {
     console.error("[v0] Error fetching expenses:", error)
-    throw new Error(error.message)
+    return []
   }
 
-  return expenses
+  console.log("[v0] Fetched expenses:", expenses?.length || 0)
+  return expenses || []
 }
 
 export async function getExpenseCategories() {
@@ -55,10 +46,11 @@ export async function getExpenseCategories() {
 
   if (error) {
     console.error("[v0] Error fetching expense categories:", error)
-    throw new Error(error.message)
+    return []
   }
 
-  return categories
+  console.log("[v0] Fetched categories:", categories?.length || 0)
+  return categories || []
 }
 
 export async function getSuppliers() {
@@ -72,60 +64,112 @@ export async function getSuppliers() {
 
   if (error) {
     console.error("[v0] Error fetching suppliers:", error)
-    throw new Error(error.message)
+    return []
   }
 
-  return suppliers
+  return suppliers || []
 }
 
-export async function createExpense(formData: {
-  expense_category_id: string
-  supplier_id?: string
-  invoice_number: string
-  invoice_date: string
-  due_date?: string
-  total_amount: number
-  description?: string
-  notes?: string
-  items: Array<{
-    product_id?: string
-    item_description: string
-    quantity: number
-    unit_price: number
-    subtotal: number
-  }>
-  invoice_document_url?: string
-}) {
+export async function getIncompleteSuppliersCount() {
+  const supabase = await createClient()
+
+  const { count, error } = await supabase
+    .from("suppliers")
+    .select("*", { count: "exact", head: true })
+    .eq("is_active", true)
+    .eq("is_complete", false)
+
+  if (error) {
+    console.error("[v0] Error fetching incomplete suppliers count:", error)
+    return 0
+  }
+
+  return count || 0
+}
+
+export async function createExpense(formData: FormData) {
   const supabase = await createClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) throw new Error("No autenticado")
+  if (!user) {
+    return { success: false, message: "No autenticado" }
+  }
 
   const { data: userData } = await supabase.from("user_profiles").select("company_id").eq("id", user.id).single()
 
-  if (!userData) throw new Error("Usuario no encontrado")
+  if (!userData) {
+    return { success: false, message: "Usuario no encontrado" }
+  }
 
+  const categoryId = formData.get("category_id") as string
+  const supplierId = formData.get("supplier_id") as string
+  const newSupplierName = formData.get("new_supplier_name") as string
+  const invoiceNumber = formData.get("invoice_number") as string
+  const purchaseDate = formData.get("purchase_date") as string
+  const dueDate = formData.get("due_date") as string
+  const notes = formData.get("description") as string
+  const totalAmount = Number.parseFloat(formData.get("total_amount") as string) || 0
+  const isPaid = formData.get("is_paid") === "true"
+  const paymentDate = formData.get("payment_date") as string
+  const updateInventory = formData.get("update_inventory") === "true"
+  const itemsJson = formData.get("items") as string
+  const items = itemsJson ? JSON.parse(itemsJson) : []
+
+  console.log("[v0] Creating expense with items count:", items.length)
+  console.log("[v0] Items JSON received:", itemsJson)
+  console.log("[v0] Parsed items:", JSON.stringify(items, null, 2))
+
+  if (!categoryId) {
+    return { success: false, message: "La categoría es requerida" }
+  }
+
+  let finalSupplierId: string | null = null
+
+  // Only set finalSupplierId if it's a valid UUID (not "new" or empty)
+  if (supplierId && supplierId !== "new" && supplierId.length > 10) {
+    finalSupplierId = supplierId
+  }
+
+  if (newSupplierName) {
+    const { data: newSupplier, error: supplierError } = await supabase
+      .from("suppliers")
+      .insert({
+        company_id: userData.company_id,
+        supplier_name: newSupplierName,
+        is_complete: false,
+      })
+      .select()
+      .single()
+
+    if (supplierError) {
+      console.error("[v0] Error creating supplier:", supplierError)
+    } else {
+      finalSupplierId = newSupplier.id
+    }
+  }
+
+  // Get category info to check if it updates inventory
   const { data: category } = await supabase
     .from("expense_categories")
     .select("updates_inventory, category_code")
-    .eq("id", formData.expense_category_id)
+    .eq("id", categoryId)
     .single()
 
   const { data: expense, error: expenseError } = await supabase
     .from("expenses")
     .insert({
       company_id: userData.company_id,
-      category_id: formData.expense_category_id,
-      supplier_id: formData.supplier_id || null,
-      invoice_number: formData.invoice_number,
-      invoice_date: formData.invoice_date,
-      due_date: formData.due_date || null,
-      total_amount: formData.total_amount,
-      payment_status: "pending",
-      notes: formData.notes || null,
-      invoice_document_url: formData.invoice_document_url || null,
+      category_id: categoryId,
+      supplier_id: finalSupplierId,
+      invoice_number: invoiceNumber || null,
+      invoice_date: purchaseDate || null,
+      due_date: dueDate || null,
+      total_amount: totalAmount,
+      notes: notes || null,
+      payment_status: isPaid ? "paid" : "pending",
+      payment_date: isPaid && paymentDate ? paymentDate : null,
       created_by: user.id,
     })
     .select()
@@ -133,131 +177,293 @@ export async function createExpense(formData: {
 
   if (expenseError) {
     console.error("[v0] Error creating expense:", expenseError)
-    throw new Error(expenseError.message)
+    return { success: false, message: expenseError.message }
   }
 
-  // Crear los items del gasto
-  if (formData.items.length > 0) {
-    const { error: itemsError } = await supabase.from("expense_items").insert(
-      formData.items.map((item) => ({
+  console.log("[v0] Expense created with ID:", expense.id)
+
+  // Create expense items
+  if (items.length > 0) {
+    const expenseItems = items.map((item: any) => {
+      const mappedItem = {
         expense_id: expense.id,
         product_id: item.product_id || null,
-        item_description: item.item_description,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        subtotal: item.subtotal,
-      })),
-    )
+        item_description: item.product_name || item.description || item.item_description || "Item",
+        purchase_unit: item.purchase_unit || null,
+        content_per_unit: Number(item.content_per_unit) || null,
+        quantity: Number(item.quantity_purchased) || Number(item.quantity) || 0,
+        quantity_purchased: Number(item.quantity_purchased) || null,
+        unit_price: Number(item.unit_price) || 0,
+        subtotal: Number(item.subtotal) || Number(item.total_price) || 0,
+        total_to_inventory: Number(item.total_to_inventory) || 0,
+        storage_unit: item.storage_unit || null,
+      }
+      console.log("[v0] Mapped expense item:", mappedItem)
+      return mappedItem
+    })
+
+    console.log("[v0] Inserting expense items:", JSON.stringify(expenseItems, null, 2))
+
+    const { data: insertedItems, error: itemsError } = await supabase
+      .from("expense_items")
+      .insert(expenseItems)
+      .select()
 
     if (itemsError) {
       console.error("[v0] Error creating expense items:", itemsError)
-      throw new Error(itemsError.message)
+      // Return error so user knows items weren't saved
+      return {
+        success: true,
+        message: "Gasto creado pero hubo un error al guardar los items: " + itemsError.message,
+        data: expense,
+      }
     }
 
-    if (category?.updates_inventory) {
-      for (const item of formData.items) {
-        if (item.product_id) {
+    console.log("[v0] Expense items inserted successfully:", insertedItems?.length || 0, "items")
+
+    // Update inventory if category is configured for it
+    if (category?.updates_inventory && updateInventory) {
+      for (const item of items) {
+        if (item.product_id && item.total_to_inventory > 0) {
+          // Get current product stock
           const { data: product } = await supabase
-            .from("products")
-            .select("current_stock, unit_cost")
+            .from("inventory_products")
+            .select("id, main_warehouse_stock")
             .eq("id", item.product_id)
             .single()
 
           if (product) {
+            // Update product stock
+            const newStock = (product.main_warehouse_stock || 0) + Number(item.total_to_inventory)
             const { error: updateError } = await supabase
-              .from("products")
+              .from("inventory_products")
               .update({
-                current_stock: product.current_stock + item.quantity,
-                unit_cost: item.unit_price,
+                main_warehouse_stock: newStock,
                 updated_at: new Date().toISOString(),
               })
               .eq("id", item.product_id)
 
             if (updateError) {
               console.error("[v0] Error updating inventory:", updateError)
+            } else {
+              // Register inventory movement
+              await supabase.from("inventory_movements").insert({
+                company_id: userData.company_id,
+                product_id: item.product_id,
+                movement_type: "purchase",
+                quantity: Number(item.total_to_inventory),
+                reference_type: "expense",
+                reference_id: expense.id,
+                notes: `Compra registrada - Factura: ${invoiceNumber}`,
+                created_by: user.id,
+              })
             }
           }
         }
       }
     }
+  } else {
+    console.log("[v0] No items to insert")
   }
 
   revalidatePath("/dashboard/expenses")
-  return expense
+  revalidatePath("/dashboard/inventory")
+  return { success: true, message: "Gasto registrado exitosamente", data: expense }
 }
 
-export async function updateExpensePayment(
-  expenseId: string,
-  paymentData: {
-    payment_date: string
-    payment_method: string
-    payment_receipt_url?: string
+export async function getExpenseById(expenseId: string) {
+  const supabase = await createClient()
+
+  const { data: expense, error } = await supabase
+    .from("expenses")
+    .select(`
+      *,
+      expense_categories!category_id (
+        id,
+        category_name,
+        category_code,
+        updates_inventory,
+        expense_type
+      ),
+      suppliers (
+        id,
+        supplier_name,
+        supplier_rut
+      )
+    `)
+    .eq("id", expenseId)
+    .single()
+
+  if (error) {
+    console.error("[v0] Error fetching expense:", error)
+    return null
+  }
+
+  // Get expense items
+  const items = await getExpenseItems(expenseId)
+
+  return { ...expense, items }
+}
+
+export async function getExpenseItems(expenseId: string) {
+  const supabase = await createClient()
+
+  const { data: items, error } = await supabase
+    .from("expense_items")
+    .select(`
+      *,
+      inventory_products:product_id (
+        id,
+        name
+      )
+    `)
+    .eq("expense_id", expenseId)
+    .order("created_at")
+
+  if (error) {
+    console.error("[v0] Error fetching expense items:", error)
+    return []
+  }
+
+  return items || []
+}
+
+export async function getSupplierStats(supplierId: string) {
+  const supabase = await createClient()
+
+  const { data: expenses, error } = await supabase
+    .from("expenses")
+    .select("total_amount, payment_status, invoice_date")
+    .eq("supplier_id", supplierId)
+
+  if (error) {
+    console.error("[v0] Error fetching supplier stats:", error)
+    return {
+      totalPurchases: 0,
+      totalAmount: 0,
+      pendingAmount: 0,
+      lastPurchase: null,
+    }
+  }
+
+  const totalAmount = expenses?.reduce((sum, e) => sum + (e.total_amount || 0), 0) || 0
+  const pendingAmount =
+    expenses?.filter((e) => e.payment_status === "pending").reduce((sum, e) => sum + (e.total_amount || 0), 0) || 0
+  const lastPurchase =
+    expenses?.length > 0
+      ? expenses.sort((a, b) => new Date(b.invoice_date || 0).getTime() - new Date(a.invoice_date || 0).getTime())[0]
+          ?.invoice_date
+      : null
+
+  return {
+    totalPurchases: expenses?.length || 0,
+    totalAmount,
+    pendingAmount,
+    lastPurchase,
+  }
+}
+
+export async function getSupplierHistory(supplierId: string) {
+  const supabase = await createClient()
+
+  const { data: expenses, error } = await supabase
+    .from("expenses")
+    .select(`
+      *,
+      expense_categories!category_id (category_name)
+    `)
+    .eq("supplier_id", supplierId)
+    .order("invoice_date", { ascending: false })
+
+  if (error) {
+    console.error("[v0] Error fetching supplier history:", error)
+    return []
+  }
+
+  return expenses || []
+}
+
+export async function deleteSupplier(supplierId: string) {
+  const supabase = await createClient()
+
+  // Check if supplier is in use
+  const { data: expensesWithSupplier } = await supabase
+    .from("expenses")
+    .select("id")
+    .eq("supplier_id", supplierId)
+    .limit(1)
+
+  if (expensesWithSupplier && expensesWithSupplier.length > 0) {
+    // Deactivate instead of delete
+    const { error } = await supabase
+      .from("suppliers")
+      .update({ is_active: false, updated_at: new Date().toISOString() })
+      .eq("id", supplierId)
+
+    if (error) {
+      console.error("[v0] Error deactivating supplier:", error)
+      return { success: false, message: error.message }
+    }
+
+    revalidatePath("/dashboard/expenses")
+    return { success: true, message: "Proveedor desactivado (tiene gastos asociados)" }
+  }
+
+  const { error } = await supabase.from("suppliers").delete().eq("id", supplierId)
+
+  if (error) {
+    console.error("[v0] Error deleting supplier:", error)
+    return { success: false, message: error.message }
+  }
+
+  revalidatePath("/dashboard/expenses")
+  return { success: true, message: "Proveedor eliminado exitosamente" }
+}
+
+export async function updateSupplier(
+  supplierId: string,
+  formData: {
+    supplier_name: string
+    supplier_rut?: string
+    contact_person?: string
+    contact_phone?: string
+    contact_email?: string
+    address?: string
+    city?: string
+    payment_terms?: string
+    notes?: string
   },
 ) {
   const supabase = await createClient()
 
+  const isComplete = !!(formData.supplier_rut || formData.contact_phone || formData.contact_email)
+
   const { data, error } = await supabase
-    .from("expenses")
+    .from("suppliers")
     .update({
-      payment_status: "paid",
-      payment_date: paymentData.payment_date,
-      payment_method: paymentData.payment_method,
-      payment_receipt_url: paymentData.payment_receipt_url || null,
+      supplier_name: formData.supplier_name,
+      supplier_rut: formData.supplier_rut || null,
+      contact_person: formData.contact_person || null,
+      contact_phone: formData.contact_phone || null,
+      contact_email: formData.contact_email || null,
+      address: formData.address || null,
+      city: formData.city || null,
+      payment_terms: formData.payment_terms || null,
+      notes: formData.notes || null,
+      is_complete: isComplete,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", expenseId)
+    .eq("id", supplierId)
     .select()
     .single()
 
   if (error) {
-    console.error("[v0] Error updating expense payment:", error)
-    throw new Error(error.message)
+    console.error("[v0] Error updating supplier:", error)
+    return { success: false, message: error.message }
   }
 
   revalidatePath("/dashboard/expenses")
-  return data
-}
-
-export async function registerExpensePayment(
-  expenseId: string,
-  paymentData: {
-    payment_date: string
-    payment_method: string
-    amount_paid: number
-    payment_reference?: string
-  },
-) {
-  return updateExpensePayment(expenseId, {
-    payment_date: paymentData.payment_date,
-    payment_method: paymentData.payment_method,
-  })
-}
-
-export async function getUpcomingPayments() {
-  const supabase = await createClient()
-
-  const today = new Date()
-  const sevenDaysFromNow = new Date()
-  sevenDaysFromNow.setDate(today.getDate() + 7)
-
-  const { data: upcomingPayments, error } = await supabase
-    .from("expenses")
-    .select(`
-      *,
-      suppliers (supplier_name),
-      expense_categories (category_name)
-    `)
-    .eq("payment_status", "pending")
-    .not("due_date", "is", null)
-    .lte("due_date", sevenDaysFromNow.toISOString().split("T")[0])
-    .order("due_date")
-
-  if (error) {
-    console.error("[v0] Error fetching upcoming payments:", error)
-    throw new Error(error.message)
-  }
-
-  return upcomingPayments
+  return { success: true, message: "Proveedor actualizado exitosamente", data }
 }
 
 export async function createSupplier(formData: {
@@ -283,6 +489,8 @@ export async function createSupplier(formData: {
 
   if (!userData) throw new Error("Usuario no encontrado")
 
+  const isComplete = !!(formData.supplier_rut || formData.contact_phone || formData.contact_email)
+
   const { data, error } = await supabase
     .from("suppliers")
     .insert({
@@ -296,6 +504,7 @@ export async function createSupplier(formData: {
       city: formData.city,
       payment_terms: formData.payment_terms,
       notes: formData.notes,
+      is_complete: isComplete,
     })
     .select()
     .single()
@@ -313,6 +522,7 @@ export async function createExpenseCategory(formData: {
   name: string
   code: string
   updates_inventory: boolean
+  expense_type: "direct" | "indirect"
 }) {
   const supabase = await createClient()
 
@@ -336,6 +546,7 @@ export async function createExpenseCategory(formData: {
       category_name: formData.name,
       category_code: formData.code,
       updates_inventory: formData.updates_inventory,
+      expense_type: formData.expense_type,
     })
     .select()
     .single()
@@ -355,6 +566,7 @@ export async function updateExpenseCategory(
     name: string
     code: string
     updates_inventory: boolean
+    expense_type: "direct" | "indirect"
   },
 ) {
   const supabase = await createClient()
@@ -365,6 +577,7 @@ export async function updateExpenseCategory(
       category_name: formData.name,
       category_code: formData.code,
       updates_inventory: formData.updates_inventory,
+      expense_type: formData.expense_type,
       updated_at: new Date().toISOString(),
     })
     .eq("id", categoryId)
@@ -406,4 +619,381 @@ export async function deleteExpenseCategory(categoryId: string) {
 
   revalidatePath("/dashboard/expenses")
   return { success: true, message: "Categoría eliminada exitosamente" }
+}
+
+export async function updateExpense(expenseId: string, formData: FormData) {
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    return { success: false, message: "No autenticado" }
+  }
+
+  const { data: userData } = await supabase.from("user_profiles").select("company_id").eq("id", user.id).single()
+
+  if (!userData) {
+    return { success: false, message: "Usuario no encontrado" }
+  }
+
+  // Get current expense to compare inventory changes
+  const currentExpense = await getExpenseById(expenseId)
+  if (!currentExpense) {
+    return { success: false, message: "Gasto no encontrado" }
+  }
+
+  const categoryId = formData.get("category_id") as string
+  const supplierId = formData.get("supplier_id") as string
+  const newSupplierName = formData.get("new_supplier_name") as string
+  const invoiceNumber = formData.get("invoice_number") as string
+  const purchaseDate = formData.get("purchase_date") as string
+  const dueDate = formData.get("due_date") as string
+  const notes = formData.get("description") as string
+  const totalAmount = Number.parseFloat(formData.get("total_amount") as string) || 0
+  const isPaid = formData.get("is_paid") === "true"
+  const paymentDate = formData.get("payment_date") as string
+  const updateInventory = formData.get("update_inventory") === "true"
+  const itemsJson = formData.get("items") as string
+  const newItems = itemsJson ? JSON.parse(itemsJson) : []
+
+  if (!categoryId) {
+    return { success: false, message: "La categoría es requerida" }
+  }
+
+  let finalSupplierId: string | null = null
+
+  if (supplierId && supplierId !== "new" && supplierId.length > 10) {
+    finalSupplierId = supplierId
+  }
+
+  if (newSupplierName) {
+    const { data: newSupplier, error: supplierError } = await supabase
+      .from("suppliers")
+      .insert({
+        company_id: userData.company_id,
+        supplier_name: newSupplierName,
+        is_complete: false,
+      })
+      .select()
+      .single()
+
+    if (!supplierError && newSupplier) {
+      finalSupplierId = newSupplier.id
+    }
+  }
+
+  // Get category info
+  const { data: category } = await supabase
+    .from("expense_categories")
+    .select("updates_inventory")
+    .eq("id", categoryId)
+    .single()
+
+  const oldCategoryUpdatesInventory = currentExpense.expense_categories?.updates_inventory
+  const newCategoryUpdatesInventory = category?.updates_inventory
+
+  // Revert old inventory if category was updating inventory
+  if (oldCategoryUpdatesInventory && currentExpense.items?.length > 0) {
+    for (const item of currentExpense.items) {
+      if (item.product_id && item.total_to_inventory > 0) {
+        const { data: product } = await supabase
+          .from("inventory_products")
+          .select("id, main_warehouse_stock")
+          .eq("id", item.product_id)
+          .single()
+
+        if (product) {
+          const revertedStock = Math.max(0, (product.main_warehouse_stock || 0) - item.total_to_inventory)
+          await supabase
+            .from("inventory_products")
+            .update({ main_warehouse_stock: revertedStock, updated_at: new Date().toISOString() })
+            .eq("id", item.product_id)
+
+          // Register reversal movement
+          await supabase.from("inventory_movements").insert({
+            company_id: userData.company_id,
+            product_id: item.product_id,
+            movement_type: "adjustment",
+            quantity: -item.total_to_inventory,
+            reference_type: "expense_edit",
+            reference_id: expenseId,
+            notes: `Reversión por edición de gasto - Factura: ${currentExpense.invoice_number}`,
+            created_by: user.id,
+          })
+        }
+      }
+    }
+  }
+
+  // Update the expense record
+  const { data: expense, error: expenseError } = await supabase
+    .from("expenses")
+    .update({
+      category_id: categoryId,
+      supplier_id: finalSupplierId,
+      invoice_number: invoiceNumber || null,
+      invoice_date: purchaseDate || null,
+      due_date: dueDate || null,
+      total_amount: totalAmount,
+      notes: notes || null,
+      payment_status: isPaid ? "paid" : "pending",
+      payment_date: isPaid && paymentDate ? paymentDate : null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", expenseId)
+    .select()
+    .single()
+
+  if (expenseError) {
+    console.error("[v0] Error updating expense:", expenseError)
+    return { success: false, message: expenseError.message }
+  }
+
+  // Delete old expense items
+  await supabase.from("expense_items").delete().eq("expense_id", expenseId)
+
+  // Create new expense items
+  if (newItems.length > 0) {
+    const expenseItems = newItems.map((item: any) => ({
+      expense_id: expenseId,
+      product_id: item.product_id || null,
+      item_description: item.product_name || item.description || item.item_description || "Item",
+      purchase_unit: item.purchase_unit || null,
+      content_per_unit: Number(item.content_per_unit) || null,
+      quantity: Number(item.quantity_purchased) || Number(item.quantity) || 0,
+      unit_price: Number(item.unit_price) || 0,
+      subtotal: Number(item.subtotal) || Number(item.total_price) || 0,
+      total_to_inventory: Number(item.total_to_inventory) || 0,
+      storage_unit: item.storage_unit || null,
+    }))
+
+    await supabase.from("expense_items").insert(expenseItems)
+
+    // Apply new inventory if category updates inventory
+    if (newCategoryUpdatesInventory && updateInventory) {
+      for (const item of newItems) {
+        if (item.product_id && item.total_to_inventory > 0) {
+          const { data: product } = await supabase
+            .from("inventory_products")
+            .select("id, main_warehouse_stock")
+            .eq("id", item.product_id)
+            .single()
+
+          if (product) {
+            const newStock = (product.main_warehouse_stock || 0) + item.total_to_inventory
+            await supabase
+              .from("inventory_products")
+              .update({ main_warehouse_stock: newStock, updated_at: new Date().toISOString() })
+              .eq("id", item.product_id)
+
+            // Register new movement
+            await supabase.from("inventory_movements").insert({
+              company_id: userData.company_id,
+              product_id: item.product_id,
+              movement_type: "purchase",
+              quantity: item.total_to_inventory,
+              reference_type: "expense",
+              reference_id: expenseId,
+              notes: `Compra actualizada - Factura: ${invoiceNumber}`,
+              created_by: user.id,
+            })
+          }
+        }
+      }
+    }
+  }
+
+  revalidatePath("/dashboard/expenses")
+  revalidatePath("/dashboard/inventory")
+  return { success: true, message: "Gasto actualizado exitosamente", data: expense }
+}
+
+export async function deleteExpense(expenseId: string) {
+  const supabase = await createClient()
+  const adminClient = await createAdminClient()
+
+  console.log("[v0] Deleting expense:", expenseId)
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    console.log("[v0] Delete failed: Not authenticated")
+    return { success: false, message: "No autenticado" }
+  }
+
+  const { data: userData } = await supabase.from("user_profiles").select("company_id").eq("id", user.id).single()
+
+  // Get expense with items to revert inventory
+  console.log("[v0] Fetching expense by ID...")
+  const expense = await getExpenseById(expenseId)
+  console.log("[v0] Expense found:", expense ? "yes" : "no")
+
+  if (!expense) {
+    console.log("[v0] Delete failed: Expense not found")
+    return { success: false, message: "Gasto no encontrado" }
+  }
+
+  console.log(
+    "[v0] Verifying permissions - expense company:",
+    expense.company_id,
+    "user company:",
+    userData?.company_id,
+  )
+  if (expense.company_id !== userData?.company_id) {
+    console.log("[v0] Delete failed: Permission denied")
+    return { success: false, message: "No tienes permiso para eliminar este gasto" }
+  }
+
+  if (!adminClient) {
+    console.log("[v0] Delete failed: Admin client not available")
+    return { success: false, message: "Error de configuración del servidor. Contacta al administrador." }
+  }
+
+  // Revert inventory if category updates inventory
+  if (expense.expense_categories?.updates_inventory && expense.items?.length > 0) {
+    console.log("[v0] Reverting inventory for", expense.items.length, "items")
+    for (const item of expense.items) {
+      if (item.product_id && item.total_to_inventory > 0) {
+        const { data: product } = await adminClient
+          .from("inventory_products")
+          .select("id, main_warehouse_stock")
+          .eq("id", item.product_id)
+          .single()
+
+        if (product) {
+          const revertedStock = Math.max(0, (product.main_warehouse_stock || 0) - item.total_to_inventory)
+          console.log(
+            "[v0] Reverting stock for product",
+            item.product_id,
+            "from",
+            product.main_warehouse_stock,
+            "to",
+            revertedStock,
+          )
+          await adminClient
+            .from("inventory_products")
+            .update({ main_warehouse_stock: revertedStock, updated_at: new Date().toISOString() })
+            .eq("id", item.product_id)
+
+          // Register reversal movement
+          await adminClient.from("inventory_movements").insert({
+            company_id: userData?.company_id,
+            product_id: item.product_id,
+            movement_type: "adjustment",
+            quantity: -item.total_to_inventory,
+            reference_type: "expense_delete",
+            reference_id: expenseId,
+            notes: `Eliminación de gasto - Factura: ${expense.invoice_number}`,
+            created_by: user.id,
+          })
+        }
+      }
+    }
+  }
+
+  console.log("[v0] Deleting expense items...")
+  const { error: itemsError } = await adminClient.from("expense_items").delete().eq("expense_id", expenseId)
+  if (itemsError) {
+    console.log("[v0] Error deleting expense items:", itemsError)
+    return { success: false, message: `Error al eliminar items: ${itemsError.message}` }
+  }
+
+  console.log("[v0] Deleting expense record with admin client...")
+  const { error } = await adminClient.from("expenses").delete().eq("id", expenseId)
+
+  console.log("[v0] Delete result - error:", error)
+
+  if (error) {
+    console.error("[v0] Error deleting expense:", error)
+    return { success: false, message: error.message }
+  }
+
+  // Verify deletion
+  const { data: checkExpense } = await adminClient.from("expenses").select("id").eq("id", expenseId).single()
+
+  if (checkExpense) {
+    console.log("[v0] Delete failed: Expense still exists after delete")
+    return { success: false, message: "No se pudo eliminar el gasto." }
+  }
+
+  console.log("[v0] Expense deleted successfully and verified")
+  revalidatePath("/dashboard/expenses")
+  revalidatePath("/dashboard/inventory")
+  return { success: true, message: "Gasto eliminado exitosamente" }
+}
+
+export async function registerExpensePayment(
+  expenseId: string,
+  paymentData: {
+    payment_date: string
+    payment_method: string
+    amount_paid: number
+    payment_reference?: string
+  },
+) {
+  return updateExpensePayment(expenseId, {
+    payment_date: paymentData.payment_date,
+    payment_method: paymentData.payment_method,
+  })
+}
+
+export async function updateExpensePayment(
+  expenseId: string,
+  paymentData: {
+    payment_date: string
+    payment_method: string
+    payment_receipt_url?: string
+  },
+) {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("expenses")
+    .update({
+      payment_status: "paid",
+      payment_date: paymentData.payment_date,
+      payment_method: paymentData.payment_method,
+      payment_receipt_url: paymentData.payment_receipt_url || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", expenseId)
+    .select()
+    .single()
+
+  if (error) {
+    console.error("[v0] Error updating expense payment:", error)
+    throw new Error(error.message)
+  }
+
+  revalidatePath("/dashboard/expenses")
+  return data
+}
+
+export async function getUpcomingPayments() {
+  const supabase = await createClient()
+
+  const today = new Date()
+  const sevenDaysFromNow = new Date()
+  sevenDaysFromNow.setDate(today.getDate() + 7)
+
+  const { data: upcomingPayments, error } = await supabase
+    .from("expenses")
+    .select(`
+      *,
+      suppliers (supplier_name),
+      expense_categories (category_name)
+    `)
+    .eq("payment_status", "pending")
+    .not("due_date", "is", null)
+    .lte("due_date", sevenDaysFromNow.toISOString().split("T")[0])
+    .order("due_date")
+
+  if (error) {
+    console.error("[v0] Error fetching upcoming payments:", error)
+    throw new Error(error.message)
+  }
+
+  return upcomingPayments
 }

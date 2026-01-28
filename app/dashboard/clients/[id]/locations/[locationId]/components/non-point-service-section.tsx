@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Plus, Calendar, FileText, TrendingUp, Trash2 } from "lucide-react"
+import { Plus, Calendar, FileText, TrendingUp, Trash2, Settings } from "lucide-react"
 import { CreateDeviceDialog } from "./create-device-dialog"
 import { deleteDevice } from "@/actions/devices"
 import { useRouter } from "next/navigation"
@@ -46,6 +46,8 @@ export function NonPointServiceSection({
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [serviceToDelete, setServiceToDelete] = useState<any>(null)
+  const [preSelectedCategory, setPreSelectedCategory] = useState<string | undefined>(undefined)
+  const [preSelectedZoneId, setPreSelectedZoneId] = useState<string | undefined>(undefined)
   const [isDeleting, setIsDeleting] = useState(false)
   const router = useRouter()
 
@@ -56,6 +58,12 @@ export function NonPointServiceSection({
   const handleDeleteService = (service: any) => {
     setServiceToDelete(service)
     setIsDeleteDialogOpen(true)
+  }
+
+  const handleConfigureService = (service: any) => {
+    setPreSelectedCategory(service.service_category)
+    setPreSelectedZoneId(service.zone_id)
+    setIsCreateDialogOpen(true)
   }
 
   const confirmDelete = async () => {
@@ -73,6 +81,14 @@ export function NonPointServiceSection({
       setIsDeleting(false)
       setIsDeleteDialogOpen(false)
       setServiceToDelete(null)
+    }
+  }
+
+  const handleDialogChange = (open: boolean) => {
+    setIsCreateDialogOpen(open)
+    if (!open) {
+      setPreSelectedCategory(undefined)
+      setPreSelectedZoneId(undefined)
     }
   }
 
@@ -153,6 +169,15 @@ export function NonPointServiceSection({
                 </div>
                 <div className="flex items-center gap-2">
                   <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleConfigureService(service)}
+                    className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                  >
+                    <Settings className="h-4 w-4 mr-1" />
+                    Configurar
+                  </Button>
+                  <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => handleDeleteService(service)}
@@ -175,10 +200,12 @@ export function NonPointServiceSection({
 
       <CreateDeviceDialog
         open={isCreateDialogOpen}
-        onOpenChange={setIsCreateDialogOpen}
+        onOpenChange={handleDialogChange}
         locationId={locationId}
         clientId=""
         companyId={companyId}
+        preSelectedServiceCategory={preSelectedCategory}
+        preSelectedZoneId={preSelectedZoneId}
       />
 
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>

@@ -48,7 +48,11 @@ export function TechniciansTable({ technicians }: TechniciansTableProps) {
             </thead>
             <tbody>
               {technicians.map((technician) => (
-                <tr key={technician.id} className="border-b hover:bg-muted/30 transition-colors">
+                <tr
+                  key={technician.id}
+                  className="border-b hover:bg-muted/30 transition-colors cursor-pointer"
+                  onClick={() => router.push(`/dashboard/technicians/${technician.id}`)}
+                >
                   <td className="p-4">
                     <div className="font-medium">{technician.full_name}</div>
                     <div className="text-sm text-muted-foreground">{technician.role}</div>
@@ -72,7 +76,7 @@ export function TechniciansTable({ technicians }: TechniciansTableProps) {
                       {technician.is_active ? "Activo" : "Inactivo"}
                     </Badge>
                   </td>
-                  <td className="p-4 text-right">
+                  <td className="p-4 text-right" onClick={(e) => e.stopPropagation()}>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="icon">

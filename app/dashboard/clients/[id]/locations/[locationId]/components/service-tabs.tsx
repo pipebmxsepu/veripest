@@ -2,8 +2,12 @@
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Plus } from "lucide-react"
 import { DevicesSection } from "./devices-section"
 import { NonPointServiceSection } from "./non-point-service-section"
+import { CreateDeviceDialog } from "./create-device-dialog"
+import { useState } from "react"
 
 interface ServiceTabsProps {
   locationId: string
@@ -50,6 +54,8 @@ const CATEGORY_LABELS: Record<string, string> = {
 const NON_POINT_SERVICES = ["higienizado", "sanitizacion", "desinsectacion"]
 
 export function ServiceTabs({ locationId, clientId, companyId, devices, serviceOnlyRecords }: ServiceTabsProps) {
+  const [showRegisterDialog, setShowRegisterDialog] = useState(false)
+
   const groupedByCategory = groupDevicesByCategory(devices, serviceOnlyRecords)
   const categories = Array.from(groupedByCategory.keys()).sort()
 
@@ -78,52 +84,70 @@ export function ServiceTabs({ locationId, clientId, companyId, devices, serviceO
         clientId={clientId}
         companyId={companyId}
         initialDevices={categoryData.devices}
+        serviceCategory={category}
       />
     )
   }
 
   return (
-    <Tabs defaultValue={categories[0]} className="w-full">
-      <TabsList className="grid w-full" style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)` }}>
+    <div className="space-y-4">
+      <div className="flex items-center justify-end">
+        <Button onClick={() => setShowRegisterDialog(true)} size="sm">
+          <Plus className="h-4 w-4 mr-2" />
+          Registrar Servicio
+        </Button>
+      </div>
+
+      <Tabs defaultValue={categories[0]} className="w-full">
+        <TabsList className="grid w-full" style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)` }}>
+          {categories.map((category) => {
+            const categoryData = groupedByCategory.get(category) || { devices: [], services: [] }
+            const totalCount = categoryData.devices.length + categoryData.services.length
+            return (
+              <TabsTrigger key={category} value={category} className="flex items-center gap-2">
+                {CATEGORY_LABELS[category] || category}
+                <Badge variant="secondary" className="ml-1">
+                  {totalCount}
+                </Badge>
+              </TabsTrigger>
+            )
+          })}
+        </TabsList>
+
         {categories.map((category) => {
           const categoryData = groupedByCategory.get(category) || { devices: [], services: [] }
-          const totalCount = categoryData.devices.length + categoryData.services.length
+          const hasServicesOnly = categoryData.services.length > 0 && categoryData.devices.length === 0
+          const hasDevices = categoryData.devices.length > 0
+
           return (
-            <TabsTrigger key={category} value={category} className="flex items-center gap-2">
-              {CATEGORY_LABELS[category] || category}
-              <Badge variant="secondary" className="ml-1">
-                {totalCount}
-              </Badge>
-            </TabsTrigger>
+            <TabsContent key={category} value={category} className="mt-6">
+              {hasServicesOnly ? (
+                <NonPointServiceSection
+                  locationId={locationId}
+                  companyId={companyId}
+                  serviceCategory={category}
+                  services={categoryData.services}
+                />
+              ) : (
+                <DevicesSection
+                  locationId={locationId}
+                  clientId={clientId}
+                  companyId={companyId}
+                  initialDevices={categoryData.devices}
+                  serviceCategory={category}
+                />
+              )}
+            </TabsContent>
           )
         })}
-      </TabsList>
+      </Tabs>
 
-      {categories.map((category) => {
-        const categoryData = groupedByCategory.get(category) || { devices: [], services: [] }
-        const hasServicesOnly = categoryData.services.length > 0 && categoryData.devices.length === 0
-        const hasDevices = categoryData.devices.length > 0
-
-        return (
-          <TabsContent key={category} value={category} className="mt-6">
-            {hasServicesOnly ? (
-              <NonPointServiceSection
-                locationId={locationId}
-                companyId={companyId}
-                serviceCategory={category}
-                services={categoryData.services}
-              />
-            ) : (
-              <DevicesSection
-                locationId={locationId}
-                clientId={clientId}
-                companyId={companyId}
-                initialDevices={categoryData.devices}
-              />
-            )}
-          </TabsContent>
-        )
-      })}
-    </Tabs>
+      <CreateDeviceDialog
+        open={showRegisterDialog}
+        onOpenChange={setShowRegisterDialog}
+        locationId={locationId}
+        companyId={companyId}
+      />
+    </div>
   )
 }

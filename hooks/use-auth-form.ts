@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from "react"
 import { createClient } from "@/lib/supabase/client"
+import { ROLE_REDIRECTS } from "@/lib/auth-constants"
 
 interface FormData {
   email: string
@@ -69,84 +70,84 @@ export function useAuthForm() {
 
   const handleSubmit = useCallback(
     async (onSuccess: (destination: string) => void) => {
+      console.log("[v0] === LOGIN FLOW START ===")
+      console.log("[v0] Login form submitted")
+      console.log("[v0] Form data:", { email: formData.email, hasPassword: !!formData.password })
+
       if (!validateForm()) {
+        console.log("[v0] Form validation failed", errors)
         return
       }
 
+      console.log("[v0] Form validation passed")
       setIsLoading(true)
       setErrors({})
 
       try {
+        console.log("[v0] Creating Supabase client...")
         const supabase = createClient()
+        console.log("[v0] Supabase client created successfully")
 
-        // Intentar login
-        const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
+        console.log("[v0] Attempting login with browser client...")
+        const { data, error } = await supabase.auth.signInWithPassword({
           email: formData.email,
           password: formData.password,
         })
 
-        if (authError) {
-          console.error("Auth error:", authError)
+        console.log("[v0] Login response received")
+
+        if (error) {
+          console.log("[v0] Login error:", error.message)
           setErrors({
             general:
-              authError.message === "Invalid login credentials"
+              error.message === "Invalid login credentials"
                 ? "Credenciales incorrectas. Verifica tu email y contraseña."
-                : "Error al iniciar sesión. Inténtalo nuevamente.",
+                : error.message,
           })
+          setIsLoading(false)
           return
         }
 
-        if (!authData.user) {
-          setErrors({ general: "Error inesperado al iniciar sesión." })
+        if (!data.user) {
+          console.log("[v0] No user returned after login")
+          setErrors({ general: "Error al iniciar sesión" })
+          setIsLoading(false)
           return
         }
 
-        // Obtener perfil del usuario
-        const { data: profileData, error: profileError } = await supabase
+        console.log("[v0] Login successful, user ID:", data.user.id)
+
+        console.log("[v0] Fetching user profile...")
+        const { data: profile, error: profileError } = await supabase
           .from("user_profiles")
-          .select("role, full_name")
-          .eq("id", authData.user.id)
+          .select("role")
+          .eq("id", data.user.id)
           .single()
 
-        if (profileError) {
-          console.error("Profile error:", profileError)
-          setErrors({ general: "Error al cargar el perfil del usuario." })
+        if (profileError || !profile) {
+          console.log("[v0] Error fetching profile:", profileError?.message)
+          setErrors({ general: "Error al obtener información del usuario" })
+          setIsLoading(false)
           return
         }
 
-        if (!profileData) {
-          setErrors({ general: "No se encontró información del perfil." })
-          return
-        }
+        console.log("[v0] User role:", profile.role)
 
-        // Determinar destino según el rol
-        let destination = "/dashboard"
+        const destination = ROLE_REDIRECTS[profile.role as keyof typeof ROLE_REDIRECTS] || "/dashboard"
+        console.log("[v0] Redirecting to:", destination)
 
-        switch (profileData.role) {
-          case "global_admin":
-            destination = "/admin/companies"
-            break
-          case "company_admin":
-            destination = "/dashboard"
-            break
-          case "technician":
-            destination = "/technician/calendar"
-            break
-          default:
-            setErrors({ general: `Rol no reconocido: ${profileData.role}` })
-            return
-        }
+        console.log("[v0] Waiting for cookie sync...")
+        await new Promise((resolve) => setTimeout(resolve, 500))
+        console.log("[v0] Cookie sync complete, executing redirect now")
 
-        // Llamar callback con destino
-        onSuccess(destination)
+        window.location.href = destination
       } catch (error) {
-        console.error("Unexpected error:", error)
+        console.error("[v0] Unexpected error:", error)
         setErrors({ general: "Error inesperado. Inténtalo nuevamente." })
-      } finally {
         setIsLoading(false)
       }
     },
-    [formData, validateForm],
+    [formData, validateForm, errors],
   )
 
   return {

@@ -30,7 +30,11 @@ export default async function DashboardLayout({
     redirect("/login")
   }
 
-  if (profile.role !== "company_admin" && profile.role !== "technician") {
+  if (profile.role === "technician") {
+    redirect("/tecnico")
+  }
+
+  if (profile.role !== "company_admin") {
     // Si es global_admin, redirigir al portal admin
     if (profile.role === "global_admin") {
       redirect("/admin")

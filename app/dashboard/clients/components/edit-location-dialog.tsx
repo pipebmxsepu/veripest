@@ -2,14 +2,20 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
-import { updateClientLocation, type ClientLocation } from "@/actions/client-locations"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  updateClientLocation,
+  updateLocationServices,
+  getLocationServices,
+  type ClientLocation,
+} from "@/actions/client-locations"
 import { useToast } from "@/hooks/use-toast"
 import { Loader2, Pencil } from "lucide-react"
 import { useRouter } from "next/navigation"
@@ -21,11 +27,20 @@ interface EditLocationDialogProps {
   children?: React.ReactNode
 }
 
+const SERVICE_CATEGORIES = [
+  { id: "desratizacion", label: "Desratización", description: "Control y eliminación de roedores" },
+  { id: "desinsectacion", label: "Desinsectación", description: "Control de insectos y plagas" },
+  { id: "higienizado", label: "Higienizado", description: "Limpieza y desinfección" },
+  { id: "sanitizado", label: "Sanitizado", description: "Sanitización profunda" },
+]
+
 export function EditLocationDialog({ location, children }: EditLocationDialogProps) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const { toast } = useToast()
   const router = useRouter()
+
+  const [selectedServices, setSelectedServices] = useState<string[]>([])
 
   const [formData, setFormData] = useState({
     location_name: location.location_name || "",
@@ -42,6 +57,26 @@ export function EditLocationDialog({ location, children }: EditLocationDialogPro
     special_instructions: location.special_instructions || "",
   })
 
+  useEffect(() => {
+    if (open) {
+      loadExistingServices()
+    }
+  }, [open])
+
+  async function loadExistingServices() {
+    const result = await getLocationServices(location.id)
+    if (result.success && result.data) {
+      const services = result.data.map((s: any) => s.service_category)
+      setSelectedServices(services)
+    }
+  }
+
+  const toggleService = (serviceId: string) => {
+    setSelectedServices((prev) =>
+      prev.includes(serviceId) ? prev.filter((id) => id !== serviceId) : [...prev, serviceId],
+    )
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
@@ -50,6 +85,8 @@ export function EditLocationDialog({ location, children }: EditLocationDialogPro
       const result = await updateClientLocation(location.id, formData)
 
       if (result.success) {
+        await updateLocationServices(location.id, selectedServices)
+
         toast({
           title: "Sede actualizada",
           description: "La información de la sede se actualizó correctamente",
@@ -117,6 +154,32 @@ export function EditLocationDialog({ location, children }: EditLocationDialogPro
                   placeholder="Ej: SEDE-001"
                 />
               </div>
+            </div>
+          </div>
+
+          {/* Servicios a Realizar */}
+          <div className="space-y-4 border-t pt-4">
+            <h3 className="font-semibold">Servicios a Realizar</h3>
+            <p className="text-sm text-muted-foreground">Selecciona los servicios que se realizarán en esta sede</p>
+            <div className="grid gap-3 md:grid-cols-2">
+              {SERVICE_CATEGORIES.map((category) => (
+                <div
+                  key={category.id}
+                  className="flex items-start space-x-3 rounded-lg border p-4 hover:bg-accent transition-colors"
+                >
+                  <Checkbox
+                    id={`edit-${category.id}`}
+                    checked={selectedServices.includes(category.id)}
+                    onCheckedChange={() => toggleService(category.id)}
+                  />
+                  <div className="flex-1">
+                    <Label htmlFor={`edit-${category.id}`} className="font-medium cursor-pointer">
+                      {category.label}
+                    </Label>
+                    <p className="text-sm text-muted-foreground">{category.description}</p>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 

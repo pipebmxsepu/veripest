@@ -6,97 +6,65 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CreateServiceDialog } from "./components/create-service-dialog"
 import { ServicesTable } from "./components/services-table"
 import { ServicesFilters } from "./components/services-filters"
-import { CalendarView } from "./components/calendar-view"
+import { CalendarViewProfessional } from "./components/calendar-view-professional"
+import { ReminderAlerts } from "./components/reminder-alerts"
+import { CalendarLegend } from "./components/calendar-legend"
+import { getServicesNeedingReminders } from "@/actions/services"
 
-export default function ServicesPage() {
+export default async function ServicesPage() {
+  const remindersResult = await getServicesNeedingReminders()
+  const remindersCount = remindersResult.success && remindersResult.data ? remindersResult.data.length : 0
+
   return (
-    <div className="flex flex-col gap-6 p-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="flex flex-col gap-3 p-3 md:p-4 max-w-[2000px] mx-auto">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <h1 className="text-3xl font-bold">Servicios</h1>
-          <p className="text-muted-foreground">Gestiona y programa servicios de control de plagas</p>
+          <h1 className="text-2xl font-bold">Servicios</h1>
         </div>
-        <CreateServiceDialog>
-          <Button size="lg">
-            <Plus className="h-4 w-4" />
-            Nuevo Servicio
-          </Button>
-        </CreateServiceDialog>
+        <div className="flex items-center gap-2">
+          {remindersCount > 0 && <ReminderAlerts count={remindersCount} />}
+          <CreateServiceDialog>
+            <Button size="sm">
+              <Plus className="h-4 w-4 mr-2" />
+              Nuevo
+            </Button>
+          </CreateServiceDialog>
+        </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card className="p-6">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-blue-500/10">
-              <Calendar className="h-6 w-6 text-blue-500" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Programados Hoy</p>
-              <p className="text-2xl font-bold">0</p>
-            </div>
-          </div>
-        </Card>
-
-        <Card className="p-6">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-green-500/10">
-              <Calendar className="h-6 w-6 text-green-500" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Esta Semana</p>
-              <p className="text-2xl font-bold">0</p>
-            </div>
-          </div>
-        </Card>
-
-        <Card className="p-6">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-orange-500/10">
-              <Calendar className="h-6 w-6 text-orange-500" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Pendientes</p>
-              <p className="text-2xl font-bold">0</p>
-            </div>
-          </div>
-        </Card>
-
-        <Card className="p-6">
-          <div className="flex items-center gap-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-purple-500/10">
-              <Calendar className="h-6 w-6 text-purple-500" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Completados (Mes)</p>
-              <p className="text-2xl font-bold">0</p>
-            </div>
-          </div>
-        </Card>
-      </div>
-
-      <Tabs defaultValue="calendar" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="calendar">
+      <Tabs defaultValue="calendar" className="space-y-3">
+        <TabsList className="w-full md:w-auto grid grid-cols-2 md:inline-flex">
+          <TabsTrigger value="calendar" className="text-sm">
             <Calendar className="mr-2 h-4 w-4" />
             Calendario
           </TabsTrigger>
-          <TabsTrigger value="table">
+          <TabsTrigger value="table" className="text-sm">
             <LayoutGrid className="mr-2 h-4 w-4" />
             Lista
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="calendar" className="space-y-4">
-          <Suspense fallback={<div>Cargando calendario...</div>}>
-            <CalendarView />
-          </Suspense>
+        <TabsContent value="calendar" className="space-y-3 m-0">
+          <div className="grid grid-cols-1 lg:grid-cols-[1fr,250px] gap-3">
+            <Suspense
+              fallback={
+                <Card className="p-12 text-center">
+                  <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">Cargando calendario...</p>
+                </Card>
+              }
+            >
+              <CalendarViewProfessional />
+            </Suspense>
+            <div className="hidden lg:block">
+              <CalendarLegend />
+            </div>
+          </div>
         </TabsContent>
 
-        <TabsContent value="table" className="space-y-4">
+        <TabsContent value="table" className="space-y-3">
           <ServicesFilters />
-          <Suspense fallback={<div>Cargando servicios...</div>}>
+          <Suspense fallback={<div className="text-sm text-muted-foreground">Cargando servicios...</div>}>
             <ServicesTable />
           </Suspense>
         </TabsContent>

@@ -26,20 +26,22 @@ import { Loader2, AlertCircle, Plus } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useRouter } from "next/navigation"
 
+const SERVICE_CATEGORIES = [
+  { value: "desratizacion", label: "Desratización" },
+  { value: "higienizado", label: "Higienizado" },
+  { value: "sanitizacion", label: "Sanitización" },
+  { value: "desinsectacion", label: "Desinsectación" },
+]
+
 interface CreateDeviceDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   locationId: string
   clientId: string
   companyId: string
+  preSelectedServiceCategory?: string
+  preSelectedZoneId?: string // Added preSelectedZoneId to restore zone when editing higienizado
 }
-
-const SERVICE_CATEGORIES = [
-  { value: "desratizacion", label: "Desratización" },
-  { value: "higienizado", label: "Higienizado" },
-  { value: "desinsectacion", label: "Desinsectación" },
-  { value: "sanitizacion", label: "Sanitización" },
-]
 
 // Services that don't require physical devices with numbering
 const SERVICE_ONLY_CATEGORIES = ["higienizado", "sanitizacion"]
@@ -47,7 +49,15 @@ const SERVICE_ONLY_CATEGORIES = ["higienizado", "sanitizacion"]
 // Services that can be either device-based or service-only
 const FLEXIBLE_CATEGORIES = ["desinsectacion"]
 
-export function CreateDeviceDialog({ open, onOpenChange, locationId, clientId, companyId }: CreateDeviceDialogProps) {
+export function CreateDeviceDialog({
+  open,
+  onOpenChange,
+  locationId,
+  clientId,
+  companyId,
+  preSelectedServiceCategory,
+  preSelectedZoneId,
+}: CreateDeviceDialogProps) {
   const [loading, setLoading] = useState(false)
   const [loadingTypes, setLoadingTypes] = useState(false)
   const [deviceTypes, setDeviceTypes] = useState<any[]>([])
@@ -90,11 +100,22 @@ export function CreateDeviceDialog({ open, onOpenChange, locationId, clientId, c
 
   useEffect(() => {
     if (open) {
+      resetForm()
       loadDeviceTypes()
       loadZones()
       loadExistingDevices()
+
+      // Apply preselected values AFTER reset to ensure they stick
+      if (preSelectedServiceCategory) {
+        console.log("[v0] Preselecting service category:", preSelectedServiceCategory)
+        setSelectedServiceCategory(preSelectedServiceCategory)
+      }
+      if (preSelectedZoneId) {
+        console.log("[v0] Preselecting zone:", preSelectedZoneId)
+        setSelectedZoneId(preSelectedZoneId)
+      }
     }
-  }, [open])
+  }, [open, preSelectedServiceCategory, preSelectedZoneId])
 
   useEffect(() => {
     if (selectedServiceCategory) {
@@ -115,10 +136,10 @@ export function CreateDeviceDialog({ open, onOpenChange, locationId, clientId, c
   }, [selectedServiceCategory, deviceTypes])
 
   useEffect(() => {
-    if (selectedServiceCategory && !isServiceOnly) {
+    if (selectedServiceCategory && !isServiceOnly && deviceTypeId) {
       loadNextNumber()
     }
-  }, [numberingMode, selectedServiceCategory, isServiceOnly])
+  }, [numberingMode, selectedServiceCategory, isServiceOnly, deviceTypeId])
 
   useEffect(() => {
     if (open && selectedServiceCategory && !isServiceOnly) {
@@ -149,7 +170,12 @@ export function CreateDeviceDialog({ open, onOpenChange, locationId, clientId, c
   async function loadNextNumber() {
     try {
       const isCorrelative = numberingMode === "correlative"
-      const next = await getNextDeviceNumber(locationId, isCorrelative, isCorrelative ? clientId : undefined)
+      const next = await getNextDeviceNumber(
+        locationId,
+        isCorrelative,
+        isCorrelative ? clientId : undefined,
+        deviceTypeId || undefined,
+      )
       setNextNumber(next)
       setDeviceNumber(next.toString())
       setBulkStartNumber(next.toString())
@@ -191,7 +217,7 @@ export function CreateDeviceDialog({ open, onOpenChange, locationId, clientId, c
     }
   }
 
-  const handleSubmitSingle = async (e: React.FormEvent) => {
+  async function handleSubmitSingle(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
 
@@ -203,11 +229,14 @@ export function CreateDeviceDialog({ open, onOpenChange, locationId, clientId, c
           return
         }
 
+        console.log("[v0] Creating service-only with zone_id:", selectedZoneId, "zone:", zone)
+
         await createServiceOnly({
           location_id: locationId,
-          service_category: selectedServiceCategory,
-          zone_id: selectedZoneId,
-          notes: locationDetail || `Servicio de ${selectedServiceCategory}`,
+          service_category: selectedServiceCategory as any,
+          zone_id: selectedZoneId || undefined, // Pass zone_id when existing zone selected
+          zone: !selectedZoneId && zone ? zone : undefined, // Pass zone name only if creating new zone
+          notes: locationDetail || undefined,
         })
 
         toast.success("Servicio registrado correctamente")
@@ -309,26 +338,29 @@ export function CreateDeviceDialog({ open, onOpenChange, locationId, clientId, c
   }
 
   function resetForm() {
-    setSelectedServiceCategory("")
+    if (!preSelectedServiceCategory) {
+      setSelectedServiceCategory("")
+    }
     setDeviceTypeId("")
     setDeviceNumber("")
     setDeviceName("")
     setLocationDetail("")
     setFloorLevel("")
     setZone("")
-    setSelectedZoneId("") // reset zone_id
+    if (!preSelectedZoneId) {
+      setSelectedZoneId("")
+    }
     setBulkQuantity("1")
     setBulkLocationTemplate("")
     setBulkFloorLevel("")
     setBulkZone("")
-    setSelectedBulkZoneId("") // reset bulk zone_id
+    setSelectedBulkZoneId("")
     setCreationMode("single")
     setNumberingMode("independent")
     setShowCustomZone(false)
     setShowCustomBulkZone(false)
-    setIsServiceOnly(false)
     setCorrelateTUV(false)
-    setCorrelatedDeviceId("") // reset device ID
+    setCorrelatedDeviceId("")
     setCorrelatedDeviceNumber("")
   }
 

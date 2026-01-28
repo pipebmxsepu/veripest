@@ -111,6 +111,8 @@ export function CreateClientWizard({ children }: { children: React.ReactNode }) 
         contact_email: formData.requester_email,
         contact_phone: "",
         is_active: true,
+        billing_currency: formData.billing_currency || null,
+        billing_amount: formData.billing_amount ? Number.parseFloat(formData.billing_amount) : null,
       }
 
       const locationResult = await createClientLocation(locationData)
@@ -152,7 +154,7 @@ export function CreateClientWizard({ children }: { children: React.ReactNode }) 
     }
   }
 
-  const selectedRegionData = CHILE_REGIONS.find((r) => r.name === selectedRegion)
+  const selectedRegionData = CHILE_REGIONS.find((r) => r.name === formData.region)
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

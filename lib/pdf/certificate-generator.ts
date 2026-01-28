@@ -1,0 +1,457 @@
+import jsPDF from "jspdf"
+import "jspdf-autotable"
+import type { CertificateData, DetailedCertificateData, DeviceInspectionRow } from "@/types/certificate"
+
+// Extend jsPDF type
+declare module "jspdf" {
+  interface jsPDF {
+    autoTable: (options: any) => jsPDF
+  }
+}
+
+export class CertificateGenerator {
+  private doc: jsPDF
+  private readonly MARGIN = 20
+  private readonly PAGE_WIDTH = 210 // A4 width in mm
+  private readonly PAGE_HEIGHT = 297 // A4 height in mm
+  private currentY = this.MARGIN
+
+  constructor() {
+    this.doc = new jsPDF({
+      orientation: "portrait",
+      unit: "mm",
+      format: "a4",
+    })
+  }
+
+  // Generate simplified certificate for client
+  generateSimplifiedCertificate(data: CertificateData): Blob {
+    this.addHeader(data)
+    this.addTitle("Certificado por Aplicación de Servicios de Saneamiento Ambiental")
+    this.addFolioNumber(data.folioNumber)
+    this.addSpacer(10)
+
+    // Introduction text
+    this.addBodyText(
+      `Se entrega el presente certificado por prestación de servicios de saneamiento ambiental en el siguiente inmueble:`,
+    )
+    this.addSpacer(5)
+
+    // Two columns: Property and Owner
+    this.addTwoColumnSection(
+      {
+        title: "Identificación del Inmueble Tratado",
+        items: [
+          { label: "Nombre", value: data.clientName },
+          { label: "Dirección", value: data.propertyAddress },
+          { label: "Tipo Inmueble", value: data.propertyType },
+        ],
+      },
+      {
+        title: "Identificación del Propietario",
+        items: [
+          { label: "Nombre/Razón Social", value: data.propertyOwner },
+          { label: "Dirección", value: data.propertyOwnerAddress },
+        ],
+      },
+    )
+
+    this.addSpacer(8)
+
+    // Service details
+    this.addSectionTitle("Entidad que Solicita el Trabajo")
+    this.addBodyText(`Nombre: ${data.clientName}`)
+    this.addSpacer(5)
+
+    // Treatment info
+    this.addTwoColumnSection(
+      {
+        title: "Tratamientos Realizados",
+        items: [
+          { label: "", value: data.treatmentType },
+          { label: "Lugares Tratados", value: data.areasTreated.join(", ") },
+        ],
+      },
+      {
+        title: "Metodología Aplicada",
+        items: [
+          { label: "", value: "M.I.P (Manejo Integrado de Plagas)" },
+          { label: "Fecha inicio tratamiento", value: data.treatmentDate },
+          { label: "Fecha término vigencia", value: data.expirationDate },
+        ],
+      },
+    )
+
+    this.addSpacer(8)
+
+    // Products table
+    this.addSectionTitle("Tratamiento de Desinsectación")
+    this.addProductsTable(data.productApplications)
+
+    this.addSpacer(8)
+
+    // Observations
+    this.addSectionTitle("Observaciones")
+    this.addBodyText(data.observations, true)
+
+    this.addSpacer(8)
+
+    // Recommendations
+    this.addSectionTitle("Recomendaciones")
+    this.addBodyText(data.recommendations, true)
+
+    this.addSpacer(15)
+
+    // Signatures section
+    this.addSignatures(data)
+
+    // Footer
+    this.addFooter(data)
+
+    return this.doc.output("blob")
+  }
+
+  // Generate detailed certificate with device inspections
+  generateDetailedCertificate(data: DetailedCertificateData): Blob {
+    // Landscape orientation for detailed report
+    this.doc = new jsPDF({
+      orientation: "landscape",
+      unit: "mm",
+      format: "a4",
+    })
+
+    this.addHeader(data)
+    this.addTitle(`Monitoreos - ${data.serviceType}`)
+    this.addFolioNumber(data.folioNumber)
+    this.addSpacer(5)
+    this.addBodyText(`Estación ${data.clientName}`)
+    this.addSpacer(8)
+
+    // Device inspections table
+    this.addDeviceInspectionsTable(data.deviceInspections)
+
+    // Footer
+    this.addFooter(data)
+
+    return this.doc.output("blob")
+  }
+
+  private addHeader(data: CertificateData) {
+    // Company logo (if available)
+    if (data.companyLogo) {
+      this.doc.addImage(data.companyLogo, "PNG", this.MARGIN, this.MARGIN, 30, 20)
+    }
+
+    // Company info (right aligned)
+    this.doc.setFontSize(12)
+    this.doc.setFont("helvetica", "bold")
+    this.doc.text(data.companyName, this.PAGE_WIDTH - this.MARGIN, this.MARGIN + 5, { align: "right" })
+
+    this.doc.setFontSize(9)
+    this.doc.setFont("helvetica", "normal")
+    this.doc.text(data.companyRUT, this.PAGE_WIDTH - this.MARGIN, this.MARGIN + 10, { align: "right" })
+    this.doc.text(data.companyAddress, this.PAGE_WIDTH - this.MARGIN, this.MARGIN + 14, { align: "right" })
+
+    this.currentY = this.MARGIN + 25
+  }
+
+  private addTitle(title: string) {
+    this.doc.setFontSize(14)
+    this.doc.setFont("helvetica", "bold")
+    this.doc.text(title, this.PAGE_WIDTH / 2, this.currentY, { align: "center" })
+    this.currentY += 8
+  }
+
+  private addFolioNumber(folio: string) {
+    this.doc.setFontSize(11)
+    this.doc.setFont("helvetica", "bold")
+    this.doc.text(`Folio N° ${folio}`, this.PAGE_WIDTH / 2, this.currentY, { align: "center" })
+    this.currentY += 8
+  }
+
+  private addSectionTitle(title: string) {
+    this.doc.setFontSize(10)
+    this.doc.setFont("helvetica", "bold")
+    this.doc.setTextColor(0, 100, 150)
+    this.doc.text(title, this.MARGIN, this.currentY)
+    this.doc.setTextColor(0, 0, 0)
+    this.currentY += 6
+  }
+
+  private addBodyText(text: string, small = false) {
+    this.doc.setFontSize(small ? 8 : 9)
+    this.doc.setFont("helvetica", "normal")
+
+    const lines = this.doc.splitTextToSize(text, this.PAGE_WIDTH - 2 * this.MARGIN)
+    this.doc.text(lines, this.MARGIN, this.currentY)
+    this.currentY += lines.length * (small ? 4 : 5)
+  }
+
+  private addTwoColumnSection(
+    leftColumn: { title: string; items: Array<{ label: string; value: string }> },
+    rightColumn: { title: string; items: Array<{ label: string; value: string }> },
+  ) {
+    const startY = this.currentY
+    const columnWidth = (this.PAGE_WIDTH - 2 * this.MARGIN - 10) / 2
+
+    // Left column
+    this.doc.setFontSize(9)
+    this.doc.setFont("helvetica", "bold")
+    this.doc.setTextColor(0, 100, 150)
+    this.doc.text(leftColumn.title, this.MARGIN, this.currentY)
+
+    this.currentY += 5
+    this.doc.setFontSize(8)
+    this.doc.setTextColor(0, 0, 0)
+
+    leftColumn.items.forEach((item) => {
+      this.doc.setFont("helvetica", "bold")
+      if (item.label) {
+        this.doc.text(`${item.label}:`, this.MARGIN, this.currentY)
+      }
+      this.doc.setFont("helvetica", "normal")
+      const textLines = this.doc.splitTextToSize(item.value, columnWidth - 5)
+      this.doc.text(textLines, this.MARGIN + (item.label ? 35 : 0), this.currentY)
+      this.currentY += textLines.length * 4
+    })
+
+    // Right column
+    const rightY = startY
+    this.doc.setFontSize(9)
+    this.doc.setFont("helvetica", "bold")
+    this.doc.setTextColor(0, 100, 150)
+    this.doc.text(rightColumn.title, this.PAGE_WIDTH / 2 + 5, rightY)
+
+    let tempY = rightY + 5
+    this.doc.setFontSize(8)
+    this.doc.setTextColor(0, 0, 0)
+
+    rightColumn.items.forEach((item) => {
+      this.doc.setFont("helvetica", "bold")
+      if (item.label) {
+        this.doc.text(`${item.label}:`, this.PAGE_WIDTH / 2 + 5, tempY)
+      }
+      this.doc.setFont("helvetica", "normal")
+      const textLines = this.doc.splitTextToSize(item.value, columnWidth - 5)
+      this.doc.text(textLines, this.PAGE_WIDTH / 2 + 5 + (item.label ? 35 : 0), tempY)
+      tempY += textLines.length * 4
+    })
+
+    this.currentY = Math.max(this.currentY, tempY)
+  }
+
+  private addProductsTable(
+    products: Array<{
+      productName: string
+      activeIngredient: string
+      concentration: string
+      quantity: string
+    }>,
+  ) {
+    this.doc.autoTable({
+      startY: this.currentY,
+      head: [["Nombre", "Ingrediente Activo", "Concentración", "Cantidad"]],
+      body: products.map((p) => [p.productName, p.activeIngredient, p.concentration, p.quantity]),
+      theme: "grid",
+      headStyles: { fillColor: [0, 100, 150], fontSize: 9, fontStyle: "bold" },
+      bodyStyles: { fontSize: 8 },
+      margin: { left: this.MARGIN, right: this.MARGIN },
+    })
+
+    this.currentY = (this.doc as any).lastAutoTable.finalY + 5
+  }
+
+  private addDeviceInspectionsTable(inspections: DeviceInspectionRow[]) {
+    const tableData = inspections.map((inspection) => [
+      inspection.date,
+      inspection.area,
+      inspection.perimeter,
+      inspection.deviceCode,
+      inspection.technician,
+      inspection.stationType,
+      inspection.stationPresent ? "Sí" : "No",
+      inspection.activityPresent ? "Sí" : "No",
+      inspection.consumptionPercentage.toString(),
+      inspection.conservationState,
+      inspection.baitRepositioned ? "Sí" : "No",
+      inspection.baitRepositionedCount.toString(),
+      inspection.cableReplaced ? "Sí" : "No",
+      inspection.cableReplacedCount.toString(),
+      inspection.maintenanceType,
+      inspection.stationOperational ? "Sí" : "No",
+      inspection.notes,
+    ])
+
+    // Calculate totals
+    const totalDevices = inspections.length
+    const totalPresent = inspections.filter((i) => i.stationPresent).length
+    const totalActivity = inspections.filter((i) => i.activityPresent).length
+    const avgConsumption = (inspections.reduce((sum, i) => sum + i.consumptionPercentage, 0) / totalDevices).toFixed(2)
+
+    // Add totals row
+    tableData.push([
+      "TOTALES",
+      "",
+      "",
+      "",
+      "",
+      "",
+      `${totalPresent} (${((totalPresent / totalDevices) * 100).toFixed(0)}%)`,
+      `${totalActivity} (${((totalActivity / totalDevices) * 100).toFixed(0)}%)`,
+      avgConsumption,
+      "",
+      "",
+      inspections.reduce((sum, i) => sum + i.baitRepositionedCount, 0).toString(),
+      "",
+      inspections.reduce((sum, i) => sum + i.cableReplacedCount, 0).toString(),
+      "",
+      `${inspections.filter((i) => i.stationOperational).length} (${((inspections.filter((i) => i.stationOperational).length / totalDevices) * 100).toFixed(0)}%)`,
+      "",
+    ])
+
+    this.doc.autoTable({
+      startY: this.currentY,
+      head: [
+        [
+          { content: "Información General", colSpan: 5 },
+          { content: "Monitoreo | Inspección de la estación", colSpan: 4 },
+          { content: "Mantenimiento de la estación", colSpan: 7 },
+          "Notas",
+        ],
+        [
+          "Fecha",
+          "Área",
+          "Perímetro",
+          "PDC N°-Cod",
+          "Técnico",
+          "Tipo Estación",
+          "Estación Presente",
+          "Presencia Actividad",
+          "(%) Consumo",
+          "Estado de Conservación",
+          "Reposicione Cebadero",
+          "N° Cebo Repuesto (u)",
+          "Reposición de Cabo",
+          "Cantidad Repuesta (g)",
+          "Tipo de Mantenimiento",
+          "Estación Queda Operativa",
+          "Notas",
+        ],
+      ],
+      body: tableData,
+      theme: "grid",
+      headStyles: {
+        fillColor: [0, 100, 150],
+        fontSize: 7,
+        fontStyle: "bold",
+        halign: "center",
+        valign: "middle",
+      },
+      bodyStyles: { fontSize: 6, cellPadding: 1 },
+      columnStyles: {
+        0: { cellWidth: 18 },
+        1: { cellWidth: 15 },
+        2: { cellWidth: 18 },
+        3: { cellWidth: 20 },
+        4: { cellWidth: 18 },
+        5: { cellWidth: 18 },
+        6: { cellWidth: 12, halign: "center" },
+        7: { cellWidth: 12, halign: "center" },
+        8: { cellWidth: 10, halign: "center" },
+        9: { cellWidth: 18 },
+        10: { cellWidth: 12, halign: "center" },
+        11: { cellWidth: 10, halign: "center" },
+        12: { cellWidth: 12, halign: "center" },
+        13: { cellWidth: 10, halign: "center" },
+        14: { cellWidth: 18 },
+        15: { cellWidth: 12, halign: "center" },
+        16: { cellWidth: 20 },
+      },
+      margin: { left: 5, right: 5 },
+      didParseCell: (data: any) => {
+        // Highlight totals row
+        if (data.row.index === tableData.length - 1) {
+          data.cell.styles.fontStyle = "bold"
+          data.cell.styles.fillColor = [240, 240, 240]
+        }
+      },
+    })
+
+    this.currentY = (this.doc as any).lastAutoTable.finalY + 5
+  }
+
+  private addSignatures(data: CertificateData) {
+    const signatureY = this.currentY
+    const leftX = this.MARGIN + 20
+    const rightX = this.PAGE_WIDTH - this.MARGIN - 60
+
+    // QR Code (left side)
+    if (data.qrCodeUrl) {
+      this.doc.addImage(data.qrCodeUrl, "PNG", this.MARGIN, signatureY, 25, 25)
+      this.doc.setFontSize(6)
+      this.doc.text("Escanea el código para validar la", this.MARGIN, signatureY + 28)
+      this.doc.text("autenticidad de este certificado", this.MARGIN, signatureY + 31)
+    }
+
+    // Technician signature (center-left)
+    if (data.technicianSignature) {
+      this.doc.addImage(data.technicianSignature, "PNG", leftX, signatureY - 5, 40, 20)
+    }
+    this.doc.setFontSize(9)
+    this.doc.setFont("helvetica", "bold")
+    this.doc.text(data.technicianName, leftX + 20, signatureY + 20, { align: "center" })
+    this.doc.setFontSize(8)
+    this.doc.setFont("helvetica", "normal")
+    this.doc.text(data.technicianTitle, leftX + 20, signatureY + 24, { align: "center" })
+
+    // Client signature (center-right)
+    if (data.clientSignature) {
+      this.doc.addImage(data.clientSignature, "PNG", rightX, signatureY - 5, 40, 20)
+    }
+    this.doc.setFontSize(9)
+    this.doc.setFont("helvetica", "bold")
+    this.doc.text(data.clientName, rightX + 20, signatureY + 20, { align: "center" })
+    this.doc.setFontSize(8)
+    this.doc.setFont("helvetica", "normal")
+    this.doc.text(data.clientPosition, rightX + 20, signatureY + 24, { align: "center" })
+
+    this.currentY = signatureY + 35
+  }
+
+  private addFooter(data: CertificateData) {
+    // Green footer bar
+    this.doc.setFillColor(0, 120, 100)
+    this.doc.rect(0, this.PAGE_HEIGHT - 15, this.PAGE_WIDTH, 15, "F")
+
+    // Footer text
+    this.doc.setTextColor(255, 255, 255)
+    this.doc.setFontSize(9)
+    this.doc.setFont("helvetica", "bold")
+    this.doc.text(data.companyName, this.PAGE_WIDTH / 2, this.PAGE_HEIGHT - 10, { align: "center" })
+
+    this.doc.setFontSize(7)
+    this.doc.setFont("helvetica", "normal")
+    this.doc.text(data.companyAddress, this.PAGE_WIDTH / 2, this.PAGE_HEIGHT - 6, { align: "center" })
+
+    this.doc.text(
+      `Teléfono: ${data.companyPhone} | Correo: ${data.companyEmail}`,
+      this.PAGE_WIDTH / 2,
+      this.PAGE_HEIGHT - 3,
+      { align: "center" },
+    )
+  }
+
+  private addSpacer(space: number) {
+    this.currentY += space
+  }
+}
+
+// Helper function to download PDF
+export function downloadPDF(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = filename
+  link.click()
+  URL.revokeObjectURL(url)
+}

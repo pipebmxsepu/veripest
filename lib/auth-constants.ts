@@ -2,7 +2,7 @@ export const AUTH_ROUTES = {
   LOGIN: "/login",
   DASHBOARD: "/dashboard",
   ADMIN: "/admin",
-  TECHNICIAN: "/technician",
+  TECHNICIAN: "/tecnico",
 } as const
 
 export const USER_ROLES = {
@@ -14,7 +14,7 @@ export const USER_ROLES = {
 export const ROLE_REDIRECTS = {
   [USER_ROLES.GLOBAL_ADMIN]: "/admin/companies",
   [USER_ROLES.COMPANY_ADMIN]: "/dashboard",
-  [USER_ROLES.TECHNICIAN]: "/technician/calendar",
+  [USER_ROLES.TECHNICIAN]: "/tecnico",
 } as const
 
 export type UserRole = (typeof USER_ROLES)[keyof typeof USER_ROLES]

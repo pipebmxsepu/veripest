@@ -52,7 +52,7 @@ export default function HomePage() {
             router.replace("/company-dashboard")
             break
           case "technician":
-            router.replace("/technician/calendar")
+            router.replace("/tecnico") // Updated technician redirect from /technician/calendar to /tecnico
             break
           default:
             console.error("Unknown role:", profileData.role)

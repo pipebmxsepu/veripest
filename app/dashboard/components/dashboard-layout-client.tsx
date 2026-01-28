@@ -33,6 +33,10 @@ import {
   Moon,
   DollarSign,
   Receipt,
+  TrendingUp,
+  Warehouse,
+  BarChart3,
+  Cog,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
@@ -46,6 +50,16 @@ interface DashboardLayoutClientProps {
   company: any
 }
 
+interface NavSection {
+  title: string
+  icon: React.ElementType
+  items: {
+    name: string
+    href: string
+    icon: React.ElementType
+  }[]
+}
+
 export function DashboardLayoutClient({ children, user, profile, company }: DashboardLayoutClientProps) {
   const pathname = usePathname()
   const router = useRouter()
@@ -53,51 +67,87 @@ export function DashboardLayoutClient({ children, user, profile, company }: Dash
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const { theme, setTheme } = useTheme()
 
-  const navigation = [
+  const navigationSections: NavSection[] = [
     {
-      name: "Dashboard",
-      href: "/dashboard",
+      title: "Principal",
       icon: LayoutDashboard,
+      items: [
+        {
+          name: "Dashboard",
+          href: "/dashboard",
+          icon: LayoutDashboard,
+        },
+      ],
     },
     {
-      name: "Clientes",
-      href: "/dashboard/clients",
-      icon: Users,
-    },
-    {
-      name: "Servicios",
-      href: "/dashboard/services",
+      title: "Operaciones",
       icon: Calendar,
+      items: [
+        {
+          name: "Clientes",
+          href: "/dashboard/clients",
+          icon: Users,
+        },
+        {
+          name: "Servicios",
+          href: "/dashboard/services",
+          icon: Calendar,
+        },
+        {
+          name: "Técnicos",
+          href: "/dashboard/technicians",
+          icon: Wrench,
+        },
+      ],
     },
     {
-      name: "Técnicos",
-      href: "/dashboard/technicians",
-      icon: Wrench,
+      title: "Finanzas",
+      icon: TrendingUp,
+      items: [
+        {
+          name: "Ingresos",
+          href: "/dashboard/income",
+          icon: DollarSign,
+        },
+        {
+          name: "Gastos",
+          href: "/dashboard/expenses",
+          icon: Receipt,
+        },
+      ],
     },
     {
-      name: "Ingresos",
-      href: "/dashboard/income",
-      icon: DollarSign,
+      title: "Almacén",
+      icon: Warehouse,
+      items: [
+        {
+          name: "Inventario",
+          href: "/dashboard/inventory",
+          icon: Package,
+        },
+      ],
     },
     {
-      name: "Gastos",
-      href: "/dashboard/expenses",
-      icon: Receipt,
+      title: "Análisis",
+      icon: BarChart3,
+      items: [
+        {
+          name: "Reportes",
+          href: "/dashboard/reports",
+          icon: FileText,
+        },
+      ],
     },
     {
-      name: "Inventario",
-      href: "/dashboard/inventory",
-      icon: Package,
-    },
-    {
-      name: "Reportes",
-      href: "/dashboard/reports",
-      icon: FileText,
-    },
-    {
-      name: "Configuración",
-      href: "/dashboard/settings",
-      icon: Settings,
+      title: "Sistema",
+      icon: Cog,
+      items: [
+        {
+          name: "Configuración",
+          href: "/dashboard/settings",
+          icon: Settings,
+        },
+      ],
     },
   ]
 
@@ -147,29 +197,51 @@ export function DashboardLayoutClient({ children, user, profile, company }: Dash
         )}
       </div>
 
-      {/* Navegación */}
-      <nav className="flex-1 space-y-1 p-4">
-        {navigation.map((item) => {
-          const isActive = pathname === item.href
-          return (
-            <Link
-              key={item.name}
-              href={item.href}
-              className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200 ${
-                isActive
-                  ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
-                  : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-              } ${collapsed ? "justify-center" : ""}`}
-              onClick={() => setIsMobileMenuOpen(false)}
-              title={collapsed ? item.name : undefined}
-            >
-              <item.icon className="h-5 w-5 shrink-0" />
-              {!collapsed && <span>{item.name}</span>}
-            </Link>
-          )
-        })}
+      <nav className="flex-1 overflow-y-auto p-4 space-y-4">
+        {navigationSections.map((section) => (
+          <div key={section.title}>
+            {/* Section title - hidden when collapsed */}
+            {!collapsed && (
+              <div className="flex items-center gap-2 px-3 mb-2">
+                <section.icon className="h-3.5 w-3.5 text-sidebar-foreground/40" />
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/40">
+                  {section.title}
+                </span>
+              </div>
+            )}
+            {/* Collapsed separator */}
+            {collapsed && (
+              <div className="flex justify-center mb-2">
+                <div className="h-px w-8 bg-sidebar-border" />
+              </div>
+            )}
+            {/* Section items */}
+            <div className="space-y-1">
+              {section.items.map((item) => {
+                const isActive = pathname === item.href
+                return (
+                  <Link
+                    key={item.name}
+                    href={item.href}
+                    className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200 ${
+                      isActive
+                        ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
+                        : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                    } ${collapsed ? "justify-center" : ""}`}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    title={collapsed ? item.name : undefined}
+                  >
+                    <item.icon className="h-5 w-5 shrink-0" />
+                    {!collapsed && <span>{item.name}</span>}
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+        ))}
       </nav>
 
+      {/* Theme toggle */}
       <div className="border-t border-sidebar-border p-4">
         <Button
           variant="ghost"

@@ -1,0 +1,136 @@
+"use client"
+
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
+import { Card } from "@/components/ui/card"
+import { FileText, Download, Loader2 } from "lucide-react"
+import { getCertificateData, getDetailedCertificateData } from "@/actions/certificates"
+import { CertificateGenerator, downloadPDF } from "@/lib/pdf/certificate-generator"
+import { toast } from "sonner"
+
+export default function CertificatesView({ serviceId }: { serviceId: string }) {
+  const [loadingSimple, setLoadingSimple] = useState(false)
+  const [loadingDetailed, setLoadingDetailed] = useState(false)
+
+  const handleDownloadSimplified = async () => {
+    setLoadingSimple(true)
+    try {
+      const { success, data, error } = await getCertificateData(serviceId)
+
+      if (!success || !data) {
+        toast.error(error || "Error al generar certificado")
+        return
+      }
+
+      const generator = new CertificateGenerator()
+      const pdfBlob = generator.generateSimplifiedCertificate(data)
+      downloadPDF(pdfBlob, `Certificado-${data.folioNumber}.pdf`)
+
+      toast.success("Certificado descargado")
+    } catch (error) {
+      console.error("Error generating certificate:", error)
+      toast.error("Error al generar certificado")
+    } finally {
+      setLoadingSimple(false)
+    }
+  }
+
+  const handleDownloadDetailed = async () => {
+    setLoadingDetailed(true)
+    try {
+      const { success, data, error } = await getDetailedCertificateData(serviceId)
+
+      if (!success || !data) {
+        toast.error(error || "Error al generar certificado detallado")
+        return
+      }
+
+      const generator = new CertificateGenerator()
+      const pdfBlob = generator.generateDetailedCertificate(data)
+      downloadPDF(pdfBlob, `Certificado-Detallado-${data.folioNumber}.pdf`)
+
+      toast.success("Certificado detallado descargado")
+    } catch (error) {
+      console.error("Error generating detailed certificate:", error)
+      toast.error("Error al generar certificado detallado")
+    } finally {
+      setLoadingDetailed(false)
+    }
+  }
+
+  return (
+    <div className="p-4 md:p-8 space-y-6">
+      <div>
+        <h1 className="text-2xl md:text-3xl font-bold">Certificados de Servicio</h1>
+        <p className="text-sm md:text-base text-muted-foreground mt-1">
+          Descarga los certificados del servicio completado
+        </p>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-2">
+        {/* Simplified Certificate */}
+        <Card className="p-6">
+          <div className="flex items-start gap-4">
+            <div className="p-3 bg-primary/10 rounded-lg">
+              <FileText className="h-6 w-6 text-primary" />
+            </div>
+            <div className="flex-1">
+              <h3 className="font-semibold text-lg">Certificado Simplificado</h3>
+              <p className="text-sm text-muted-foreground mt-1">
+                Certificado para entregar al cliente con información resumida del servicio, productos aplicados y
+                firmas.
+              </p>
+              <Button onClick={handleDownloadSimplified} disabled={loadingSimple} className="mt-4 w-full md:w-auto">
+                {loadingSimple ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Generando...
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-4 w-4 mr-2" />
+                    Descargar Certificado
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        {/* Detailed Certificate */}
+        <Card className="p-6">
+          <div className="flex items-start gap-4">
+            <div className="p-3 bg-green-500/10 rounded-lg">
+              <FileText className="h-6 w-6 text-green-600" />
+            </div>
+            <div className="flex-1">
+              <h3 className="font-semibold text-lg">Certificado Detallado</h3>
+              <p className="text-sm text-muted-foreground mt-1">
+                Reporte completo con tabla de inspección de todos los dispositivos, estado, mantenimiento y
+                observaciones.
+              </p>
+              <Button
+                onClick={handleDownloadDetailed}
+                disabled={loadingDetailed}
+                variant="outline"
+                className="mt-4 w-full md:w-auto bg-transparent"
+              >
+                {loadingDetailed ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Generando...
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-4 w-4 mr-2" />
+                    Descargar Detallado
+                  </>
+                )}
+              </Button>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </div>
+  )
+}
