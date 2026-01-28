@@ -760,14 +760,6 @@ function DraggableServiceBlock({ service, style, onClick, color, compact = false
     id: service.id,
   })
 
-  console.log("[v0] Service data:", {
-    id: service.id,
-    clientName: service.clients?.client_name,
-    directClientName: service.client_name,
-    hasClients: !!service.clients,
-    clientsKeys: service.clients ? Object.keys(service.clients) : [],
-  })
-
   const statusIcon =
     {
       pending: AlertCircle,
@@ -777,7 +769,8 @@ function DraggableServiceBlock({ service, style, onClick, color, compact = false
 
   const StatusIcon = statusIcon
 
-  const clientName = service.clients?.client_name || service.client_name || "Sin cliente"
+  const clientName = service.clients?.fantasy_name || service.clients?.client_name || service.client_name || "Sin cliente"
+  const technicianName = service.user_profiles?.full_name || "Sin técnico"
 
   return (
     <div
@@ -785,9 +778,10 @@ function DraggableServiceBlock({ service, style, onClick, color, compact = false
       {...attributes}
       {...listeners}
       className={cn(
-        "absolute left-1 right-1 rounded-lg p-2 cursor-pointer transition-all hover:shadow-lg z-10",
+        "absolute left-1 right-1 rounded-lg cursor-pointer transition-all hover:shadow-lg z-10",
         "border-l-4 overflow-hidden",
         isDragging && "opacity-50 scale-95",
+        compact ? "p-1.5" : "p-2"
       )}
       style={{
         ...style,
@@ -799,36 +793,30 @@ function DraggableServiceBlock({ service, style, onClick, color, compact = false
         onClick()
       }}
     >
-      <div className="flex flex-col h-full text-xs space-y-1">
+      <div className={cn("flex flex-col h-full space-y-0.5", compact ? "text-[10px]" : "text-xs")}>
         <div className="flex items-start justify-between gap-1">
           <div className="font-semibold truncate flex-1" style={{ color }}>
             {clientName}
           </div>
           <div className="flex items-center gap-1">
             {service.requires_reminder && service.reminder_status === "pending" && (
-              <Bell className="h-3 w-3 flex-shrink-0 text-orange-500" />
+              <Bell className={cn("flex-shrink-0 text-orange-500", compact ? "h-2.5 w-2.5" : "h-3 w-3")} />
             )}
-            <StatusIcon className="h-3 w-3 flex-shrink-0" style={{ color }} />
+            <StatusIcon className={cn("flex-shrink-0", compact ? "h-2.5 w-2.5" : "h-3 w-3")} style={{ color }} />
           </div>
         </div>
-
-        {!compact && (
-          <>
-            <div className="flex items-center gap-1 text-muted-foreground">
-              <MapPin className="h-3 w-3 flex-shrink-0" />
-              <span className="truncate">{service.client_locations?.location_name}</span>
-            </div>
-            <div className="flex items-center gap-1 text-muted-foreground">
-              <Clock className="h-3 w-3 flex-shrink-0" />
-              <span>{service.scheduled_time?.slice(0, 5)}</span>
-              {service.estimated_duration_minutes && (
-                <span className="text-xs">({service.estimated_duration_minutes}min)</span>
-              )}
-            </div>
-          </>
+        <div className="flex items-center gap-1 text-muted-foreground">
+          <Clock className={cn("flex-shrink-0", compact ? "h-2 w-2" : "h-2.5 w-2.5")} />
+          <span className="truncate">{service.scheduled_time?.slice(0, 5)}</span>
+        </div>
+        {compact && (
+          <div className="flex items-center gap-1 text-muted-foreground truncate" title={technicianName}>
+            <User className="h-2 w-2 flex-shrink-0" />
+            <span className="truncate font-medium" style={{ color }}>
+              {technicianName.split(" ")[0]}
+            </span>
+          </div>
         )}
-
-        {compact && <div className="text-muted-foreground truncate">{service.scheduled_time?.slice(0, 5)}</div>}
       </div>
     </div>
   )
