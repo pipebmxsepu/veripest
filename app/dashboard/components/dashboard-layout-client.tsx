@@ -48,6 +48,7 @@ interface DashboardLayoutClientProps {
   user: any
   profile: any
   company: any
+  pendingStockRequests?: number
 }
 
 interface NavSection {
@@ -57,10 +58,17 @@ interface NavSection {
     name: string
     href: string
     icon: React.ElementType
+    badge?: number
   }[]
 }
 
-export function DashboardLayoutClient({ children, user, profile, company }: DashboardLayoutClientProps) {
+export function DashboardLayoutClient({
+  children,
+  user,
+  profile,
+  company,
+  pendingStockRequests = 0,
+}: DashboardLayoutClientProps) {
   const pathname = usePathname()
   const router = useRouter()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
@@ -124,6 +132,7 @@ export function DashboardLayoutClient({ children, user, profile, company }: Dash
           name: "Inventario",
           href: "/dashboard/inventory",
           icon: Package,
+          badge: pendingStockRequests,
         },
       ],
     },
@@ -261,8 +270,20 @@ export function DashboardLayoutClient({ children, user, profile, company }: Dash
                     onClick={() => setIsMobileMenuOpen(false)}
                     title={collapsed ? item.name : undefined}
                   >
-                    <item.icon className="h-4 w-4 shrink-0" />
-                    {!collapsed && <span>{item.name}</span>}
+                    <div className="relative shrink-0">
+                      <item.icon className="h-4 w-4" />
+                      {collapsed && item.badge ? (
+                        <span className="absolute -right-1.5 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold text-destructive-foreground">
+                          {item.badge > 9 ? "9+" : item.badge}
+                        </span>
+                      ) : null}
+                    </div>
+                    {!collapsed && <span className="flex-1">{item.name}</span>}
+                    {!collapsed && item.badge ? (
+                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-[10px] font-bold text-destructive-foreground">
+                        {item.badge > 99 ? "99+" : item.badge}
+                      </span>
+                    ) : null}
                   </Link>
                 )
               })}

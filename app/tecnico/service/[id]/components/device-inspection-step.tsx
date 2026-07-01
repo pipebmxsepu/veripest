@@ -621,6 +621,22 @@ export function DeviceInspectionStep({
           </Alert>
         )}
 
+        {/* Replicate to other devices of the same type */}
+        {!loadingFields && replicateCandidates.length > 0 && (
+          <Button
+            variant="outline"
+            size="lg"
+            className="w-full border-dashed border-[#2d6a4f]/40 text-[#2d6a4f] hover:bg-[#2d6a4f]/5 bg-transparent"
+            onClick={() => {
+              setReplicateTargets(new Set())
+              setShowReplicate(true)
+            }}
+          >
+            <Copy className="h-4 w-4 mr-2" />
+            Replicar estos datos a otros {deviceTypeName}
+          </Button>
+        )}
+
         {/* Navigation */}
         <div className="flex gap-3">
           <Button
@@ -661,6 +677,102 @@ export function DeviceInspectionStep({
           )}
         </div>
       </div>
+
+      {/* Replicate selection sheet */}
+      <Sheet open={showReplicate} onOpenChange={setShowReplicate}>
+        <SheetContent side="bottom" className="h-[85vh] flex flex-col p-0">
+          <SheetHeader className="px-4 pt-5 pb-3 text-left border-b">
+            <SheetTitle className="text-base">Replicar inspección</SheetTitle>
+            <SheetDescription className="text-sm">
+              Se copiarán los datos del formulario actual a los dispositivos que selecciones.
+              Solo se muestran dispositivos del tipo{" "}
+              <span className="font-medium text-foreground">{deviceTypeName}</span>.
+            </SheetDescription>
+          </SheetHeader>
+
+          {/* Select all bar */}
+          <div className="flex items-center justify-between px-4 py-3 border-b bg-muted/40">
+            <span className="text-sm text-muted-foreground">
+              {replicateTargets.size} de {replicateCandidates.length} seleccionados
+            </span>
+            <button
+              type="button"
+              className="text-sm font-medium text-[#2d6a4f]"
+              onClick={() => {
+                if (replicateTargets.size === replicateCandidates.length) {
+                  setReplicateTargets(new Set())
+                } else {
+                  setReplicateTargets(new Set(replicateCandidates.map((d) => d.id)))
+                }
+              }}
+            >
+              {replicateTargets.size === replicateCandidates.length ? "Deseleccionar todo" : "Seleccionar todo"}
+            </button>
+          </div>
+
+          <ScrollArea className="flex-1">
+            <div className="px-4 py-2 divide-y">
+              {replicateCandidates.map((d) => {
+                const num = d.device_number ?? "—"
+                const zone = getZoneName(d)
+                const checked = replicateTargets.has(d.id)
+                return (
+                  <label
+                    key={d.id}
+                    className="flex items-center gap-3 py-3 cursor-pointer"
+                  >
+                    <Checkbox
+                      checked={checked}
+                      onCheckedChange={(v) => {
+                        setReplicateTargets((prev) => {
+                          const next = new Set(prev)
+                          if (v) next.add(d.id)
+                          else next.delete(d.id)
+                          return next
+                        })
+                      }}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium truncate">
+                        {getDeviceTypeName(d)} #{num}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">{zone}</p>
+                    </div>
+                  </label>
+                )
+              })}
+            </div>
+          </ScrollArea>
+
+          <SheetFooter className="px-4 py-4 border-t flex-row gap-3">
+            <Button
+              variant="outline"
+              size="lg"
+              className="flex-1 bg-transparent"
+              onClick={() => setShowReplicate(false)}
+              disabled={isReplicating}
+            >
+              <X className="h-4 w-4 mr-2" />
+              Cancelar
+            </Button>
+            <Button
+              size="lg"
+              className="flex-1 bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold"
+              onClick={handleReplicate}
+              disabled={isReplicating || replicateTargets.size === 0}
+            >
+              {isReplicating ? (
+                <div className="h-5 w-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+              ) : (
+                <>
+                  <Copy className="h-4 w-4 mr-2" />
+                  Replicar a {replicateTargets.size}
+                </>
+              )}
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
     </div>
   )
 }
