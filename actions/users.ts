@@ -581,6 +581,7 @@ export async function createUser(formData: FormData): Promise<UserActionResult> 
           user_profile_id: authUser.user.id,
           company_id: company_id,
           full_name: full_name || null,
+          email: email || null,
           phone: phone || null,
           is_active: true,
         })
