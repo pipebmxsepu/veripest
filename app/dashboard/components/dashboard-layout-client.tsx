@@ -170,9 +170,15 @@ export function DashboardLayoutClient({ children, user, profile, company }: Dash
     <div className="flex h-full flex-col">
       {/* Logo y Empresa */}
       <div className="border-b border-sidebar-border p-6">
-        <div className={`flex items-center gap-3 mb-4 ${collapsed ? "justify-center" : ""}`}>
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary shrink-0">
-            <Image src="/images/3.png" alt="VeriPest Logo" width={24} height={24} className="object-contain" />
+          <div className={`flex items-center gap-3 mb-4 ${collapsed ? "justify-center" : ""}`}>
+          <div className="shrink-0">
+            <Image
+              src="/veripest-logo-icon.svg"
+              alt="VeriPest Logo"
+              width={40}
+              height={40}
+              className="rounded-xl object-contain"
+            />
           </div>
           {!collapsed && (
             <div>
