@@ -58,30 +58,31 @@ export default async function ServiceExecutionPage({ params }: { params: { id: s
     .eq("is_active", true)
     .order("device_number")
 
-  const { data: products } = await supabase
-    .from("technician_warehouse_stock")
-    .select(
-      `
-      *,
-      product:inventory_products(
-        id,
-        name,
-        storage_unit,
-        application_unit,
-        conversion_factor
-      )
-    `,
-    )
-    .eq(
-      "warehouse_id",
-      supabase
-        .from("technician_warehouses")
-        .select("id")
-        .eq("technician_id", user.id)
-        .single()
-        .then((r) => r.data?.id),
-    )
-    .gt("current_stock", 0)
+  // Fetch technician warehouse first, then stock
+  const { data: warehouse } = await supabase
+    .from("technician_warehouses")
+    .select("id")
+    .eq("technician_id", user.id)
+    .single()
+
+  const { data: products } = warehouse
+    ? await supabase
+        .from("technician_warehouse_stock")
+        .select(
+          `
+          *,
+          product:inventory_products(
+            id,
+            name,
+            storage_unit,
+            application_unit,
+            conversion_factor
+          )
+        `,
+        )
+        .eq("warehouse_id", warehouse.id)
+        .gt("current_stock", 0)
+    : { data: [] }
 
   return (
     <ServiceExecutionFlow

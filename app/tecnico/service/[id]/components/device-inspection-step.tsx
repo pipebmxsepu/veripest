@@ -190,12 +190,19 @@ function NumberStepper({
 // ─── group label map ──────────────────────────────────────────────────────────
 
 const GROUP_LABELS: Record<string, string> = {
-  presencia: "Estado de la unidad",
-  estado_fisico: "Condicion fisica",
-  cebo: "Cebo",
-  conteo: "Conteo de insectos",
+  INSPECCION:    "Inspeccion de la unidad",
+  CEBO:          "Cebo",
+  CONTEO:        "Conteo de insectos",
+  MANTENIMIENTO: "Mantenimiento",
+  CIERRE:        "Estado final",
+  OBJETIVO:      "Objetivo del tratamiento",
+  CONDICION:     "Condicion del vector",
+  // fallback lowercase variants (just in case)
+  inspeccion:    "Inspeccion de la unidad",
+  cebo:          "Cebo",
+  conteo:        "Conteo de insectos",
   mantenimiento: "Mantenimiento",
-  estado_final: "Estado final",
+  cierre:        "Estado final",
 }
 
 // ─── main component ───────────────────────────────────────────────────────────
@@ -226,14 +233,25 @@ export function DeviceInspectionStep({
   const progress = Math.round(((currentIndex) / devices.length) * 100)
 
   // Load form fields when device changes
+  // devices come from page.tsx with join alias "device_type" (singular)
+  // but getDevicesForInspection returns them with "device_types" (table name)
+  // support both shapes:
+  const getDeviceTypeId = (d: any) =>
+    d?.device_type?.id ?? d?.device_types?.id ?? null
+  const getDeviceTypeName = (d: any) =>
+    d?.device_type?.name ?? d?.device_types?.name ?? d?.device_type_name ?? "Unidad"
+  const getZoneName = (d: any) =>
+    d?.location_zones?.name ?? d?.location_detail ?? d?.zone_name ?? ""
+
   useEffect(() => {
-    if (!currentDevice?.device_types?.id) return
+    const typeId = getDeviceTypeId(currentDevice)
+    if (!typeId) return
     setLoadingFields(true)
     setFormData({})
     setShowSecondBait(false)
     setSaveError(null)
 
-    getDeviceFormFields(currentDevice.device_types.id).then((res) => {
+    getDeviceFormFields(typeId).then((res) => {
       if (res.success && res.data) {
         // Pre-fill number fields with 0
         const defaults: Record<string, unknown> = {}
@@ -279,12 +297,18 @@ export function DeviceInspectionStep({
     setIsSaving(true)
     setSaveError(null)
 
-    const deviceTypeName =
-      currentDevice?.device_types?.name ?? currentDevice?.device_type ?? "Desconocido"
+    const deviceTypeName = getDeviceTypeName(currentDevice)
+    // currentDevice could be a device_inspection record (has service_execution_id)
+    // or a raw client_location_devices record (has device_type join)
+    // The inspection record id is what we pass to saveDeviceInspectionV4
+    const inspectionId = currentDevice.service_execution_id
+      ? currentDevice.id                          // already an inspection record
+      : currentDevice.inspection_id ?? currentDevice.id // fallback
+    const deviceId = currentDevice.device_id ?? currentDevice.id
 
     const result = await saveDeviceInspectionV4(
-      currentDevice.id, // inspection id is the device record id in this flow
-      currentDevice.device_id ?? currentDevice.id,
+      inspectionId,
+      deviceId,
       deviceTypeName,
       formData,
     )
@@ -295,11 +319,11 @@ export function DeviceInspectionStep({
       return
     }
 
-    // Accumulate materials
+    // Accumulate materials from this device
     const unitReplaced = formData["repone_unidad"] === true
     const grams1 = Number(formData["gramos_cebo_1"] ?? 0)
     const grams2 = Number(formData["gramos_cebo_2"] ?? 0)
-    const plates = Number(formData["cantidad_placas"] ?? (formData["cambio_placa_adhesiva"] ? 1 : 0))
+    const plates = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true ? 1 : 0
     const tubes = formData["cambio_tubo"] === true ? 1 : 0
 
     const deviceMaterials: Partial<AccumulatedMaterials> = {
@@ -309,31 +333,24 @@ export function DeviceInspectionStep({
       uv_tubes: tubes,
     }
 
-    setAccumulated((prev) => ({
+    // Build next accumulated state (must use functional update to get latest)
+    const nextAccumulated: AccumulatedMaterials = {
       units_by_type: {
-        ...prev.units_by_type,
-        [deviceTypeName]: (prev.units_by_type[deviceTypeName] ?? 0) + (unitReplaced ? 1 : 0),
+        ...accumulated.units_by_type,
+        [deviceTypeName]: (accumulated.units_by_type[deviceTypeName] ?? 0) + (unitReplaced ? 1 : 0),
       },
-      total_bait_grams: prev.total_bait_grams + grams1 + grams2,
-      adhesive_plates: prev.adhesive_plates + plates,
-      uv_tubes: prev.uv_tubes + tubes,
-    }))
+      total_bait_grams: accumulated.total_bait_grams + grams1 + grams2,
+      adhesive_plates: accumulated.adhesive_plates + plates,
+      uv_tubes: accumulated.uv_tubes + tubes,
+    }
 
+    setAccumulated(nextAccumulated)
     onDeviceInspected(currentDevice.id, deviceMaterials)
 
     if (currentIndex < devices.length - 1) {
       setCurrentIndex((i) => i + 1)
     } else {
-      // Pass final accumulated materials to parent
-      onComplete({
-        units_by_type: {
-          ...accumulated.units_by_type,
-          [deviceTypeName]: (accumulated.units_by_type[deviceTypeName] ?? 0) + (unitReplaced ? 1 : 0),
-        },
-        total_bait_grams: accumulated.total_bait_grams + grams1 + grams2,
-        adhesive_plates: accumulated.adhesive_plates + plates,
-        uv_tubes: accumulated.uv_tubes + tubes,
-      })
+      onComplete(nextAccumulated)
     }
 
     setIsSaving(false)
@@ -372,12 +389,40 @@ export function DeviceInspectionStep({
           />
         )}
 
-        {(field.field_type === "select") && field.field_options && (
+        {field.field_type === "select" && field.field_options && (
           <SelectChips
             options={field.field_options}
             value={typeof value === "string" ? value : null}
             onChange={(v) => setField(field.field_name, v)}
           />
+        )}
+
+        {field.field_type === "multiselect" && field.field_options && (
+          <div className="flex flex-wrap gap-2">
+            {field.field_options.map((opt) => {
+              const selected = Array.isArray(value) && (value as string[]).includes(opt)
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  onClick={() => {
+                    const current = Array.isArray(value) ? (value as string[]) : []
+                    setField(
+                      field.field_name,
+                      selected ? current.filter((v) => v !== opt) : [...current, opt],
+                    )
+                  }}
+                  className={`px-4 py-2 rounded-full text-sm font-medium border-2 transition-all ${
+                    selected
+                      ? "bg-[#1b263b] text-white border-[#1b263b]"
+                      : "bg-transparent text-[#1b263b] border-[#1b263b]/30 hover:border-[#1b263b]/60"
+                  }`}
+                >
+                  {opt}
+                </button>
+              )
+            })}
+          </div>
         )}
 
         {field.field_type === "number" && (
@@ -460,8 +505,8 @@ export function DeviceInspectionStep({
           </div>
           {visibleFields.map(renderField)}
 
-          {/* Second bait toggle — only inside cebo group */}
-          {group === "cebo" &&
+          {/* Second bait toggle — only inside CEBO group */}
+          {(group === "CEBO" || group === "cebo") &&
             formData["repone_cebo"] === true &&
             !showSecondBait && (
               <button
@@ -479,10 +524,9 @@ export function DeviceInspectionStep({
 
   // ─── UI ──────────────────────────────────────────────────────────────────────
 
-  const deviceTypeName =
-    currentDevice?.device_types?.name ?? currentDevice?.device_type ?? "Unidad"
+  const deviceTypeName = getDeviceTypeName(currentDevice)
   const deviceNumber = currentDevice?.device_number ?? currentIndex + 1
-  const zoneName = currentDevice?.location_zones?.name ?? currentDevice?.location_detail ?? ""
+  const zoneName = getZoneName(currentDevice)
 
   return (
     <div className="min-h-screen bg-background pb-8">
