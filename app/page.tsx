@@ -12,7 +12,7 @@ export default function HomePage() {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const supabase = createClient()
+        const supabase = await createClient()
 
         // Verificar si hay una sesión activa
         const {

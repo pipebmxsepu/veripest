@@ -17,7 +17,7 @@ export interface CustomField {
 }
 
 export async function getDeviceTypeCustomFields(deviceTypeId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("device_type_custom_fields")
@@ -43,7 +43,7 @@ export async function createCustomField(data: {
   default_value?: string
   display_order: number
 }) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: newField, error } = await supabase
     .from("device_type_custom_fields")
@@ -80,7 +80,7 @@ export async function updateCustomField(
     display_order?: number
   },
 ) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: updatedField, error } = await supabase
     .from("device_type_custom_fields")
@@ -99,7 +99,7 @@ export async function updateCustomField(
 }
 
 export async function deleteCustomField(fieldId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase.from("device_type_custom_fields").delete().eq("id", fieldId)
 
@@ -117,7 +117,7 @@ export async function createDeviceType(data: {
   description: string | null
   service_category: string
 }) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: newDeviceType, error } = await supabase
     .from("device_types")
@@ -140,7 +140,7 @@ export async function createDeviceType(data: {
 }
 
 export async function getAllDeviceTypes() {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("device_types")

@@ -14,7 +14,19 @@ import {
   AlertCircle,
   Plus,
   Minus,
+  Copy,
+  X,
 } from "lucide-react"
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+  SheetFooter,
+} from "@/components/ui/sheet"
+import { Checkbox } from "@/components/ui/checkbox"
+import { ScrollArea } from "@/components/ui/scroll-area"
 import { getDeviceFormFields, saveDeviceInspectionV4 } from "@/actions/service-execution"
 import type { DeviceFormField, AccumulatedMaterials } from "@/types/service-execution"
 import type { GPSCoordinates } from "@/lib/gps-validation"
@@ -292,6 +304,38 @@ export function DeviceInspectionStep({
     },
     [fields],
   )
+
+  // ── Replicate to other devices ────────────────────────────────────────────────
+  const [showReplicate, setShowReplicate] = useState(false)
+  const [replicateTargets, setReplicateTargets] = useState<Set<string>>(new Set())
+  const [isReplicating, setIsReplicating] = useState(false)
+
+  // Devices of the same type that haven't been inspected yet (excluding current)
+  const currentTypeId = getDeviceTypeId(currentDevice)
+  const replicateCandidates = devices.filter((d, i) => {
+    if (i === currentIndex) return false
+    if (getDeviceTypeId(d) !== currentTypeId) return false
+    return true
+  })
+
+  async function handleReplicate() {
+    if (replicateTargets.size === 0) return
+    setIsReplicating(true)
+    const deviceTypeName = getDeviceTypeName(currentDevice)
+
+    for (const deviceId of Array.from(replicateTargets)) {
+      const target = devices.find((d) => d.id === deviceId)
+      if (!target) continue
+      const inspectionId = target.service_execution_id
+        ? target.id
+        : target.inspection_id ?? target.id
+      await saveDeviceInspectionV4(inspectionId, target.device_id ?? target.id, deviceTypeName, formData)
+    }
+
+    setIsReplicating(false)
+    setShowReplicate(false)
+    setReplicateTargets(new Set())
+  }
 
   async function handleSave() {
     setIsSaving(true)

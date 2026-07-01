@@ -37,7 +37,7 @@ export interface ServiceExecution {
 }
 
 export async function getLocationServices(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("scheduled_services")
@@ -57,7 +57,7 @@ export async function getLocationServices(locationId: string) {
 }
 
 export async function getUpcomingLocationServices(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
   const today = new Date().toISOString().split("T")[0]
 
   const { data, error } = await supabase
@@ -78,7 +78,7 @@ export async function getUpcomingLocationServices(locationId: string) {
 }
 
 export async function getCompletedLocationServices(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("service_executions")
@@ -103,7 +103,7 @@ export async function getCompletedLocationServices(locationId: string) {
 }
 
 export async function getAllServices() {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("scheduled_services")
@@ -137,7 +137,7 @@ export async function getAllServices() {
 }
 
 export async function createService(serviceData: any) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   // Get company_id from user profile
   const { data: userAuth } = await supabase.auth.getUser()
@@ -247,7 +247,7 @@ export async function createService(serviceData: any) {
 }
 
 export async function getScheduledServices() {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: profile } = await supabase
     .from("user_profiles")
@@ -323,7 +323,7 @@ export async function updateServiceSchedule(
     technician_id?: string
   },
 ) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("scheduled_services")
@@ -342,7 +342,7 @@ export async function updateServiceSchedule(
 }
 
 export async function getUnassignedServices() {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: profile } = await supabase
     .from("user_profiles")
@@ -386,7 +386,7 @@ export async function getUnassignedServices() {
 }
 
 export async function getServicesNeedingReminders() {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: profile } = await supabase
     .from("user_profiles")
@@ -467,7 +467,7 @@ export async function getServicesNeedingReminders() {
 }
 
 export async function updateReminderStatus(serviceId: string, status: "pending" | "sent" | "confirmed" | "not_needed") {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("scheduled_services")
@@ -486,7 +486,7 @@ export async function updateReminderStatus(serviceId: string, status: "pending" 
 }
 
 export async function getServiceById(serviceId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("scheduled_services")
@@ -552,7 +552,7 @@ export async function getServiceById(serviceId: string) {
 }
 
 export async function deleteServices(serviceIds: string[]) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   if (!serviceIds || serviceIds.length === 0) {
     return { success: false, error: "No se proporcionaron servicios para eliminar" }

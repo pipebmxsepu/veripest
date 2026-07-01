@@ -6,7 +6,7 @@ import type { AnalyticsCompleto, DatosTendencia, RankingEmpresa } from "@/types/
 // Función auxiliar para verificar permisos de admin global
 async function checkGlobalAdminRole() {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const {
       data: { user },
@@ -46,7 +46,7 @@ export async function obtenerAnalyticsCompleto(): Promise<{
   }
 
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Obtener datos en paralelo para mejor performance
     const [
@@ -181,7 +181,7 @@ export async function obtenerTendenciaMensual(): Promise<{
   }
 
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Obtener datos de los últimos 12 meses
     const fechaInicio = new Date()
@@ -247,7 +247,7 @@ export async function obtenerRankingEmpresas(): Promise<{
   }
 
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Obtener empresas con sus suscripciones
     const { data: empresasConSuscripciones, error } = await supabase

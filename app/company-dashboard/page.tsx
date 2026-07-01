@@ -22,7 +22,7 @@ export default function CompanyDashboard() {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        const supabase = createClient()
+        const supabase = await createClient()
         const {
           data: { user: authUser },
           error: authError,
@@ -65,7 +65,7 @@ export default function CompanyDashboard() {
 
   const handleSignOut = async () => {
     try {
-      const supabase = createClient()
+      const supabase = await createClient()
       await supabase.auth.signOut()
       router.replace("/login?message=Sesión cerrada correctamente")
     } catch (error) {

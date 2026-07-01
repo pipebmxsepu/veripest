@@ -138,11 +138,22 @@ export async function getDevicesForInspection(
   // First, check if we already have inspection records for this execution
   const { data: existingInspections } = await supabase
     .from("device_inspections")
-    .select("*")
+    .select(`
+      *,
+      device_types:device_type_id (
+        id,
+        name
+      )
+    `)
     .eq("service_execution_id", executionId)
 
   if (existingInspections && existingInspections.length > 0) {
-    return { success: true, data: existingInspections }
+    // Also expose device_type (singular) for the helper that supports both shapes
+    const enriched = existingInspections.map((i: any) => ({
+      ...i,
+      device_type: i.device_types ?? null,
+    }))
+    return { success: true, data: enriched }
   }
 
   // Get all devices from the location
@@ -196,13 +207,14 @@ export async function getDevicesForInspection(
     photo_urls: [],
   }))
 
-  // Insert inspection records — only use columns that exist in the real table
+  // Insert inspection records — persist device_type_id so the form fields can be loaded
   if (inspections.length > 0) {
     const { error: insertError } = await supabase.from("device_inspections").insert(
       inspections.map((i) => ({
         id: i.id,
         service_execution_id: i.service_execution_id,
         device_id: i.device_id,
+        device_type_id: i.device_type_id,
         status: i.status,
         custom_data: {},
       })),
@@ -214,7 +226,21 @@ export async function getDevicesForInspection(
     }
   }
 
-  return { success: true, data: inspections }
+  // Enrich each inspection with the device_types shape the component expects
+  const enriched = inspections.map((insp, idx) => ({
+    ...insp,
+    device_types: {
+      id: insp.device_type_id,
+      name: insp.device_type,
+    },
+    // Also keep device_type (singular) for the helper that supports both shapes
+    device_type: {
+      id: insp.device_type_id,
+      name: insp.device_type,
+    },
+  }))
+
+  return { success: true, data: enriched as any }
 }
 
 // Update device inspection

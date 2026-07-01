@@ -10,7 +10,7 @@ async function checkGlobalAdminRole() {
   console.log("DEBUG Server Action: checkGlobalAdminRole called.")
 
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const {
       data: { user },
@@ -146,7 +146,7 @@ export async function createCompany(formData: FormData) {
       trial_ends_at = trialEnd.toISOString()
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Verificar si ya existe una empresa con el mismo RUT
     const { data: existingCompany, error: checkError } = await supabase
@@ -262,7 +262,7 @@ export async function updateCompany(formData: FormData) {
       return { success: false, message: "El email debe ser válido." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Verificar que la empresa existe
     const { data: existingCompany, error: checkError } = await supabase
@@ -324,7 +324,7 @@ export async function deleteCompany(formData: FormData) {
       return { success: false, message: "ID de empresa requerido." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Verificar que la empresa existe y obtener su nombre
     const { data: existingCompany, error: checkError } = await supabase

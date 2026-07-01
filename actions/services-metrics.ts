@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server"
 // Función auxiliar para verificar permisos de admin global
 async function checkGlobalAdminRole() {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const {
       data: { user },
@@ -87,7 +87,7 @@ export async function getServicesMetrics(): Promise<{
   }
 
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Obtener datos en paralelo
     const [
@@ -193,7 +193,7 @@ export async function getServicesTrend(): Promise<{
   }
 
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Obtener servicios de los últimos 12 meses
     const fechaInicio = new Date()
@@ -263,7 +263,7 @@ export async function getTopCompaniesByServices(): Promise<{
   }
 
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const { data: companiesData, error } = await supabase
       .from("companies")
@@ -336,7 +336,7 @@ export async function getTopTechniciansByPerformance(): Promise<{
   }
 
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const { data: techniciansData, error } = await supabase
       .from("user_profiles")

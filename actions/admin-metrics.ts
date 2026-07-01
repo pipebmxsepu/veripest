@@ -7,7 +7,7 @@ import type { AdvancedMetrics, CompanyUsageStats, SystemAlert } from "@/types/ad
 // Función auxiliar para verificar permisos de admin global
 async function checkGlobalAdminRole() {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const {
       data: { user },
@@ -42,7 +42,7 @@ export async function getAdvancedMetrics(): Promise<{ success: boolean; data?: A
   }
 
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Obtener fechas para cálculos
     const now = new Date()
@@ -209,7 +209,7 @@ export async function getCompanyUsageStats(): Promise<{
   }
 
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Obtener estadísticas de uso por empresa
     const { data: companies, error } = await supabase
@@ -252,7 +252,7 @@ export async function getSystemAlerts(): Promise<{ success: boolean; data?: Syst
   }
 
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
     const alerts: SystemAlert[] = []
 
     // Obtener empresas en trial que expiran pronto

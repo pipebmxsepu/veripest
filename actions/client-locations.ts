@@ -47,7 +47,7 @@ export interface ClientLocationService {
 }
 
 export async function getClientLocations(clientId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("client_locations")
@@ -65,7 +65,7 @@ export async function getClientLocations(clientId: string) {
 }
 
 export async function getClientLocation(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase.from("client_locations").select("*").eq("id", locationId).single()
 
@@ -79,7 +79,7 @@ export async function getClientLocation(locationId: string) {
 
 export async function createClientLocation(locationData: Partial<ClientLocation> & { services?: string[] }) {
   console.log("[v0] createClientLocation called with data:", locationData)
-  const supabase = createClient()
+  const supabase = await createClient()
 
   // Extract services from locationData
   const { services, ...locationFields } = locationData
@@ -127,7 +127,7 @@ export async function createClientLocation(locationData: Partial<ClientLocation>
 }
 
 export async function updateClientLocation(locationId: string, locationData: Partial<ClientLocation>) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("client_locations")
@@ -146,7 +146,7 @@ export async function updateClientLocation(locationId: string, locationData: Par
 }
 
 export async function deleteClientLocation(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase.from("client_locations").update({ is_active: false }).eq("id", locationId)
 
@@ -161,7 +161,7 @@ export async function deleteClientLocation(locationId: string) {
 
 // Áreas por sede
 export async function getLocationAreas(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("client_location_areas")
@@ -179,7 +179,7 @@ export async function getLocationAreas(locationId: string) {
 }
 
 export async function createLocationArea(areaData: Partial<ClientLocationArea>) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase.from("client_location_areas").insert([areaData]).select().single()
 
@@ -193,7 +193,7 @@ export async function createLocationArea(areaData: Partial<ClientLocationArea>) 
 }
 
 export async function deleteLocationArea(areaId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase.from("client_location_areas").update({ is_active: false }).eq("id", areaId)
 
@@ -207,7 +207,7 @@ export async function deleteLocationArea(areaId: string) {
 }
 
 export async function getLocationServices(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("client_location_services")
@@ -224,7 +224,7 @@ export async function getLocationServices(locationId: string) {
 }
 
 export async function updateLocationServices(locationId: string, services: string[]) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   // First, deactivate all existing services for this location
   await supabase.from("client_location_services").update({ is_active: false }).eq("location_id", locationId)

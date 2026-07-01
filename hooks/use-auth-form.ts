@@ -85,7 +85,7 @@ export function useAuthForm() {
 
       try {
         console.log("[v0] Creating Supabase client...")
-        const supabase = createClient()
+        const supabase = await createClient()
         console.log("[v0] Supabase client created successfully")
 
         console.log("[v0] Attempting login with browser client...")

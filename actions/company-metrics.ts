@@ -51,7 +51,7 @@ export interface CompanyMetrics {
 
 export async function getCompanyMetrics(companyId: string): Promise<CompanyMetrics | null> {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Verificar permisos
     const {
@@ -252,7 +252,7 @@ export async function getCompanyMetrics(companyId: string): Promise<CompanyMetri
 
 export async function getAllCompaniesMetrics() {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Verificar permisos
     const {

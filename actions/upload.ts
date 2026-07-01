@@ -7,7 +7,7 @@ import { redirect } from "next/navigation"
 // Función auxiliar para verificar permisos de admin global
 async function checkGlobalAdminRole() {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const {
       data: { user },
@@ -67,7 +67,7 @@ export async function uploadInvoicePDF(formData: FormData) {
       return { success: false, message: "El archivo no puede ser mayor a 10MB." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Verificar que la factura existe y obtener datos de la empresa
     const { data: invoice, error: invoiceError } = await supabase
@@ -146,7 +146,7 @@ export async function deleteInvoicePDF(formData: FormData) {
       return { success: false, message: "ID de factura requerido." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Obtener información de la factura y el archivo
     const { data: invoice, error: invoiceError } = await supabase

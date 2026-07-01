@@ -755,6 +755,18 @@ function DroppableTimeSlot({ technicianId, date, hour, height }: any) {
   )
 }
 
+// Returns the display color for a service block based on its status.
+// in_progress = orange, completed = green, pending/scheduled = technician color
+function getStatusColor(status: string, techColor: string): string {
+  switch (status) {
+    case "in_progress":        return "#f97316"  // orange-500
+    case "completed":          return "#16a34a"  // green-600
+    case "pending_validation": return "#8b5cf6"  // violet-500
+    case "cancelled":          return "#6b7280"  // gray-500
+    default:                   return techColor
+  }
+}
+
 function DraggableServiceBlock({ service, style, onClick, color, compact = false }: any) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: service.id,
@@ -763,11 +775,14 @@ function DraggableServiceBlock({ service, style, onClick, color, compact = false
   const statusIcon =
     {
       pending: AlertCircle,
+      scheduled: AlertCircle,
       in_progress: Clock,
       completed: CheckCircle2,
+      pending_validation: CheckCircle2,
     }[service.status] || Clock
 
   const StatusIcon = statusIcon
+  const blockColor = getStatusColor(service.status, color)
 
   const clientName = service.clients?.fantasy_name || service.clients?.client_name || service.client_name || "Sin cliente"
   const technicianName = service.user_profiles?.full_name || "Sin técnico"
@@ -785,8 +800,8 @@ function DraggableServiceBlock({ service, style, onClick, color, compact = false
       )}
       style={{
         ...style,
-        backgroundColor: `color-mix(in srgb, ${color} 15%, white)`,
-        borderLeftColor: color,
+        backgroundColor: `color-mix(in srgb, ${blockColor} 15%, white)`,
+        borderLeftColor: blockColor,
       }}
       onClick={(e) => {
         e.stopPropagation()
@@ -795,14 +810,14 @@ function DraggableServiceBlock({ service, style, onClick, color, compact = false
     >
       <div className={cn("flex flex-col h-full space-y-0.5", compact ? "text-[10px]" : "text-xs")}>
         <div className="flex items-start justify-between gap-1">
-          <div className="font-semibold truncate flex-1" style={{ color }}>
+          <div className="font-semibold truncate flex-1" style={{ color: blockColor }}>
             {clientName}
           </div>
           <div className="flex items-center gap-1">
             {service.requires_reminder && service.reminder_status === "pending" && (
               <Bell className={cn("flex-shrink-0 text-orange-500", compact ? "h-2.5 w-2.5" : "h-3 w-3")} />
             )}
-            <StatusIcon className={cn("flex-shrink-0", compact ? "h-2.5 w-2.5" : "h-3 w-3")} style={{ color }} />
+            <StatusIcon className={cn("flex-shrink-0", compact ? "h-2.5 w-2.5" : "h-3 w-3")} style={{ color: blockColor }} />
           </div>
         </div>
         <div className="flex items-center gap-1 text-muted-foreground">

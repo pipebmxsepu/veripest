@@ -5,7 +5,7 @@ import { redirect } from "next/navigation"
 
 export async function getCompanyDetails(companyId: string) {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Verificar autenticación
     const {
@@ -139,7 +139,7 @@ export async function getCompanyDetails(companyId: string) {
 
 export async function toggleCompanyStatus(companyId: string, currentStatus: string) {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Verificar autenticación y permisos
     const {

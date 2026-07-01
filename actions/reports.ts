@@ -18,7 +18,7 @@ import type {
 // Función auxiliar para verificar permisos de admin global
 async function checkGlobalAdminRole() {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const {
       data: { user },
@@ -58,7 +58,7 @@ export async function obtenerMetricasReportes(): Promise<ReportMetrics> {
     }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     // Ejecutar consultas en paralelo para mejor performance
@@ -97,7 +97,7 @@ export async function obtenerReportesPersonalizados(filtros?: ReportFilter): Pro
     return []
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     let query = supabase.from("custom_reports").select("*").order("created_at", { ascending: false })
@@ -134,7 +134,7 @@ export async function crearReportePersonalizado(
     return { success: false, error: authCheck.message }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     const { data, error } = await supabase
@@ -170,7 +170,7 @@ export async function actualizarReportePersonalizado(
     return { success: false, error: authCheck.message }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     const { id, ...updateData } = datos
@@ -197,7 +197,7 @@ export async function eliminarReportePersonalizado(id: string): Promise<{ succes
     return { success: false, error: authCheck.message }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     const { error } = await supabase.from("custom_reports").delete().eq("id", id)
@@ -222,7 +222,7 @@ export async function obtenerReportesProgramados(): Promise<ScheduledReport[]> {
     return []
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     const { data, error } = await supabase
@@ -254,7 +254,7 @@ export async function crearReporteProgramado(
     return { success: false, error: authCheck.message }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     const { data, error } = await supabase
@@ -290,7 +290,7 @@ export async function actualizarReporteProgramado(
     return { success: false, error: authCheck.message }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     const { id, ...updateData } = datos
@@ -317,7 +317,7 @@ export async function eliminarReporteProgramado(id: string): Promise<{ success: 
     return { success: false, error: authCheck.message }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     const { error } = await supabase.from("scheduled_reports").delete().eq("id", id)
@@ -342,7 +342,7 @@ export async function obtenerHistorialReportes(limite = 50): Promise<ReportHisto
     return []
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     const { data, error } = await supabase
@@ -378,7 +378,7 @@ export async function obtenerMetricasSistema(
     return []
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     let query = supabase.from("system_metrics").select("*").order("calculated_at", { ascending: false })
@@ -416,7 +416,7 @@ export async function ejecutarReporte(reporteId: string): Promise<{ success: boo
     return { success: false, error: authCheck.message }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     // Obtener configuración del reporte
@@ -460,7 +460,7 @@ export async function enviarReportePorEmail(
     return { success: false, error: authCheck.message }
   }
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     // Registrar en el historial

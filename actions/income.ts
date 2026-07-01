@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server"
 
 export async function getServiceExecutionsWithPaymentStatus() {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("service_executions")
@@ -34,7 +34,7 @@ export async function getServiceExecutionsWithPaymentStatus() {
 }
 
 export async function registerPayment(formData: FormData) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     const executionId = formData.get("execution_id") as string

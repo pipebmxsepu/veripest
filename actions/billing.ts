@@ -7,7 +7,7 @@ import { redirect } from "next/navigation"
 // Función auxiliar para verificar permisos de admin global
 async function checkGlobalAdminRole() {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const {
       data: { user },
@@ -43,7 +43,7 @@ export async function getBillingData() {
   }
 
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // 1. Obtener suscripciones con información completa de empresa y plan
     const { data: subscriptionsData, error: subsError } = await supabase
@@ -316,7 +316,7 @@ export async function activateCompanySubscription(formData: FormData) {
       return { success: false, message: "Todos los campos obligatorios deben ser completados." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // ✅ VALIDACIÓN CRÍTICA: Verificar que la empresa existe y está ACTIVA
     const { data: company, error: companyError } = await supabase
@@ -460,7 +460,7 @@ export async function createCompanySubscription(formData: FormData) {
       return { success: false, message: "Todos los campos obligatorios deben ser completados." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Verificar que la empresa existe y está en estado activo
     const { data: company, error: companyError } = await supabase
@@ -580,7 +580,7 @@ export async function updateCompanySubscription(formData: FormData) {
       return { success: false, message: "Campos obligatorios faltantes." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Obtener información actual de la suscripción
     const { data: currentSub, error: fetchError } = await supabase
@@ -673,7 +673,7 @@ export async function deleteCompanySubscription(formData: FormData) {
       return { success: false, message: "ID de suscripción requerido." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Obtener información de la suscripción antes de eliminarla
     const { data: subscription, error: fetchError } = await supabase
@@ -756,7 +756,7 @@ export async function createInvoice(formData: FormData) {
       return { success: false, message: "El monto debe ser mayor a cero." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // VALIDACIÓN CRÍTICA: Verificar estado de empresa y plan
     const { data: company, error: companyError } = await supabase
@@ -994,7 +994,7 @@ export async function updateInvoice(formData: FormData) {
       return { success: false, message: "El monto debe ser mayor a cero." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Obtener información actual de la factura
     const { data: currentInvoice, error: fetchError } = await supabase
@@ -1139,7 +1139,7 @@ export async function markInvoiceAsPaid(formData: FormData) {
       return { success: false, message: "ID de factura requerido." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Operación optimizada: actualizar y obtener datos en una sola query
     const { data: invoice, error } = await supabase
@@ -1193,7 +1193,7 @@ export async function revertInvoicePayment(formData: FormData) {
       return { success: false, message: "ID de factura requerido." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Operación optimizada: actualizar y obtener datos en una sola query
     const { data: invoice, error } = await supabase
@@ -1247,7 +1247,7 @@ export async function deleteInvoice(formData: FormData) {
       return { success: false, message: "ID de factura requerido." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Verificar que la factura existe y obtener información
     const { data: invoice, error: fetchError } = await supabase
