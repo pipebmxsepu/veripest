@@ -172,20 +172,24 @@ export function DashboardLayoutClient({ children, user, profile, company }: Dash
       <div className="border-b border-sidebar-border p-6">
           <div className={`flex items-center mb-4 ${collapsed ? "justify-center" : ""}`}>
             {collapsed ? (
+              /* Icono cuadrado solo — sidebar colapsado */
               <Image
-                src="/logo-loading.svg"
+                src="/images/logo-icon.png"
                 alt="VeriPest"
                 width={40}
                 height={40}
                 className="object-contain"
+                priority
               />
             ) : (
+              /* Logo horizontal icono + "VeriPest" — sidebar expandido.
+                 En dark mode el navy del texto se invierte a blanco. */
               <Image
-                src="/logo-full.svg"
-                alt="VeriPest - Control Inteligente"
-                width={160}
+                src="/images/logo-horizontal.png"
+                alt="VeriPest"
+                width={152}
                 height={48}
-                className="h-10 w-auto object-contain"
+                className="h-10 w-auto object-contain dark:brightness-0 dark:invert"
                 priority
               />
             )}
