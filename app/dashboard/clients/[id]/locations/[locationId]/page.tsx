@@ -15,7 +15,7 @@ export default async function LocationDetailPage({
 }: {
   params: { id: string; locationId: string }
 }) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   // Obtener datos del usuario actual
   const {

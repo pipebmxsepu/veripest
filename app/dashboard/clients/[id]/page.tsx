@@ -19,7 +19,7 @@ export default async function ClientDetailPage({
 }: {
   params: { id: string }
 }) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   // Obtener datos del cliente
   const { data: client, error } = await supabase.from("clients").select("*").eq("id", params.id).single()

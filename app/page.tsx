@@ -47,15 +47,13 @@ export default function HomePage() {
           case "global_admin":
             router.replace("/admin/companies")
             break
-          case "admin":
-          case "manager":
-            router.replace("/company-dashboard")
+          case "company_admin":
+            router.replace("/dashboard")
             break
           case "technician":
-            router.replace("/tecnico") // Updated technician redirect from /technician/calendar to /tecnico
+            router.replace("/tecnico")
             break
           default:
-            console.error("Unknown role:", profileData.role)
             await supabase.auth.signOut()
             router.replace("/login")
         }

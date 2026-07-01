@@ -3,7 +3,7 @@ import { redirect } from "next/navigation"
 import { ServiceExecutionFlow } from "./components/service-execution-flow"
 
 export default async function ServiceExecutionPage({ params }: { params: { id: string } }) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const {
     data: { user },
