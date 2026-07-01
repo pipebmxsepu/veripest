@@ -253,12 +253,42 @@ export async function updateUser(formData: FormData): Promise<UserActionResult> 
         is_active,
       })
       .eq("id", userId)
-      .select("full_name, email")
+      .select("full_name, email, company_id")
       .single()
 
     if (error) {
       console.error("Error updating user:", error)
       return { success: false, message: "Error al actualizar el usuario." }
+    }
+
+    // Si el nuevo rol es tecnico, asegurarse de que exista el registro vinculado
+    if (role === "technician") {
+      const { data: existing } = await supabase
+        .from("technicians")
+        .select("id")
+        .eq("user_profile_id", userId)
+        .single()
+
+      if (!existing) {
+        const { error: techError } = await supabase
+          .from("technicians")
+          .insert({
+            user_profile_id: userId,
+            company_id: user.company_id || null,
+            full_name: full_name || null,
+            phone: phone || null,
+            is_active: is_active,
+          })
+        if (techError) {
+          console.error("Error creating technician record on role update:", techError)
+        }
+      } else {
+        // Si ya existe, sincronizar nombre y estado
+        await supabase
+          .from("technicians")
+          .update({ full_name: full_name || null, phone: phone || null, is_active })
+          .eq("user_profile_id", userId)
+      }
     }
 
     revalidatePath("/admin/users")
@@ -541,6 +571,24 @@ export async function createUser(formData: FormData): Promise<UserActionResult> 
       console.error("Error creating user profile:", profileError)
       await adminClient.auth.admin.deleteUser(authUser.user.id)
       return { success: false, message: "Error al crear el perfil del usuario: " + profileError.message }
+    }
+
+    // Si el rol es tecnico, crear el registro vinculado en la tabla technicians
+    if (role === "technician" && company_id) {
+      const { error: techError } = await supabase
+        .from("technicians")
+        .insert({
+          user_profile_id: authUser.user.id,
+          company_id: company_id,
+          full_name: full_name || null,
+          phone: phone || null,
+          is_active: true,
+        })
+
+      if (techError) {
+        // No bloqueamos la creacion del usuario, solo logueamos el error
+        console.error("Error creating technician record (user created OK):", techError)
+      }
     }
 
     revalidatePath("/admin/users")
