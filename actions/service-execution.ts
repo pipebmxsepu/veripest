@@ -179,6 +179,7 @@ export async function getDevicesForInspection(
     device_id: device.id,
     device_number: device.device_number,
     device_type: device.device_types?.name || "Desconocido",
+    device_type_id: device.device_types?.id || null,
     zone_name: device.location_zones?.name || device.location_detail,
     status: "pending" as const,
     condition: null,
@@ -189,25 +190,27 @@ export async function getDevicesForInspection(
     bait_consumed_percentage: null,
     photo_url: null,
     inspected_at: null,
+    form_data: {},
+    units_consumed: 0,
+    bait_grams_used: 0,
+    photo_urls: [],
   }))
 
-  // Insert inspection records
+  // Insert inspection records — only use columns that exist in the real table
   if (inspections.length > 0) {
     const { error: insertError } = await supabase.from("device_inspections").insert(
       inspections.map((i) => ({
         id: i.id,
         service_execution_id: i.service_execution_id,
         device_id: i.device_id,
-        device_number: i.device_number,
-        device_type: i.device_type,
-        zone_name: i.zone_name,
         status: i.status,
+        custom_data: {},
       })),
     )
 
     if (insertError) {
       console.error("Error creating inspection records:", insertError)
-      // Continue anyway with the inspections array
+      // Continue anyway with the in-memory inspections array
     }
   }
 
@@ -252,7 +255,7 @@ export async function getDeviceFormFields(deviceTypeId: string): Promise<{
     .from("device_type_custom_fields")
     .select("*")
     .eq("device_type_id", deviceTypeId)
-    .order("field_order", { ascending: true })
+    .order("display_order", { ascending: true })
 
   if (error) {
     console.error("[v0] Error fetching form fields:", error)
@@ -290,25 +293,12 @@ export async function saveDeviceInspectionV4(
   const { error } = await supabase
     .from("device_inspections")
     .update({
-      form_data: formData,
-      units_consumed: unitsConsumed,
-      bait_grams_used: baitGramsUsed,
+      custom_data: formData,                                    // JSONB column that already exists
+      units_consumed: unitsConsumed,                            // new column from SQL
+      bait_grams_used: baitGramsUsed,                          // new column from SQL
       status: "inspected",
-      inspected_at: new Date().toISOString(),
-      // Keep legacy columns in sync for backwards compat
-      bait_replaced: Boolean(formData["repone_cebo"]),
-      bait_consumed_percentage:
-        typeof formData["porcentaje_consumo"] === "string"
-          ? parseInt(formData["porcentaje_consumo"] as string, 10)
-          : null,
-      condition:
-        formData["estado_conservacion"] === "Dañada" ||
-        formData["estado_conservacion"] === "Deteriorada"
-          ? "damaged"
-          : formData["unidad_presente"] === false
-          ? "missing"
-          : "good",
-      findings: formData["observaciones"] as string | null,
+      observations: formData["observaciones"] as string | null, // existing column
+      inspection_date: new Date().toISOString(),                // existing column (not inspected_at)
     })
     .eq("id", inspectionId)
 

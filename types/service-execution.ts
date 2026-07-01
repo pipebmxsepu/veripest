@@ -33,6 +33,7 @@ export interface DeviceInspection {
   device_id: string
   device_number: string
   device_type: string
+  device_type_id: string | null   // needed to load form fields from DB
   zone_name: string | null
   status: "pending" | "inspected" | "skipped"
   condition: "good" | "damaged" | "needs_replacement" | "missing" | null
@@ -43,7 +44,7 @@ export interface DeviceInspection {
   bait_consumed_percentage: number | null
   photo_url: string | null
   inspected_at: string | null
-  // v4: dynamic form data
+  // v4: stored in custom_data JSONB (existing column), counters in new columns
   form_data: Record<string, unknown>
   units_consumed: number
   bait_grams_used: number
@@ -64,7 +65,7 @@ export interface DeviceFormField {
   auto_trigger: string | null    // e.g. 'force_true_if:porcentaje_consumo=100%'
   display_group: string | null
   input_hint: string | null
-  field_order: number
+  display_order: number           // real column name in device_type_custom_fields
 }
 
 // Accumulated materials during an inspection session (client-side state)
