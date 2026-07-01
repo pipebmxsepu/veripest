@@ -1,5 +1,6 @@
 import { Suspense } from "react"
 import { getInventoryProducts, getInventoryStats, getInventoryAlerts } from "@/actions/inventory"
+import { getCompanyStockRequests } from "@/actions/stock-requests"
 import { InventoryStats } from "./components/inventory-stats"
 import { InventoryTable } from "./components/inventory-table"
 import { CreateProductDialog } from "./components/create-product-dialog"
@@ -8,15 +9,19 @@ import { ManageWarehousesDialog } from "./components/manage-warehouses-dialog"
 import { TransfersDialog } from "./components/transfers-dialog"
 import { TechnicianStockDashboard } from "./components/technician-stock-dashboard"
 import { InventoryAlertsPanel } from "./components/inventory-alerts-panel"
+import { StockRequestsPanel } from "./components/stock-requests-panel"
 import { PackageSearch } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 export default async function InventoryPage() {
-  const [products, stats, alerts] = await Promise.all([
+  const [products, stats, alerts, stockRequests] = await Promise.all([
     getInventoryProducts(),
     getInventoryStats(),
     getInventoryAlerts(),
+    getCompanyStockRequests(),
   ])
+
+  const pendingRequestsCount = stockRequests.filter((r) => r.status === "pending").length
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
@@ -42,10 +47,18 @@ export default async function InventoryPage() {
       </Suspense>
 
       <Tabs defaultValue="main" className="w-full">
-        <TabsList className="grid w-full max-w-md grid-cols-3">
+        <TabsList className="grid w-full max-w-xl grid-cols-4">
           <TabsTrigger value="main">Bodega Principal</TabsTrigger>
           <TabsTrigger value="technicians">Bodegas Técnicos</TabsTrigger>
           <TabsTrigger value="alerts">Alertas</TabsTrigger>
+          <TabsTrigger value="requests" className="relative">
+            Solicitudes
+            {pendingRequestsCount > 0 && (
+              <span className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white">
+                {pendingRequestsCount}
+              </span>
+            )}
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="main" className="space-y-6">
@@ -75,6 +88,17 @@ export default async function InventoryPage() {
           <Suspense fallback={<div>Cargando alertas...</div>}>
             <InventoryAlertsPanel />
           </Suspense>
+        </TabsContent>
+
+        <TabsContent value="requests" className="space-y-6">
+          <div>
+            <h2 className="text-lg font-semibold mb-1">Solicitudes de stock de técnicos</h2>
+            <p className="text-sm text-muted-foreground mb-4">
+              Revisa, aprueba o rechaza las solicitudes de productos enviadas por tus técnicos.
+              Al aprobar, el stock se transfiere automáticamente a la bodega del técnico.
+            </p>
+            <StockRequestsPanel requests={stockRequests} />
+          </div>
         </TabsContent>
       </Tabs>
     </div>
