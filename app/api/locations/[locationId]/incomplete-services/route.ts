@@ -1,15 +1,16 @@
 import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
-export async function GET(request: Request, { params }: { params: { locationId: string } }) {
+export async function GET(request: Request, { params }: { params: Promise<{ locationId: string }> }) {
   try {
+    const { locationId } = await params
     const supabase = await createClient()
 
     // Get configured services for this location
     const { data: configuredServices } = await supabase
       .from("client_location_services")
       .select("service_category")
-      .eq("location_id", params.locationId)
+      .eq("location_id", locationId)
       .eq("is_active", true)
 
     if (!configuredServices || configuredServices.length === 0) {
@@ -26,7 +27,7 @@ export async function GET(request: Request, { params }: { params: { locationId: 
         const { data: devices } = await supabase
           .from("client_location_devices")
           .select("id")
-          .eq("location_id", params.locationId)
+          .eq("location_id", locationId)
           .eq("is_active", true)
           .limit(1)
 
@@ -38,7 +39,7 @@ export async function GET(request: Request, { params }: { params: { locationId: 
         const { data: zones } = await supabase
           .from("client_location_services")
           .select("location_zones(id)")
-          .eq("location_id", params.locationId)
+          .eq("location_id", locationId)
           .eq("service_category", category)
           .eq("is_active", true)
           .limit(1)

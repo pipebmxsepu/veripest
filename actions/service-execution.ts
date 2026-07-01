@@ -297,7 +297,86 @@ export async function getDeviceFormFields(deviceTypeId: string): Promise<{
         : f.field_options,
   }))
 
+  // Fallback: if this device type has no custom fields configured,
+  // return a sensible default set based on the device type name/category
+  // so the technician is never blocked with an empty form.
+  if (fields.length === 0) {
+    const { data: dt } = await supabase
+      .from("device_types")
+      .select("name, service_category")
+      .eq("id", deviceTypeId)
+      .single()
+
+    const defaults = getDefaultFormFields(deviceTypeId, dt?.name || "", dt?.service_category || "")
+    return { success: true, data: defaults }
+  }
+
   return { success: true, data: fields }
+}
+
+// Default form fields used when a device type has no custom fields configured.
+function getDefaultFormFields(deviceTypeId: string, name: string, category: string): DeviceFormField[] {
+  const n = (name || "").toLowerCase()
+  const c = (category || "").toLowerCase()
+  const mk = (
+    field_name: string,
+    field_label: string,
+    field_type: string,
+    display_order: number,
+    field_options: string[] | null = null,
+    is_required = false,
+  ): DeviceFormField =>
+    ({
+      id: `default-${deviceTypeId}-${field_name}`,
+      device_type_id: deviceTypeId,
+      field_name,
+      field_label,
+      field_type,
+      field_options,
+      is_required,
+      display_order,
+    }) as any
+
+  // Baiting stations: Tubo Cebadero / Caja Cebadora / desratización
+  if (n.includes("tubo") || n.includes("caja") || n.includes("ceba") || c.includes("desrat")) {
+    return [
+      mk("unidad_presente", "Unidad Presente", "boolean", 1, null, true),
+      mk("presenta_actividad", "Presenta Actividad", "boolean", 2, null, true),
+      mk("porcentaje_consumo", "% Consumo de Cebo", "select", 3, ["0%", "25%", "50%", "75%", "100%"], true),
+      mk("estado_conservacion", "Estado de Conservación", "select", 4, ["Buena", "Deteriorada", "Dañada", "Extraviada", "Bloqueada"], true),
+      mk("repone_unidad", "Reponer Unidad", "boolean", 5),
+      mk("repone_cebo", "Repone Cebo", "boolean", 6, null, true),
+      mk("producto_cebo_1", "Producto de Cebo", "text", 7),
+      mk("cantidad_cebo_gr_1", "Cantidad (gr)", "number", 8),
+      mk("unidad_operativa", "Unidad Queda Operativa", "boolean", 9, null, true),
+      mk("motivo_no_operativa", "Motivo No Operativa", "select", 10, ["Dañada irreparable", "Extraviada", "Bloqueada sin acceso", "Mojada", "En reparación"]),
+      mk("observaciones", "Observaciones", "text", 11),
+    ]
+  }
+
+  // Insect light traps: TUV / lámparas / control de voladores
+  if (n.includes("tuv") || n.includes("uv") || n.includes("lampara") || n.includes("lámpara") || n.includes("volador") || c.includes("volador")) {
+    return [
+      mk("moscas", "Cantidad de Moscas", "number", 1),
+      mk("mosquitos", "Cantidad de Mosquitos", "number", 2),
+      mk("polillas", "Cantidad de Polillas", "number", 3),
+      mk("otros_insectos", "Otros Insectos", "number", 4),
+      mk("cambio_placa_adhesiva", "Cambio de Placa Adhesiva", "boolean", 5, null, true),
+      mk("cambio_tubo", "Cambio de Tubo UV", "boolean", 6),
+      mk("queda_operativo", "Equipo Queda Operativo", "boolean", 7, null, true),
+      mk("motivo_no_operativo", "Motivo No Operativo", "select", 8, ["Tubo quemado", "Sin energía", "Dañado", "En reparación"]),
+      mk("observaciones", "Observaciones", "text", 9),
+    ]
+  }
+
+  // Generic fallback for any other device type
+  return [
+    mk("unidad_presente", "Unidad Presente", "boolean", 1, null, true),
+    mk("presenta_actividad", "Presenta Actividad", "boolean", 2),
+    mk("estado_conservacion", "Estado de Conservación", "select", 3, ["Buena", "Deteriorada", "Dañada", "Extraviada"], true),
+    mk("queda_operativo", "Queda Operativo", "boolean", 4, null, true),
+    mk("observaciones", "Observaciones", "text", 5),
+  ]
 }
 
 // Save device inspection with dynamic form_data (v4)

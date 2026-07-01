@@ -9,8 +9,9 @@ import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import { getServiceById } from "@/actions/services"
 
-export default async function ServiceDetailPage({ params }: { params: { id: string } }) {
-  const result = await getServiceById(params.id)
+export default async function ServiceDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const result = await getServiceById(id)
 
   if (!result.success || !result.data) {
     notFound()

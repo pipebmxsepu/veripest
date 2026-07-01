@@ -515,8 +515,8 @@ export async function getServiceById(serviceId: string) {
       ),
       service_executions (
         id,
-        actual_start_time,
-        actual_end_time,
+        started_at,
+        completed_at,
         observations,
         payment_status
       )
@@ -539,8 +539,8 @@ export async function getServiceById(serviceId: string) {
     service_type_category: data.service_types?.category,
     technician_name: data.technician?.full_name,
     recurrence_type: data.service_recurrence_config?.[0]?.recurrence_type,
-    actual_start_time: data.service_executions?.[0]?.actual_start_time,
-    actual_end_time: data.service_executions?.[0]?.actual_end_time,
+    actual_start_time: data.service_executions?.[0]?.started_at,
+    actual_end_time: data.service_executions?.[0]?.completed_at,
     observations: data.service_executions?.[0]?.observations,
     payment_status: data.service_executions?.[0]?.payment_status || "pending",
     device_count: 0,

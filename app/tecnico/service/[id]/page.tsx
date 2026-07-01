@@ -2,7 +2,8 @@ import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { ServiceExecutionFlow } from "./components/service-execution-flow"
 
-export default async function ServiceExecutionPage({ params }: { params: { id: string } }) {
+export default async function ServiceExecutionPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   const supabase = await createClient()
 
   const {
@@ -32,7 +33,7 @@ export default async function ServiceExecutionPage({ params }: { params: { id: s
       execution:service_executions(*)
     `,
     )
-    .eq("id", params.id)
+    .eq("id", id)
     .eq("technician_id", user.id)
     .single()
 
