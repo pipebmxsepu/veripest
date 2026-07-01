@@ -3,14 +3,15 @@ import { notFound, redirect } from "next/navigation"
 import { DeviceDetailClient } from "./device-detail-client"
 
 interface DeviceDetailPageProps {
-  params: {
+  params: Promise<{
     id: string
     locationId: string
     deviceId: string
-  }
+  }>
 }
 
 export default async function DeviceDetailPage({ params }: DeviceDetailPageProps) {
+  const { id, locationId, deviceId } = await params
   const supabase = await createClient()
 
   // Check auth
@@ -45,7 +46,7 @@ export default async function DeviceDetailPage({ params }: DeviceDetailPageProps
       )
     `,
     )
-    .eq("id", params.deviceId)
+    .eq("id", deviceId)
     .single()
 
   if (deviceError || !device) {
@@ -56,6 +57,32 @@ export default async function DeviceDetailPage({ params }: DeviceDetailPageProps
   if (device.client_locations.clients.company_id !== profile.company_id) {
     notFound()
   }
+
+  // Get all sibling devices for the carousel (same location, active)
+  const { data: siblingDevices } = await supabase
+    .from("client_location_devices")
+    .select(
+      `
+      id,
+      device_number,
+      is_active,
+      device_types (
+        id,
+        name,
+        service_category
+      )
+    `,
+    )
+    .eq("location_id", locationId)
+    .eq("is_active", true)
+    .order("device_number", { ascending: true })
+
+  // Sort siblings numerically
+  const sortedSiblings = (siblingDevices || []).sort((a, b) => {
+    const numA = parseInt(String(a.device_number).replace(/\D/g, "")) || 0
+    const numB = parseInt(String(b.device_number).replace(/\D/g, "")) || 0
+    return numA - numB
+  })
 
   // Get device inspection history
   const { data: inspections } = await supabase
@@ -75,15 +102,16 @@ export default async function DeviceDetailPage({ params }: DeviceDetailPageProps
       )
     `,
     )
-    .eq("device_id", params.deviceId)
+    .eq("device_id", deviceId)
     .order("inspection_date", { ascending: false })
 
   return (
     <DeviceDetailClient
       device={device}
       inspections={inspections || []}
-      clientId={params.id}
-      locationId={params.locationId}
+      siblingDevices={sortedSiblings as any[]}
+      clientId={id}
+      locationId={locationId}
     />
   )
 }

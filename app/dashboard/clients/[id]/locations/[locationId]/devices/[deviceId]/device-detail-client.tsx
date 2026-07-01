@@ -10,15 +10,17 @@ import { ArrowLeft, Calendar, MapPin, Activity, ImageIcon, FileText, Edit } from
 import Link from "next/link"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
+import { DeviceCarousel } from "./device-carousel"
 
 interface DeviceDetailClientProps {
   device: any
   inspections: any[]
+  siblingDevices: any[]
   clientId: string
   locationId: string
 }
 
-export function DeviceDetailClient({ device, inspections, clientId, locationId }: DeviceDetailClientProps) {
+export function DeviceDetailClient({ device, inspections, siblingDevices, clientId, locationId }: DeviceDetailClientProps) {
   const [selectedTab, setSelectedTab] = useState("info")
 
   const formatDeviceNumber = (number: string | number): string => {
@@ -61,7 +63,16 @@ export function DeviceDetailClient({ device, inspections, clientId, locationId }
   }
 
   return (
-    <div className="container mx-auto py-6 space-y-6">
+    <div className="flex flex-col">
+      {/* Device carousel — horizontal navigation between devices of this location */}
+      <DeviceCarousel
+        devices={siblingDevices}
+        currentDeviceId={device.id}
+        clientId={clientId}
+        locationId={locationId}
+      />
+
+      <div className="container mx-auto py-6 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -394,6 +405,7 @@ export function DeviceDetailClient({ device, inspections, clientId, locationId }
           )}
         </TabsContent>
       </Tabs>
+      </div>
     </div>
   )
 }
