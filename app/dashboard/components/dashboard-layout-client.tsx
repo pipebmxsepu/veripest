@@ -169,40 +169,43 @@ export function DashboardLayoutClient({ children, user, profile, company }: Dash
   const SidebarContent = ({ collapsed = false }: { collapsed?: boolean }) => (
     <div className="flex h-full flex-col">
       {/* Logo y Empresa */}
-      <div className="border-b border-sidebar-border px-4 pt-5 pb-4">
+      <div className="border-b border-sidebar-border px-3 pt-4 pb-3">
           <div className={`flex items-center mb-3 ${collapsed ? "justify-center" : ""}`}>
             {collapsed ? (
-              /* Colapsado: solo el icono cuadrado, funciona en ambos modos */
+              /* Colapsado: icono cuadrado. El PNG de Canva es 1:1 con padding interno,
+                 usamos w y h fijos para que se vea correctamente */
               <Image
                 src="/images/logo-icon.png"
                 alt="VeriPest"
-                width={44}
-                height={44}
-                className="object-contain"
+                width={48}
+                height={48}
+                className="w-12 h-12 object-contain"
                 priority
               />
             ) : (
               <>
-                {/* Modo claro: logo horizontal completo */}
+                {/* Modo claro: logo horizontal. El PNG es ~1000x1000 cuadrado pero
+                    el contenido visible ocupa ~60% del ancho. Fijamos w-full con
+                    max-w para que se vea grande sin desbordarse. */}
                 <Image
                   src="/images/logo-horizontal.png"
                   alt="VeriPest"
-                  width={180}
-                  height={56}
-                  className="h-12 w-auto object-contain dark:hidden"
+                  width={400}
+                  height={400}
+                  className="w-full max-w-[168px] h-auto object-contain dark:hidden"
                   priority
                 />
-                {/* Modo oscuro: icono cuadrado + texto blanco en HTML */}
-                <div className="hidden dark:flex items-center gap-3">
+                {/* Modo oscuro: icono cuadrado + texto blanco */}
+                <div className="hidden dark:flex items-center gap-2">
                   <Image
                     src="/images/logo-icon.png"
                     alt="VeriPest"
-                    width={44}
-                    height={44}
-                    className="object-contain"
+                    width={48}
+                    height={48}
+                    className="w-11 h-11 object-contain"
                     priority
                   />
-                  <span className="text-xl font-bold tracking-tight text-white">
+                  <span className="text-lg font-bold tracking-tight text-white">
                     Veri<span className="font-extrabold">Pest</span>
                   </span>
                 </div>
