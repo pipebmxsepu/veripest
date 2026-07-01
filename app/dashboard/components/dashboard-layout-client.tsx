@@ -169,74 +169,88 @@ export function DashboardLayoutClient({ children, user, profile, company }: Dash
   const SidebarContent = ({ collapsed = false }: { collapsed?: boolean }) => (
     <div className="flex h-full flex-col">
       {/* Logo y Empresa */}
-      <div className="border-b border-sidebar-border p-6">
-          <div className={`flex items-center mb-4 ${collapsed ? "justify-center" : ""}`}>
+      <div className="border-b border-sidebar-border px-4 pt-5 pb-4">
+          <div className={`flex items-center mb-3 ${collapsed ? "justify-center" : ""}`}>
             {collapsed ? (
-              /* Icono cuadrado solo — sidebar colapsado */
+              /* Colapsado: solo el icono cuadrado, funciona en ambos modos */
               <Image
                 src="/images/logo-icon.png"
                 alt="VeriPest"
-                width={40}
-                height={40}
+                width={44}
+                height={44}
                 className="object-contain"
                 priority
               />
             ) : (
-              /* Logo horizontal icono + "VeriPest" — sidebar expandido.
-                 En dark mode el navy del texto se invierte a blanco. */
-              <Image
-                src="/images/logo-horizontal.png"
-                alt="VeriPest"
-                width={152}
-                height={48}
-                className="h-10 w-auto object-contain dark:brightness-0 dark:invert"
-                priority
-              />
+              <>
+                {/* Modo claro: logo horizontal completo */}
+                <Image
+                  src="/images/logo-horizontal.png"
+                  alt="VeriPest"
+                  width={180}
+                  height={56}
+                  className="h-12 w-auto object-contain dark:hidden"
+                  priority
+                />
+                {/* Modo oscuro: icono cuadrado + texto blanco en HTML */}
+                <div className="hidden dark:flex items-center gap-3">
+                  <Image
+                    src="/images/logo-icon.png"
+                    alt="VeriPest"
+                    width={44}
+                    height={44}
+                    className="object-contain"
+                    priority
+                  />
+                  <span className="text-xl font-bold tracking-tight text-white">
+                    Veri<span className="font-extrabold">Pest</span>
+                  </span>
+                </div>
+              </>
             )}
           </div>
         {company && !collapsed && (
-          <div className="flex items-center gap-2 rounded-lg bg-sidebar-accent p-3">
-            <Building2 className="h-4 w-4 text-sidebar-accent-foreground/70 shrink-0" />
+          <div className="flex items-center gap-2 rounded-md bg-sidebar-accent px-2.5 py-2">
+            <Building2 className="h-3.5 w-3.5 text-sidebar-accent-foreground/70 shrink-0" />
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate text-sidebar-accent-foreground">{company.name}</p>
-              <p className="text-xs text-sidebar-accent-foreground/60">Portal Operativo</p>
+              <p className="text-xs font-medium truncate text-sidebar-accent-foreground">{company.name}</p>
+              <p className="text-[10px] text-sidebar-accent-foreground/60">Portal Operativo</p>
             </div>
           </div>
         )}
         {company && collapsed && (
-          <div className="flex items-center justify-center rounded-lg bg-sidebar-accent p-3">
-            <Building2 className="h-4 w-4 text-sidebar-accent-foreground/70" />
+          <div className="flex items-center justify-center rounded-md bg-sidebar-accent p-2">
+            <Building2 className="h-3.5 w-3.5 text-sidebar-accent-foreground/70" />
           </div>
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto p-4 space-y-4">
+      <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-2">
         {navigationSections.map((section) => (
           <div key={section.title}>
             {/* Section title - hidden when collapsed */}
             {!collapsed && (
-              <div className="flex items-center gap-2 px-3 mb-2">
-                <section.icon className="h-3.5 w-3.5 text-sidebar-foreground/40" />
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/40">
+              <div className="flex items-center gap-1.5 px-2 mb-1 mt-1">
+                <span className="text-[9px] font-bold uppercase tracking-widest text-sidebar-foreground/35">
                   {section.title}
                 </span>
               </div>
             )}
             {/* Collapsed separator */}
             {collapsed && (
-              <div className="flex justify-center mb-2">
-                <div className="h-px w-8 bg-sidebar-border" />
+              <div className="flex justify-center mb-1">
+                <div className="h-px w-6 bg-sidebar-border" />
               </div>
             )}
             {/* Section items */}
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {section.items.map((item) => {
                 const isActive = pathname === item.href
                 return (
                   <Link
                     key={item.name}
                     href={item.href}
-                    className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-all duration-200 ${
+                    className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-all duration-200 ${
                       isActive
                         ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
                         : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
@@ -244,7 +258,7 @@ export function DashboardLayoutClient({ children, user, profile, company }: Dash
                     onClick={() => setIsMobileMenuOpen(false)}
                     title={collapsed ? item.name : undefined}
                   >
-                    <item.icon className="h-5 w-5 shrink-0" />
+                    <item.icon className="h-4 w-4 shrink-0" />
                     {!collapsed && <span>{item.name}</span>}
                   </Link>
                 )
@@ -255,37 +269,38 @@ export function DashboardLayoutClient({ children, user, profile, company }: Dash
       </nav>
 
       {/* Theme toggle */}
-      <div className="border-t border-sidebar-border p-4">
+      <div className="border-t border-sidebar-border px-3 py-2">
         <Button
           variant="ghost"
-          size={collapsed ? "icon" : "default"}
-          className={`w-full gap-3 ${collapsed ? "justify-center" : "justify-start"} text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent`}
+          size={collapsed ? "icon" : "sm"}
+          className={`w-full gap-2 ${collapsed ? "justify-center" : "justify-start"} text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent text-xs`}
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
           title={collapsed ? "Cambiar tema" : undefined}
         >
-          {theme === "dark" ? <Sun className="h-5 w-5 shrink-0" /> : <Moon className="h-5 w-5 shrink-0" />}
-          {!collapsed && <span className="text-sm">{theme === "dark" ? "Modo Claro" : "Modo Oscuro"}</span>}
+          {theme === "dark" ? <Sun className="h-4 w-4 shrink-0" /> : <Moon className="h-4 w-4 shrink-0" />}
+          {!collapsed && <span>{theme === "dark" ? "Modo Claro" : "Modo Oscuro"}</span>}
         </Button>
       </div>
 
       {/* Usuario */}
-      <div className="border-t border-sidebar-border p-4">
+      <div className="border-t border-sidebar-border px-3 py-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className={`w-full gap-3 px-3 hover:bg-sidebar-accent ${collapsed ? "justify-center" : "justify-start"}`}
+              size="sm"
+              className={`w-full gap-2 px-2 hover:bg-sidebar-accent ${collapsed ? "justify-center" : "justify-start"}`}
             >
-              <Avatar className="h-8 w-8 shrink-0 ring-2 ring-sidebar-ring">
+              <Avatar className="h-7 w-7 shrink-0 ring-1 ring-sidebar-ring">
                 <AvatarImage src={profile.avatar_url || "/placeholder.svg"} />
-                <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground">
+                <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground text-[10px]">
                   {getInitials(profile.full_name)}
                 </AvatarFallback>
               </Avatar>
               {!collapsed && (
                 <div className="flex flex-col items-start text-left">
-                  <span className="text-sm font-medium text-sidebar-foreground">{profile.full_name}</span>
-                  <span className="text-xs text-sidebar-foreground/60">
+                  <span className="text-xs font-medium text-sidebar-foreground leading-tight">{profile.full_name}</span>
+                  <span className="text-[10px] text-sidebar-foreground/60">
                     {profile.role === "company_admin" ? "Administrador" : "Técnico"}
                   </span>
                 </div>
