@@ -10,6 +10,7 @@ import { getCurrentPosition, validateLocationProximity, type GPSCoordinates } fr
 import { useRouter } from "next/navigation"
 import { DeviceInspectionStep } from "./device-inspection-step"
 import { ServiceSummaryStep } from "./service-summary-step"
+import type { AccumulatedMaterials } from "@/types/service-execution"
 
 interface ServiceExecutionFlowProps {
   service: any
@@ -28,6 +29,12 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   const [isLoadingGPS, setIsLoadingGPS] = useState(false)
   const [executionId, setExecutionId] = useState<string | null>(service.execution?.[0]?.id || null)
   const [inspectedDevices, setInspectedDevices] = useState<Set<string>>(new Set())
+  const [accumulatedMaterials, setAccumulatedMaterials] = useState<AccumulatedMaterials>({
+    units_by_type: {},
+    total_bait_grams: 0,
+    adhesive_plates: 0,
+    uv_tubes: 0,
+  })
 
   const locationCoords =
     service.location.latitude && service.location.longitude
@@ -108,11 +115,12 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     }
   }
 
-  async function handleDeviceInspected(deviceId: string) {
+  async function handleDeviceInspected(deviceId: string, materials: Partial<AccumulatedMaterials>) {
     setInspectedDevices((prev) => new Set(prev).add(deviceId))
   }
 
-  function handleContinueToSummary() {
+  function handleContinueToSummary(finalMaterials: AccumulatedMaterials) {
+    setAccumulatedMaterials(finalMaterials)
     setCurrentStep("summary")
   }
 
@@ -142,6 +150,8 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         executionId={executionId!}
         devices={devices}
         inspectedDevices={inspectedDevices}
+        accumulatedMaterials={accumulatedMaterials}
+        availableProducts={availableProducts}
         location={currentLocation}
         onComplete={() => {
           setCurrentStep("completed")

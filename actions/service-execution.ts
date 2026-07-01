@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache"
 import type {
   ServiceExecution,
   DeviceInspection,
+  DeviceFormField,
   ProductApplication,
   ServiceWithDetails,
 } from "@/types/service-execution"
@@ -236,6 +237,90 @@ export async function updateDeviceInspection(
 
   return { success: true }
 }
+
+// ─── NEW v4 ───────────────────────────────────────────────────────────────────
+
+// Get dynamic form fields for a device type
+export async function getDeviceFormFields(deviceTypeId: string): Promise<{
+  success: boolean
+  data?: DeviceFormField[]
+  error?: string
+}> {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("device_type_custom_fields")
+    .select("*")
+    .eq("device_type_id", deviceTypeId)
+    .order("field_order", { ascending: true })
+
+  if (error) {
+    console.error("[v0] Error fetching form fields:", error)
+    return { success: false, error: error.message }
+  }
+
+  // Parse field_options from string to array if needed
+  const fields: DeviceFormField[] = (data || []).map((f: any) => ({
+    ...f,
+    field_options:
+      typeof f.field_options === "string"
+        ? JSON.parse(f.field_options)
+        : f.field_options,
+  }))
+
+  return { success: true, data: fields }
+}
+
+// Save device inspection with dynamic form_data (v4)
+export async function saveDeviceInspectionV4(
+  inspectionId: string,
+  deviceId: string,
+  deviceTypeName: string,
+  formData: Record<string, unknown>,
+): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient()
+
+  // Derive summary counters from the form_data so admin view can query them
+  const unitsConsumed = formData["repone_unidad"] === true ? 1 : 0
+
+  const rawGrams1 = Number(formData["gramos_cebo_1"] ?? 0)
+  const rawGrams2 = Number(formData["gramos_cebo_2"] ?? 0)
+  const baitGramsUsed = rawGrams1 + rawGrams2
+
+  const { error } = await supabase
+    .from("device_inspections")
+    .update({
+      form_data: formData,
+      units_consumed: unitsConsumed,
+      bait_grams_used: baitGramsUsed,
+      status: "inspected",
+      inspected_at: new Date().toISOString(),
+      // Keep legacy columns in sync for backwards compat
+      bait_replaced: Boolean(formData["repone_cebo"]),
+      bait_consumed_percentage:
+        typeof formData["porcentaje_consumo"] === "string"
+          ? parseInt(formData["porcentaje_consumo"] as string, 10)
+          : null,
+      condition:
+        formData["estado_conservacion"] === "Dañada" ||
+        formData["estado_conservacion"] === "Deteriorada"
+          ? "damaged"
+          : formData["unidad_presente"] === false
+          ? "missing"
+          : "good",
+      findings: formData["observaciones"] as string | null,
+    })
+    .eq("id", inspectionId)
+
+  if (error) {
+    console.error("[v0] Error saving inspection v4:", error)
+    return { success: false, error: error.message }
+  }
+
+  return { success: true }
+}
+
+// ─── END NEW v4 ───────────────────────────────────────────────────────────────
 
 // Skip device inspection
 export async function skipDeviceInspection(
