@@ -54,7 +54,7 @@ CROSS JOIN (VALUES
   ('motivo_no_operativo',   'Motivo no operativo',           'select',  ARRAY['Dañado irreparable','Extraviado','Bloqueado','En reparacion'],              true,  9,  'CIERRE',        'dispositivo_operativo','false', NULL, NULL),
   ('observaciones',         'Notas',                         'text',    NULL,                                                                              false, 10, 'CIERRE',        NULL,                   NULL,    NULL, NULL)
 ) AS f(field_name, field_label, field_type, field_options, is_required, display_order, display_group, conditional_on, conditional_value, auto_trigger, input_hint)
-WHERE dt.company_id IS NULL AND LOWER(dt.name) LIKE '%lamina%';
+WHERE dt.name = 'Captura Viva con Lámina';
 
 -- ─── EQUIPO DE DESINSECTACION ────────────────────────────────
 -- No es un dispositivo instalado, es un servicio aplicado en el momento.
