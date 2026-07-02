@@ -42,6 +42,7 @@ export async function createStockRequest(data: {
   if (error) return { success: false, error: error.message }
 
   revalidatePath("/tecnico/stock")
+  revalidatePath("/dashboard/inventory")
   return { success: true }
 }
 
@@ -177,7 +178,6 @@ export async function getCompanyStockRequests(
     .eq("id", user.id)
     .single()
 
-  if (!profile?.company_id) return []
   if (!["company_admin", "global_admin"].includes(profile.role)) return []
 
   let query = supabase
@@ -188,8 +188,12 @@ export async function getCompanyStockRequests(
       technician:user_profiles!technician_id(id, full_name, email),
       reviewed_by_user:user_profiles!reviewed_by(id, full_name)
     `)
-    .eq("company_id", profile.company_id)
     .order("created_at", { ascending: false })
+
+  // global_admin can see all requests; company_admin only sees their own company
+  if (profile.role === "company_admin" && profile.company_id) {
+    query = query.eq("company_id", profile.company_id)
+  }
 
   if (status) {
     query = query.eq("status", status)

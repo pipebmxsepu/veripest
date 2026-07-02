@@ -1,11 +1,13 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useRef, useEffect, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import {
   Select,
   SelectContent,
@@ -13,19 +15,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { CheckCircle2, AlertCircle, FileText, Package } from "lucide-react"
+import { CheckCircle2, AlertCircle, FileText, Package, ArrowLeft, Pen, Trash2, User } from "lucide-react"
 import type { GPSCoordinates } from "@/lib/gps-validation"
 import type { AccumulatedMaterials } from "@/types/service-execution"
 
 interface ServiceSummaryStepProps {
   serviceId: string
   executionId: string
+  service: any
   devices: any[]
   inspectedDevices: Set<string>
   accumulatedMaterials: AccumulatedMaterials
   availableProducts: any[]
   location: GPSCoordinates | null
   onComplete: () => void
+  onBackToInspection: () => void
 }
 
 interface ProductAssignment {
@@ -43,16 +47,82 @@ interface ProductAssignment {
 export function ServiceSummaryStep({
   serviceId,
   executionId,
+  service,
   devices,
   inspectedDevices,
   accumulatedMaterials,
   availableProducts,
   location,
   onComplete,
+  onBackToInspection,
 }: ServiceSummaryStepProps) {
   const [recommendations, setRecommendations] = useState("")
   const [observations, setObservations] = useState("")
   const [isCompleting, setIsCompleting] = useState(false)
+
+  // Client representative data
+  const [clientName, setClientName] = useState(service?.client?.contact_name || "")
+  const [clientRut, setClientRut] = useState("")
+  const [clientEmail, setClientEmail] = useState(service?.client?.contact_email || "")
+
+  // Signature canvas
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const [isDrawing, setIsDrawing] = useState(false)
+  const [hasSignature, setHasSignature] = useState(false)
+  const lastPos = useRef<{ x: number; y: number } | null>(null)
+
+  const getCanvasPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current
+    if (!canvas) return { x: 0, y: 0 }
+    const rect = canvas.getBoundingClientRect()
+    return {
+      x: (e.clientX - rect.left) * (canvas.width / rect.width),
+      y: (e.clientY - rect.top) * (canvas.height / rect.height),
+    }
+  }
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    canvas.setPointerCapture(e.pointerId)
+    setIsDrawing(true)
+    lastPos.current = getCanvasPos(e)
+  }
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDrawing || !canvasRef.current || !lastPos.current) return
+    const ctx = canvasRef.current.getContext("2d")
+    if (!ctx) return
+    const pos = getCanvasPos(e)
+    ctx.beginPath()
+    ctx.moveTo(lastPos.current.x, lastPos.current.y)
+    ctx.lineTo(pos.x, pos.y)
+    ctx.strokeStyle = "#1a1a1a"
+    ctx.lineWidth = 2
+    ctx.lineCap = "round"
+    ctx.stroke()
+    lastPos.current = pos
+    setHasSignature(true)
+  }
+
+  const handlePointerUp = () => {
+    setIsDrawing(false)
+    lastPos.current = null
+  }
+
+  const clearSignature = () => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    setHasSignature(false)
+  }
+
+  const getSignatureDataUrl = (): string | null => {
+    if (!hasSignature || !canvasRef.current) return null
+    return canvasRef.current.toDataURL("image/png")
+  }
 
   // Product assignments: one per material type + device type
   const [assignments, setAssignments] = useState<ProductAssignment[]>(() => {
@@ -123,12 +193,9 @@ export function ServiceSummaryStep({
   const totalDevices = devices.length
   const allInspected = inspectedCount === totalDevices
 
-  const allAssigned = assignments.every((a) => {
-    if (a.split) {
-      return a.product_id && a.product_id_2 && a.quantity_2 > 0
-    }
-    return a.product_id
-  })
+  // Product assignment is optional — the technician may have no stock yet.
+  // We still show the selectors but don't block completion.
+  const allAssigned = true
 
   function updateAssignment(index: number, updates: Partial<ProductAssignment>) {
     setAssignments((prev) =>
@@ -137,7 +204,7 @@ export function ServiceSummaryStep({
   }
 
   async function handleCompleteService() {
-    if (!allInspected || !allAssigned) return
+    if (!allAssigned) return
 
     setIsCompleting(true)
     try {
@@ -202,6 +269,10 @@ export function ServiceSummaryStep({
           observations,
           end_latitude: location?.latitude,
           end_longitude: location?.longitude,
+          client_representative_name: clientName || null,
+          client_representative_rut: clientRut || null,
+          client_representative_email: clientEmail || null,
+          client_signature: getSignatureDataUrl(),
         }),
       })
 
@@ -220,6 +291,14 @@ export function ServiceSummaryStep({
       {/* Header */}
       <div className="bg-[#2d6a4f] text-white px-4 pt-5 pb-4">
         <div className="max-w-xl mx-auto">
+          <button
+            type="button"
+            onClick={onBackToInspection}
+            className="flex items-center gap-1.5 text-white/80 hover:text-white text-sm mb-3 -ml-0.5 transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Volver a unidades
+          </button>
           <h1 className="text-xl font-bold mb-1">Resumen del Servicio</h1>
           <p className="text-sm text-white/80">Confirma los materiales y finaliza</p>
         </div>
@@ -243,13 +322,20 @@ export function ServiceSummaryStep({
                 </AlertDescription>
               </Alert>
             ) : (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription className="text-sm">
-                  <span className="font-medium">Faltan unidades por inspeccionar</span>
+              <Alert className="border-amber-200 bg-amber-50">
+                <AlertCircle className="h-4 w-4 text-amber-600" />
+                <AlertDescription className="text-amber-800 text-sm">
+                  <span className="font-medium">Hay unidades sin inspeccionar</span>
                   <span className="block text-xs mt-0.5">
-                    {inspectedCount} de {totalDevices} unidades inspeccionadas
+                    {inspectedCount} de {totalDevices} unidades inspeccionadas — puedes continuar igual
                   </span>
+                  <button
+                    type="button"
+                    onClick={onBackToInspection}
+                    className="mt-1.5 text-xs font-semibold underline underline-offset-2 text-amber-800 hover:text-amber-900"
+                  >
+                    Volver a completar unidades
+                  </button>
                 </AlertDescription>
               </Alert>
             )}
@@ -262,8 +348,11 @@ export function ServiceSummaryStep({
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <Package className="h-4 w-4" />
-                Productos Usados
+                Materiales Usados
               </CardTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Cantidades calculadas automáticamente desde las inspecciones
+              </p>
             </CardHeader>
             <CardContent className="space-y-4">
               {assignments.map((assignment, idx) => (
@@ -271,121 +360,173 @@ export function ServiceSummaryStep({
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm font-semibold">{assignment.device_type_name}</p>
-                      <p className="text-xs text-muted-foreground">
+                      <p className="text-sm font-bold text-[#2d6a4f]">
                         {assignment.total_quantity} {assignment.unit}
+                        {assignment.material_type === "bait" && (
+                          <span className="ml-1 font-normal text-xs text-muted-foreground">
+                            (acumulado desde unidades inspeccionadas)
+                          </span>
+                        )}
                       </p>
                     </div>
-                    <Badge variant="secondary" className="text-xs">
-                      {assignment.material_type}
+                    <Badge variant="secondary" className="text-xs capitalize">
+                      {assignment.material_type === "bait" ? "cebo" : assignment.material_type === "unit" ? "unidad" : assignment.material_type}
                     </Badge>
                   </div>
 
-                  <div className="space-y-2">
-                    <p className="text-xs font-medium">
-                      {assignment.split ? "Producto 1" : "Producto"}
-                    </p>
-                    <Select
-                      value={assignment.product_id ?? ""}
-                      onValueChange={(val) => updateAssignment(idx, { product_id: val })}
-                    >
-                      <SelectTrigger className="text-sm">
-                        <SelectValue placeholder="Seleccionar producto" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableProducts.map((p) => (
-                          <SelectItem key={p.id} value={p.id} className="text-sm">
-                            {p.name} — {p.technician_stock} {p.application_unit}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {assignment.material_type === "bait" && !assignment.split && (
-                    <button
-                      type="button"
-                      onClick={() => updateAssignment(idx, { split: true })}
-                      className="text-xs text-[#2d6a4f] font-medium underline underline-offset-2"
-                    >
-                      + Dividir en 2 productos
-                    </button>
-                  )}
-
-                  {assignment.split && (
+                  {availableProducts.length > 0 ? (
                     <>
                       <div className="space-y-2">
-                        <p className="text-xs font-medium">Producto 2</p>
+                        <p className="text-xs font-medium text-muted-foreground">
+                          {assignment.split ? "Producto 1 (opcional)" : "Producto (opcional)"}
+                        </p>
                         <Select
-                          value={assignment.product_id_2 ?? ""}
-                          onValueChange={(val) => updateAssignment(idx, { product_id_2: val })}
+                          value={assignment.product_id ?? ""}
+                          onValueChange={(val) => updateAssignment(idx, { product_id: val })}
                         >
                           <SelectTrigger className="text-sm">
-                            <SelectValue placeholder="Seleccionar segundo producto" />
+                            <SelectValue placeholder="Seleccionar producto" />
                           </SelectTrigger>
                           <SelectContent>
                             {availableProducts.map((p) => (
                               <SelectItem key={p.id} value={p.id} className="text-sm">
-                                {p.name} — {p.technician_stock} {p.application_unit}
+                                {p.product?.name ?? p.name} — {p.current_stock ?? p.technician_stock} {p.product?.application_unit ?? p.application_unit}
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       </div>
 
-                      <div className="space-y-1">
-                        <p className="text-xs font-medium">
-                          Cantidad producto 2 ({assignment.unit})
-                        </p>
-                        <input
-                          type="number"
-                          min="0"
-                          max={assignment.total_quantity}
-                          value={assignment.quantity_2}
-                          onChange={(e) =>
-                            updateAssignment(idx, {
-                              quantity_2: Math.min(
-                                assignment.total_quantity,
-                                Number(e.target.value)
-                              ),
-                            })
-                          }
-                          className="w-full px-3 py-2 border rounded-md text-sm"
-                        />
-                        <p className="text-xs text-muted-foreground">
-                          Producto 1:{" "}
-                          {assignment.total_quantity - assignment.quantity_2} {assignment.unit}
-                        </p>
-                      </div>
+                      {assignment.material_type === "bait" && !assignment.split && (
+                        <button
+                          type="button"
+                          onClick={() => updateAssignment(idx, { split: true })}
+                          className="text-xs text-[#2d6a4f] font-medium underline underline-offset-2"
+                        >
+                          + Dividir en 2 productos
+                        </button>
+                      )}
 
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateAssignment(idx, {
-                            split: false,
-                            product_id_2: null,
-                            quantity_2: 0,
-                          })
-                        }
-                        className="text-xs text-red-600 font-medium underline underline-offset-2"
-                      >
-                        Cancelar división
-                      </button>
+                      {assignment.split && (
+                        <>
+                          <div className="space-y-2">
+                            <p className="text-xs font-medium text-muted-foreground">Producto 2 (opcional)</p>
+                            <Select
+                              value={assignment.product_id_2 ?? ""}
+                              onValueChange={(val) => updateAssignment(idx, { product_id_2: val })}
+                            >
+                              <SelectTrigger className="text-sm">
+                                <SelectValue placeholder="Seleccionar segundo producto" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {availableProducts.map((p) => (
+                                  <SelectItem key={p.id} value={p.id} className="text-sm">
+                                    {p.product?.name ?? p.name} — {p.current_stock ?? p.technician_stock} {p.product?.application_unit ?? p.application_unit}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => updateAssignment(idx, { split: false, product_id_2: null, quantity_2: 0 })}
+                            className="text-xs text-red-600 font-medium underline underline-offset-2"
+                          >
+                            Cancelar división
+                          </button>
+                        </>
+                      )}
                     </>
+                  ) : (
+                    <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
+                      Sin stock en bodega — solicita productos al administrador desde la sección Stock.
+                    </p>
                   )}
                 </div>
               ))}
-
-              {!allAssigned && (
-                <Alert variant="destructive" className="text-sm">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>
-                    Debes asignar un producto a cada material usado antes de finalizar.
-                  </AlertDescription>
-                </Alert>
-              )}
             </CardContent>
           </Card>
         )}
+
+        {/* Client Representative + Signature */}
+        <Card className="border shadow-sm">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <User className="h-4 w-4" />
+              Datos del Representante
+            </CardTitle>
+            <p className="text-xs text-muted-foreground mt-0.5">Persona que recibe el servicio (opcional)</p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-xs font-medium">Nombre</Label>
+              <Input
+                value={clientName}
+                onChange={(e) => setClientName(e.target.value)}
+                placeholder="Nombre completo"
+                className="text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-xs font-medium">RUT</Label>
+                <Input
+                  value={clientRut}
+                  onChange={(e) => setClientRut(e.target.value)}
+                  placeholder="12.345.678-9"
+                  className="text-sm"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs font-medium">Correo</Label>
+                <Input
+                  type="email"
+                  value={clientEmail}
+                  onChange={(e) => setClientEmail(e.target.value)}
+                  placeholder="correo@ejemplo.cl"
+                  className="text-sm"
+                />
+              </div>
+            </div>
+
+            {/* Signature Pad */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-medium flex items-center gap-1.5">
+                  <Pen className="h-3.5 w-3.5" />
+                  Firma del Representante
+                </Label>
+                {hasSignature && (
+                  <button
+                    type="button"
+                    onClick={clearSignature}
+                    className="flex items-center gap-1 text-xs text-red-500 hover:text-red-700"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    Borrar
+                  </button>
+                )}
+              </div>
+              <div className="border-2 border-dashed border-muted rounded-lg overflow-hidden bg-white touch-none">
+                <canvas
+                  ref={canvasRef}
+                  width={600}
+                  height={180}
+                  className="w-full h-[120px] cursor-crosshair"
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={handlePointerUp}
+                  onPointerLeave={handlePointerUp}
+                />
+              </div>
+              {!hasSignature && (
+                <p className="text-xs text-muted-foreground text-center">
+                  Dibuja la firma con el dedo o cursor
+                </p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
 
         {/* Observations */}
         <Card className="border shadow-sm">
@@ -417,18 +558,9 @@ export function ServiceSummaryStep({
           </CardContent>
         </Card>
 
-        {!allInspected && (
-          <Alert variant="destructive" className="text-sm">
-            <AlertCircle className="h-4 w-4" />
-            <AlertDescription>
-              Debes inspeccionar todas las unidades antes de completar el servicio.
-            </AlertDescription>
-          </Alert>
-        )}
-
         <Button
           onClick={handleCompleteService}
-          disabled={!allInspected || !allAssigned || isCompleting}
+          disabled={!allAssigned || isCompleting}
           className="w-full bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold"
           size="lg"
         >

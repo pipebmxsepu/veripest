@@ -148,6 +148,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       <ServiceSummaryStep
         serviceId={service.id}
         executionId={executionId!}
+        service={service}
         devices={devices}
         inspectedDevices={inspectedDevices}
         accumulatedMaterials={accumulatedMaterials}
@@ -157,6 +158,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           setCurrentStep("completed")
           router.push("/")
         }}
+        onBackToInspection={() => setCurrentStep("inspecting")}
       />
     )
   }

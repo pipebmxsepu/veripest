@@ -6,7 +6,18 @@ export async function POST(request: Request) {
     const supabase = await createClient()
     const body = await request.json()
 
-    const { execution_id, service_id, recommendations, observations, end_latitude, end_longitude } = body
+    const {
+      execution_id,
+      service_id,
+      recommendations,
+      observations,
+      end_latitude,
+      end_longitude,
+      client_representative_name,
+      client_representative_rut,
+      client_representative_email,
+      client_signature,
+    } = body
 
     const { error: executionError } = await supabase
       .from("service_executions")
@@ -17,6 +28,10 @@ export async function POST(request: Request) {
         observations,
         end_latitude,
         end_longitude,
+        client_representative_name: client_representative_name ?? null,
+        client_representative_rut: client_representative_rut ?? null,
+        client_representative_email: client_representative_email ?? null,
+        client_signature: client_signature ?? null,
       })
       .eq("id", execution_id)
 
