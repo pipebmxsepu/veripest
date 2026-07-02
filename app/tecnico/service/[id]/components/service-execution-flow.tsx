@@ -35,6 +35,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     adhesive_plates: 0,
     uv_tubes: 0,
   })
+  const [inspectionSavedData, setInspectionSavedData] = useState<Record<string, Record<string, unknown>>>({})
 
   const locationCoords =
     service.location.latitude && service.location.longitude
@@ -119,8 +120,9 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     setInspectedDevices((prev) => new Set(prev).add(deviceId))
   }
 
-  function handleContinueToSummary(finalMaterials: AccumulatedMaterials) {
+  function handleContinueToSummary(finalMaterials: AccumulatedMaterials, savedData: Record<string, Record<string, unknown>>) {
     setAccumulatedMaterials(finalMaterials)
+    setInspectionSavedData(savedData)
     setCurrentStep("summary")
   }
 
@@ -151,6 +153,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         service={service}
         devices={devices}
         inspectedDevices={inspectedDevices}
+        inspectionSavedData={inspectionSavedData}
         accumulatedMaterials={accumulatedMaterials}
         availableProducts={availableProducts}
         location={currentLocation}

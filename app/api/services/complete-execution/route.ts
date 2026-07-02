@@ -28,10 +28,6 @@ export async function POST(request: Request) {
         observations,
         end_latitude,
         end_longitude,
-        client_representative_name: client_representative_name ?? null,
-        client_representative_rut: client_representative_rut ?? null,
-        client_representative_email: client_representative_email ?? null,
-        client_signature: client_signature ?? null,
       })
       .eq("id", execution_id)
 

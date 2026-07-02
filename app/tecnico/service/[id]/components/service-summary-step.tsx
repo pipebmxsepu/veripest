@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef, useEffect, useCallback } from "react"
+import { useState, useRef } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -18,6 +18,7 @@ import {
 import { CheckCircle2, AlertCircle, FileText, Package, ArrowLeft, Pen, Trash2, User } from "lucide-react"
 import type { GPSCoordinates } from "@/lib/gps-validation"
 import type { AccumulatedMaterials } from "@/types/service-execution"
+import { generateServiceCertificate } from "@/lib/generate-certificate"
 
 interface ServiceSummaryStepProps {
   serviceId: string
@@ -25,6 +26,7 @@ interface ServiceSummaryStepProps {
   service: any
   devices: any[]
   inspectedDevices: Set<string>
+  inspectionSavedData: Record<string, Record<string, unknown>>
   accumulatedMaterials: AccumulatedMaterials
   availableProducts: any[]
   location: GPSCoordinates | null
@@ -50,6 +52,7 @@ export function ServiceSummaryStep({
   service,
   devices,
   inspectedDevices,
+  inspectionSavedData,
   accumulatedMaterials,
   availableProducts,
   location,
@@ -277,6 +280,56 @@ export function ServiceSummaryStep({
       })
 
       if (response.ok) {
+        // Build device rows for certificate from saved inspection data
+        const now = new Date()
+        const dateStr = now.toLocaleDateString("es-CL")
+        const timeStr = now.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })
+
+        const deviceRows = devices.map((d, i) => {
+          const saved = inspectionSavedData[d.id] ?? {}
+          const typeName = d.device_type?.name ?? `Dispositivo`
+          return {
+            number: d.device_number ?? i + 1,
+            typeName,
+            inspected: inspectedDevices.has(d.id),
+            conservationState: saved["estado_conservacion"] as string | undefined,
+            hasActivity: saved["presenta_actividad"] != null ? Boolean(saved["presenta_actividad"]) : undefined,
+            baitConsumed: saved["consumo_cebo"] != null ? `${saved["consumo_cebo"]}` : undefined,
+            baitReplenished: saved["repone_cebo"] != null ? Boolean(saved["repone_cebo"]) : undefined,
+            captured: saved["animal_capturado"] != null ? Boolean(saved["animal_capturado"]) : undefined,
+            capturedSpecies: saved["especie_capturada"] as string | undefined,
+            capturedCount: saved["cantidad_capturada"] != null ? Number(saved["cantidad_capturada"]) : undefined,
+            observations: saved["observaciones"] as string | undefined,
+          }
+        })
+
+        const materials = assignments
+          .filter((a) => a.total_quantity > 0)
+          .map((a) => ({
+            name: a.device_type_name,
+            quantity: a.total_quantity,
+            unit: a.unit,
+          }))
+
+        generateServiceCertificate({
+          serviceNumber: serviceId.slice(0, 8).toUpperCase(),
+          serviceDate: dateStr,
+          serviceType: service?.service_type?.name ?? "Servicio de Control de Plagas",
+          clientName: service?.client?.client_name ?? "",
+          locationName: service?.location?.location_name ?? "",
+          locationAddress: service?.location?.address ?? "",
+          technicianName: "",
+          devices: deviceRows,
+          materials,
+          observations,
+          recommendations,
+          clientRepName: clientName,
+          clientRepRut: clientRut,
+          clientRepEmail: clientEmail,
+          signatureDataUrl: getSignatureDataUrl(),
+          completedAt: `${dateStr} ${timeStr}`,
+        })
+
         onComplete()
       }
     } catch (error) {

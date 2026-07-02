@@ -38,7 +38,7 @@ interface DeviceInspectionStepProps {
   devices: any[]
   availableProducts: any[]
   onDeviceInspected: (deviceId: string, materials: Partial<AccumulatedMaterials>) => void
-  onComplete: (materials: AccumulatedMaterials) => void
+  onComplete: (materials: AccumulatedMaterials, savedData: Record<string, Record<string, unknown>>) => void
   locationCoords: GPSCoordinates | null
 }
 
@@ -845,7 +845,7 @@ export function DeviceInspectionStep({
             <Button
               size="lg"
               className="w-full bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold"
-              onClick={() => onComplete(accumulated)}
+              onClick={() => onComplete(accumulated, savedData)}
             >
               <ArrowRight className="h-5 w-5 mr-2" />
               Continuar al siguiente paso
@@ -853,7 +853,7 @@ export function DeviceInspectionStep({
           ) : (
             <button
               type="button"
-              onClick={() => onComplete(accumulated)}
+              onClick={() => onComplete(accumulated, savedData)}
               className="w-full flex items-center justify-center gap-1.5 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
               Continuar sin terminar ({inspectedIds.size}/{devices.length} listas)
