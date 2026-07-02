@@ -275,6 +275,7 @@ export async function updateDeviceInspection(
 export async function getDeviceFormFields(
   deviceTypeId: string,
   deviceName = "",
+  requiresBaitHint?: boolean, // passed from client — avoids re-querying device_types
 ): Promise<{
   success: boolean
   data?: DeviceFormField[]
@@ -282,24 +283,28 @@ export async function getDeviceFormFields(
 }> {
   const supabase = await createClient()
 
-  // Fetch device type and custom fields in parallel
-  const [{ data: customFields, error }, { data: dt }] = await Promise.all([
+  // Only re-query device_types if the hint wasn't provided
+  const [{ data: customFields, error }, dtResult] = await Promise.all([
     supabase
       .from("device_type_custom_fields")
       .select("*")
       .eq("device_type_id", deviceTypeId)
       .order("display_order", { ascending: true }),
-    supabase
-      .from("device_types")
-      .select("name, service_category, requires_bait")
-      .eq("id", deviceTypeId)
-      .single(),
+    requiresBaitHint === undefined
+      ? supabase
+          .from("device_types")
+          .select("name, service_category, requires_bait")
+          .eq("id", deviceTypeId)
+          .single()
+      : Promise.resolve({ data: null, error: null }),
   ])
 
   if (error) {
     console.error("[v0] Error fetching form fields:", error)
     return { success: false, error: error.message }
   }
+
+  const dt = dtResult.data as { name: string; service_category: string; requires_bait: boolean } | null
 
   // Parse field_options from string to array if needed
   const fields: DeviceFormField[] = (customFields || []).map((f: any) => ({
@@ -310,31 +315,26 @@ export async function getDeviceFormFields(
         : f.field_options,
   }))
 
-  const dtName      = (dt?.name || "").toLowerCase()
-  const dtCategory  = (dt?.service_category || "").toLowerCase()
-  const devName     = deviceName.toLowerCase()
-  const requiresBait = dt?.requires_bait ?? true // default true if unknown
+  const dtName       = (dt?.name || "").toLowerCase()
+  const dtCategory   = (dt?.service_category || "").toLowerCase()
+  const devName      = deviceName.toLowerCase()
+  // Prefer the hint passed from the client (already available there); fall back to DB value
+  const requiresBait = requiresBaitHint ?? dt?.requires_bait ?? true
 
-  // Combine both names so matching works regardless of which one has the info.
   const combined = `${dtName} ${devName}`
 
-  console.log("[v0] getDeviceFormFields:", JSON.stringify({
-    deviceTypeId, dtName, dtCategory, devName, requiresBait, fieldsCount: fields.length
-  }))
-
-  // If requires_bait is explicitly false → live trap / non-baiting device.
-  // Also match by name as a fallback.
-  const isLiveTrap  = !requiresBait
+  // requires_bait === false is the canonical signal for live traps.
+  // Name matching is a safety net for devices that don't have the flag set.
+  const isLiveTrap  = requiresBait === false
                    || combined.includes("captura")
                    || combined.includes("trampa viva")
                    || combined.includes("live trap")
   const isGlueBoard = combined.includes("pegamento") || combined.includes("sticky") || combined.includes("glue board")
   const isUVLamp    = combined.includes("tuv") || combined.includes(" uv ") || combined.includes("lampara") || combined.includes("lámpara") || combined.includes("volador") || dtCategory.includes("volador")
-  const isBaiting   = !isLiveTrap && !isGlueBoard && !isUVLamp
 
-  const forceDefaults = isLiveTrap || isGlueBoard || isUVLamp || isBaiting
+  const forceDefaults = isLiveTrap || isGlueBoard || isUVLamp || fields.length === 0
 
-  if (fields.length === 0 || forceDefaults) {
+  if (forceDefaults) {
     const defaults = getDefaultFormFields(deviceTypeId, `${dt?.name || ""} ${deviceName}`, dt?.service_category || "")
     return { success: true, data: defaults }
   }

@@ -282,9 +282,11 @@ export function DeviceInspectionStep({
     setShowSecondBait(false)
     setSaveError(null)
 
-    const typeName = getDeviceTypeName(currentDevice)
-    console.log("[v0] loadFields →", { typeId, typeName, raw_device_type: currentDevice?.device_type, raw_device_types: currentDevice?.device_types })
-    getDeviceFormFields(typeId, typeName).then((res) => {
+    const typeName    = getDeviceTypeName(currentDevice)
+    // Pass requires_bait directly from the already-loaded device object so the
+    // server action doesn't need to re-query device_types and can't serve stale cache.
+    const requiresBait: boolean | undefined = currentDevice?.device_type?.requires_bait
+    getDeviceFormFields(typeId, typeName, requiresBait).then((res) => {
       if (res.success && res.data) {
         const defaults: Record<string, unknown> = {}
         res.data.forEach((f) => {
@@ -628,7 +630,7 @@ export function DeviceInspectionStep({
     )
   }
 
-  // ── group fields by display_group ─────────────────────────────────────────
+  // ── group fields by display_group ──��──────────────────────────────────────
 
   function renderGroupedFields() {
     const groups: Record<string, DeviceFormField[]> = {}
