@@ -224,95 +224,55 @@ export function CalendarViewProfessional() {
 
   return (
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-      <div className="flex flex-col gap-4">
-        {/* Header Controls */}
-        <Card className="p-3 md:p-4">
-          <div className="flex items-center justify-between flex-wrap gap-2 md:gap-4">
-            <div className="flex items-center gap-2 md:gap-4 flex-wrap">
-              <div className="flex items-center gap-1 md:gap-2">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-8 w-8 bg-transparent"
-                  onClick={() => navigate("prev")}
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-8 md:h-9 px-2 md:px-3 bg-transparent">
-                      <CalendarIcon className="h-4 w-4 mr-2" />
-                      <span className="hidden sm:inline">Elegir fecha</span>
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0">
-                    <Calendar
-                      mode="single"
-                      selected={currentDate}
-                      onSelect={(date) => date && setCurrentDate(date)}
-                      initialFocus
-                    />
-                  </PopoverContent>
-                </Popover>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="h-8 md:h-9 bg-transparent"
-                  onClick={() => setCurrentDate(new Date())}
-                >
-                  Hoy
-                </Button>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-8 w-8 bg-transparent"
-                  onClick={() => navigate("next")}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-
-              <h2 className="text-base md:text-lg font-semibold">
+      <div className="flex flex-col gap-2">
+        {/* Header Controls — compact single row */}
+        <Card className="px-3 py-2">
+          <div className="flex items-center gap-2 flex-wrap justify-between">
+            {/* Left: nav + date */}
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Button variant="outline" size="icon" className="h-7 w-7 shrink-0 bg-transparent" onClick={() => navigate("prev")}>
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </Button>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-7 px-2 bg-transparent text-xs gap-1">
+                    <CalendarIcon className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Elegir fecha</span>
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0">
+                  <Calendar mode="single" selected={currentDate} onSelect={(date) => date && setCurrentDate(date)} initialFocus />
+                </PopoverContent>
+              </Popover>
+              <Button variant="outline" size="sm" className="h-7 px-2 bg-transparent text-xs" onClick={() => setCurrentDate(new Date())}>
+                Hoy
+              </Button>
+              <Button variant="outline" size="icon" className="h-7 w-7 shrink-0 bg-transparent" onClick={() => navigate("next")}>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+              <h2 className="text-sm font-semibold ml-1 truncate">
                 {viewMode === "month"
                   ? format(currentDate, "MMMM yyyy", { locale: es })
                   : format(currentDate, "EEEE, d 'de' MMMM", { locale: es })}
               </h2>
             </div>
 
-            <div className="flex items-center gap-1 md:gap-2">
-              <div className="flex items-center gap-0.5 border rounded-md">
-                <Button
-                  variant={viewMode === "day" ? "default" : "ghost"}
-                  size="sm"
-                  className="h-8 px-3 text-xs"
-                  onClick={() => setViewMode("day")}
-                >
-                  Día
-                </Button>
-                <Button
-                  variant={viewMode === "week" ? "default" : "ghost"}
-                  size="sm"
-                  className="h-8 px-3 text-xs"
-                  onClick={() => setViewMode("week")}
-                >
-                  Semana
-                </Button>
-                <Button
-                  variant={viewMode === "month" ? "default" : "ghost"}
-                  size="sm"
-                  className="h-8 px-3 text-xs"
-                  onClick={() => setViewMode("month")}
-                >
-                  Mes
-                </Button>
+            {/* Right: view switcher + legend dots + filters */}
+            <div className="flex items-center gap-2">
+              {/* Inline legend */}
+              <div className="hidden md:flex items-center gap-3 text-xs text-muted-foreground border-r pr-2 mr-1">
+                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-blue-500 inline-block" />Prog.</span>
+                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-orange-500 inline-block" />En curso</span>
+                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-violet-500 inline-block" />Validar</span>
+                <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-green-600 inline-block" />Listo</span>
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-8 px-3 bg-transparent"
-                onClick={() => setShowFilters(!showFilters)}
-              >
-                <Filter className="h-4 w-4 mr-2" />
+              <div className="flex items-center gap-0.5 border rounded-md">
+                <Button variant={viewMode === "day" ? "default" : "ghost"} size="sm" className="h-7 px-2.5 text-xs" onClick={() => setViewMode("day")}>Día</Button>
+                <Button variant={viewMode === "week" ? "default" : "ghost"} size="sm" className="h-7 px-2.5 text-xs" onClick={() => setViewMode("week")}>Semana</Button>
+                <Button variant={viewMode === "month" ? "default" : "ghost"} size="sm" className="h-7 px-2.5 text-xs" onClick={() => setViewMode("month")}>Mes</Button>
+              </div>
+              <Button variant="outline" size="sm" className="h-7 px-2 bg-transparent text-xs gap-1" onClick={() => setShowFilters(!showFilters)}>
+                <Filter className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Filtros</span>
               </Button>
             </div>
