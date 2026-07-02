@@ -1074,4 +1074,3 @@ export async function updateDeviceInspectionAdmin(
   revalidatePath("/dashboard/services")
   return { success: true }
 }
-}

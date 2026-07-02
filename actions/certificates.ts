@@ -123,7 +123,6 @@ export async function getCertificateData(executionId: string): Promise<{
     technicianName: service.technician?.full_name || "Técnico Responsable",
     technicianTitle: "Ingeniero Agrónomo",
     technicianSignature: execution.technician_signature_url,
-    clientName: execution.client_name_signed || client.client_name,
     clientPosition: execution.client_position || "Representante",
     clientSignature: execution.client_signature_url,
 
