@@ -433,6 +433,9 @@ export function DeviceInspectionStep({
     setIsReplicating(false)
     setShowReplicate(false)
     setReplicateTargets(new Set())
+    // After replicating, show the device list so the technician can see
+    // all units at once instead of staying on the current detail view.
+    setShowAllDevices(true)
   }
 
   async function handleSave() {

@@ -311,10 +311,10 @@ export async function getDeviceFormFields(deviceTypeId: string): Promise<{
   // field set (live trap, glue board, UV lamp, etc.), ALWAYS use the
   // smart defaults — even if someone accidentally configured custom
   // fields for it in the database.
-  const isLiveTrap   = dtName.includes("captura viva") || dtName.includes("captura_viva") || dtName.includes("trampa viva")
+  const isLiveTrap   = dtName.includes("captura") || dtName.includes("trampa viva") || dtName.includes("live trap")
   const isGlueBoard  = dtName.includes("pegamento") || dtName.includes("tablero") || dtName.includes("sticky") || dtName.includes("glue")
   const isUVLamp     = dtName.includes("tuv") || dtName.includes(" uv") || dtName.includes("lampara") || dtName.includes("lámpara") || dtName.includes("volador") || dtCategory.includes("volador")
-  const isBaiting    = dtName.includes("tubo") || dtName.includes("caja") || dtName.includes("ceba") || dtCategory.includes("desrat")
+  const isBaiting    = !isLiveTrap && (dtName.includes("tubo") || dtName.includes("caja") || dtName.includes("ceba") || dtCategory.includes("desrat"))
 
   const forceDefaults = isLiveTrap || isGlueBoard || isUVLamp || isBaiting
 
@@ -392,8 +392,8 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
     ]
   }
 
-  // Live traps: Captura Viva / trampa viva
-  if (n.includes("captura viva") || n.includes("captura_viva") || n.includes("trampa viva") || c.includes("captura viva")) {
+  // Live traps: Captura Viva / trampa viva — match broadly on "captura"
+  if (n.includes("captura") || n.includes("trampa viva") || n.includes("live trap")) {
     return [
       mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
 
