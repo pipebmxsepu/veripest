@@ -282,10 +282,8 @@ export function DeviceInspectionStep({
     setShowSecondBait(false)
     setSaveError(null)
 
-    // Pass the device type name (e.g. "Captura Viva") so the server action
-    // can detect the correct form template. getDeviceTypeName reads
-    // device_type.name / device_types.name which is the canonical type label.
     const typeName = getDeviceTypeName(currentDevice)
+    console.log("[v0] loadFields →", { typeId, typeName, raw_device_type: currentDevice?.device_type, raw_device_types: currentDevice?.device_types })
     getDeviceFormFields(typeId, typeName).then((res) => {
       if (res.success && res.data) {
         const defaults: Record<string, unknown> = {}
@@ -892,9 +890,9 @@ export function DeviceInspectionStep({
                 const sortedGroupNames = Object.keys(groups).sort()
 
                 return sortedGroupNames.map((typeName) => (
-                  <div key={typeName} className="mb-1">
-                    {/* Group header */}
-                    <div className="sticky top-0 bg-background/95 backdrop-blur-sm py-2 border-b border-border/60">
+                  <div key={typeName} className="mb-4">
+                    {/* Group header — not sticky to avoid overlap inside ScrollArea */}
+                    <div className="pt-4 pb-1 border-b border-border/60">
                       <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                         {typeName}
                         <span className="ml-2 font-normal normal-case tracking-normal">

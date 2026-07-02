@@ -282,11 +282,19 @@ export async function getDeviceFormFields(
 }> {
   const supabase = await createClient()
 
-  const { data, error } = await supabase
-    .from("device_type_custom_fields")
-    .select("*")
-    .eq("device_type_id", deviceTypeId)
-    .order("display_order", { ascending: true })
+  // Fetch device type and custom fields in parallel
+  const [{ data: customFields, error }, { data: dt }] = await Promise.all([
+    supabase
+      .from("device_type_custom_fields")
+      .select("*")
+      .eq("device_type_id", deviceTypeId)
+      .order("display_order", { ascending: true }),
+    supabase
+      .from("device_types")
+      .select("name, service_category, requires_bait")
+      .eq("id", deviceTypeId)
+      .single(),
+  ])
 
   if (error) {
     console.error("[v0] Error fetching form fields:", error)
@@ -294,7 +302,7 @@ export async function getDeviceFormFields(
   }
 
   // Parse field_options from string to array if needed
-  const fields: DeviceFormField[] = (data || []).map((f: any) => ({
+  const fields: DeviceFormField[] = (customFields || []).map((f: any) => ({
     ...f,
     field_options:
       typeof f.field_options === "string"
@@ -302,33 +310,31 @@ export async function getDeviceFormFields(
         : f.field_options,
   }))
 
-  // Fetch the device type from the DB for its name and category.
-  const { data: dt } = await supabase
-    .from("device_types")
-    .select("name, service_category")
-    .eq("id", deviceTypeId)
-    .single()
+  const dtName      = (dt?.name || "").toLowerCase()
+  const dtCategory  = (dt?.service_category || "").toLowerCase()
+  const devName     = deviceName.toLowerCase()
+  const requiresBait = dt?.requires_bait ?? true // default true if unknown
 
-  // Use BOTH the device type name from DB and the individual device name
-  // (e.g. "Captura Viva #35") — the individual name is often more descriptive.
-  const dtName     = (dt?.name || "").toLowerCase()
-  const dtCategory = (dt?.service_category || "").toLowerCase()
-  const devName    = deviceName.toLowerCase()
-
-  // Combine both so matching works regardless of which one has the info.
+  // Combine both names so matching works regardless of which one has the info.
   const combined = `${dtName} ${devName}`
 
-  // If the name matches a known device category, ALWAYS use the smart
-  // defaults — overriding any manually configured fields in the DB.
-  const isLiveTrap  = combined.includes("captura") || combined.includes("trampa viva") || combined.includes("live trap")
-  const isGlueBoard = combined.includes("pegamento") || combined.includes("tablero pegamento") || combined.includes("sticky") || combined.includes("glue board")
+  console.log("[v0] getDeviceFormFields:", JSON.stringify({
+    deviceTypeId, dtName, dtCategory, devName, requiresBait, fieldsCount: fields.length
+  }))
+
+  // If requires_bait is explicitly false → live trap / non-baiting device.
+  // Also match by name as a fallback.
+  const isLiveTrap  = !requiresBait
+                   || combined.includes("captura")
+                   || combined.includes("trampa viva")
+                   || combined.includes("live trap")
+  const isGlueBoard = combined.includes("pegamento") || combined.includes("sticky") || combined.includes("glue board")
   const isUVLamp    = combined.includes("tuv") || combined.includes(" uv ") || combined.includes("lampara") || combined.includes("lámpara") || combined.includes("volador") || dtCategory.includes("volador")
-  const isBaiting   = !isLiveTrap && (combined.includes("tubo") || combined.includes("caja") || combined.includes("ceba") || dtCategory.includes("desrat"))
+  const isBaiting   = !isLiveTrap && !isGlueBoard && !isUVLamp
 
   const forceDefaults = isLiveTrap || isGlueBoard || isUVLamp || isBaiting
 
   if (fields.length === 0 || forceDefaults) {
-    // Pass the combined names so getDefaultFormFields can also match on devName
     const defaults = getDefaultFormFields(deviceTypeId, `${dt?.name || ""} ${deviceName}`, dt?.service_category || "")
     return { success: true, data: defaults }
   }
