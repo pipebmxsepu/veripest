@@ -302,15 +302,22 @@ export default function ServiceDetailPage() {
               {(service.client_name_signed || service.client_rut) && (
                 <>
                   <Separator className="my-3" />
-                  <div className="grid grid-cols-2 gap-4">
+                  <p className="text-xs text-muted-foreground mb-2 font-medium uppercase tracking-wide">Representante que recibió el servicio</p>
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <p className="text-xs text-muted-foreground">Representante que firmó</p>
+                      <p className="text-xs text-muted-foreground">Nombre</p>
                       <p className="font-medium text-sm">{service.client_name_signed || "—"}</p>
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">RUT</p>
                       <p className="font-medium text-sm">{service.client_rut || "—"}</p>
                     </div>
+                    {service.client_position && (
+                      <div className="col-span-2">
+                        <p className="text-xs text-muted-foreground">Cargo</p>
+                        <p className="font-medium text-sm">{service.client_position}</p>
+                      </div>
+                    )}
                   </div>
                 </>
               )}
@@ -428,15 +435,43 @@ export default function ServiceDetailPage() {
               <h2 className="text-sm font-semibold">Facturación y Pago</h2>
             </div>
 
-            {service.service_price && (
-              <div className="mb-3 pb-3 border-b">
-                <p className="text-xs text-muted-foreground">Monto del servicio</p>
-                <p className="text-xl font-bold text-[#2d6a4f]">
-                  ${Number(service.service_price).toLocaleString("es-CL")}
-                </p>
+            {/* Amounts summary */}
+            {(service.service_price || service.total_product_cost) && (
+              <div className="mb-4 pb-4 border-b space-y-2">
+                {service.service_price && (
+                  <div className="flex justify-between items-center">
+                    <p className="text-xs text-muted-foreground">Precio del servicio</p>
+                    <p className="font-semibold text-[#2d6a4f]">${Number(service.service_price).toLocaleString("es-CL")}</p>
+                  </div>
+                )}
+                {service.total_product_cost && (
+                  <div className="flex justify-between items-center">
+                    <p className="text-xs text-muted-foreground">Costo productos</p>
+                    <p className="font-medium text-sm">${Number(service.total_product_cost).toLocaleString("es-CL")}</p>
+                  </div>
+                )}
+                {service.additional_costs && (
+                  <div className="flex justify-between items-center">
+                    <p className="text-xs text-muted-foreground">Costos adicionales</p>
+                    <p className="font-medium text-sm">${Number(service.additional_costs).toLocaleString("es-CL")}</p>
+                  </div>
+                )}
+                {service.service_price && (service.total_product_cost || service.additional_costs) && (
+                  <div className="flex justify-between items-center pt-1 border-t">
+                    <p className="text-xs font-semibold">Total</p>
+                    <p className="font-bold text-[#2d6a4f]">
+                      ${(
+                        Number(service.service_price) +
+                        Number(service.total_product_cost || 0) +
+                        Number(service.additional_costs || 0)
+                      ).toLocaleString("es-CL")}
+                    </p>
+                  </div>
+                )}
               </div>
             )}
 
+            {/* Payment status selector */}
             <div className="space-y-2">
               <p className="text-xs text-muted-foreground font-medium">Estado de pago</p>
               <Select
@@ -458,6 +493,37 @@ export default function ServiceDetailPage() {
                 <p className="text-xs text-muted-foreground">Disponible al completar el servicio</p>
               )}
             </div>
+
+            {/* Payment details if paid/invoiced */}
+            {(service.payment_date || service.payment_reference || service.invoice_pdf_url) && (
+              <div className="mt-4 pt-4 border-t space-y-2.5">
+                {service.payment_date && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">Fecha de pago</p>
+                    <p className="text-sm font-medium">
+                      {format(new Date(service.payment_date), "PPP", { locale: es })}
+                    </p>
+                  </div>
+                )}
+                {service.payment_reference && (
+                  <div>
+                    <p className="text-xs text-muted-foreground">N° Factura / Referencia</p>
+                    <p className="text-sm font-medium font-mono">{service.payment_reference}</p>
+                  </div>
+                )}
+                {service.invoice_pdf_url && (
+                  <a
+                    href={service.invoice_pdf_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 text-sm text-[#2d6a4f] hover:underline font-medium mt-1"
+                  >
+                    <FileText className="h-4 w-4" />
+                    Ver factura PDF
+                  </a>
+                )}
+              </div>
+            )}
           </Card>
 
           {/* Quick Stats */}

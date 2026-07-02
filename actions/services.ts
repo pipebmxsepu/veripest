@@ -520,10 +520,15 @@ export async function getServiceById(serviceId: string) {
         observations,
         recommendations,
         payment_status,
+        payment_date,
+        payment_reference,
+        invoice_pdf_url,
+        total_product_cost,
         certificate_generated,
         certificate_number,
         client_name_signed,
         client_rut,
+        client_position,
         execution_status
       )
     `)
@@ -551,10 +556,15 @@ export async function getServiceById(serviceId: string) {
     observations: data.service_executions?.[0]?.observations,
     recommendations: data.service_executions?.[0]?.recommendations,
     payment_status: data.service_executions?.[0]?.payment_status || "pending",
+    payment_date: data.service_executions?.[0]?.payment_date,
+    payment_reference: data.service_executions?.[0]?.payment_reference,
+    invoice_pdf_url: data.service_executions?.[0]?.invoice_pdf_url,
+    total_product_cost: data.service_executions?.[0]?.total_product_cost,
     certificate_generated: data.service_executions?.[0]?.certificate_generated || false,
     certificate_number: data.service_executions?.[0]?.certificate_number,
     client_name_signed: data.service_executions?.[0]?.client_name_signed,
     client_rut: data.service_executions?.[0]?.client_rut,
+    client_position: data.service_executions?.[0]?.client_position,
     execution_status: data.service_executions?.[0]?.execution_status,
     device_count: 0,
     product_count: 0,
@@ -567,12 +577,18 @@ export async function getServiceById(serviceId: string) {
 export async function updateServicePaymentStatus(
   executionId: string,
   paymentStatus: "pending" | "invoiced" | "paid" | "overdue",
+  opts?: { payment_date?: string; payment_reference?: string; invoice_pdf_url?: string },
 ) {
   const supabase = await createClient()
 
   const { error } = await supabase
     .from("service_executions")
-    .update({ payment_status: paymentStatus })
+    .update({
+      payment_status: paymentStatus,
+      ...(opts?.payment_date && { payment_date: opts.payment_date }),
+      ...(opts?.payment_reference && { payment_reference: opts.payment_reference }),
+      ...(opts?.invoice_pdf_url && { invoice_pdf_url: opts.invoice_pdf_url }),
+    })
     .eq("id", executionId)
 
   if (error) return { success: false, error: error.message }
