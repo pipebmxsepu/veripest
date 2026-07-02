@@ -282,10 +282,11 @@ export function DeviceInspectionStep({
     setShowSecondBait(false)
     setSaveError(null)
 
-    // Pass the individual device name (e.g. "Captura Viva #35") so the
-    // server action can match on it when the device type name is generic.
-    const individualName = currentDevice?.device_name ?? getDeviceTypeName(currentDevice) ?? ""
-    getDeviceFormFields(typeId, individualName).then((res) => {
+    // Pass the device type name (e.g. "Captura Viva") so the server action
+    // can detect the correct form template. getDeviceTypeName reads
+    // device_type.name / device_types.name which is the canonical type label.
+    const typeName = getDeviceTypeName(currentDevice)
+    getDeviceFormFields(typeId, typeName).then((res) => {
       if (res.success && res.data) {
         const defaults: Record<string, unknown> = {}
         res.data.forEach((f) => {
@@ -873,53 +874,85 @@ export function DeviceInspectionStep({
             </SheetDescription>
           </SheetHeader>
           <ScrollArea className="flex-1">
-            <div className="px-4 py-2 divide-y">
-              {devices.map((d, i) => {
-                const isDone = inspectedIds.has(d.id)
-                const isCurrent = i === currentIndex
-                return (
-                  <button
-                    key={d.id}
-                    type="button"
-                    className={`w-full flex items-center gap-3 py-3 text-left transition-colors ${
-                      isCurrent ? "opacity-100" : "opacity-80 hover:opacity-100"
-                    }`}
-                    onClick={() => {
-                      setCurrentIndex(i)
-                      setShowAllDevices(false)
-                    }}
-                  >
-                    {/* Status dot */}
-                    <span
-                      className={`flex-shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold ${
-                        isCurrent
-                          ? "bg-[#1b263b] text-white ring-2 ring-[#1b263b]/40"
-                          : isDone
-                          ? "bg-[#52b788] text-white"
-                          : "bg-muted text-muted-foreground"
-                      }`}
-                    >
-                      {isDone && !isCurrent ? <CheckCircle2 className="h-4 w-4" /> : (d.device_number ?? i + 1)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium truncate">
-                        {getDeviceTypeName(d)} #{d.device_number ?? i + 1}
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate">{getZoneName(d)}</p>
-                    </div>
-                    {isCurrent && (
-                      <Badge className="bg-[#1b263b]/10 text-[#1b263b] border-[#1b263b]/20 text-[10px]">
-                        Actual
-                      </Badge>
-                    )}
-                    {isDone && !isCurrent && (
-                      <Badge className="bg-[#52b788]/10 text-[#2d6a4f] border-[#52b788]/20 text-[10px]">
-                        Lista
-                      </Badge>
-                    )}
-                  </button>
+            <div className="px-4 py-2">
+              {(() => {
+                // Group devices by type name, preserving original index for navigation
+                const indexed = devices.map((d, i) => ({ d, i }))
+                const groups: Record<string, { d: any; i: number }[]> = {}
+                indexed.forEach(({ d, i }) => {
+                  const typeName = getDeviceTypeName(d)
+                  if (!groups[typeName]) groups[typeName] = []
+                  groups[typeName].push({ d, i })
+                })
+                // Sort within each group by device_number ascending
+                Object.values(groups).forEach((items) =>
+                  items.sort((a, b) => (a.d.device_number ?? a.i + 1) - (b.d.device_number ?? b.i + 1))
                 )
-              })}
+                // Sort groups alphabetically
+                const sortedGroupNames = Object.keys(groups).sort()
+
+                return sortedGroupNames.map((typeName) => (
+                  <div key={typeName} className="mb-1">
+                    {/* Group header */}
+                    <div className="sticky top-0 bg-background/95 backdrop-blur-sm py-2 border-b border-border/60">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        {typeName}
+                        <span className="ml-2 font-normal normal-case tracking-normal">
+                          ({groups[typeName].filter(({ d }) => inspectedIds.has(d.id)).length}/{groups[typeName].length})
+                        </span>
+                      </span>
+                    </div>
+                    {/* Items */}
+                    <div className="divide-y">
+                      {groups[typeName].map(({ d, i }) => {
+                        const isDone = inspectedIds.has(d.id)
+                        const isCurrent = i === currentIndex
+                        return (
+                          <button
+                            key={d.id}
+                            type="button"
+                            className={`w-full flex items-center gap-3 py-3 text-left transition-colors ${
+                              isCurrent ? "opacity-100" : "opacity-80 hover:opacity-100"
+                            }`}
+                            onClick={() => {
+                              setCurrentIndex(i)
+                              setShowAllDevices(false)
+                            }}
+                          >
+                            <span
+                              className={`flex-shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold ${
+                                isCurrent
+                                  ? "bg-[#1b263b] text-white ring-2 ring-[#1b263b]/40"
+                                  : isDone
+                                  ? "bg-[#52b788] text-white"
+                                  : "bg-muted text-muted-foreground"
+                              }`}
+                            >
+                              {isDone && !isCurrent ? <CheckCircle2 className="h-4 w-4" /> : (d.device_number ?? i + 1)}
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-sm font-medium truncate">
+                                {typeName} #{d.device_number ?? i + 1}
+                              </p>
+                              <p className="text-xs text-muted-foreground truncate">{getZoneName(d)}</p>
+                            </div>
+                            {isCurrent && (
+                              <Badge className="bg-[#1b263b]/10 text-[#1b263b] border-[#1b263b]/20 text-[10px]">
+                                Actual
+                              </Badge>
+                            )}
+                            {isDone && !isCurrent && (
+                              <Badge className="bg-[#52b788]/10 text-[#2d6a4f] border-[#52b788]/20 text-[10px]">
+                                Lista
+                              </Badge>
+                            )}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))
+              })()}
             </div>
           </ScrollArea>
           <div className="px-4 py-4 border-t">
