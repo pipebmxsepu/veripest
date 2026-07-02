@@ -366,9 +366,12 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       // estado_ausente is a read-only display field when not present
       mk("estado_ausente",            "Estado (Extraviada)",       "info",    10, ["Extraviada"],                                                                                false, "unidad_presente", "false"),
       mk("repone_unidad",             "Reponer Unidad",            "boolean", 11, null,                                                                                         false, "unidad_presente", "false"),
+      // When replacing the missing unit, bait goes in with it
+      mk("repone_cebo_ausente",       "Repone Cebo (nueva unidad)","boolean", 12, null,                                                                                         false, "repone_unidad", "true"),
+      mk("cantidad_cebo_ausente",     "Cantidad de Cebo (gr)",     "number",  13, null,                                                                                         false, "repone_cebo_ausente", "true"),
 
       // Observations always visible once something has been answered
-      mk("observaciones",             "Observaciones",             "text",    12, null,                                                                                         false, "unidad_presente", "any"),
+      mk("observaciones",             "Observaciones",             "text",    14, null,                                                                                         false, "unidad_presente", "any"),
     ]
   }
 

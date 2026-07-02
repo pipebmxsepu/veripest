@@ -337,8 +337,15 @@ export function DeviceInspectionStep({
               ...next,
               estado_ausente: undefined,
               repone_unidad: undefined,
+              repone_cebo_ausente: undefined,
+              cantidad_cebo_ausente: undefined,
             }
           }
+        }
+
+        // When repone_unidad changes to false, clear bait fields for absent unit
+        if (fieldName === "repone_unidad" && value === false) {
+          next = { ...next, repone_cebo_ausente: undefined, cantidad_cebo_ausente: undefined }
         }
 
         // If 100% consumo, force repone_cebo
