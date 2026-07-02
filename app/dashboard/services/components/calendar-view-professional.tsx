@@ -135,7 +135,13 @@ function getTechColor(technicians: any[], techId: string) {
 export function CalendarViewProfessional() {
   const [viewMode, setViewMode] = useState<ViewMode>("week")
   const [currentDate, setCurrentDate] = useState(new Date())
-  const [sidebarOpen, setSidebarOpen] = useState(true)
+  // Start closed on mobile (< 768 px), open on desktop
+  const [sidebarOpen, setSidebarOpen] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 768 : true
+  )
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth < 768 : false
+  )
   const [services, setServices] = useState<any[]>([])
   const [technicians, setTechnicians] = useState<any[]>([])
   const [selectedService, setSelectedService] = useState<any>(null)
@@ -150,6 +156,14 @@ export function CalendarViewProfessional() {
 
   useEffect(() => {
     loadData()
+    function handleResize() {
+      const mobile = window.innerWidth < 768
+      setIsMobile(mobile)
+      // Auto-close sidebar when switching to mobile breakpoint
+      if (mobile) setSidebarOpen(false)
+    }
+    window.addEventListener("resize", handleResize)
+    return () => window.removeEventListener("resize", handleResize)
   }, [])
 
   async function loadData() {
@@ -231,11 +245,27 @@ export function CalendarViewProfessional() {
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
       <div className="flex h-[calc(100vh-8rem)] overflow-hidden rounded-xl border bg-background">
 
+        {/* ── Mobile overlay backdrop ── */}
+        {isMobile && sidebarOpen && (
+          <div
+            className="fixed inset-0 z-20 bg-black/40"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+
         {/* ── Sidebar ── */}
         <aside
           className={cn(
             "flex-shrink-0 border-r bg-background transition-all duration-200 overflow-hidden flex flex-col",
-            sidebarOpen ? "w-64" : "w-0 border-r-0"
+            // On mobile: fixed overlay; on desktop: inline push
+            isMobile
+              ? cn(
+                  "fixed top-0 left-0 h-full z-30 shadow-xl",
+                  sidebarOpen ? "w-72 translate-x-0" : "w-72 -translate-x-full"
+                )
+              : sidebarOpen
+              ? "w-64"
+              : "w-0 border-r-0"
           )}
         >
           {sidebarOpen && (
