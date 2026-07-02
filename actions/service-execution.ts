@@ -297,16 +297,30 @@ export async function getDeviceFormFields(deviceTypeId: string): Promise<{
         : f.field_options,
   }))
 
-  // Fallback: if this device type has no custom fields configured,
-  // return a sensible default set based on the device type name/category
-  // so the technician is never blocked with an empty form.
-  if (fields.length === 0) {
-    const { data: dt } = await supabase
-      .from("device_types")
-      .select("name, service_category")
-      .eq("id", deviceTypeId)
-      .single()
+  // Always fetch the device type name so we can decide which form to use.
+  const { data: dt } = await supabase
+    .from("device_types")
+    .select("name, service_category")
+    .eq("id", deviceTypeId)
+    .single()
 
+  const dtName = (dt?.name || "").toLowerCase()
+  const dtCategory = (dt?.service_category || "").toLowerCase()
+
+  // If the device type name matches a known category that has its own
+  // field set (live trap, glue board, UV lamp, etc.), ALWAYS use the
+  // smart defaults — even if someone accidentally configured custom
+  // fields for it in the database.
+  const isLiveTrap   = dtName.includes("captura viva") || dtName.includes("captura_viva") || dtName.includes("trampa viva")
+  const isGlueBoard  = dtName.includes("pegamento") || dtName.includes("tablero") || dtName.includes("sticky") || dtName.includes("glue")
+  const isUVLamp     = dtName.includes("tuv") || dtName.includes(" uv") || dtName.includes("lampara") || dtName.includes("lámpara") || dtName.includes("volador") || dtCategory.includes("volador")
+  const isBaiting    = dtName.includes("tubo") || dtName.includes("caja") || dtName.includes("ceba") || dtCategory.includes("desrat")
+
+  const forceDefaults = isLiveTrap || isGlueBoard || isUVLamp || isBaiting
+
+  // Fallback: if this device type has no custom fields configured OR it
+  // matches a known type, return the smart defaults.
+  if (fields.length === 0 || forceDefaults) {
     const defaults = getDefaultFormFields(deviceTypeId, dt?.name || "", dt?.service_category || "")
     return { success: true, data: defaults }
   }
