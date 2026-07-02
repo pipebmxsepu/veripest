@@ -57,7 +57,7 @@ export interface DeviceFormField {
   device_type_id: string
   field_name: string
   field_label: string
-  field_type: "boolean" | "select" | "multiselect" | "number" | "text" | "photo"
+  field_type: "boolean" | "select" | "multiselect" | "number" | "text" | "photo" | "info"
   is_required: boolean
   field_options: string[] | null // parsed from JSON string in DB
   conditional_on: string | null

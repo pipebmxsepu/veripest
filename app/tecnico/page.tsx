@@ -1,20 +1,21 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { TechnicianDashboard } from "./components/technician-dashboard"
 
 export default function TechnicianHomePage() {
   const [data, setData] = useState<any>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const userIdRef = useRef<string | null>(null)
 
   useEffect(() => {
-    const loadData = async () => {
-      const supabase = createBrowserClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      )
+    const supabase = createBrowserClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    )
 
+    const loadData = async () => {
       const {
         data: { user },
       } = await supabase.auth.getUser()
@@ -23,6 +24,7 @@ export default function TechnicianHomePage() {
         setIsLoading(false)
         return
       }
+      userIdRef.current = user.id
 
       const { data: profile } = await supabase
         .from("user_profiles")
@@ -118,6 +120,19 @@ export default function TechnicianHomePage() {
     }
 
     loadData()
+
+    // Subscribe to realtime changes on scheduled_services so a newly assigned
+    // service appears immediately without the technician refreshing the page.
+    const channel = supabase
+      .channel("technician-services")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "scheduled_services" },
+        () => { loadData() },
+      )
+      .subscribe()
+
+    return () => { supabase.removeChannel(channel) }
   }, [])
 
   if (isLoading) {

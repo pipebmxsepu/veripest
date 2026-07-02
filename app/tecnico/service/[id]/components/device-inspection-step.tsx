@@ -310,9 +310,35 @@ export function DeviceInspectionStep({
           }
         })
 
-        // If unidad_presente turns false, mark as not operational directly
-        if (fieldName === "unidad_presente" && value === false) {
-          next = { ...next, unidad_operativa: false, queda_operativo: false }
+        // When unidad_presente changes, clear all fields that belong to the opposite branch
+        // so ghost data doesn't get saved.
+        if (fieldName === "unidad_presente") {
+          if (value === false) {
+            // Clear "present" branch fields
+            next = {
+              ...next,
+              estado_conservacion: undefined,
+              presenta_actividad: undefined,
+              porcentaje_consumo: undefined,
+              repone_cebo: undefined,
+              cantidad_cebo_gr_1: undefined,
+              unidad_operativa: undefined,
+              motivo_no_operativa: undefined,
+              motivo_no_operativa_otro: undefined,
+              queda_operativo: undefined,
+              motivo_no_operativo: undefined,
+              motivo_no_operativo_otro: undefined,
+              // auto-fill Extraviada
+              estado_ausente: "Extraviada",
+            }
+          } else if (value === true) {
+            // Clear "absent" branch fields
+            next = {
+              ...next,
+              estado_ausente: undefined,
+              repone_unidad: undefined,
+            }
+          }
         }
 
         // If 100% consumo, force repone_cebo
@@ -508,6 +534,26 @@ export function DeviceInspectionStep({
               />
             )}
           </>
+        )}
+
+        {field.field_type === "info" && field.field_options && (
+          // Read-only display chip — auto-fills the value in formData
+          <div className="flex flex-wrap gap-2">
+            {field.field_options.map((opt) => {
+              // Auto-fill on first render
+              if (formData[field.field_name] !== opt) {
+                setTimeout(() => setField(field.field_name, opt), 0)
+              }
+              return (
+                <span
+                  key={opt}
+                  className="px-4 py-2 rounded-full text-sm font-medium border-2 bg-[#1b263b] text-white border-[#1b263b]"
+                >
+                  {opt}
+                </span>
+              )
+            })}
+          </div>
         )}
 
         {field.field_type === "text" && (
