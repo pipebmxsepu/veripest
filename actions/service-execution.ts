@@ -269,8 +269,13 @@ export async function updateDeviceInspection(
 
 // ─── NEW v4 ───────────────────────────────────────────────────────────────────
 
-// Get dynamic form fields for a device type
-export async function getDeviceFormFields(deviceTypeId: string): Promise<{
+// Get dynamic form fields for a device type.
+// deviceName: the individual device's own name (e.g. "Captura Viva #35"),
+// which is more specific than the device type name from the DB.
+export async function getDeviceFormFields(
+  deviceTypeId: string,
+  deviceName = "",
+): Promise<{
   success: boolean
   data?: DeviceFormField[]
   error?: string
@@ -297,31 +302,34 @@ export async function getDeviceFormFields(deviceTypeId: string): Promise<{
         : f.field_options,
   }))
 
-  // Always fetch the device type name so we can decide which form to use.
+  // Fetch the device type from the DB for its name and category.
   const { data: dt } = await supabase
     .from("device_types")
     .select("name, service_category")
     .eq("id", deviceTypeId)
     .single()
 
-  const dtName = (dt?.name || "").toLowerCase()
+  // Use BOTH the device type name from DB and the individual device name
+  // (e.g. "Captura Viva #35") — the individual name is often more descriptive.
+  const dtName     = (dt?.name || "").toLowerCase()
   const dtCategory = (dt?.service_category || "").toLowerCase()
+  const devName    = deviceName.toLowerCase()
 
-  // If the device type name matches a known category that has its own
-  // field set (live trap, glue board, UV lamp, etc.), ALWAYS use the
-  // smart defaults — even if someone accidentally configured custom
-  // fields for it in the database.
-  const isLiveTrap   = dtName.includes("captura") || dtName.includes("trampa viva") || dtName.includes("live trap")
-  const isGlueBoard  = dtName.includes("pegamento") || dtName.includes("tablero") || dtName.includes("sticky") || dtName.includes("glue")
-  const isUVLamp     = dtName.includes("tuv") || dtName.includes(" uv") || dtName.includes("lampara") || dtName.includes("lámpara") || dtName.includes("volador") || dtCategory.includes("volador")
-  const isBaiting    = !isLiveTrap && (dtName.includes("tubo") || dtName.includes("caja") || dtName.includes("ceba") || dtCategory.includes("desrat"))
+  // Combine both so matching works regardless of which one has the info.
+  const combined = `${dtName} ${devName}`
+
+  // If the name matches a known device category, ALWAYS use the smart
+  // defaults — overriding any manually configured fields in the DB.
+  const isLiveTrap  = combined.includes("captura") || combined.includes("trampa viva") || combined.includes("live trap")
+  const isGlueBoard = combined.includes("pegamento") || combined.includes("tablero pegamento") || combined.includes("sticky") || combined.includes("glue board")
+  const isUVLamp    = combined.includes("tuv") || combined.includes(" uv ") || combined.includes("lampara") || combined.includes("lámpara") || combined.includes("volador") || dtCategory.includes("volador")
+  const isBaiting   = !isLiveTrap && (combined.includes("tubo") || combined.includes("caja") || combined.includes("ceba") || dtCategory.includes("desrat"))
 
   const forceDefaults = isLiveTrap || isGlueBoard || isUVLamp || isBaiting
 
-  // Fallback: if this device type has no custom fields configured OR it
-  // matches a known type, return the smart defaults.
   if (fields.length === 0 || forceDefaults) {
-    const defaults = getDefaultFormFields(deviceTypeId, dt?.name || "", dt?.service_category || "")
+    // Pass the combined names so getDefaultFormFields can also match on devName
+    const defaults = getDefaultFormFields(deviceTypeId, `${dt?.name || ""} ${deviceName}`, dt?.service_category || "")
     return { success: true, data: defaults }
   }
 

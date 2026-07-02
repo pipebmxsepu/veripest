@@ -282,7 +282,10 @@ export function DeviceInspectionStep({
     setShowSecondBait(false)
     setSaveError(null)
 
-    getDeviceFormFields(typeId).then((res) => {
+    // Pass the individual device name (e.g. "Captura Viva #35") so the
+    // server action can match on it when the device type name is generic.
+    const individualName = currentDevice?.device_name ?? getDeviceTypeName(currentDevice) ?? ""
+    getDeviceFormFields(typeId, individualName).then((res) => {
       if (res.success && res.data) {
         const defaults: Record<string, unknown> = {}
         res.data.forEach((f) => {
