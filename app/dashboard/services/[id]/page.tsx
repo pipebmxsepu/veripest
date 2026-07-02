@@ -23,10 +23,11 @@ import {
   Plus,
   PencilLine,
   ClipboardList,
+  Trash2,
 } from "lucide-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
-import { getServiceById, cancelService } from "@/actions/services"
+import { getServiceById, cancelService, deleteService } from "@/actions/services"
 import { getExecutionInspectionsForAdmin } from "@/actions/service-execution"
 import { getServiceIncome } from "@/actions/financial-incomes"
 import { sendServiceEmail } from "@/actions/certificates"
@@ -74,6 +75,8 @@ export default function ServiceDetailPage() {
   const [showEditModal, setShowEditModal] = useState(false)
   const [showCancelDialog, setShowCancelDialog] = useState(false)
   const [cancelling, setCancelling] = useState(false)
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [sendingEmail, setSendingEmail] = useState(false)
 
   async function handleCancel() {
@@ -86,6 +89,18 @@ export default function ServiceDetailPage() {
       loadData()
     } else {
       toast.error(res.error || "Error al cancelar el servicio")
+    }
+  }
+
+  async function handleDelete() {
+    setDeleting(true)
+    const res = await deleteService(id)
+    setDeleting(false)
+    if (res.success) {
+      toast.success("Orden eliminada correctamente")
+      router.push("/dashboard/orders")
+    } else {
+      toast.error(res.error || "Error al eliminar la orden")
     }
   }
 
@@ -539,6 +554,16 @@ export default function ServiceDetailPage() {
                   Cancelar Servicio
                 </Button>
               )}
+              <Separator />
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-full text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive gap-1.5"
+                onClick={() => setShowDeleteDialog(true)}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar Orden
+              </Button>
             </div>
           </Card>
 
@@ -595,6 +620,28 @@ export default function ServiceDetailPage() {
               >
                 {cancelling ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                 Confirmar cancelacion
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Eliminar orden de trabajo</AlertDialogTitle>
+              <AlertDialogDescription>
+                Esta accion es <strong>permanente e irreversible</strong>. Se eliminara la orden junto con toda la informacion de ejecucion, inspecciones y datos registrados. No podras recuperar esta orden.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDelete}
+                disabled={deleting}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {deleting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                Eliminar definitivamente
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>

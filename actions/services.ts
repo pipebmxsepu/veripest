@@ -692,6 +692,67 @@ export async function deleteService(serviceId: string) {
   return deleteServices([serviceId])
 }
 
+export async function getOrdersForAdmin(): Promise<{ success: boolean; data?: any[]; error?: string }> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "No autenticado" }
+
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .select(`
+      id,
+      scheduled_date,
+      scheduled_time,
+      estimated_duration_minutes,
+      status,
+      service_price,
+      special_instructions,
+      cancellation_reason,
+      created_at,
+      clients (id, client_name),
+      client_locations (id, location_name, address),
+      service_types (id, name, category),
+      user_profiles (id, full_name),
+      service_executions (
+        id,
+        execution_status,
+        actual_start_time,
+        actual_end_time,
+        certificate_number,
+        certificate_generated
+      )
+    `)
+    .order("scheduled_date", { ascending: false })
+    .order("scheduled_time", { ascending: false })
+
+  if (error) return { success: false, error: error.message }
+
+  const mapped = (data ?? []).map((row: any) => ({
+    id: row.id,
+    scheduled_date: row.scheduled_date,
+    scheduled_time: row.scheduled_time,
+    estimated_duration_minutes: row.estimated_duration_minutes,
+    status: row.status,
+    service_price: row.service_price,
+    special_instructions: row.special_instructions,
+    cancellation_reason: row.cancellation_reason,
+    created_at: row.created_at,
+    client_name: row.clients?.client_name ?? "-",
+    location_name: row.client_locations?.location_name ?? "-",
+    location_address: row.client_locations?.address ?? "",
+    service_type_name: row.service_types?.name ?? "-",
+    technician_name: row.user_profiles?.full_name ?? "Sin asignar",
+    execution_id: row.service_executions?.[0]?.id ?? null,
+    execution_status: row.service_executions?.[0]?.execution_status ?? null,
+    actual_start_time: row.service_executions?.[0]?.actual_start_time ?? null,
+    actual_end_time: row.service_executions?.[0]?.actual_end_time ?? null,
+    certificate_number: row.service_executions?.[0]?.certificate_number ?? null,
+    certificate_generated: row.service_executions?.[0]?.certificate_generated ?? false,
+  }))
+
+  return { success: true, data: mapped }
+}
+
 export async function cancelService(serviceId: string, reason?: string): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()

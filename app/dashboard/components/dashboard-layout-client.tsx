@@ -37,6 +37,7 @@ import {
   Warehouse,
   BarChart3,
   Cog,
+  ClipboardList,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
@@ -105,6 +106,11 @@ export function DashboardLayoutClient({
           name: "Técnicos",
           href: "/dashboard/technicians",
           icon: Wrench,
+        },
+        {
+          name: "Órdenes de Trabajo",
+          href: "/dashboard/orders",
+          icon: ClipboardList,
         },
       ],
     },
