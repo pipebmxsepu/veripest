@@ -52,6 +52,7 @@ export default function TechnicianLayoutContent({ children }: { children: React.
 
       if (!user) {
         router.push("/login")
+        setIsLoading(false)
         return
       }
 
@@ -59,6 +60,7 @@ export default function TechnicianLayoutContent({ children }: { children: React.
 
       if (!profile) {
         router.push("/login")
+        setIsLoading(false)
         return
       }
 
@@ -70,6 +72,7 @@ export default function TechnicianLayoutContent({ children }: { children: React.
         } else {
           router.push("/login")
         }
+        setIsLoading(false)
         return
       }
 

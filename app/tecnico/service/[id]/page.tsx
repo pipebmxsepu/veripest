@@ -34,11 +34,11 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
     `,
     )
     .eq("id", id)
-    .eq("technician_id", user.id)
     .single()
 
-  if (!service) {
-    redirect("/")
+  // Verify the technician owns this service (allow even if in_progress/completed)
+  if (!service || service.technician_id !== user.id) {
+    redirect("/tecnico")
   }
 
   const { data: devices } = await supabase
