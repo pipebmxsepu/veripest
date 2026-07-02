@@ -380,6 +380,55 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
     ]
   }
 
+  // Live traps: Captura Viva / trampa viva
+  if (n.includes("captura viva") || n.includes("captura_viva") || n.includes("trampa viva") || c.includes("captura viva")) {
+    return [
+      mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
+
+      // When present
+      mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                             true,  "unidad_presente", "true"),
+      mk("animal_capturado",          "Animal Capturado",          "boolean", 3,  null,                                                                       false, "unidad_presente", "true"),
+      mk("especie_capturada",         "Especie Capturada",         "select",  4,  ["Rata café (Rattus norvegicus)", "Rata negra (Rattus rattus)", "Ratón doméstico (Mus musculus)", "Laucha", "Otro roedor", "Otro animal"], false, "animal_capturado", "true"),
+      mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro animal"),
+      mk("cantidad_capturada",        "Cantidad Capturada",        "number",  6,  null,                                                                       false, "animal_capturado", "true"),
+      mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 7,  null,                                                                       false, "unidad_presente", "true"),
+      mk("cebo_en_trampa",            "Repone Cebo de Atracción",  "boolean", 8,  null,                                                                       false, "unidad_presente", "true"),
+      mk("tipo_cebo_atraccion",       "Tipo de Cebo de Atracción", "select",  9,  ["Alimento sólido", "Pasta atrayente", "Gel atrayente", "Otro"],             false, "cebo_en_trampa", "true"),
+      mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 10, null,                                                                       false, "unidad_presente", "true"),
+      mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  11, ["Dañada irreparable", "Bloqueada sin acceso", "Mojada", "En reparación", "Otro"], false, "unidad_operativa", "false"),
+      mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    12, null,                                                                       false, "motivo_no_operativa", "Otro"),
+
+      // When not present
+      mk("estado_ausente",            "Estado (Extraviada)",       "info",    13, ["Extraviada"],                                                              false, "unidad_presente", "false"),
+      mk("repone_unidad",             "Reponer Unidad",            "boolean", 14, null,                                                                       false, "unidad_presente", "false"),
+
+      mk("observaciones",             "Observaciones",             "text",    15, null,                                                                       false, "unidad_presente", "any"),
+    ]
+  }
+
+  // Glue boards / sticky traps: Tablero de pegamento / trampa de pegamento
+  if (n.includes("pegamento") || n.includes("tablero") || n.includes("sticky") || n.includes("glue") || c.includes("pegamento")) {
+    return [
+      mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
+
+      // When present
+      mk("estado_trampa",             "Estado de la Trampa",       "select",  2,  ["Limpia", "Con capturas", "Saturada", "Dañada"],                            true,  "unidad_presente", "true"),
+      mk("insectos_capturados",       "Insectos Capturados",       "boolean", 3,  null,                                                                       false, "unidad_presente", "true"),
+      mk("tipo_insecto",              "Tipo de Insecto",           "select",  4,  ["Cucaracha", "Mosca", "Mosquito", "Polilla", "Hormiga", "Otro"],            false, "insectos_capturados", "true"),
+      mk("cantidad_insectos",         "Cantidad Aproximada",       "select",  5,  ["1-5", "6-20", "21-50", "Más de 50"],                                      false, "insectos_capturados", "true"),
+      mk("cambia_tablero",            "Cambio de Tablero",         "boolean", 6,  null,                                                                       false, "unidad_presente", "true"),
+      mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 7,  null,                                                                       false, "unidad_presente", "true"),
+      mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  8,  ["Sin acceso", "Dañada", "Saturada sin reposición", "Otro"],                 false, "unidad_operativa", "false"),
+      mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    9,  null,                                                                       false, "motivo_no_operativa", "Otro"),
+
+      // When not present
+      mk("estado_ausente",            "Estado (Extraviada)",       "info",    10, ["Extraviada"],                                                              false, "unidad_presente", "false"),
+      mk("repone_unidad",             "Reponer Unidad",            "boolean", 11, null,                                                                       false, "unidad_presente", "false"),
+
+      mk("observaciones",             "Observaciones",             "text",    12, null,                                                                       false, "unidad_presente", "any"),
+    ]
+  }
+
   // Insect light traps: TUV / lámparas / control de voladores
   if (n.includes("tuv") || n.includes("uv") || n.includes("lampara") || n.includes("lámpara") || n.includes("volador") || c.includes("volador")) {
     return [

@@ -314,13 +314,15 @@ export function DeviceInspectionStep({
         // so ghost data doesn't get saved.
         if (fieldName === "unidad_presente") {
           if (value === false) {
-            // Clear "present" branch fields
+            // Clear "present" branch fields (covers all device types)
             next = {
               ...next,
               estado_conservacion: undefined,
               presenta_actividad: undefined,
               porcentaje_consumo: undefined,
               repone_cebo: undefined,
+              motivo_reposicion_cebo: undefined,
+              motivo_reposicion_otro: undefined,
               cantidad_cebo_gr_1: undefined,
               unidad_operativa: undefined,
               motivo_no_operativa: undefined,
@@ -328,6 +330,20 @@ export function DeviceInspectionStep({
               queda_operativo: undefined,
               motivo_no_operativo: undefined,
               motivo_no_operativo_otro: undefined,
+              // live trap fields
+              animal_capturado: undefined,
+              especie_capturada: undefined,
+              especie_otra: undefined,
+              cantidad_capturada: undefined,
+              trampa_reseteada: undefined,
+              cebo_en_trampa: undefined,
+              tipo_cebo_atraccion: undefined,
+              // glue board fields
+              estado_trampa: undefined,
+              insectos_capturados: undefined,
+              tipo_insecto: undefined,
+              cantidad_insectos: undefined,
+              cambia_tablero: undefined,
               // auto-fill Extraviada
               estado_ausente: "Extraviada",
             }
@@ -356,6 +372,21 @@ export function DeviceInspectionStep({
         // When repone_cebo_ausente changes to false, clear its dependent fields
         if (fieldName === "repone_cebo_ausente" && value === false) {
           next = { ...next, motivo_reposicion_ausente: undefined, motivo_rep_ausente_otro: undefined, cantidad_cebo_ausente: undefined }
+        }
+
+        // Live trap: clear capture details when no animal
+        if (fieldName === "animal_capturado" && value === false) {
+          next = { ...next, especie_capturada: undefined, especie_otra: undefined, cantidad_capturada: undefined }
+        }
+
+        // Live trap: clear attraction bait type when no bait replenishment
+        if (fieldName === "cebo_en_trampa" && value === false) {
+          next = { ...next, tipo_cebo_atraccion: undefined }
+        }
+
+        // Glue board: clear insect details when no captures
+        if (fieldName === "insectos_capturados" && value === false) {
+          next = { ...next, tipo_insecto: undefined, cantidad_insectos: undefined }
         }
 
         // If 100% consumo, force repone_cebo
