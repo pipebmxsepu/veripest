@@ -14,7 +14,7 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
     redirect("/login")
   }
 
-  const { data: service } = await supabase
+  const { data: service, error: serviceError } = await supabase
     .from("scheduled_services")
     .select(
       `
@@ -29,15 +29,21 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
         access_instructions,
         special_instructions
       ),
-      service_type:service_types(id, name, category),
-      execution:service_executions(*)
+      service_type:service_types(id, name, category)
     `,
     )
     .eq("id", id)
     .single()
 
-  // Verify the technician owns this service (allow even if in_progress/completed)
-  if (!service || service.technician_id !== user.id) {
+  // Fetch execution separately to avoid ambiguous FK error
+  const { data: execution } = service
+    ? await supabase.from("service_executions").select("*").eq("service_id", id).maybeSingle()
+    : { data: null }
+
+  const serviceWithExecution = service ? { ...service, execution } : null
+
+  // Verify the technician owns this service
+  if (!serviceWithExecution || serviceWithExecution.technician_id !== user.id) {
     redirect("/tecnico")
   }
 
@@ -55,7 +61,7 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
       )
     `,
     )
-    .eq("location_id", service.location.id)
+    .eq("location_id", serviceWithExecution.location.id)
     .eq("is_active", true)
     .order("device_number")
 
@@ -87,7 +93,7 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
 
   return (
     <ServiceExecutionFlow
-      service={service}
+      service={serviceWithExecution}
       devices={devices || []}
       availableProducts={products || []}
       technicianId={user.id}

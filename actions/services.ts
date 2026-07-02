@@ -687,3 +687,24 @@ export async function deleteServices(serviceIds: string[]) {
 export async function deleteService(serviceId: string) {
   return deleteServices([serviceId])
 }
+
+export async function cancelService(serviceId: string, reason?: string): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "No autenticado" }
+
+  const { error } = await supabase
+    .from("scheduled_services")
+    .update({
+      status: "cancelled",
+      cancellation_reason: reason || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", serviceId)
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services")
+  revalidatePath(`/dashboard/services/${serviceId}`)
+  return { success: true }
+}

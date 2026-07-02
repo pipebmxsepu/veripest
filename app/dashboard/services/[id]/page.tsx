@@ -26,7 +26,7 @@ import {
 } from "lucide-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
-import { getServiceById } from "@/actions/services"
+import { getServiceById, cancelService } from "@/actions/services"
 import { getExecutionInspectionsForAdmin } from "@/actions/service-execution"
 import { getServiceIncome } from "@/actions/financial-incomes"
 import { sendServiceEmail } from "@/actions/certificates"
@@ -35,6 +35,16 @@ import { CertificatePanel } from "./components/certificate-panel"
 import { RegisterPaymentModal } from "./components/register-payment-modal"
 import { EditServiceModal } from "./components/edit-service-modal"
 import { toast } from "sonner"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 const statusConfig: Record<string, { label: string; className: string }> = {
   scheduled:           { label: "Planificado",      className: "bg-blue-100 text-blue-800 border-blue-200" },
@@ -62,7 +72,22 @@ export default function ServiceDetailPage() {
   const [loading, setLoading] = useState(true)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
   const [showEditModal, setShowEditModal] = useState(false)
+  const [showCancelDialog, setShowCancelDialog] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
   const [sendingEmail, setSendingEmail] = useState(false)
+
+  async function handleCancel() {
+    setCancelling(true)
+    const res = await cancelService(id)
+    setCancelling(false)
+    if (res.success) {
+      toast.success("Servicio cancelado correctamente")
+      setShowCancelDialog(false)
+      loadData()
+    } else {
+      toast.error(res.error || "Error al cancelar el servicio")
+    }
+  }
 
   async function loadData() {
     const res = await getServiceById(id)
@@ -492,7 +517,11 @@ export default function ServiceDetailPage() {
                 </Button>
               )}
               <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => setShowEditModal(true)}>Editar Servicio</Button>
-              <Button size="sm" variant="destructive" className="w-full">Cancelar Servicio</Button>
+              {service.status !== "cancelled" && service.status !== "completed" && (
+                <Button size="sm" variant="destructive" className="w-full" onClick={() => setShowCancelDialog(true)}>
+                  Cancelar Servicio
+                </Button>
+              )}
             </div>
           </Card>
 
@@ -531,6 +560,28 @@ export default function ServiceDetailPage() {
             }}
           />
         )}
+
+        <AlertDialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Cancelar servicio</AlertDialogTitle>
+              <AlertDialogDescription>
+                Esta accion cambiara el estado del servicio a <strong>Cancelado</strong>. El tecnico asignado ya no podra acceder a el desde su portal. Esta accion no se puede deshacer automaticamente.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={cancelling}>Volver</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleCancel}
+                disabled={cancelling}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {cancelling ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+                Confirmar cancelacion
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </div>
   )

@@ -35,11 +35,20 @@ function WrenchIcon(props: React.SVGProps<SVGSVGElement>) {
 export default function TechnicianLayoutContent({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
+  // Use a ref so auth only runs once per mount, not on every pathname change
   const [isLoading, setIsLoading] = useState(true)
   const [isAuthorized, setIsAuthorized] = useState(false)
   const [stockBadge, setStockBadge] = useState(0)
+  const authChecked = typeof window !== "undefined" && (window as any).__techAuthChecked
 
   useEffect(() => {
+    // If we already verified in this browser session, skip re-checking
+    if ((window as any).__techAuthChecked) {
+      setIsAuthorized(true)
+      setIsLoading(false)
+      return
+    }
+
     const checkAuth = async () => {
       const supabase = createBrowserClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -76,12 +85,15 @@ export default function TechnicianLayoutContent({ children }: { children: React.
         return
       }
 
+      // Mark as checked so sub-page navigations don't re-trigger the loader
+      ;(window as any).__techAuthChecked = true
       setIsAuthorized(true)
       setIsLoading(false)
     }
 
     checkAuth()
-  }, [router])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Cargar badge de solicitudes (pendientes + rechazadas sin leer)
   useEffect(() => {
