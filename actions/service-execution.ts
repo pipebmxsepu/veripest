@@ -383,11 +383,9 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       // estado_ausente is a read-only display field when not present
       mk("estado_ausente",            "Estado (Extraviada)",       "info",    12, ["Extraviada"],                                                                                false, "unidad_presente", "false"),
       mk("repone_unidad",             "Reponer Unidad",            "boolean", 13, null,                                                                                         false, "unidad_presente", "false"),
-      // When replacing the missing unit, bait goes in with it
+      // When replacing the missing unit, bait goes in with it — no need to explain why (it's obvious)
       mk("repone_cebo_ausente",       "Repone Cebo (nueva unidad)","boolean", 14, null,                                                                                         false, "repone_unidad", "true"),
-      mk("motivo_reposicion_ausente", "Motivo de Reposición",      "select",  15, ["Reposición preventiva", "Cebo húmedo", "Cebo en mal estado", "Cebo vencido", "Otro"],        false, "repone_cebo_ausente", "true"),
-      mk("motivo_rep_ausente_otro",   "Especificar motivo",        "text",    16, null,                                                                                         false, "motivo_reposicion_ausente", "Otro"),
-      mk("cantidad_cebo_ausente",     "Cantidad de Cebo (gr)",     "number",  17, null,                                                                                         false, "repone_cebo_ausente", "true"),
+      mk("cantidad_cebo_ausente",     "Cantidad de Cebo (gr)",     "number",  15, null,                                                                                         false, "repone_cebo_ausente", "true"),
 
       // Observations always visible once something has been answered
       mk("observaciones",             "Observaciones",             "text",    18, null,                                                                                         false, "unidad_presente", "any"),

@@ -366,12 +366,12 @@ export function DeviceInspectionStep({
 
         // When repone_unidad changes to false, clear bait fields for absent unit
         if (fieldName === "repone_unidad" && value === false) {
-          next = { ...next, repone_cebo_ausente: undefined, motivo_reposicion_ausente: undefined, motivo_rep_ausente_otro: undefined, cantidad_cebo_ausente: undefined }
+          next = { ...next, repone_cebo_ausente: undefined, cantidad_cebo_ausente: undefined }
         }
 
-        // When repone_cebo_ausente changes to false, clear its dependent fields
+        // When repone_cebo_ausente changes to false, clear quantity
         if (fieldName === "repone_cebo_ausente" && value === false) {
-          next = { ...next, motivo_reposicion_ausente: undefined, motivo_rep_ausente_otro: undefined, cantidad_cebo_ausente: undefined }
+          next = { ...next, cantidad_cebo_ausente: undefined }
         }
 
         // Live trap: clear capture details when no animal
