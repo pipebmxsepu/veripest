@@ -12,7 +12,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-import { Loader2, PencilLine, User } from "lucide-react"
+import { Loader2, PencilLine, User, Calendar, Clock } from "lucide-react"
 import { updateServiceAdmin } from "@/actions/services"
 import { getTechnicians } from "@/actions/users"
 import { toast } from "sonner"
@@ -29,6 +29,10 @@ interface EditServiceModalProps {
     observations?: string
     recommendations?: string
     special_instructions?: string
+    status?: string
+    scheduled_date?: string
+    scheduled_time?: string
+    estimated_duration?: number
   }
 }
 
@@ -38,8 +42,13 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
   const [observations, setObservations]           = useState(service.observations ?? "")
   const [recommendations, setRecommendations]     = useState(service.recommendations ?? "")
   const [specialInstructions, setSpecialInstructions] = useState(service.special_instructions ?? "")
+  const [scheduledDate, setScheduledDate]         = useState(service.scheduled_date ?? "")
+  const [scheduledTime, setScheduledTime]         = useState(service.scheduled_time?.slice(0, 5) ?? "")
+  const [estimatedDuration, setEstimatedDuration] = useState(service.estimated_duration?.toString() ?? "")
   const [saving, setSaving]                       = useState(false)
   const [loadingTechs, setLoadingTechs]           = useState(true)
+
+  const isScheduled = service.status === "scheduled"
 
   useEffect(() => {
     if (!open) return
@@ -47,6 +56,9 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
     setObservations(service.observations ?? "")
     setRecommendations(service.recommendations ?? "")
     setSpecialInstructions(service.special_instructions ?? "")
+    setScheduledDate(service.scheduled_date ?? "")
+    setScheduledTime(service.scheduled_time?.slice(0, 5) ?? "")
+    setEstimatedDuration(service.estimated_duration?.toString() ?? "")
     getTechnicians().then((res) => {
       setTechnicians(Array.isArray(res) ? res : res.data ?? [])
       setLoadingTechs(false)
@@ -60,6 +72,9 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
       observations,
       recommendations,
       special_instructions: specialInstructions,
+      ...(isScheduled && scheduledDate ? { scheduled_date: scheduledDate } : {}),
+      ...(isScheduled && scheduledTime ? { scheduled_time: scheduledTime } : {}),
+      ...(isScheduled && estimatedDuration ? { estimated_duration: Number(estimatedDuration) } : {}),
     })
     setSaving(false)
 
@@ -113,6 +128,52 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
               Cambia el técnico responsable de este servicio.
             </p>
           </div>
+
+          {/* Date/time reschedule — only for scheduled services */}
+          {isScheduled && (
+            <>
+              <Separator />
+              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Reprogramar</p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1.5">
+                    <Calendar className="h-3.5 w-3.5" />
+                    Fecha
+                  </Label>
+                  <Input
+                    type="date"
+                    value={scheduledDate}
+                    onChange={(e) => setScheduledDate(e.target.value)}
+                    className="text-sm"
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1.5">
+                    <Clock className="h-3.5 w-3.5" />
+                    Hora
+                  </Label>
+                  <Input
+                    type="time"
+                    value={scheduledTime}
+                    onChange={(e) => setScheduledTime(e.target.value)}
+                    className="text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <Label className="text-xs text-muted-foreground mb-1.5 block">Duración estimada (minutos)</Label>
+                <Input
+                  type="number"
+                  min={15}
+                  step={15}
+                  value={estimatedDuration}
+                  onChange={(e) => setEstimatedDuration(e.target.value)}
+                  placeholder="60"
+                  className="text-sm"
+                />
+              </div>
+            </>
+          )}
 
           <Separator />
 

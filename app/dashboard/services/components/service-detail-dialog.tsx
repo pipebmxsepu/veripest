@@ -19,6 +19,8 @@ import {
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import { useRouter } from "next/navigation"
+import { useState } from "react"
+import { EditServiceModal } from "../[id]/components/edit-service-modal"
 
 interface ServiceDetailDialogProps {
   service: any
@@ -44,9 +46,11 @@ const PAYMENT_CONFIG: Record<string, { label: string; className: string }> = {
 
 export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: ServiceDetailDialogProps) {
   const router = useRouter()
+  const [editOpen, setEditOpen] = useState(false)
 
   const status = STATUS_CONFIG[service.status] ?? { label: service.status, className: "bg-gray-100 text-gray-700" }
   const payment = service.payment_status ? PAYMENT_CONFIG[service.payment_status] : null
+  const isScheduled = service.status === "scheduled"
 
   const handleViewMore = () => {
     onOpenChange(false)
@@ -54,6 +58,7 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
   }
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[95vw] sm:max-w-lg p-0 overflow-hidden">
         {/* Colored top strip */}
@@ -170,17 +175,54 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
           )}
 
           {/* Actions */}
-          <div className="flex justify-end gap-2 mt-4 pt-3 border-t">
-            <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
-              Cerrar
-            </Button>
-            <Button size="sm" onClick={handleViewMore} className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white gap-1.5">
-              <ExternalLink className="h-3.5 w-3.5" />
-              Ver detalle completo
-            </Button>
+          <div className="flex justify-between gap-2 mt-4 pt-3 border-t">
+            <div>
+              {isScheduled && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setEditOpen(true)}
+                  className="gap-1.5"
+                >
+                  <Wrench className="h-3.5 w-3.5" />
+                  Editar
+                </Button>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
+                Cerrar
+              </Button>
+              <Button size="sm" onClick={handleViewMore} className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white gap-1.5">
+                <ExternalLink className="h-3.5 w-3.5" />
+                Ver detalle
+              </Button>
+            </div>
           </div>
         </div>
       </DialogContent>
     </Dialog>
+
+    {/* Quick edit modal for scheduled services */}
+    <EditServiceModal
+      open={editOpen}
+      onClose={() => setEditOpen(false)}
+      onSuccess={() => {
+        setEditOpen(false)
+        onOpenChange(false)
+        onUpdate()
+      }}
+      service={{
+        id: service.id,
+        status: service.status,
+        technician_id: service.technician_id,
+        technician_name: service.technician_name,
+        special_instructions: service.special_instructions,
+        scheduled_date: service.scheduled_date,
+        scheduled_time: service.scheduled_time,
+        estimated_duration: service.estimated_duration,
+      }}
+    />
+    </>
   )
 }
