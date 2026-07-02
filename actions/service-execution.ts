@@ -1007,3 +1007,71 @@ export async function getExecutionSummary(executionId: string): Promise<{
     },
   }
 }
+
+// ─── Admin: fetch inspections with device info for a given execution ──────────
+export async function getExecutionInspectionsForAdmin(executionId: string) {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("device_inspections")
+    .select(`
+      id,
+      device_id,
+      status,
+      custom_data,
+      observations,
+      bait_grams_used,
+      units_consumed,
+      inspection_date,
+      photo_before,
+      photo_after,
+      device_photos,
+      client_location_devices!device_id (
+        device_number,
+        device_name,
+        location_detail,
+        device_types (
+          id,
+          name,
+          service_category
+        ),
+        location_zones (
+          name
+        )
+      )
+    `)
+    .eq("service_execution_id", executionId)
+    .order("inspection_date")
+
+  if (error) return { success: false, error: error.message, data: [] }
+  return { success: true, data: data || [] }
+}
+
+// ─── Admin: update an inspection's custom_data and observations ───────────────
+export async function updateDeviceInspectionAdmin(
+  inspectionId: string,
+  fields: {
+    custom_data?: Record<string, unknown>
+    observations?: string
+    bait_grams_used?: number
+    units_consumed?: number
+  },
+) {
+  const supabase = await createClient()
+
+  const { error } = await supabase
+    .from("device_inspections")
+    .update({
+      ...fields,
+      ...(fields.custom_data && {
+        observations: (fields.custom_data["observaciones"] as string) || fields.observations || null,
+      }),
+    })
+    .eq("id", inspectionId)
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services")
+  return { success: true }
+}
+}

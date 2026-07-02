@@ -186,9 +186,9 @@ export function DashboardLayoutClient({
               <Image
                 src="/images/logo-icon.png"
                 alt="VeriPest"
-                width={48}
-                height={48}
-                className="w-12 h-12 object-contain"
+                width={32}
+                height={32}
+                className="w-8 h-8 object-contain"
                 priority
               />
             ) : (
@@ -199,9 +199,9 @@ export function DashboardLayoutClient({
                 <Image
                   src="/images/logo-horizontal.png"
                   alt="VeriPest"
-                  width={400}
-                  height={400}
-                  className="w-full max-w-[168px] h-auto object-contain dark:hidden"
+                  width={160}
+                  height={40}
+                  className="h-8 w-auto object-contain dark:hidden"
                   priority
                 />
                 {/* Modo oscuro: icono cuadrado + texto blanco */}
@@ -209,9 +209,9 @@ export function DashboardLayoutClient({
                   <Image
                     src="/images/logo-icon.png"
                     alt="VeriPest"
-                    width={48}
-                    height={48}
-                    className="w-11 h-11 object-contain"
+                    width={32}
+                    height={32}
+                    className="w-8 h-8 object-contain"
                     priority
                   />
                   <span className="text-lg font-bold tracking-tight text-white">

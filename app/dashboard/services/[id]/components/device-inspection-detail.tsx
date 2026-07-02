@@ -1,0 +1,294 @@
+"use client"
+
+import { useState } from "react"
+import { Card } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import {
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+  Pencil,
+  MapPin,
+  Loader2,
+  ClipboardList,
+} from "lucide-react"
+import { updateDeviceInspectionAdmin } from "@/actions/service-execution"
+import { toast } from "sonner"
+
+interface DeviceInspectionDetailProps {
+  inspections: any[]
+  onUpdated: () => void
+}
+
+const statusConfig: Record<string, { label: string; icon: any; className: string }> = {
+  inspected: {
+    label: "Inspeccionado",
+    icon: CheckCircle2,
+    className: "bg-green-100 text-green-700 border-green-200",
+  },
+  skipped: {
+    label: "Omitido",
+    icon: XCircle,
+    className: "bg-yellow-100 text-yellow-700 border-yellow-200",
+  },
+  pending: {
+    label: "Pendiente",
+    icon: AlertCircle,
+    className: "bg-gray-100 text-gray-600 border-gray-200",
+  },
+}
+
+// Render a label for a custom_data key in a human-readable way
+function fieldLabel(key: string): string {
+  const labels: Record<string, string> = {
+    estado_conservacion: "Estado de conservación",
+    presenta_actividad: "Presenta actividad",
+    consumo_cebo: "Consumo de cebo",
+    repone_cebo: "Repone cebo",
+    repone_unidad: "Repone unidad",
+    gramos_cebo_1: "Gramos cebo (1)",
+    gramos_cebo_2: "Gramos cebo (2)",
+    animal_capturado: "Animal capturado",
+    especie_capturada: "Especie capturada",
+    cantidad_capturada: "Cantidad capturada",
+    observaciones: "Observaciones",
+    tipo_plaga: "Tipo de plaga",
+    nivel_infestacion: "Nivel de infestación",
+    accion_tomada: "Acción tomada",
+  }
+  return labels[key] ?? key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+function formatFieldValue(value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—"
+  if (typeof value === "boolean") return value ? "Sí" : "No"
+  if (typeof value === "number") return String(value)
+  return String(value)
+}
+
+export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspectionDetailProps) {
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editData, setEditData] = useState<Record<string, unknown>>({})
+  const [saving, setSaving] = useState(false)
+
+  if (!inspections || inspections.length === 0) {
+    return (
+      <Card className="p-5">
+        <div className="flex items-center gap-2 mb-1">
+          <ClipboardList className="h-4 w-4 text-muted-foreground" />
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Unidades Inspeccionadas</h2>
+        </div>
+        <p className="text-sm text-muted-foreground mt-3">No se registraron inspecciones de dispositivos para este servicio.</p>
+      </Card>
+    )
+  }
+
+  function toggleExpand(id: string) {
+    setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
+  }
+
+  function openEdit(inspection: any) {
+    setEditingId(inspection.id)
+    setEditData({ ...(inspection.custom_data ?? {}), observaciones: inspection.observations ?? inspection.custom_data?.observaciones ?? "" })
+  }
+
+  async function handleSave() {
+    if (!editingId) return
+    setSaving(true)
+    const res = await updateDeviceInspectionAdmin(editingId, {
+      custom_data: editData,
+      observations: editData.observaciones as string,
+      bait_grams_used: editData.gramos_cebo_1 != null || editData.gramos_cebo_2 != null
+        ? Number(editData.gramos_cebo_1 ?? 0) + Number(editData.gramos_cebo_2 ?? 0)
+        : undefined,
+      units_consumed: editData.repone_unidad === true ? 1 : editData.repone_unidad === false ? 0 : undefined,
+    })
+    setSaving(false)
+    if (res.success) {
+      toast.success("Inspección actualizada")
+      setEditingId(null)
+      onUpdated()
+    } else {
+      toast.error(res.error || "Error al guardar")
+    }
+  }
+
+  const inspected = inspections.filter((i) => i.status === "inspected")
+  const skipped   = inspections.filter((i) => i.status === "skipped")
+  const pending   = inspections.filter((i) => i.status === "pending")
+
+  return (
+    <Card className="p-5">
+      {/* Header */}
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          <ClipboardList className="h-4 w-4 text-muted-foreground" />
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Unidades Inspeccionadas</h2>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <span className="text-green-600 font-medium">{inspected.length} completadas</span>
+          {skipped.length > 0 && <span className="text-yellow-600">{skipped.length} omitidas</span>}
+          {pending.length > 0 && <span className="text-gray-500">{pending.length} pendientes</span>}
+          <span className="text-muted-foreground">/ {inspections.length} total</span>
+        </div>
+      </div>
+
+      {/* Inspection rows */}
+      <div className="space-y-2">
+        {inspections.map((insp) => {
+          const device = insp.client_location_devices
+          const deviceNum = device?.device_number ?? "—"
+          const deviceName = device?.device_name ?? device?.device_types?.name ?? "Dispositivo"
+          const zone = device?.location_zones?.name
+          const location = device?.location_detail
+          const cfg = statusConfig[insp.status] ?? statusConfig.pending
+          const StatusIcon = cfg.icon
+          const customData: Record<string, unknown> = insp.custom_data ?? {}
+          const hasData = Object.keys(customData).length > 0
+          const isExpanded = expanded[insp.id]
+
+          return (
+            <div key={insp.id} className="border rounded-lg overflow-hidden">
+              {/* Row header */}
+              <div
+                className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-muted/40 transition-colors"
+                onClick={() => hasData && toggleExpand(insp.id)}
+              >
+                <StatusIcon className={`h-4 w-4 shrink-0 ${insp.status === "inspected" ? "text-green-600" : insp.status === "skipped" ? "text-yellow-600" : "text-gray-400"}`} />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-medium text-sm">#{deviceNum} — {deviceName}</span>
+                    <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${cfg.className}`}>{cfg.label}</Badge>
+                  </div>
+                  {(zone || location) && (
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+                      <MapPin className="h-3 w-3 shrink-0" />
+                      <span>{[zone, location].filter(Boolean).join(" · ")}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {insp.bait_grams_used > 0 && (
+                    <span className="text-xs text-muted-foreground">{insp.bait_grams_used}g cebo</span>
+                  )}
+                  {hasData && (
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); openEdit(insp) }}
+                      className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                      title="Editar inspección"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                  {hasData && (
+                    isExpanded
+                      ? <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                      : <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                  )}
+                </div>
+              </div>
+
+              {/* Expanded detail */}
+              {isExpanded && hasData && (
+                <div className="border-t bg-muted/20 px-4 py-3">
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
+                    {Object.entries(customData)
+                      .filter(([, v]) => v !== null && v !== undefined && v !== "")
+                      .map(([key, value]) => (
+                        <div key={key}>
+                          <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{fieldLabel(key)}</p>
+                          <p className="text-sm font-medium">{formatFieldValue(value)}</p>
+                        </div>
+                      ))}
+                  </div>
+                  {insp.observations && insp.observations !== customData.observaciones && (
+                    <div className="mt-3 pt-3 border-t">
+                      <p className="text-[10px] text-muted-foreground uppercase tracking-wide mb-1">Observaciones</p>
+                      <p className="text-sm">{insp.observations}</p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Edit Modal */}
+      <Dialog open={!!editingId} onOpenChange={(open) => { if (!open) setEditingId(null) }}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Editar inspección</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            {Object.entries(editData).map(([key, value]) => {
+              if (key === "observaciones") return null // handled separately below
+              const isBoolean = typeof value === "boolean"
+              const isNumber = typeof value === "number"
+              return (
+                <div key={key} className="space-y-1.5">
+                  <Label className="text-xs">{fieldLabel(key)}</Label>
+                  {isBoolean ? (
+                    <select
+                      className="w-full border rounded-md px-3 py-2 text-sm bg-background"
+                      value={value ? "true" : "false"}
+                      onChange={(e) => setEditData((d) => ({ ...d, [key]: e.target.value === "true" }))}
+                    >
+                      <option value="true">Sí</option>
+                      <option value="false">No</option>
+                    </select>
+                  ) : isNumber ? (
+                    <Input
+                      type="number"
+                      value={value as number}
+                      onChange={(e) => setEditData((d) => ({ ...d, [key]: Number(e.target.value) }))}
+                    />
+                  ) : (
+                    <Input
+                      value={value as string}
+                      onChange={(e) => setEditData((d) => ({ ...d, [key]: e.target.value }))}
+                    />
+                  )}
+                </div>
+              )
+            })}
+            <Separator />
+            <div className="space-y-1.5">
+              <Label className="text-xs">Observaciones</Label>
+              <Textarea
+                value={editData.observaciones as string ?? ""}
+                onChange={(e) => setEditData((d) => ({ ...d, observaciones: e.target.value }))}
+                rows={3}
+                placeholder="Observaciones del técnico sobre esta unidad..."
+              />
+            </div>
+          </div>
+          <div className="flex gap-2 justify-end pt-2">
+            <Button variant="outline" onClick={() => setEditingId(null)} disabled={saving}>
+              Cancelar
+            </Button>
+            <Button onClick={handleSave} disabled={saving} className="bg-[#2d6a4f] hover:bg-[#245a42] text-white">
+              {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Guardar cambios
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </Card>
+  )
+}

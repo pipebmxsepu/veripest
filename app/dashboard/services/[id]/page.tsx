@@ -37,6 +37,8 @@ import { es } from "date-fns/locale"
 import { getServiceById, updateServicePaymentStatus } from "@/actions/services"
 import { getCertificateData, getDetailedCertificateData } from "@/actions/certificates"
 import { generateServiceCertificate } from "@/lib/generate-certificate"
+import { getExecutionInspectionsForAdmin } from "@/actions/service-execution"
+import { DeviceInspectionDetail } from "./components/device-inspection-detail"
 import { toast } from "sonner"
 
 const statusConfig: Record<string, { label: string; className: string }> = {
@@ -60,15 +62,25 @@ export default function ServiceDetailPage() {
   const id = params.id as string
 
   const [service, setService] = useState<any>(null)
+  const [inspections, setInspections] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [updatingPayment, setUpdatingPayment] = useState(false)
   const [generatingCert, setGeneratingCert] = useState(false)
 
+  async function loadData() {
+    const res = await getServiceById(id)
+    if (res.success && res.data) {
+      setService(res.data)
+      if (res.data.execution_id) {
+        const inspRes = await getExecutionInspectionsForAdmin(res.data.execution_id)
+        if (inspRes.success) setInspections(inspRes.data)
+      }
+    }
+    setLoading(false)
+  }
+
   useEffect(() => {
-    getServiceById(id).then((res) => {
-      if (res.success) setService(res.data)
-      setLoading(false)
-    })
+    loadData()
   }, [id])
 
   async function handlePaymentStatusChange(value: string) {
@@ -147,6 +159,17 @@ export default function ServiceDetailPage() {
   const payment = paymentConfig[service.payment_status] || paymentConfig.pending
   const isCompleted = service.status === "completed" || service.execution_status === "completed"
 
+  // Calculate real duration between start and end
+  const realDurationMinutes = (() => {
+    if (!service.actual_start_time || !service.actual_end_time) return null
+    const diff = new Date(service.actual_end_time).getTime() - new Date(service.actual_start_time).getTime()
+    const mins = Math.round(diff / 60000)
+    if (mins < 60) return `${mins} min`
+    const h = Math.floor(mins / 60)
+    const m = mins % 60
+    return m > 0 ? `${h}h ${m}min` : `${h}h`
+  })()
+
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6 max-w-5xl mx-auto">
 
@@ -207,9 +230,9 @@ export default function ServiceDetailPage() {
               <div className="flex items-start gap-3">
                 <Clock className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
                 <div>
-                  <p className="text-xs text-muted-foreground">Hora · Duración</p>
+                  <p className="text-xs text-muted-foreground">Hora agendada · Duración estimada</p>
                   <p className="font-medium">
-                    {service.scheduled_time || "—"} · {service.estimated_duration_minutes || 120} min
+                    {service.scheduled_time || "—"} · {service.estimated_duration_minutes ? `${service.estimated_duration_minutes} min` : "—"}
                   </p>
                 </div>
               </div>
@@ -241,23 +264,23 @@ export default function ServiceDetailPage() {
           </Card>
 
           {/* Pricing */}
-          {(service.service_price || service.additional_costs) && (
+          {!!(service.service_price || service.additional_costs) && (
             <Card className="p-5">
               <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-4">Precios</h2>
               <div className="space-y-3">
-                {service.service_price && (
+                {!!service.service_price && (
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Precio del servicio</span>
                     <span className="font-semibold text-lg">${Number(service.service_price).toLocaleString("es-CL")}</span>
                   </div>
                 )}
-                {service.additional_costs && (
+                {!!service.additional_costs && (
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-muted-foreground">Costos adicionales</span>
                     <span className="font-medium">${Number(service.additional_costs).toLocaleString("es-CL")}</span>
                   </div>
                 )}
-                {service.service_price && service.additional_costs && (
+                {!!(service.service_price && service.additional_costs) && (
                   <>
                     <Separator />
                     <div className="flex items-center justify-between">
@@ -281,21 +304,27 @@ export default function ServiceDetailPage() {
               </h2>
               <div className="grid grid-cols-2 gap-4 mb-4">
                 <div>
-                  <p className="text-xs text-muted-foreground">Inicio</p>
+                  <p className="text-xs text-muted-foreground">Inicio real</p>
                   <p className="font-medium text-sm">
                     {service.actual_start_time
-                      ? format(new Date(service.actual_start_time), "PPP 'a las' p", { locale: es })
+                      ? format(new Date(service.actual_start_time), "d MMM yyyy, HH:mm", { locale: es })
                       : "—"}
                   </p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Finalización</p>
+                  <p className="text-xs text-muted-foreground">Fin real</p>
                   <p className="font-medium text-sm">
                     {service.actual_end_time
-                      ? format(new Date(service.actual_end_time), "PPP 'a las' p", { locale: es })
+                      ? format(new Date(service.actual_end_time), "d MMM yyyy, HH:mm", { locale: es })
                       : "—"}
                   </p>
                 </div>
+                {realDurationMinutes && (
+                  <div className="col-span-2">
+                    <p className="text-xs text-muted-foreground">Duración real</p>
+                    <p className="font-semibold text-sm text-[#2d6a4f]">{realDurationMinutes}</p>
+                  </div>
+                )}
               </div>
 
               {/* Representative who signed */}
@@ -339,6 +368,14 @@ export default function ServiceDetailPage() {
                 </div>
               )}
             </Card>
+          )}
+
+          {/* Device inspections — shown when execution is complete */}
+          {isCompleted && (
+            <DeviceInspectionDetail
+              inspections={inspections}
+              onUpdated={() => loadData()}
+            />
           )}
 
           {service.special_instructions && (
@@ -436,27 +473,27 @@ export default function ServiceDetailPage() {
             </div>
 
             {/* Amounts summary */}
-            {(service.service_price || service.total_product_cost) && (
+            {!!(service.service_price || service.total_product_cost) && (
               <div className="mb-4 pb-4 border-b space-y-2">
-                {service.service_price && (
+                {!!service.service_price && (
                   <div className="flex justify-between items-center">
                     <p className="text-xs text-muted-foreground">Precio del servicio</p>
                     <p className="font-semibold text-[#2d6a4f]">${Number(service.service_price).toLocaleString("es-CL")}</p>
                   </div>
                 )}
-                {service.total_product_cost && (
+                {!!service.total_product_cost && (
                   <div className="flex justify-between items-center">
                     <p className="text-xs text-muted-foreground">Costo productos</p>
                     <p className="font-medium text-sm">${Number(service.total_product_cost).toLocaleString("es-CL")}</p>
                   </div>
                 )}
-                {service.additional_costs && (
+                {!!service.additional_costs && (
                   <div className="flex justify-between items-center">
                     <p className="text-xs text-muted-foreground">Costos adicionales</p>
                     <p className="font-medium text-sm">${Number(service.additional_costs).toLocaleString("es-CL")}</p>
                   </div>
                 )}
-                {service.service_price && (service.total_product_cost || service.additional_costs) && (
+                {!!(service.service_price && (service.total_product_cost || service.additional_costs)) && (
                   <div className="flex justify-between items-center pt-1 border-t">
                     <p className="text-xs font-semibold">Total</p>
                     <p className="font-bold text-[#2d6a4f]">
