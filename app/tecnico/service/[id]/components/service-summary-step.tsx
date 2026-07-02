@@ -261,7 +261,14 @@ export function ServiceSummaryStep({
         }
       }
 
-      // 2. Save execution summary
+      // 2. Generate a certificate number: VP-YYYYMMDD-XXXX
+      const now = new Date()
+      const dateStr = now.toLocaleDateString("es-CL")
+      const timeStr = now.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })
+      const dateCompact = now.toISOString().slice(0, 10).replace(/-/g, "")
+      const certNumber = `VP-${dateCompact}-${serviceId.slice(0, 4).toUpperCase()}`
+
+      // 3. Save execution summary
       const response = await fetch("/api/services/complete-execution", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -269,22 +276,21 @@ export function ServiceSummaryStep({
           execution_id: executionId,
           service_id: serviceId,
           recommendations,
-          observations,
           end_latitude: location?.latitude,
           end_longitude: location?.longitude,
-          client_representative_name: clientName || null,
-          client_representative_rut: clientRut || null,
-          client_representative_email: clientEmail || null,
-          client_signature: getSignatureDataUrl(),
+          client_name_signed: clientName || null,
+          client_rut: clientRut || null,
+          certificate_number: certNumber,
+          // Append client email to observations since there is no dedicated column
+          observations: [
+            observations,
+            clientEmail ? `Correo representante: ${clientEmail}` : "",
+          ].filter(Boolean).join("\n\n") || null,
         }),
       })
 
       if (response.ok) {
         // Build device rows for certificate from saved inspection data
-        const now = new Date()
-        const dateStr = now.toLocaleDateString("es-CL")
-        const timeStr = now.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })
-
         const deviceRows = devices.map((d, i) => {
           const saved = inspectionSavedData[d.id] ?? {}
           const typeName = d.device_type?.name ?? `Dispositivo`
@@ -312,13 +318,13 @@ export function ServiceSummaryStep({
           }))
 
         generateServiceCertificate({
-          serviceNumber: serviceId.slice(0, 8).toUpperCase(),
+          serviceNumber: certNumber,
           serviceDate: dateStr,
           serviceType: service?.service_type?.name ?? "Servicio de Control de Plagas",
           clientName: service?.client?.client_name ?? "",
           locationName: service?.location?.location_name ?? "",
           locationAddress: service?.location?.address ?? "",
-          technicianName: "",
+          technicianName: service?.technician?.full_name ?? service?.technician_name ?? "",
           devices: deviceRows,
           materials,
           observations,

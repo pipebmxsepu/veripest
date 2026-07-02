@@ -13,10 +13,9 @@ export async function POST(request: Request) {
       observations,
       end_latitude,
       end_longitude,
-      client_representative_name,
-      client_representative_rut,
-      client_representative_email,
-      client_signature,
+      client_name_signed,
+      client_rut,
+      certificate_number,
     } = body
 
     const { error: executionError } = await supabase
@@ -28,6 +27,10 @@ export async function POST(request: Request) {
         observations,
         end_latitude,
         end_longitude,
+        client_name_signed: client_name_signed ?? null,
+        client_rut: client_rut ?? null,
+        certificate_generated: true,
+        certificate_number: certificate_number ?? null,
       })
       .eq("id", execution_id)
 
