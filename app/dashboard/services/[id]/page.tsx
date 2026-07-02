@@ -339,6 +339,23 @@ export default function ServiceDetailPage() {
                         <p className="font-medium text-sm">{service.client_position}</p>
                       </div>
                     )}
+                    {(service as any).certificate_sent_to && (
+                      <div className="col-span-2">
+                        <p className="text-xs text-muted-foreground">Correo certificado enviado</p>
+                        <p className="font-medium text-sm">{(service as any).certificate_sent_to}</p>
+                      </div>
+                    )}
+                    {(service as any).client_signature_url && (
+                      <div className="col-span-2">
+                        <p className="text-xs text-muted-foreground mb-1">Firma del representante</p>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={(service as any).client_signature_url}
+                          alt="Firma del representante"
+                          className="border rounded-lg max-h-20 bg-white p-1"
+                        />
+                      </div>
+                    )}
                   </div>
                 </>
               )}
@@ -362,8 +379,8 @@ export default function ServiceDetailPage() {
             </Card>
           )}
 
-          {/* Device inspections — shown when execution is complete */}
-          {isCompleted && (
+          {/* Device inspections — shown when execution is in progress or complete */}
+          {(isCompleted || service.execution_status === "in_progress" || service.status === "in_progress") && inspections.length > 0 && (
             <DeviceInspectionDetail
               inspections={inspections}
               onUpdated={() => loadData()}

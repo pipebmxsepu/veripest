@@ -431,22 +431,54 @@ export function DeviceInspectionStep({
     const newSaved: Record<string, Record<string, unknown>> = {}
     const newInspected = new Set(inspectedIds)
 
-    for (const deviceId of Array.from(replicateTargets)) {
-      const target = devices.find((d) => d.id === deviceId)
+    // 1. Auto-save the CURRENT device first so it's also persisted
+    await saveDeviceInspectionV4(executionId, currentDevice.id, deviceTypeName, formData)
+    newSaved[currentDevice.id] = { ...formData }
+    newInspected.add(currentDevice.id)
+
+    // Compute materials from current device formData
+    const grams1Current = Number(formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
+    const grams2Current = Number(formData["cantidad_cebo_ausente"] ?? formData["gramos_cebo_2"] ?? 0)
+    const unitReplacedCurrent = formData["repone_unidad"] === true
+    const platesCurrent = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true ? 1 : 0
+    const tubesCurrent = formData["cambio_tubo"] === true ? 1 : 0
+
+    // 2. Save each replicated device and accumulate
+    let totalBaitAdded = grams1Current + grams2Current
+    let totalUnitsAdded = unitReplacedCurrent ? 1 : 0
+    let totalPlatesAdded = platesCurrent
+    let totalTubesAdded = tubesCurrent
+
+    for (const targetDeviceId of Array.from(replicateTargets)) {
+      const target = devices.find((d) => d.id === targetDeviceId)
       if (!target) continue
-      const inspectionId = target.service_execution_id ? target.id : target.inspection_id ?? target.id
-      await saveDeviceInspectionV4(inspectionId, target.device_id ?? target.id, deviceTypeName, formData)
+      await saveDeviceInspectionV4(executionId, target.id, deviceTypeName, formData)
       newSaved[target.id] = { ...formData }
       newInspected.add(target.id)
+
+      // Accumulate the same materials for each replicated device
+      totalBaitAdded += grams1Current + grams2Current
+      totalUnitsAdded += unitReplacedCurrent ? 1 : 0
+      totalPlatesAdded += platesCurrent
+      totalTubesAdded += tubesCurrent
     }
+
+    // 3. Update accumulated totals for ALL saved/replicated devices
+    setAccumulated((prev) => ({
+      units_by_type: {
+        ...prev.units_by_type,
+        [deviceTypeName]: (prev.units_by_type[deviceTypeName] ?? 0) + totalUnitsAdded,
+      },
+      total_bait_grams: prev.total_bait_grams + totalBaitAdded,
+      adhesive_plates: prev.adhesive_plates + totalPlatesAdded,
+      uv_tubes: prev.uv_tubes + totalTubesAdded,
+    }))
 
     setSavedData((prev) => ({ ...prev, ...newSaved }))
     setInspectedIds(newInspected)
     setIsReplicating(false)
     setShowReplicate(false)
     setReplicateTargets(new Set())
-    // After replicating, show the device list so the technician can see
-    // all units at once instead of staying on the current detail view.
     setShowAllDevices(true)
   }
 
@@ -455,12 +487,10 @@ export function DeviceInspectionStep({
     setSaveError(null)
 
     const deviceTypeName = getDeviceTypeName(currentDevice)
-    const inspectionId = currentDevice.service_execution_id
-      ? currentDevice.id
-      : currentDevice.inspection_id ?? currentDevice.id
-    const deviceId = currentDevice.device_id ?? currentDevice.id
+    // executionId is passed from the parent; deviceId is the client_location_devices.id
+    const deviceId = currentDevice.id
 
-    const result = await saveDeviceInspectionV4(inspectionId, deviceId, deviceTypeName, formData)
+    const result = await saveDeviceInspectionV4(executionId, deviceId, deviceTypeName, formData)
 
     if (!result.success) {
       setSaveError(result.error ?? "Error al guardar")

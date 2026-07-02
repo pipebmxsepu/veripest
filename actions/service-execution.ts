@@ -489,31 +489,36 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
 
 // Save device inspection with dynamic form_data (v4)
 export async function saveDeviceInspectionV4(
-  inspectionId: string,
+  serviceExecutionId: string,
   deviceId: string,
   deviceTypeName: string,
   formData: Record<string, unknown>,
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
 
-  // Derive summary counters from the form_data so admin view can query them
+  // Derive summary counters from the form_data
   const unitsConsumed = formData["repone_unidad"] === true ? 1 : 0
 
-  const rawGrams1 = Number(formData["gramos_cebo_1"] ?? 0)
-  const rawGrams2 = Number(formData["gramos_cebo_2"] ?? 0)
+  const rawGrams1 = Number(formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
+  const rawGrams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["gramos_cebo_2"] ?? 0)
   const baitGramsUsed = rawGrams1 + rawGrams2
 
+  // UPSERT: create the row if it doesn't exist yet (start-execution doesn't pre-create rows)
   const { error } = await supabase
     .from("device_inspections")
-    .update({
-      custom_data: formData,                                    // JSONB column that already exists
-      units_consumed: unitsConsumed,                            // new column from SQL
-      bait_grams_used: baitGramsUsed,                          // new column from SQL
-      status: "inspected",
-      observations: formData["observaciones"] as string | null, // existing column
-      inspection_date: new Date().toISOString(),                // existing column (not inspected_at)
-    })
-    .eq("id", inspectionId)
+    .upsert(
+      {
+        service_execution_id: serviceExecutionId,
+        device_id: deviceId,
+        custom_data: formData,
+        units_consumed: unitsConsumed,
+        bait_grams_used: baitGramsUsed,
+        status: "ok",
+        observations: (formData["observaciones"] as string) || null,
+        inspection_date: new Date().toISOString(),
+      },
+      { onConflict: "service_execution_id,device_id", ignoreDuplicates: false },
+    )
 
   if (error) {
     console.error("[v0] Error saving inspection v4:", error)

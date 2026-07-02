@@ -529,7 +529,9 @@ export async function getServiceById(serviceId: string) {
         client_name_signed,
         client_rut,
         client_position,
-        execution_status
+        execution_status,
+        certificate_sent_to,
+        client_signature_url
       )
     `)
     .eq("id", serviceId)
@@ -566,6 +568,8 @@ export async function getServiceById(serviceId: string) {
     client_rut: data.service_executions?.[0]?.client_rut,
     client_position: data.service_executions?.[0]?.client_position,
     execution_status: data.service_executions?.[0]?.execution_status,
+    certificate_sent_to: data.service_executions?.[0]?.certificate_sent_to,
+    client_signature_url: data.service_executions?.[0]?.client_signature_url,
     device_count: 0,
     product_count: 0,
     photo_count: 0,

@@ -16,6 +16,8 @@ export async function POST(request: Request) {
       client_name_signed,
       client_rut,
       certificate_number,
+      certificate_sent_to,
+      client_signature_url,
     } = body
 
     const { error: executionError } = await supabase
@@ -31,6 +33,8 @@ export async function POST(request: Request) {
         client_rut: client_rut ?? null,
         certificate_generated: true,
         certificate_number: certificate_number ?? null,
+        certificate_sent_to: certificate_sent_to ?? null,
+        client_signature_url: client_signature_url ?? null,
       })
       .eq("id", execution_id)
 

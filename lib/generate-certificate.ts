@@ -350,7 +350,14 @@ export function generateServiceCertificate(data: CertificateData): void {
     doc.text(`Certificado generado el ${data.completedAt}`, pageW / 2, pageH - 4, { align: "center" })
   }
 
-  // ── Save ─────────────────────────────────────────────────────────────────
-  const fileName = `certificado-${data.serviceNumber}-${data.serviceDate.replace(/\//g, "-")}.pdf`
-  doc.save(fileName)
+  // ── Open PDF ─────────────────────────────────────────────────────────────
+  // Use bloburl + window.open so the PDF renders in a new tab on mobile and
+  // inside iframes, instead of triggering a silent download via doc.save().
+  const blobUrl = doc.output("bloburl")
+  const win = window.open(blobUrl as unknown as string, "_blank")
+  // Fallback: if the browser blocked the popup, force a download instead
+  if (!win) {
+    const fileName = `certificado-${data.serviceNumber}-${data.serviceDate.replace(/\//g, "-")}.pdf`
+    doc.save(fileName)
+  }
 }

@@ -65,9 +65,9 @@ export function ServiceSummaryStep({
 
   // Client representative data — pre-filled from service client record
   const [clientName, setClientName] = useState(
-    service?.client?.contact_name || service?.client?.client_name || ""
+    service?.client?.contact_person || service?.client?.client_name || ""
   )
-  const [clientRut, setClientRut] = useState(service?.client?.rut || "")
+  const [clientRut, setClientRut] = useState(service?.client?.client_rut || "")
   const [clientEmail, setClientEmail] = useState(service?.client?.contact_email || "")
 
   // Signature canvas
@@ -271,6 +271,8 @@ export function ServiceSummaryStep({
       const certNumber = `VP-${dateCompact}-${serviceId.slice(0, 4).toUpperCase()}`
 
       // 3. Save execution summary
+      const signatureDataUrl = getSignatureDataUrl()
+
       const response = await fetch("/api/services/complete-execution", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -278,16 +280,15 @@ export function ServiceSummaryStep({
           execution_id: executionId,
           service_id: serviceId,
           recommendations,
+          observations: observations || null,
           end_latitude: location?.latitude,
           end_longitude: location?.longitude,
           client_name_signed: clientName || null,
           client_rut: clientRut || null,
           certificate_number: certNumber,
-          // Append client email to observations since there is no dedicated column
-          observations: [
-            observations,
-            clientEmail ? `Correo representante: ${clientEmail}` : "",
-          ].filter(Boolean).join("\n\n") || null,
+          // Use dedicated columns for email and signature
+          certificate_sent_to: clientEmail || null,
+          client_signature_url: signatureDataUrl,
         }),
       })
 
@@ -334,7 +335,7 @@ export function ServiceSummaryStep({
           clientRepName: clientName,
           clientRepRut: clientRut,
           clientRepEmail: clientEmail,
-          signatureDataUrl: getSignatureDataUrl(),
+          signatureDataUrl,
           completedAt: `${dateStr} ${timeStr}`,
         })
 
