@@ -30,7 +30,6 @@ export default function TechnicianHomePage() {
         .eq("id", user.id)
         .single()
 
-      // Get email from auth.users metadata
       const profileWithEmail = profile
         ? {
             ...profile,
@@ -41,22 +40,40 @@ export default function TechnicianHomePage() {
 
       const today = new Date().toISOString().split("T")[0]
 
+      const serviceFields = `
+        id,
+        scheduled_date,
+        scheduled_time,
+        status,
+        client:clients(client_name),
+        location:client_locations(location_name, address, latitude, longitude),
+        service_type:service_types(name, category)
+      `
+
+      // Services scheduled for today
       const { data: todayServices } = await supabase
         .from("scheduled_services")
-        .select(
-          `
-          id,
-          scheduled_date,
-          scheduled_time,
-          status,
-          client:clients(client_name),
-          location:client_locations(location_name, address, latitude, longitude),
-          service_type:service_types(name, category)
-        `,
-        )
+        .select(serviceFields)
         .eq("technician_id", user.id)
         .eq("scheduled_date", today)
         .order("scheduled_time", { ascending: true })
+
+      // Services currently in progress (any date) — so a started service never disappears
+      const { data: inProgressServices } = await supabase
+        .from("scheduled_services")
+        .select(serviceFields)
+        .eq("technician_id", user.id)
+        .eq("status", "in_progress")
+
+      // Merge: in_progress first, then today's, deduplicated by id
+      const seen = new Set<string>()
+      const mergedServices: any[] = []
+      for (const s of [...(inProgressServices || []), ...(todayServices || [])]) {
+        if (!seen.has(s.id)) {
+          seen.add(s.id)
+          mergedServices.push(s)
+        }
+      }
 
       const nextWeek = new Date()
       nextWeek.setDate(nextWeek.getDate() + 7)
@@ -64,8 +81,7 @@ export default function TechnicianHomePage() {
 
       const { data: upcomingServices } = await supabase
         .from("scheduled_services")
-        .select(
-          `
+        .select(`
           id,
           scheduled_date,
           scheduled_time,
@@ -73,11 +89,11 @@ export default function TechnicianHomePage() {
           client:clients(client_name),
           location:client_locations(location_name, address),
           service_type:service_types(name)
-        `,
-        )
+        `)
         .eq("technician_id", user.id)
         .gt("scheduled_date", today)
         .lte("scheduled_date", nextWeekDate)
+        .neq("status", "in_progress")
         .order("scheduled_date", { ascending: true })
         .order("scheduled_time", { ascending: true })
 
@@ -89,7 +105,7 @@ export default function TechnicianHomePage() {
 
       setData({
         technician: profileWithEmail,
-        todayServices: todayServices || [],
+        todayServices: mergedServices,
         upcomingServices: upcomingServices || [],
         metrics: metricsData || {
           total_services_completed: 0,
@@ -106,18 +122,16 @@ export default function TechnicianHomePage() {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
+      <div className="flex min-h-screen items-center justify-center bg-[#1b263b]">
         <div className="text-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent mx-auto mb-4" />
-          <p className="text-muted-foreground">Cargando servicios...</p>
+          <div className="h-9 w-9 animate-spin rounded-full border-4 border-white/20 border-t-white mx-auto mb-3" />
+          <p className="text-white/60 text-sm">Cargando...</p>
         </div>
       </div>
     )
   }
 
-  if (!data) {
-    return null
-  }
+  if (!data) return null
 
   return (
     <TechnicianDashboard

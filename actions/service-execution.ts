@@ -318,6 +318,8 @@ export async function getDeviceFormFields(deviceTypeId: string): Promise<{
 function getDefaultFormFields(deviceTypeId: string, name: string, category: string): DeviceFormField[] {
   const n = (name || "").toLowerCase()
   const c = (category || "").toLowerCase()
+  // mk accepts optional conditional_on / conditional_value.
+  // Use conditional_value="any" to show a field once its dependency has any answer (true or false).
   const mk = (
     field_name: string,
     field_label: string,
@@ -325,6 +327,8 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
     display_order: number,
     field_options: string[] | null = null,
     is_required = false,
+    conditional_on: string | null = null,
+    conditional_value: string | null = null,
   ): DeviceFormField =>
     ({
       id: `default-${deviceTypeId}-${field_name}`,
@@ -335,47 +339,62 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       field_options,
       is_required,
       display_order,
+      conditional_on,
+      conditional_value,
     }) as any
 
   // Baiting stations: Tubo Cebadero / Caja Cebadora / desratización
   if (n.includes("tubo") || n.includes("caja") || n.includes("ceba") || c.includes("desrat")) {
     return [
-      mk("unidad_presente", "Unidad Presente", "boolean", 1, null, true),
-      mk("presenta_actividad", "Presenta Actividad", "boolean", 2, null, true),
-      mk("porcentaje_consumo", "% Consumo de Cebo", "select", 3, ["0%", "25%", "50%", "75%", "100%"], true),
-      mk("estado_conservacion", "Estado de Conservación", "select", 4, ["Buena", "Deteriorada", "Dañada", "Extraviada", "Bloqueada"], true),
-      mk("repone_unidad", "Reponer Unidad", "boolean", 5),
-      mk("repone_cebo", "Repone Cebo", "boolean", 6, null, true),
-      mk("producto_cebo_1", "Producto de Cebo", "text", 7),
-      mk("cantidad_cebo_gr_1", "Cantidad (gr)", "number", 8),
-      mk("unidad_operativa", "Unidad Queda Operativa", "boolean", 9, null, true),
-      mk("motivo_no_operativa", "Motivo No Operativa", "select", 10, ["Dañada irreparable", "Extraviada", "Bloqueada sin acceso", "Mojada", "En reparación"]),
-      mk("observaciones", "Observaciones", "text", 11),
+      // Step 1 – always visible
+      mk("unidad_presente",          "Unidad Presente",           "boolean", 1,  null,                                                                       true),
+      // Step 2 – visible once unidad_presente has any answer
+      mk("estado_conservacion",      "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Extraviada", "Bloqueada"],               true,  "unidad_presente", "any"),
+      // Step 3 – only when present
+      mk("presenta_actividad",       "Presenta Actividad",        "boolean", 3,  null,                                                                       false, "unidad_presente", "true"),
+      // Step 4 – consumo only when hay actividad
+      mk("porcentaje_consumo",       "% Consumo de Cebo",         "select",  4,  ["0%", "25%", "50%", "75%", "100%"],                                        false, "presenta_actividad", "true"),
+      // Repone cebo – only when present
+      mk("repone_cebo",              "Repone Cebo",               "boolean", 5,  null,                                                                       false, "unidad_presente", "true"),
+      // Cantidad solo cuando repone cebo
+      mk("cantidad_cebo_gr_1",       "Cantidad de Cebo (gr)",     "number",  6,  null,                                                                       false, "repone_cebo", "true"),
+      // Reponer unidad – solo cuando NO está presente
+      mk("repone_unidad",            "Reponer Unidad",            "boolean", 7,  null,                                                                       false, "unidad_presente", "false"),
+      // Operativa – solo cuando está presente
+      mk("unidad_operativa",         "Unidad Queda Operativa",    "boolean", 8,  null,                                                                       false, "unidad_presente", "true"),
+      // Motivo – solo cuando NO queda operativa
+      mk("motivo_no_operativa",      "Motivo No Operativa",       "select",  9,  ["Dañada irreparable", "Extraviada", "Bloqueada sin acceso", "Mojada", "En reparación", "Otro"], false, "unidad_operativa", "false"),
+      // Texto libre si selecciona "Otro"
+      mk("motivo_no_operativa_otro", "Especificar motivo",        "text",    10, null,                                                                       false, "motivo_no_operativa", "Otro"),
+      mk("observaciones",            "Observaciones",             "text",    11),
     ]
   }
 
   // Insect light traps: TUV / lámparas / control de voladores
   if (n.includes("tuv") || n.includes("uv") || n.includes("lampara") || n.includes("lámpara") || n.includes("volador") || c.includes("volador")) {
     return [
-      mk("moscas", "Cantidad de Moscas", "number", 1),
-      mk("mosquitos", "Cantidad de Mosquitos", "number", 2),
-      mk("polillas", "Cantidad de Polillas", "number", 3),
-      mk("otros_insectos", "Otros Insectos", "number", 4),
-      mk("cambio_placa_adhesiva", "Cambio de Placa Adhesiva", "boolean", 5, null, true),
-      mk("cambio_tubo", "Cambio de Tubo UV", "boolean", 6),
-      mk("queda_operativo", "Equipo Queda Operativo", "boolean", 7, null, true),
-      mk("motivo_no_operativo", "Motivo No Operativo", "select", 8, ["Tubo quemado", "Sin energía", "Dañado", "En reparación"]),
-      mk("observaciones", "Observaciones", "text", 9),
+      mk("moscas",                   "Cantidad de Moscas",        "number",  1),
+      mk("mosquitos",                "Cantidad de Mosquitos",     "number",  2),
+      mk("polillas",                 "Cantidad de Polillas",      "number",  3),
+      mk("otros_insectos",           "Otros Insectos",            "number",  4),
+      mk("cambio_placa_adhesiva",    "Cambio de Placa Adhesiva",  "boolean", 5, null, true),
+      mk("cambio_tubo",              "Cambio de Tubo UV",         "boolean", 6),
+      mk("queda_operativo",          "Equipo Queda Operativo",    "boolean", 7, null, true),
+      mk("motivo_no_operativo",      "Motivo No Operativo",       "select",  8, ["Tubo quemado", "Sin energía", "Dañado", "En reparación", "Otro"], false, "queda_operativo", "false"),
+      mk("motivo_no_operativo_otro", "Especificar motivo",        "text",    9, null,                                                                       false, "motivo_no_operativo", "Otro"),
+      mk("observaciones",            "Observaciones",             "text",    10),
     ]
   }
 
   // Generic fallback for any other device type
   return [
-    mk("unidad_presente", "Unidad Presente", "boolean", 1, null, true),
-    mk("presenta_actividad", "Presenta Actividad", "boolean", 2),
-    mk("estado_conservacion", "Estado de Conservación", "select", 3, ["Buena", "Deteriorada", "Dañada", "Extraviada"], true),
-    mk("queda_operativo", "Queda Operativo", "boolean", 4, null, true),
-    mk("observaciones", "Observaciones", "text", 5),
+    mk("unidad_presente",        "Unidad Presente",           "boolean", 1, null,                                          true),
+    mk("estado_conservacion",    "Estado de Conservación",    "select",  2, ["Buena", "Deteriorada", "Dañada", "Extraviada"], true,  "unidad_presente", "any"),
+    mk("presenta_actividad",     "Presenta Actividad",        "boolean", 3, null,                                          false, "unidad_presente", "true"),
+    mk("queda_operativo",        "Queda Operativo",           "boolean", 4, null,                                          false, "unidad_presente", "true"),
+    mk("motivo_no_operativo",    "Motivo No Operativo",       "select",  5, ["Dañado", "Extraviado", "Sin acceso", "Otro"], false, "queda_operativo", "false"),
+    mk("motivo_no_operativo_otro","Especificar motivo",       "text",    6, null,                                          false, "motivo_no_operativo", "Otro"),
+    mk("observaciones",          "Observaciones",             "text",    7),
   ]
 }
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -16,6 +16,8 @@ import {
   Minus,
   Copy,
   X,
+  List,
+  ArrowRight,
 } from "lucide-react"
 import {
   Sheet,
@@ -49,6 +51,9 @@ function isFieldVisible(
   if (!field.conditional_on) return true
   const depValue = formData[field.conditional_on]
 
+  // "any" means: show once the dependency has been answered (true, false, or a string)
+  if (field.conditional_value === "any") return depValue !== undefined && depValue !== null
+
   // boolean field: the condition_value is 'true' or 'false'
   if (field.conditional_value === "true") return depValue === true
   if (field.conditional_value === "false") return depValue === false
@@ -63,7 +68,6 @@ function applyAutoTriggers(
   newData: Record<string, unknown>,
 ): Record<string, unknown> {
   if (!field.auto_trigger) return newData
-  // Pattern: 'force_true_if:FIELD_NAME=VALUE'
   const match = field.auto_trigger.match(/^force_true_if:(\w+)=(.+)$/)
   if (!match) return newData
   const [, watchField, watchValue] = match
@@ -209,7 +213,6 @@ const GROUP_LABELS: Record<string, string> = {
   CIERRE:        "Estado final",
   OBJETIVO:      "Objetivo del tratamiento",
   CONDICION:     "Condicion del vector",
-  // fallback lowercase variants (just in case)
   inspeccion:    "Inspeccion de la unidad",
   cebo:          "Cebo",
   conteo:        "Conteo de insectos",
@@ -234,6 +237,12 @@ export function DeviceInspectionStep({
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [showSecondBait, setShowSecondBait] = useState(false)
+
+  // Track saved form data per device so replicated/saved devices show their data
+  const [savedData, setSavedData] = useState<Record<string, Record<string, unknown>>>({})
+  // Track which device ids have been saved/replicated
+  const [inspectedIds, setInspectedIds] = useState<Set<string>>(new Set())
+
   const [accumulated, setAccumulated] = useState<AccumulatedMaterials>({
     units_by_type: {},
     total_bait_grams: 0,
@@ -241,13 +250,13 @@ export function DeviceInspectionStep({
     uv_tubes: 0,
   })
 
-  const currentDevice = devices[currentIndex]
-  const progress = Math.round(((currentIndex) / devices.length) * 100)
+  // ── navigation: carousel ref ──────────────────────────────────────────────
+  const [showAllDevices, setShowAllDevices] = useState(false)
+  const carouselRef = useRef<HTMLDivElement>(null)
 
-  // Load form fields when device changes
-  // devices come from page.tsx with join alias "device_type" (singular)
-  // but getDevicesForInspection returns them with "device_types" (table name)
-  // support both shapes:
+  const currentDevice = devices[currentIndex]
+  const progress = Math.round(((inspectedIds.size) / devices.length) * 100)
+
   const getDeviceTypeId = (d: any) =>
     d?.device_type?.id ?? d?.device_types?.id ?? null
   const getDeviceTypeName = (d: any) =>
@@ -255,27 +264,39 @@ export function DeviceInspectionStep({
   const getZoneName = (d: any) =>
     d?.location_zones?.name ?? d?.location_detail ?? d?.zone_name ?? ""
 
+  // Scroll the carousel chip into view when currentIndex changes
+  useEffect(() => {
+    const container = carouselRef.current
+    if (!container) return
+    const chip = container.querySelector<HTMLElement>(`[data-chip="${currentIndex}"]`)
+    if (chip) {
+      chip.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" })
+    }
+  }, [currentIndex])
+
+  // Load form fields when device changes; pre-fill from savedData if available
   useEffect(() => {
     const typeId = getDeviceTypeId(currentDevice)
     if (!typeId) return
     setLoadingFields(true)
-    setFormData({})
     setShowSecondBait(false)
     setSaveError(null)
 
     getDeviceFormFields(typeId).then((res) => {
       if (res.success && res.data) {
-        // Pre-fill number fields with 0
         const defaults: Record<string, unknown> = {}
         res.data.forEach((f) => {
           if (f.field_type === "number") defaults[f.field_name] = 0
         })
         setFields(res.data)
-        setFormData(defaults)
+        // Pre-fill saved/replicated data if we have it
+        const prefill = savedData[currentDevice?.id]
+        setFormData(prefill ? { ...defaults, ...prefill } : defaults)
       }
       setLoadingFields(false)
     })
-  }, [currentIndex, currentDevice?.device_types?.id])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentIndex, currentDevice?.id])
 
   const setField = useCallback(
     (fieldName: string, value: unknown) => {
@@ -305,12 +326,11 @@ export function DeviceInspectionStep({
     [fields],
   )
 
-  // ── Replicate to other devices ────────────────────────────────────────────────
+  // ── Replicate to other devices ─────────────────────────────────────────────
   const [showReplicate, setShowReplicate] = useState(false)
   const [replicateTargets, setReplicateTargets] = useState<Set<string>>(new Set())
   const [isReplicating, setIsReplicating] = useState(false)
 
-  // Devices of the same type that haven't been inspected yet (excluding current)
   const currentTypeId = getDeviceTypeId(currentDevice)
   const replicateCandidates = devices.filter((d, i) => {
     if (i === currentIndex) return false
@@ -322,16 +342,20 @@ export function DeviceInspectionStep({
     if (replicateTargets.size === 0) return
     setIsReplicating(true)
     const deviceTypeName = getDeviceTypeName(currentDevice)
+    const newSaved: Record<string, Record<string, unknown>> = {}
+    const newInspected = new Set(inspectedIds)
 
     for (const deviceId of Array.from(replicateTargets)) {
       const target = devices.find((d) => d.id === deviceId)
       if (!target) continue
-      const inspectionId = target.service_execution_id
-        ? target.id
-        : target.inspection_id ?? target.id
+      const inspectionId = target.service_execution_id ? target.id : target.inspection_id ?? target.id
       await saveDeviceInspectionV4(inspectionId, target.device_id ?? target.id, deviceTypeName, formData)
+      newSaved[target.id] = { ...formData }
+      newInspected.add(target.id)
     }
 
+    setSavedData((prev) => ({ ...prev, ...newSaved }))
+    setInspectedIds(newInspected)
     setIsReplicating(false)
     setShowReplicate(false)
     setReplicateTargets(new Set())
@@ -342,20 +366,12 @@ export function DeviceInspectionStep({
     setSaveError(null)
 
     const deviceTypeName = getDeviceTypeName(currentDevice)
-    // currentDevice could be a device_inspection record (has service_execution_id)
-    // or a raw client_location_devices record (has device_type join)
-    // The inspection record id is what we pass to saveDeviceInspectionV4
     const inspectionId = currentDevice.service_execution_id
-      ? currentDevice.id                          // already an inspection record
-      : currentDevice.inspection_id ?? currentDevice.id // fallback
+      ? currentDevice.id
+      : currentDevice.inspection_id ?? currentDevice.id
     const deviceId = currentDevice.device_id ?? currentDevice.id
 
-    const result = await saveDeviceInspectionV4(
-      inspectionId,
-      deviceId,
-      deviceTypeName,
-      formData,
-    )
+    const result = await saveDeviceInspectionV4(inspectionId, deviceId, deviceTypeName, formData)
 
     if (!result.success) {
       setSaveError(result.error ?? "Error al guardar")
@@ -363,9 +379,13 @@ export function DeviceInspectionStep({
       return
     }
 
-    // Accumulate materials from this device
+    // Store saved data so we can pre-fill if user revisits
+    setSavedData((prev) => ({ ...prev, [currentDevice.id]: { ...formData } }))
+    setInspectedIds((prev) => new Set([...prev, currentDevice.id]))
+
+    // Accumulate materials
     const unitReplaced = formData["repone_unidad"] === true
-    const grams1 = Number(formData["gramos_cebo_1"] ?? 0)
+    const grams1 = Number(formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
     const grams2 = Number(formData["gramos_cebo_2"] ?? 0)
     const plates = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true ? 1 : 0
     const tubes = formData["cambio_tubo"] === true ? 1 : 0
@@ -377,7 +397,6 @@ export function DeviceInspectionStep({
       uv_tubes: tubes,
     }
 
-    // Build next accumulated state (must use functional update to get latest)
     const nextAccumulated: AccumulatedMaterials = {
       units_by_type: {
         ...accumulated.units_by_type,
@@ -404,7 +423,7 @@ export function DeviceInspectionStep({
     if (currentIndex > 0) setCurrentIndex((i) => i - 1)
   }
 
-  // ── render field ─────────────────────────────────────────────────────────────
+  // ── render field ──────────────────────────────────────────────────────────
 
   function renderField(field: DeviceFormField) {
     if (!isFieldVisible(field, formData)) return null
@@ -425,7 +444,6 @@ export function DeviceInspectionStep({
             value={value === true ? true : value === false ? false : null}
             onChange={(v) => setField(field.field_name, v)}
             disabled={
-              // force-locked fields (auto_trigger sets them)
               field.auto_trigger?.startsWith("force_true_if") &&
               field.auto_trigger !== undefined &&
               value === true
@@ -471,7 +489,7 @@ export function DeviceInspectionStep({
 
         {field.field_type === "number" && (
           <>
-            {field.field_name === "gramos_cebo_1" || field.field_name === "gramos_cebo_2" ? (
+            {field.field_name === "cantidad_cebo_gr_1" || field.field_name === "gramos_cebo_1" || field.field_name === "gramos_cebo_2" ? (
               <NumberStepper
                 value={Number(value ?? 0)}
                 onChange={(v) => setField(field.field_name, v)}
@@ -479,7 +497,7 @@ export function DeviceInspectionStep({
                 suffix="gramos"
               />
             ) : field.field_name.startsWith("moscas") ||
-              ["drosofilas","avispas","zancudos_mosquitos","polillas","otros_insectos"].includes(field.field_name) ? (
+              ["drosofilas","avispas","zancudos_mosquitos","polillas","otros_insectos","mosquitos"].includes(field.field_name) ? (
               <NumberStepper
                 value={Number(value ?? 0)}
                 onChange={(v) => setField(field.field_name, v)}
@@ -515,7 +533,7 @@ export function DeviceInspectionStep({
     )
   }
 
-  // ── group fields by display_group ────────────────────────────────────────────
+  // ── group fields by display_group ─────────────────────────────────────────
 
   function renderGroupedFields() {
     const groups: Record<string, DeviceFormField[]> = {}
@@ -525,7 +543,6 @@ export function DeviceInspectionStep({
       groups[g].push(f)
     })
 
-    // If no fields loaded yet, show skeleton
     if (fields.length === 0 && !loadingFields) {
       return (
         <p className="text-sm text-muted-foreground text-center py-8">
@@ -549,7 +566,6 @@ export function DeviceInspectionStep({
           </div>
           {visibleFields.map(renderField)}
 
-          {/* Second bait toggle — only inside CEBO group */}
           {(group === "CEBO" || group === "cebo") &&
             formData["repone_cebo"] === true &&
             !showSecondBait && (
@@ -571,13 +587,14 @@ export function DeviceInspectionStep({
   const deviceTypeName = getDeviceTypeName(currentDevice)
   const deviceNumber = currentDevice?.device_number ?? currentIndex + 1
   const zoneName = getZoneName(currentDevice)
+  const hasInspectedAny = inspectedIds.size > 0
 
   return (
     <div className="min-h-screen bg-background pb-8">
       {/* Header */}
-      <div className="bg-[#1b263b] text-white px-4 pt-5 pb-4">
+      <div className="bg-[#1b263b] text-white px-4 pt-5 pb-3">
         <div className="max-w-xl mx-auto">
-          <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center justify-between mb-2">
             <div>
               <p className="text-xs text-white/60 uppercase tracking-widest mb-0.5">
                 {zoneName}
@@ -586,16 +603,56 @@ export function DeviceInspectionStep({
                 {deviceTypeName} #{deviceNumber}
               </h1>
             </div>
-            <Badge className="bg-white/15 text-white border-white/20 text-xs">
-              {currentIndex + 1} / {devices.length}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge className="bg-white/15 text-white border-white/20 text-xs">
+                {currentIndex + 1} / {devices.length}
+              </Badge>
+              <button
+                type="button"
+                onClick={() => setShowAllDevices(true)}
+                className="bg-white/10 hover:bg-white/20 rounded-lg p-1.5 transition-colors"
+                title="Ver todas las unidades"
+              >
+                <List className="h-4 w-4" />
+              </button>
+            </div>
           </div>
+
           {/* Progress bar */}
-          <div className="w-full bg-white/20 rounded-full h-1.5">
+          <div className="w-full bg-white/20 rounded-full h-1.5 mb-3">
             <div
               className="bg-[#52b788] rounded-full h-1.5 transition-all duration-500"
               style={{ width: `${progress}%` }}
             />
+          </div>
+
+          {/* Device carousel chips */}
+          <div
+            ref={carouselRef}
+            className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide"
+            style={{ scrollbarWidth: "none" }}
+          >
+            {devices.map((d, i) => {
+              const isDone = inspectedIds.has(d.id)
+              const isCurrent = i === currentIndex
+              return (
+                <button
+                  key={d.id}
+                  data-chip={i}
+                  type="button"
+                  onClick={() => setCurrentIndex(i)}
+                  className={`flex-shrink-0 h-7 min-w-7 px-2 rounded-full text-xs font-bold transition-all ${
+                    isCurrent
+                      ? "bg-white text-[#1b263b] shadow"
+                      : isDone
+                      ? "bg-[#52b788] text-white"
+                      : "bg-white/15 text-white/70"
+                  }`}
+                >
+                  {d.device_number ?? i + 1}
+                </button>
+              )
+            })}
           </div>
         </div>
       </div>
@@ -603,7 +660,7 @@ export function DeviceInspectionStep({
       {/* Form */}
       <div className="max-w-xl mx-auto px-4 mt-5 space-y-5">
         {loadingFields ? (
-          <div className="flex items-center justify-center py-16">
+          <div className="flex items-center justify-center py-20">
             <div className="h-8 w-8 border-4 border-[#52b788]/30 border-t-[#52b788] rounded-full animate-spin" />
           </div>
         ) : (
@@ -676,9 +733,93 @@ export function DeviceInspectionStep({
             </Button>
           )}
         </div>
+
+        {/* Skip to next step — visible once at least one device has been saved */}
+        {hasInspectedAny && (
+          <button
+            type="button"
+            onClick={() => onComplete(accumulated)}
+            className="w-full flex items-center justify-center gap-1.5 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Continuar al siguiente paso ({inspectedIds.size}/{devices.length} listas)
+            <ArrowRight className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
-      {/* Replicate selection sheet */}
+      {/* ── All devices sheet ── */}
+      <Sheet open={showAllDevices} onOpenChange={setShowAllDevices}>
+        <SheetContent side="bottom" className="h-[80vh] flex flex-col p-0">
+          <SheetHeader className="px-4 pt-5 pb-3 text-left border-b">
+            <SheetTitle className="text-base">Todas las unidades</SheetTitle>
+            <SheetDescription className="text-sm">
+              {inspectedIds.size} de {devices.length} inspeccionadas.
+              Toca una para ir directo a ella.
+            </SheetDescription>
+          </SheetHeader>
+          <ScrollArea className="flex-1">
+            <div className="px-4 py-2 divide-y">
+              {devices.map((d, i) => {
+                const isDone = inspectedIds.has(d.id)
+                const isCurrent = i === currentIndex
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    className={`w-full flex items-center gap-3 py-3 text-left transition-colors ${
+                      isCurrent ? "opacity-100" : "opacity-80 hover:opacity-100"
+                    }`}
+                    onClick={() => {
+                      setCurrentIndex(i)
+                      setShowAllDevices(false)
+                    }}
+                  >
+                    {/* Status dot */}
+                    <span
+                      className={`flex-shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold ${
+                        isCurrent
+                          ? "bg-[#1b263b] text-white ring-2 ring-[#1b263b]/40"
+                          : isDone
+                          ? "bg-[#52b788] text-white"
+                          : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {isDone && !isCurrent ? <CheckCircle2 className="h-4 w-4" /> : (d.device_number ?? i + 1)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium truncate">
+                        {getDeviceTypeName(d)} #{d.device_number ?? i + 1}
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">{getZoneName(d)}</p>
+                    </div>
+                    {isCurrent && (
+                      <Badge className="bg-[#1b263b]/10 text-[#1b263b] border-[#1b263b]/20 text-[10px]">
+                        Actual
+                      </Badge>
+                    )}
+                    {isDone && !isCurrent && (
+                      <Badge className="bg-[#52b788]/10 text-[#2d6a4f] border-[#52b788]/20 text-[10px]">
+                        Lista
+                      </Badge>
+                    )}
+                  </button>
+                )
+              })}
+            </div>
+          </ScrollArea>
+          <div className="px-4 py-4 border-t">
+            <Button
+              variant="outline"
+              className="w-full bg-transparent"
+              onClick={() => setShowAllDevices(false)}
+            >
+              Cerrar
+            </Button>
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      {/* ── Replicate selection sheet ── */}
       <Sheet open={showReplicate} onOpenChange={setShowReplicate}>
         <SheetContent side="bottom" className="h-[85vh] flex flex-col p-0">
           <SheetHeader className="px-4 pt-5 pb-3 text-left border-b">
@@ -716,6 +857,7 @@ export function DeviceInspectionStep({
                 const num = d.device_number ?? "—"
                 const zone = getZoneName(d)
                 const checked = replicateTargets.has(d.id)
+                const alreadyDone = inspectedIds.has(d.id)
                 return (
                   <label
                     key={d.id}
@@ -738,6 +880,9 @@ export function DeviceInspectionStep({
                       </p>
                       <p className="text-xs text-muted-foreground truncate">{zone}</p>
                     </div>
+                    {alreadyDone && (
+                      <span className="text-[10px] text-[#2d6a4f] font-medium">Sobrescribir</span>
+                    )}
                   </label>
                 )
               })}
