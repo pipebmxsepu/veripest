@@ -410,12 +410,8 @@ export function DeviceInspectionStep({
     setAccumulated(nextAccumulated)
     onDeviceInspected(currentDevice.id, deviceMaterials)
 
-    if (currentIndex < devices.length - 1) {
-      setCurrentIndex((i) => i + 1)
-    } else {
-      onComplete(nextAccumulated)
-    }
-
+    // Don't auto-advance: let the user navigate manually or use "Continuar al siguiente paso".
+    // If this was the last device, the completion button below will call onComplete.
     setIsSaving(false)
   }
 
@@ -555,15 +551,19 @@ export function DeviceInspectionStep({
       const visibleFields = groupFields.filter((f) => isFieldVisible(f, formData))
       if (visibleFields.length === 0) return null
 
+      const showGroupLabel = group !== "otros" && group !== "OTROS"
+
       return (
         <div key={group} className="space-y-4">
-          <div className="flex items-center gap-2">
-            <div className="h-px flex-1 bg-border" />
-            <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-2">
-              {GROUP_LABELS[group] ?? group}
-            </span>
-            <div className="h-px flex-1 bg-border" />
-          </div>
+          {showGroupLabel && (
+            <div className="flex items-center gap-2">
+              <div className="h-px flex-1 bg-border" />
+              <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-2">
+                {GROUP_LABELS[group] ?? group}
+              </span>
+              <div className="h-px flex-1 bg-border" />
+            </div>
+          )}
           {visibleFields.map(renderField)}
 
           {(group === "CEBO" || group === "cebo") &&
@@ -708,7 +708,11 @@ export function DeviceInspectionStep({
 
           <Button
             size="lg"
-            className="flex-1 bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold"
+            className={`flex-1 font-semibold ${
+              inspectedIds.has(currentDevice?.id)
+                ? "bg-[#1b263b] hover:bg-[#0f1a2a] text-white"
+                : "bg-[#2d6a4f] hover:bg-[#1b4332] text-white"
+            }`}
             onClick={handleSave}
             disabled={isSaving || loadingFields}
           >
@@ -717,7 +721,7 @@ export function DeviceInspectionStep({
             ) : (
               <>
                 <CheckCircle2 className="h-5 w-5 mr-2" />
-                {currentIndex < devices.length - 1 ? "Guardar y continuar" : "Guardar y finalizar"}
+                {inspectedIds.has(currentDevice?.id) ? "Actualizar" : "Guardar"}
               </>
             )}
           </Button>
@@ -734,16 +738,27 @@ export function DeviceInspectionStep({
           )}
         </div>
 
-        {/* Skip to next step — visible once at least one device has been saved */}
+        {/* Continue to next step */}
         {hasInspectedAny && (
-          <button
-            type="button"
-            onClick={() => onComplete(accumulated)}
-            className="w-full flex items-center justify-center gap-1.5 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-          >
-            Continuar al siguiente paso ({inspectedIds.size}/{devices.length} listas)
-            <ArrowRight className="h-4 w-4" />
-          </button>
+          inspectedIds.size === devices.length ? (
+            <Button
+              size="lg"
+              className="w-full bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold"
+              onClick={() => onComplete(accumulated)}
+            >
+              <ArrowRight className="h-5 w-5 mr-2" />
+              Continuar al siguiente paso
+            </Button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onComplete(accumulated)}
+              className="w-full flex items-center justify-center gap-1.5 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Continuar sin terminar ({inspectedIds.size}/{devices.length} listas)
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          )
         )}
       </div>
 
