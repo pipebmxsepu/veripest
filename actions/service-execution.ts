@@ -355,23 +355,28 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       mk("presenta_actividad",        "Presenta Actividad",        "boolean", 3,  null,                                                                                         false, "unidad_presente", "true"),
       mk("porcentaje_consumo",        "% Consumo de Cebo",         "select",  4,  ["0%", "25%", "50%", "75%", "100%"],                                                          false, "presenta_actividad", "true"),
       mk("repone_cebo",               "Repone Cebo",               "boolean", 5,  null,                                                                                         false, "unidad_presente", "true"),
-      mk("cantidad_cebo_gr_1",        "Cantidad de Cebo (gr)",     "number",  6,  null,                                                                                         false, "repone_cebo", "true"),
+      // Motivo de reposición: visible always when repone_cebo = true (activity is not the only reason)
+      mk("motivo_reposicion_cebo",    "Motivo de Reposición",      "select",  6,  ["Actividad detectada", "Cebo húmedo", "Cebo en mal estado", "Cebo vencido", "Reposición preventiva", "Otro"], false, "repone_cebo", "true"),
+      mk("motivo_reposicion_otro",    "Especificar motivo",        "text",    7,  null,                                                                                         false, "motivo_reposicion_cebo", "Otro"),
+      mk("cantidad_cebo_gr_1",        "Cantidad de Cebo (gr)",     "number",  8,  null,                                                                                         false, "repone_cebo", "true"),
       // Operative status – only when present
-      mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 7,  null,                                                                                         false, "unidad_presente", "true"),
+      mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 9,  null,                                                                                         false, "unidad_presente", "true"),
       // Motivo no operativa – only when present AND not operative
-      mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  8,  ["Dañada irreparable", "Bloqueada sin acceso", "Mojada", "En reparación", "Otro"],             false, "unidad_operativa", "false"),
-      mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    9,  null,                                                                                         false, "motivo_no_operativa", "Otro"),
+      mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  10, ["Dañada irreparable", "Bloqueada sin acceso", "Mojada", "En reparación", "Otro"],             false, "unidad_operativa", "false"),
+      mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    11, null,                                                                                         false, "motivo_no_operativa", "Otro"),
 
       // --- WHEN NOT PRESENT: only option is "Extraviada" (auto-filled), then replace ---
       // estado_ausente is a read-only display field when not present
-      mk("estado_ausente",            "Estado (Extraviada)",       "info",    10, ["Extraviada"],                                                                                false, "unidad_presente", "false"),
-      mk("repone_unidad",             "Reponer Unidad",            "boolean", 11, null,                                                                                         false, "unidad_presente", "false"),
+      mk("estado_ausente",            "Estado (Extraviada)",       "info",    12, ["Extraviada"],                                                                                false, "unidad_presente", "false"),
+      mk("repone_unidad",             "Reponer Unidad",            "boolean", 13, null,                                                                                         false, "unidad_presente", "false"),
       // When replacing the missing unit, bait goes in with it
-      mk("repone_cebo_ausente",       "Repone Cebo (nueva unidad)","boolean", 12, null,                                                                                         false, "repone_unidad", "true"),
-      mk("cantidad_cebo_ausente",     "Cantidad de Cebo (gr)",     "number",  13, null,                                                                                         false, "repone_cebo_ausente", "true"),
+      mk("repone_cebo_ausente",       "Repone Cebo (nueva unidad)","boolean", 14, null,                                                                                         false, "repone_unidad", "true"),
+      mk("motivo_reposicion_ausente", "Motivo de Reposición",      "select",  15, ["Reposición preventiva", "Cebo húmedo", "Cebo en mal estado", "Cebo vencido", "Otro"],        false, "repone_cebo_ausente", "true"),
+      mk("motivo_rep_ausente_otro",   "Especificar motivo",        "text",    16, null,                                                                                         false, "motivo_reposicion_ausente", "Otro"),
+      mk("cantidad_cebo_ausente",     "Cantidad de Cebo (gr)",     "number",  17, null,                                                                                         false, "repone_cebo_ausente", "true"),
 
       // Observations always visible once something has been answered
-      mk("observaciones",             "Observaciones",             "text",    14, null,                                                                                         false, "unidad_presente", "any"),
+      mk("observaciones",             "Observaciones",             "text",    18, null,                                                                                         false, "unidad_presente", "any"),
     ]
   }
 
