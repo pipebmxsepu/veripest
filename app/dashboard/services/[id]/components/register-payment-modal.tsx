@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
-import { Loader2, FileText, CreditCard, Receipt } from "lucide-react"
+import { Loader2, FileText, CreditCard, Receipt, Upload, X } from "lucide-react"
 import { createServiceIncome, getPaymentMethods } from "@/actions/financial-incomes"
 import { toast } from "sonner"
 import { format } from "date-fns"
@@ -42,7 +42,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
   const [issueDate,     setIssueDate]     = useState(format(new Date(), "yyyy-MM-dd"))
   const [dueDate,       setDueDate]       = useState("")
   const [amount,        setAmount]        = useState(service.service_price?.toString() ?? "")
-  const [invoiceUrl,    setInvoiceUrl]    = useState("")
+  const [invoiceFile,   setInvoiceFile]   = useState<File | null>(null)
 
   // Payment section
   const [payStatus,     setPayStatus]     = useState<"pending" | "paid">("pending")
@@ -50,7 +50,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
   const [payMethod,     setPayMethod]     = useState("")
   const [payDate,       setPayDate]       = useState(format(new Date(), "yyyy-MM-dd"))
   const [payReference,  setPayReference]  = useState("")
-  const [receiptUrl,    setReceiptUrl]    = useState("")
+  const [receiptFile,   setReceiptFile]   = useState<File | null>(null)
 
   const [saving, setSaving] = useState(false)
 
@@ -72,20 +72,21 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
     }
 
     setSaving(true)
-    const res = await createServiceIncome({
-      work_order_id: service.id,
-      client_id: service.client_id ?? "",
-      amount: Number(amount),
-      document_type: docType,
-      invoice_number: folioNumber || undefined,
-      invoice_url: invoiceUrl || undefined,
-      due_date: dueDate || undefined,
-      payment_status: payStatus,
-      payment_method: payMethod || undefined,
-      payment_date: payStatus === "paid" ? payDate : undefined,
-      payment_reference: payReference || undefined,
-      receipt_url: receiptUrl || undefined,
-    })
+    const res = await createServiceIncome(
+      {
+        work_order_id: service.id,
+        client_id: service.client_id ?? "",
+        amount: Number(amount),
+        document_type: docType,
+        invoice_number: folioNumber || undefined,
+        due_date: dueDate || undefined,
+        payment_status: payStatus,
+        payment_method: payMethod || undefined,
+        payment_date: payStatus === "paid" ? payDate : undefined,
+        payment_reference: payReference || undefined,
+      },
+      { invoiceFile, receiptFile },
+    )
     setSaving(false)
 
     if (!res.success) {
@@ -190,19 +191,31 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
                 </div>
 
                 <div>
-                  <Label className="text-xs text-muted-foreground flex items-center gap-1.5">
+                  <Label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1.5">
                     <FileText className="h-3.5 w-3.5" />
-                    URL del PDF del documento (opcional)
+                    PDF del documento (opcional)
                   </Label>
-                  <Input
-                    value={invoiceUrl}
-                    onChange={(e) => setInvoiceUrl(e.target.value)}
-                    placeholder="https://... (pega el link del PDF)"
-                    className="mt-1 text-sm"
-                  />
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Puedes adjuntar el PDF más tarde si no lo tienes disponible ahora.
-                  </p>
+                  {invoiceFile ? (
+                    <div className="flex items-center gap-2 border rounded-lg px-3 py-2 bg-muted/50">
+                      <FileText className="h-4 w-4 text-[#2d6a4f] shrink-0" />
+                      <span className="text-xs truncate flex-1">{invoiceFile.name}</span>
+                      <button type="button" onClick={() => setInvoiceFile(null)} className="text-muted-foreground hover:text-destructive">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex items-center gap-2 border border-dashed rounded-lg px-3 py-2.5 cursor-pointer hover:bg-muted/50 transition-colors">
+                      <Upload className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-xs text-muted-foreground">Adjuntar PDF del documento...</span>
+                      <input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        className="sr-only"
+                        onChange={(e) => setInvoiceFile(e.target.files?.[0] ?? null)}
+                      />
+                    </label>
+                  )}
+                  <p className="text-xs text-muted-foreground mt-1">Puedes adjuntarlo después si no lo tienes ahora.</p>
                 </div>
               </>
             )}
@@ -299,16 +312,30 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
                 )}
 
                 <div>
-                  <Label className="text-xs text-muted-foreground flex items-center gap-1.5">
+                  <Label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1.5">
                     <CreditCard className="h-3.5 w-3.5" />
-                    URL del comprobante de pago (opcional)
+                    Comprobante de pago (opcional)
                   </Label>
-                  <Input
-                    value={receiptUrl}
-                    onChange={(e) => setReceiptUrl(e.target.value)}
-                    placeholder="https://... (link al comprobante)"
-                    className="mt-1 text-sm"
-                  />
+                  {receiptFile ? (
+                    <div className="flex items-center gap-2 border rounded-lg px-3 py-2 bg-muted/50">
+                      <FileText className="h-4 w-4 text-[#2d6a4f] shrink-0" />
+                      <span className="text-xs truncate flex-1">{receiptFile.name}</span>
+                      <button type="button" onClick={() => setReceiptFile(null)} className="text-muted-foreground hover:text-destructive">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex items-center gap-2 border border-dashed rounded-lg px-3 py-2.5 cursor-pointer hover:bg-muted/50 transition-colors">
+                      <Upload className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-xs text-muted-foreground">Adjuntar comprobante PDF o imagen...</span>
+                      <input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        className="sr-only"
+                        onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
+                      />
+                    </label>
+                  )}
                 </div>
               </>
             )}

@@ -19,11 +19,50 @@ export interface CreateIncomePayload {
   description?: string
 }
 
+// ─── Upload a file to the invoices bucket and return its public URL ───────────
+async function uploadToStorage(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  file: File,
+  folder: string,
+): Promise<string | null> {
+  const ext = file.name.split(".").pop() ?? "pdf"
+  const timestamp = Date.now()
+  const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 60)
+  const filePath = `service-payments/${folder}/${timestamp}_${safe}`
+
+  const { error } = await supabase.storage.from("invoices").upload(filePath, file, {
+    cacheControl: "3600",
+    upsert: false,
+  })
+
+  if (error) {
+    console.error("[v0] Storage upload error:", error.message)
+    return null
+  }
+
+  const { data } = supabase.storage.from("invoices").getPublicUrl(filePath)
+  return data.publicUrl
+}
+
 // ─── Create income record for a completed service ─────────────────────────────
-export async function createServiceIncome(payload: CreateIncomePayload) {
+export async function createServiceIncome(
+  payload: CreateIncomePayload,
+  files?: { invoiceFile?: File | null; receiptFile?: File | null },
+) {
   const supabase = await createClient()
 
   const { data: userData } = await supabase.auth.getUser()
+
+  // Upload files if provided
+  let invoiceUrl = payload.invoice_url ?? null
+  let receiptUrl = payload.receipt_url ?? null
+
+  if (files?.invoiceFile && files.invoiceFile.size > 0) {
+    invoiceUrl = await uploadToStorage(supabase, files.invoiceFile, "documents")
+  }
+  if (files?.receiptFile && files.receiptFile.size > 0) {
+    receiptUrl = await uploadToStorage(supabase, files.receiptFile, "receipts")
+  }
 
   const { data, error } = await supabase
     .from("financial_incomes")
@@ -33,31 +72,20 @@ export async function createServiceIncome(payload: CreateIncomePayload) {
       amount: payload.amount,
       document_type: payload.document_type,
       invoice_number: payload.invoice_number || null,
-      invoice_url: payload.invoice_url || null,
+      invoice_url: invoiceUrl,
       due_date: payload.due_date || null,
       payment_status: payload.payment_status,
       payment_method: payload.payment_method || null,
       payment_date: payload.payment_status === "paid" ? (payload.payment_date || new Date().toISOString().split("T")[0]) : null,
-      description: payload.description || null,
+      description: payload.payment_reference
+        ? JSON.stringify({ payment_reference: payload.payment_reference, receipt_url: receiptUrl })
+        : (receiptUrl ? JSON.stringify({ receipt_url: receiptUrl }) : null),
       created_by: userData.user?.id || null,
     })
     .select("id")
     .single()
 
   if (error) return { success: false, error: error.message }
-
-  // Store payment_reference and receipt_url in description as JSON fallback
-  // until the ALTER TABLE columns are confirmed in the DB
-  if (payload.payment_reference || payload.receipt_url) {
-    const extra = JSON.stringify({
-      payment_reference: payload.payment_reference,
-      receipt_url: payload.receipt_url,
-    })
-    await supabase
-      .from("financial_incomes")
-      .update({ description: extra })
-      .eq("id", data.id)
-  }
 
   revalidatePath("/dashboard/services")
   revalidatePath("/dashboard/ingresos")
@@ -95,26 +123,31 @@ export async function updateServiceIncome(
     due_date: string
     document_type: string
   }>,
+  files?: { invoiceFile?: File | null; receiptFile?: File | null },
 ) {
   const supabase = await createClient()
 
-  // Persist payment_reference / receipt_url in description as JSON
-  let descUpdate: Record<string, unknown> = {}
+  // Upload new files if provided
+  if (files?.invoiceFile && files.invoiceFile.size > 0) {
+    const url = await uploadToStorage(supabase, files.invoiceFile, "documents")
+    if (url) fields.invoice_url = url
+  }
+  if (files?.receiptFile && files.receiptFile.size > 0) {
+    const url = await uploadToStorage(supabase, files.receiptFile, "receipts")
+    if (url) fields.receipt_url = url
+  }
+
+  const descUpdate: Record<string, unknown> = {}
   if (fields.payment_reference || fields.receipt_url) {
-    descUpdate = {
-      description: JSON.stringify({
-        payment_reference: fields.payment_reference,
-        receipt_url: fields.receipt_url,
-      }),
-    }
+    descUpdate.description = JSON.stringify({
+      payment_reference: fields.payment_reference,
+      receipt_url: fields.receipt_url,
+    })
   }
 
   const { error } = await supabase
     .from("financial_incomes")
-    .update({
-      ...fields,
-      ...descUpdate,
-    })
+    .update({ ...fields, ...descUpdate })
     .eq("id", incomeId)
 
   if (error) return { success: false, error: error.message }
