@@ -19,7 +19,7 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
     .select(
       `
       *,
-      client:clients(id, client_name, contact_phone),
+      client:clients(id, client_name, contact_phone, contact_name, contact_email, rut),
       location:client_locations(
         id, 
         location_name, 

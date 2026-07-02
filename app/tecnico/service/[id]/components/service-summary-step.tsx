@@ -63,9 +63,11 @@ export function ServiceSummaryStep({
   const [observations, setObservations] = useState("")
   const [isCompleting, setIsCompleting] = useState(false)
 
-  // Client representative data
-  const [clientName, setClientName] = useState(service?.client?.contact_name || "")
-  const [clientRut, setClientRut] = useState("")
+  // Client representative data — pre-filled from service client record
+  const [clientName, setClientName] = useState(
+    service?.client?.contact_name || service?.client?.client_name || ""
+  )
+  const [clientRut, setClientRut] = useState(service?.client?.rut || "")
   const [clientEmail, setClientEmail] = useState(service?.client?.contact_email || "")
 
   // Signature canvas
@@ -569,9 +571,9 @@ export function ServiceSummaryStep({
               <div className="border-2 border-dashed border-muted rounded-lg overflow-hidden bg-white touch-none">
                 <canvas
                   ref={canvasRef}
-                  width={600}
-                  height={180}
-                  className="w-full h-[120px] cursor-crosshair"
+                  width={800}
+                  height={300}
+                  className="w-full h-[200px] cursor-crosshair"
                   onPointerDown={handlePointerDown}
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}

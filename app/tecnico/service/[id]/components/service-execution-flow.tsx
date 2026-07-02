@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import { MapPin, AlertCircle, CheckCircle2, Clock, Navigation, PlayCircle } from "lucide-react"
+import { MapPin, AlertCircle, CheckCircle2, Clock, Navigation, PlayCircle, ArrowLeft } from "lucide-react"
 import { getCurrentPosition, validateLocationProximity, type GPSCoordinates } from "@/lib/gps-validation"
 import { useRouter } from "next/navigation"
 import { DeviceInspectionStep } from "./device-inspection-step"
@@ -120,9 +120,14 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     setInspectedDevices((prev) => new Set(prev).add(deviceId))
   }
 
-  function handleContinueToSummary(finalMaterials: AccumulatedMaterials, savedData: Record<string, Record<string, unknown>>) {
+  function handleContinueToSummary(
+    finalMaterials: AccumulatedMaterials,
+    savedData: Record<string, Record<string, unknown>>,
+    inspectedIds: Set<string>,
+  ) {
     setAccumulatedMaterials(finalMaterials)
     setInspectionSavedData(savedData)
+    setInspectedDevices(new Set(inspectedIds))
     setCurrentStep("summary")
   }
 
@@ -173,8 +178,11 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         devices={devices}
         availableProducts={availableProducts}
         onDeviceInspected={handleDeviceInspected}
-        onComplete={handleContinueToSummary}
+        onComplete={(materials, savedData, inspectedIds) => handleContinueToSummary(materials, savedData, inspectedIds)}
         locationCoords={locationCoords}
+        initialSavedData={inspectionSavedData}
+        initialInspectedIds={inspectedDevices}
+        initialAccumulated={accumulatedMaterials}
       />
     )
   }
@@ -184,6 +192,14 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       {/* Service Header */}
       <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 mb-6">
         <div className="max-w-4xl mx-auto">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="flex items-center gap-1.5 text-white/80 hover:text-white text-sm mb-4 -ml-0.5 transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Volver
+          </button>
           <h1 className="text-2xl font-bold mb-2">{service.client.client_name}</h1>
           <p className="text-blue-100">{service.location.location_name}</p>
           <div className="flex items-center gap-2 mt-3">

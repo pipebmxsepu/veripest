@@ -38,8 +38,12 @@ interface DeviceInspectionStepProps {
   devices: any[]
   availableProducts: any[]
   onDeviceInspected: (deviceId: string, materials: Partial<AccumulatedMaterials>) => void
-  onComplete: (materials: AccumulatedMaterials, savedData: Record<string, Record<string, unknown>>) => void
+  onComplete: (materials: AccumulatedMaterials, savedData: Record<string, Record<string, unknown>>, inspectedIds: Set<string>) => void
   locationCoords: GPSCoordinates | null
+  // Persisted state from parent — restores data when navigating back from summary
+  initialSavedData?: Record<string, Record<string, unknown>>
+  initialInspectedIds?: Set<string>
+  initialAccumulated?: AccumulatedMaterials
 }
 
 // ─── helpers ──────────────────────────────────────────────────────────────────
@@ -229,6 +233,9 @@ export function DeviceInspectionStep({
   onDeviceInspected,
   onComplete,
   locationCoords,
+  initialSavedData,
+  initialInspectedIds,
+  initialAccumulated,
 }: DeviceInspectionStepProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [formData, setFormData] = useState<Record<string, unknown>>({})
@@ -238,17 +245,18 @@ export function DeviceInspectionStep({
   const [saveError, setSaveError] = useState<string | null>(null)
   const [showSecondBait, setShowSecondBait] = useState(false)
 
-  // Track saved form data per device so replicated/saved devices show their data
-  const [savedData, setSavedData] = useState<Record<string, Record<string, unknown>>>({})
-  // Track which device ids have been saved/replicated
-  const [inspectedIds, setInspectedIds] = useState<Set<string>>(new Set())
+  // Restore saved state when navigating back from summary
+  const [savedData, setSavedData] = useState<Record<string, Record<string, unknown>>>(initialSavedData ?? {})
+  const [inspectedIds, setInspectedIds] = useState<Set<string>>(initialInspectedIds ?? new Set())
 
-  const [accumulated, setAccumulated] = useState<AccumulatedMaterials>({
-    units_by_type: {},
-    total_bait_grams: 0,
-    adhesive_plates: 0,
-    uv_tubes: 0,
-  })
+  const [accumulated, setAccumulated] = useState<AccumulatedMaterials>(
+    initialAccumulated ?? {
+      units_by_type: {},
+      total_bait_grams: 0,
+      adhesive_plates: 0,
+      uv_tubes: 0,
+    }
+  )
 
   // ── navigation: carousel ref ──────────────────────────────────────────────
   const [showAllDevices, setShowAllDevices] = useState(false)
@@ -845,7 +853,7 @@ export function DeviceInspectionStep({
             <Button
               size="lg"
               className="w-full bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold"
-              onClick={() => onComplete(accumulated, savedData)}
+              onClick={() => onComplete(accumulated, savedData, inspectedIds)}
             >
               <ArrowRight className="h-5 w-5 mr-2" />
               Continuar al siguiente paso
@@ -853,7 +861,7 @@ export function DeviceInspectionStep({
           ) : (
             <button
               type="button"
-              onClick={() => onComplete(accumulated, savedData)}
+              onClick={() => onComplete(accumulated, savedData, inspectedIds)}
               className="w-full flex items-center justify-center gap-1.5 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
               Continuar sin terminar ({inspectedIds.size}/{devices.length} listas)
