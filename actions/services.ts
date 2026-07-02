@@ -518,7 +518,13 @@ export async function getServiceById(serviceId: string) {
         started_at,
         completed_at,
         observations,
-        payment_status
+        recommendations,
+        payment_status,
+        certificate_generated,
+        certificate_number,
+        client_name_signed,
+        client_rut,
+        execution_status
       )
     `)
     .eq("id", serviceId)
@@ -539,16 +545,40 @@ export async function getServiceById(serviceId: string) {
     service_type_category: data.service_types?.category,
     technician_name: data.technician?.full_name,
     recurrence_type: data.service_recurrence_config?.[0]?.recurrence_type,
+    execution_id: data.service_executions?.[0]?.id,
     actual_start_time: data.service_executions?.[0]?.started_at,
     actual_end_time: data.service_executions?.[0]?.completed_at,
     observations: data.service_executions?.[0]?.observations,
+    recommendations: data.service_executions?.[0]?.recommendations,
     payment_status: data.service_executions?.[0]?.payment_status || "pending",
+    certificate_generated: data.service_executions?.[0]?.certificate_generated || false,
+    certificate_number: data.service_executions?.[0]?.certificate_number,
+    client_name_signed: data.service_executions?.[0]?.client_name_signed,
+    client_rut: data.service_executions?.[0]?.client_rut,
+    execution_status: data.service_executions?.[0]?.execution_status,
     device_count: 0,
     product_count: 0,
     photo_count: 0,
   }
 
   return { success: true, data: transformedData }
+}
+
+export async function updateServicePaymentStatus(
+  executionId: string,
+  paymentStatus: "pending" | "invoiced" | "paid" | "overdue",
+) {
+  const supabase = await createClient()
+
+  const { error } = await supabase
+    .from("service_executions")
+    .update({ payment_status: paymentStatus })
+    .eq("id", executionId)
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services")
+  return { success: true }
 }
 
 export async function deleteServices(serviceIds: string[]) {
