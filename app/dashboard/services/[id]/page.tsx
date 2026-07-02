@@ -7,38 +7,32 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import {
   ArrowLeft,
   Calendar,
   Clock,
   MapPin,
   User,
   FileText,
-  DollarSign,
   CheckCircle2,
   Repeat,
-  Download,
   CreditCard,
   Building2,
   Hash,
-  Award,
   Loader2,
   AlertCircle,
-  ClipboardList,
+  Plus,
+  PencilLine,
 } from "lucide-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
-import { getServiceById, updateServicePaymentStatus } from "@/actions/services"
-import { getCertificateData, getDetailedCertificateData } from "@/actions/certificates"
-import { generateServiceCertificate } from "@/lib/generate-certificate"
+import { getServiceById } from "@/actions/services"
 import { getExecutionInspectionsForAdmin } from "@/actions/service-execution"
+import { getServiceIncome } from "@/actions/financial-incomes"
+import { sendServiceEmail } from "@/actions/certificates"
 import { DeviceInspectionDetail } from "./components/device-inspection-detail"
+import { CertificatePanel } from "./components/certificate-panel"
+import { RegisterPaymentModal } from "./components/register-payment-modal"
+import { EditServiceModal } from "./components/edit-service-modal"
 import { toast } from "sonner"
 
 const statusConfig: Record<string, { label: string; className: string }> = {
@@ -63,18 +57,22 @@ export default function ServiceDetailPage() {
 
   const [service, setService] = useState<any>(null)
   const [inspections, setInspections] = useState<any[]>([])
+  const [income, setIncome] = useState<any>(null)
   const [loading, setLoading] = useState(true)
-  const [updatingPayment, setUpdatingPayment] = useState(false)
-  const [generatingCert, setGeneratingCert] = useState(false)
+  const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const [showEditModal, setShowEditModal] = useState(false)
+  const [sendingEmail, setSendingEmail] = useState(false)
 
   async function loadData() {
     const res = await getServiceById(id)
     if (res.success && res.data) {
       setService(res.data)
-      if (res.data.execution_id) {
-        const inspRes = await getExecutionInspectionsForAdmin(res.data.execution_id)
-        if (inspRes.success) setInspections(inspRes.data)
-      }
+      const [inspRes, incomeRes] = await Promise.all([
+        res.data.execution_id ? getExecutionInspectionsForAdmin(res.data.execution_id) : Promise.resolve({ success: false, data: [] }),
+        getServiceIncome(id),
+      ])
+      if (inspRes.success) setInspections(inspRes.data)
+      if (incomeRes.success) setIncome(incomeRes.data)
     }
     setLoading(false)
   }
@@ -83,55 +81,23 @@ export default function ServiceDetailPage() {
     loadData()
   }, [id])
 
-  async function handlePaymentStatusChange(value: string) {
-    if (!service?.execution_id) {
-      toast.error("El servicio aún no tiene ejecución registrada")
-      return
-    }
-    setUpdatingPayment(true)
-    const res = await updateServicePaymentStatus(
-      service.execution_id,
-      value as "pending" | "invoiced" | "paid" | "overdue",
-    )
+  async function handleSendToClient(recipientEmail: string) {
+    if (!service?.execution_id) return
+    setSendingEmail(true)
+    const res = await sendServiceEmail({
+      executionId: service.execution_id,
+      serviceId: id,
+      recipientEmail,
+      includeInvoice: !!(income?.invoice_url),
+      invoiceUrl: income?.invoice_url,
+    })
     if (res.success) {
-      setService((s: any) => ({ ...s, payment_status: value }))
-      toast.success("Estado de pago actualizado")
+      toast.success("Servicio finalizado y correo enviado")
+      await loadData()
     } else {
-      toast.error("Error al actualizar estado de pago")
+      toast.error("Error al finalizar el servicio")
     }
-    setUpdatingPayment(false)
-  }
-
-  async function handleDownloadCertificate(detailed = false) {
-    if (!service?.execution_id) {
-      toast.error("El servicio no tiene ejecución completada")
-      return
-    }
-    setGeneratingCert(true)
-    try {
-      if (detailed) {
-        const { success, data, error } = await getDetailedCertificateData(service.execution_id)
-        if (!success || !data) { toast.error(error || "Error al generar certificado"); return }
-        // Use existing CertificateGenerator if available, else fallback
-        const { CertificateGenerator, downloadPDF } = await import("@/lib/pdf/certificate-generator")
-        const gen = new CertificateGenerator()
-        const blob = gen.generateDetailedCertificate(data)
-        downloadPDF(blob, `Certificado-Detallado-${data.folioNumber}.pdf`)
-      } else {
-        const { success, data, error } = await getCertificateData(service.execution_id)
-        if (!success || !data) { toast.error(error || "Error al generar certificado"); return }
-        const { CertificateGenerator, downloadPDF } = await import("@/lib/pdf/certificate-generator")
-        const gen = new CertificateGenerator()
-        const blob = gen.generateSimplifiedCertificate(data)
-        downloadPDF(blob, `Certificado-${data.folioNumber}.pdf`)
-      }
-      toast.success("Certificado descargado")
-    } catch (e) {
-      console.error("[v0] Error generating admin certificate:", e)
-      toast.error("Error al generar certificado")
-    } finally {
-      setGeneratingCert(false)
-    }
+    setSendingEmail(false)
   }
 
   if (loading) {
@@ -389,194 +355,130 @@ export default function ServiceDetailPage() {
         {/* RIGHT — sidebar */}
         <div className="space-y-5">
 
-          {/* Certificate panel */}
-          <Card className="p-5">
-            <div className="flex items-center gap-2 mb-4">
-              <Award className="h-4 w-4 text-[#2d6a4f]" />
-              <h2 className="text-sm font-semibold">Certificado</h2>
-            </div>
-
-            {service.certificate_generated ? (
-              <div className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-600" />
-                  <span className="text-sm text-green-700 font-medium">Certificado generado</span>
-                </div>
-                {service.certificate_number && (
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Hash className="h-3.5 w-3.5" />
-                    <span>{service.certificate_number}</span>
-                  </div>
-                )}
-                <Separator />
-                <div className="space-y-2">
-                  <Button
-                    size="sm"
-                    className="w-full bg-[#2d6a4f] hover:bg-[#245a42] text-white"
-                    onClick={() => handleDownloadCertificate(false)}
-                    disabled={generatingCert}
-                  >
-                    {generatingCert ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-                    Certificado Simplificado
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="w-full bg-transparent"
-                    onClick={() => handleDownloadCertificate(true)}
-                    disabled={generatingCert}
-                  >
-                    {generatingCert ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-                    Certificado Detallado
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-xs text-muted-foreground">
-                  {isCompleted
-                    ? "El técnico no generó certificado al completar el servicio."
-                    : "El certificado estará disponible cuando se complete el servicio."}
-                </p>
-                {isCompleted && (
-                  <div className="space-y-2">
-                    <Button
-                      size="sm"
-                      className="w-full bg-[#2d6a4f] hover:bg-[#245a42] text-white"
-                      onClick={() => handleDownloadCertificate(false)}
-                      disabled={generatingCert}
-                    >
-                      {generatingCert ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-                      Generar Certificado
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="w-full bg-transparent"
-                      onClick={() => handleDownloadCertificate(true)}
-                      disabled={generatingCert}
-                    >
-                      {generatingCert ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-                      Generar Detallado
-                    </Button>
-                  </div>
-                )}
-              </div>
-            )}
-          </Card>
+          {/* Certificate step-by-step panel */}
+          <CertificatePanel
+            service={service}
+            isCompleted={isCompleted}
+            income={income}
+            onSendToClient={handleSendToClient}
+            sendingEmail={sendingEmail}
+            onCertificateGenerated={() => loadData()}
+          />
 
           {/* Payment / Invoice panel */}
           <Card className="p-5">
-            <div className="flex items-center gap-2 mb-4">
-              <CreditCard className="h-4 w-4 text-[#2d6a4f]" />
-              <h2 className="text-sm font-semibold">Facturación y Pago</h2>
-            </div>
-
-            {/* Amounts summary */}
-            {!!(service.service_price || service.total_product_cost) && (
-              <div className="mb-4 pb-4 border-b space-y-2">
-                {!!service.service_price && (
-                  <div className="flex justify-between items-center">
-                    <p className="text-xs text-muted-foreground">Precio del servicio</p>
-                    <p className="font-semibold text-[#2d6a4f]">${Number(service.service_price).toLocaleString("es-CL")}</p>
-                  </div>
-                )}
-                {!!service.total_product_cost && (
-                  <div className="flex justify-between items-center">
-                    <p className="text-xs text-muted-foreground">Costo productos</p>
-                    <p className="font-medium text-sm">${Number(service.total_product_cost).toLocaleString("es-CL")}</p>
-                  </div>
-                )}
-                {!!service.additional_costs && (
-                  <div className="flex justify-between items-center">
-                    <p className="text-xs text-muted-foreground">Costos adicionales</p>
-                    <p className="font-medium text-sm">${Number(service.additional_costs).toLocaleString("es-CL")}</p>
-                  </div>
-                )}
-                {!!(service.service_price && (service.total_product_cost || service.additional_costs)) && (
-                  <div className="flex justify-between items-center pt-1 border-t">
-                    <p className="text-xs font-semibold">Total</p>
-                    <p className="font-bold text-[#2d6a4f]">
-                      ${(
-                        Number(service.service_price) +
-                        Number(service.total_product_cost || 0) +
-                        Number(service.additional_costs || 0)
-                      ).toLocaleString("es-CL")}
-                    </p>
-                  </div>
-                )}
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-2">
+                <CreditCard className="h-4 w-4 text-[#2d6a4f]" />
+                <h2 className="text-sm font-semibold">Registro de Pago</h2>
               </div>
-            )}
-
-            {/* Payment status selector */}
-            <div className="space-y-2">
-              <p className="text-xs text-muted-foreground font-medium">Estado de pago</p>
-              <Select
-                value={service.payment_status || "pending"}
-                onValueChange={handlePaymentStatusChange}
-                disabled={updatingPayment || !isCompleted}
-              >
-                <SelectTrigger className="text-sm h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="pending">Sin facturar</SelectItem>
-                  <SelectItem value="invoiced">Facturado</SelectItem>
-                  <SelectItem value="paid">Pagado</SelectItem>
-                  <SelectItem value="overdue">Vencido</SelectItem>
-                </SelectContent>
-              </Select>
-              {!isCompleted && (
-                <p className="text-xs text-muted-foreground">Disponible al completar el servicio</p>
+              {isCompleted && !income && (
+                <Button size="sm" variant="outline" onClick={() => setShowPaymentModal(true)} className="h-7 text-xs gap-1">
+                  <Plus className="h-3.5 w-3.5" />
+                  Registrar
+                </Button>
               )}
             </div>
 
-            {/* Payment details if paid/invoiced */}
-            {(service.payment_date || service.payment_reference || service.invoice_pdf_url) && (
-              <div className="mt-4 pt-4 border-t space-y-2.5">
-                {service.payment_date && (
-                  <div>
-                    <p className="text-xs text-muted-foreground">Fecha de pago</p>
-                    <p className="text-sm font-medium">
-                      {format(new Date(service.payment_date), "PPP", { locale: es })}
-                    </p>
+            {income ? (
+              <div className="space-y-3">
+                {/* Document info */}
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-muted-foreground">Documento</span>
+                  <span className="text-sm font-medium capitalize">{income.document_type || "Factura"}</span>
+                </div>
+                {income.invoice_number && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">N° Folio</span>
+                    <span className="text-sm font-mono font-medium">{income.invoice_number}</span>
                   </div>
                 )}
-                {service.payment_reference && (
-                  <div>
-                    <p className="text-xs text-muted-foreground">N° Factura / Referencia</p>
-                    <p className="text-sm font-medium font-mono">{service.payment_reference}</p>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-muted-foreground">Monto</span>
+                  <span className="text-sm font-semibold text-[#2d6a4f]">${Number(income.amount).toLocaleString("es-CL")}</span>
+                </div>
+                {income.due_date && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">Vencimiento</span>
+                    <span className="text-sm">{format(new Date(income.due_date), "d MMM yyyy", { locale: es })}</span>
                   </div>
                 )}
-                {service.invoice_pdf_url && (
-                  <a
-                    href={service.invoice_pdf_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 text-sm text-[#2d6a4f] hover:underline font-medium mt-1"
-                  >
-                    <FileText className="h-4 w-4" />
-                    Ver factura PDF
+                <Separator />
+                {/* Payment status */}
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-muted-foreground">Estado de pago</span>
+                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                    income.payment_status === "paid"
+                      ? "bg-green-100 text-green-800"
+                      : "bg-amber-100 text-amber-800"
+                  }`}>
+                    {income.payment_status === "paid" ? "Pagado" : "Pendiente"}
+                  </span>
+                </div>
+                {income.payment_method && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">Método</span>
+                    <span className="text-sm capitalize">{income.payment_method}</span>
+                  </div>
+                )}
+                {income.payment_date && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">Fecha de pago</span>
+                    <span className="text-sm">{format(new Date(income.payment_date), "d MMM yyyy", { locale: es })}</span>
+                  </div>
+                )}
+                {/* PDF links */}
+                {income.invoice_url ? (
+                  <a href={income.invoice_url} target="_blank" rel="noopener noreferrer"
+                     className="flex items-center gap-1.5 text-xs text-[#2d6a4f] hover:underline font-medium">
+                    <FileText className="h-3.5 w-3.5" />
+                    Ver documento PDF
                   </a>
+                ) : (
+                  <p className="text-xs text-muted-foreground italic">Sin documento PDF adjunto</p>
+                )}
+                <Button
+                  size="sm" variant="ghost"
+                  className="w-full h-7 text-xs gap-1 mt-1"
+                  onClick={() => setShowPaymentModal(true)}
+                >
+                  <PencilLine className="h-3.5 w-3.5" />
+                  Editar registro
+                </Button>
+              </div>
+            ) : (
+              <div className="text-center py-4">
+                <p className="text-xs text-muted-foreground mb-3">
+                  {isCompleted
+                    ? "Aún no se ha registrado pago para este servicio."
+                    : "Disponible al completar el servicio."}
+                </p>
+                {isCompleted && (
+                  <Button size="sm" onClick={() => setShowPaymentModal(true)} className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs gap-1">
+                    <Plus className="h-3.5 w-3.5" />
+                    Registrar Pago
+                  </Button>
                 )}
               </div>
             )}
           </Card>
 
-          {/* Quick Stats */}
-          <Card className="p-5">
-            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Resumen</h2>
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Dispositivos</span>
-                <span className="font-medium">{service.device_count || 0}</span>
+          {/* Summary stats */}
+          {inspections.length > 0 && (
+            <Card className="p-5">
+              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Resumen</h2>
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Unidades inspeccionadas</span>
+                  <span className="font-medium">{inspections.length}</span>
+                </div>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Con cebo registrado</span>
+                  <span className="font-medium">{inspections.filter((i: any) => i.bait_grams_used > 0).length}</span>
+                </div>
               </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-muted-foreground">Productos aplicados</span>
-                <span className="font-medium">{service.product_count || 0}</span>
-              </div>
-            </div>
-          </Card>
+            </Card>
+          )}
 
           {/* Actions */}
           <Card className="p-5">
@@ -588,13 +490,46 @@ export default function ServiceDetailPage() {
                   Validar Servicio
                 </Button>
               )}
-              <Button size="sm" variant="outline" className="w-full bg-transparent">Editar Servicio</Button>
-              <Button size="sm" variant="outline" className="w-full bg-transparent">Reasignar Técnico</Button>
+              <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => setShowEditModal(true)}>Editar Servicio</Button>
               <Button size="sm" variant="destructive" className="w-full">Cancelar Servicio</Button>
             </div>
           </Card>
 
         </div>
+
+        {/* Register Payment Modal */}
+        {showPaymentModal && (
+          <RegisterPaymentModal
+            open={showPaymentModal}
+            onClose={() => setShowPaymentModal(false)}
+            onSuccess={() => loadData()}
+            service={{
+              id,
+              client_id: service.client?.id,
+              service_price: service.service_price,
+              client: service.client,
+              certificate_number: service.certificate_number,
+            }}
+          />
+        )}
+
+        {/* Edit Service Modal */}
+        {showEditModal && (
+          <EditServiceModal
+            open={showEditModal}
+            onClose={() => setShowEditModal(false)}
+            onSuccess={() => loadData()}
+            service={{
+              id,
+              execution_id: service.execution_id,
+              technician_id: service.technician_id,
+              technician_name: service.technician_name,
+              observations: service.observations,
+              recommendations: service.recommendations,
+              special_instructions: service.special_instructions,
+            }}
+          />
+        )}
       </div>
     </div>
   )

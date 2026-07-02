@@ -597,6 +597,54 @@ export async function updateServicePaymentStatus(
   return { success: true }
 }
 
+// ─── Admin: edit service details, reassign technician, update execution notes ─
+export async function updateServiceAdmin(
+  serviceId: string,
+  executionId: string | null,
+  updates: {
+    technician_id?: string
+    special_instructions?: string
+    observations?: string
+    recommendations?: string
+  },
+) {
+  const supabase = await createClient()
+
+  const results: { success: boolean; error?: string }[] = []
+
+  // Update scheduled_services fields
+  const svcFields: Record<string, unknown> = {}
+  if (updates.technician_id !== undefined) svcFields.technician_id = updates.technician_id
+  if (updates.special_instructions !== undefined) svcFields.special_instructions = updates.special_instructions
+
+  if (Object.keys(svcFields).length > 0) {
+    const { error } = await supabase
+      .from("scheduled_services")
+      .update(svcFields)
+      .eq("id", serviceId)
+    results.push({ success: !error, error: error?.message })
+  }
+
+  // Update service_executions notes if execution exists
+  if (executionId && (updates.observations !== undefined || updates.recommendations !== undefined)) {
+    const execFields: Record<string, unknown> = {}
+    if (updates.observations !== undefined) execFields.observations = updates.observations
+    if (updates.recommendations !== undefined) execFields.recommendations = updates.recommendations
+
+    const { error } = await supabase
+      .from("service_executions")
+      .update(execFields)
+      .eq("id", executionId)
+    results.push({ success: !error, error: error?.message })
+  }
+
+  const failed = results.find((r) => !r.success)
+  if (failed) return { success: false, error: failed.error }
+
+  revalidatePath("/dashboard/services")
+  return { success: true }
+}
+
 export async function deleteServices(serviceIds: string[]) {
   const supabase = await createClient()
 
