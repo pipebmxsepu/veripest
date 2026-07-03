@@ -275,20 +275,20 @@ export function CalendarViewProfessional() {
                   sidebarOpen ? "w-72 translate-x-0" : "w-72 -translate-x-full"
                 )
               : sidebarOpen
-              ? "w-64"
+              ? "w-52"
               : "w-0 border-r-0"
           )}
         >
           {sidebarOpen && (
             <div className="flex flex-col h-full overflow-y-auto">
               {/* Mini calendar */}
-              <div className="p-2">
+              <div className="p-1.5">
                 <Calendar
                   mode="single"
                   selected={currentDate}
                   onSelect={(d) => d && setCurrentDate(d)}
                   locale={es}
-                  className="rounded-md text-xs [&_button]:h-7 [&_button]:w-7 [&_button]:text-xs"
+                  className="rounded-md text-xs [&_button]:h-6 [&_button]:w-6 [&_button]:text-[11px] [&_th]:text-[10px] [&_table]:w-full [&_caption]:text-xs"
                   modifiers={{
                     hasService: filteredServices.map((s) =>
                       s.scheduled_date ? parseISO(s.scheduled_date) : null

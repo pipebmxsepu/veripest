@@ -357,47 +357,71 @@ export default function ServiceDetailPage() {
               </div>
 
               {/* Representative who signed */}
-              {(service.client_name_signed || service.client_rut) && (
-                <>
-                  <Separator className="my-3" />
-                  <p className="text-xs text-muted-foreground mb-2 font-medium uppercase tracking-wide">Representante que recibió el servicio</p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <p className="text-xs text-muted-foreground">Nombre</p>
-                      <p className="font-medium text-sm">{service.client_name_signed || "—"}</p>
-                    </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground">RUT</p>
-                      <p className="font-medium text-sm">{service.client_rut || "—"}</p>
-                    </div>
-                    {service.client_position && (
-                      <div className="col-span-2">
-                        <p className="text-xs text-muted-foreground">Cargo</p>
-                        <p className="font-medium text-sm">{service.client_position}</p>
-                      </div>
-                    )}
-                    {(service as any).certificate_sent_to && (
-                      <div className="col-span-2">
-                        <p className="text-xs text-muted-foreground">Correo certificado enviado</p>
-                        <p className="font-medium text-sm">{(service as any).certificate_sent_to}</p>
-                      </div>
-                    )}
-                    {(service as any).client_signature_url && (
-                      <div className="col-span-2">
-                        <p className="text-xs text-muted-foreground mb-1">Firma del representante</p>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={(service as any).client_signature_url}
-                          alt="Firma del representante"
-                          className="border rounded-lg max-h-20 bg-white p-1"
-                        />
-                      </div>
-                    )}
-                  </div>
-                </>
-              )}
+              {(service.client_name_signed || service.client_rut) && (() => {
+                // Extract "Correo representante: xxx" from observations if stored inline
+                const obsRaw: string = service.observations || ""
+                const emailMatch = obsRaw.match(/Correo representante:\s*([^\n]+)/i)
+                const repEmail = (service as any).representative_email || emailMatch?.[1]?.trim() || null
+                const cleanObs = obsRaw.replace(/\n?Correo representante:\s*[^\n]*/gi, "").trim()
 
-              {service.observations && (
+                return (
+                  <>
+                    <Separator className="my-3" />
+                    <p className="text-xs text-muted-foreground mb-2 font-medium uppercase tracking-wide">Representante que recibió el servicio</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <p className="text-xs text-muted-foreground">Nombre</p>
+                        <p className="font-medium text-sm">{service.client_name_signed || "—"}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">RUT</p>
+                        <p className="font-medium text-sm">{service.client_rut || "—"}</p>
+                      </div>
+                      {service.client_position && (
+                        <div className="col-span-2">
+                          <p className="text-xs text-muted-foreground">Cargo</p>
+                          <p className="font-medium text-sm">{service.client_position}</p>
+                        </div>
+                      )}
+                      {repEmail && (
+                        <div className="col-span-2">
+                          <p className="text-xs text-muted-foreground">Correo representante</p>
+                          <p className="font-medium text-sm">{repEmail}</p>
+                        </div>
+                      )}
+                      {(service as any).certificate_sent_to && (
+                        <div className="col-span-2">
+                          <p className="text-xs text-muted-foreground">Correo certificado enviado</p>
+                          <p className="font-medium text-sm">{(service as any).certificate_sent_to}</p>
+                        </div>
+                      )}
+                      {(service as any).client_signature_url && (
+                        <div className="col-span-2">
+                          <p className="text-xs text-muted-foreground mb-2">Firma del representante</p>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={(service as any).client_signature_url}
+                            alt="Firma del representante"
+                            className="border rounded-xl max-h-32 bg-white p-2 shadow-sm"
+                          />
+                        </div>
+                      )}
+                    </div>
+
+                    {cleanObs && (
+                      <>
+                        <Separator className="my-3" />
+                        <div>
+                          <p className="text-xs text-muted-foreground mb-1">Observaciones del técnico</p>
+                          <p className="text-sm bg-muted/50 rounded-lg p-3 leading-relaxed">{cleanObs}</p>
+                        </div>
+                      </>
+                    )}
+                  </>
+                )
+              })()}
+
+              {!(service.client_name_signed || service.client_rut) && service.observations && (
                 <>
                   <Separator className="my-3" />
                   <div>
@@ -450,7 +474,7 @@ export default function ServiceDetailPage() {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <CreditCard className="h-4 w-4 text-[#2d6a4f]" />
-                <h2 className="text-sm font-semibold">Registro de Pago</h2>
+                <h2 className="text-sm font-semibold">Asociar Boleta/Factura</h2>
               </div>
               {isCompleted && !income && (
                 <Button size="sm" variant="outline" onClick={() => setShowPaymentModal(true)} className="h-7 text-xs gap-1">
@@ -620,7 +644,18 @@ export default function ServiceDetailPage() {
               technician_name: service.technician_name,
               observations: service.observations,
               recommendations: service.recommendations,
+              work_performed: (service as any).work_performed,
               special_instructions: service.special_instructions,
+              status: service.status,
+              scheduled_date: service.scheduled_date,
+              scheduled_time: service.scheduled_time,
+              estimated_duration: service.estimated_duration,
+              service_price: service.service_price,
+              client_name_signed: (service as any).client_name_signed,
+              client_rut: (service as any).client_rut,
+              client_position: (service as any).client_position,
+              representative_email: (service as any).representative_email,
+              inspections: inspections,
             }}
           />
         )}

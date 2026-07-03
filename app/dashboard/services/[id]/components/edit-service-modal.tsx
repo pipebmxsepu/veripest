@@ -2,20 +2,39 @@
 
 import { useState, useEffect } from "react"
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
 } from "@/components/ui/dialog"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from "@/components/ui/select"
-import { Separator } from "@/components/ui/separator"
-import { Loader2, PencilLine, User, Calendar, Clock } from "lucide-react"
+import { Loader2, PencilLine } from "lucide-react"
 import { updateServiceAdmin } from "@/actions/services"
+import { updateDeviceInspectionAdmin } from "@/actions/service-execution"
 import { getTechnicians } from "@/actions/users"
 import { toast } from "sonner"
+
+interface InspectionEdit {
+  id: string
+  deviceNumber: string | number
+  deviceName: string
+  zone?: string
+  customData: Record<string, unknown>
+  observations: string
+  baitGramsUsed: number
+}
 
 interface EditServiceModalProps {
   open: boolean
@@ -28,68 +47,185 @@ interface EditServiceModalProps {
     technician_name?: string
     observations?: string
     recommendations?: string
+    work_performed?: string
     special_instructions?: string
     status?: string
     scheduled_date?: string
     scheduled_time?: string
     estimated_duration?: number
+    service_price?: number | null
+    // Representative
+    client_name_signed?: string
+    client_rut?: string
+    client_position?: string
+    representative_email?: string
+    // Inspections
+    inspections?: any[]
   }
 }
 
-export function EditServiceModal({ open, onClose, onSuccess, service }: EditServiceModalProps) {
-  const [technicians, setTechnicians]             = useState<any[]>([])
-  const [technicianId, setTechnicianId]           = useState(service.technician_id ?? "")
-  const [observations, setObservations]           = useState(service.observations ?? "")
-  const [recommendations, setRecommendations]     = useState(service.recommendations ?? "")
-  const [specialInstructions, setSpecialInstructions] = useState(service.special_instructions ?? "")
-  const [scheduledDate, setScheduledDate]         = useState(service.scheduled_date ?? "")
-  const [scheduledTime, setScheduledTime]         = useState(service.scheduled_time?.slice(0, 5) ?? "")
-  const [estimatedDuration, setEstimatedDuration] = useState(service.estimated_duration?.toString() ?? "")
-  const [saving, setSaving]                       = useState(false)
-  const [loadingTechs, setLoadingTechs]           = useState(true)
+function fieldLabel(key: string): string {
+  const labels: Record<string, string> = {
+    estado_conservacion: "Estado de conservación",
+    presenta_actividad: "Presenta actividad",
+    consumo_cebo: "Consumo de cebo",
+    repone_cebo: "Repone cebo",
+    repone_unidad: "Repone unidad",
+    gramos_cebo_1: "Gramos cebo (1)",
+    gramos_cebo_2: "Gramos cebo (2)",
+    animal_capturado: "Animal capturado",
+    especie_capturada: "Especie capturada",
+    cantidad_capturada: "Cantidad capturada",
+    observaciones: "Observaciones",
+    tipo_plaga: "Tipo de plaga",
+    nivel_infestacion: "Nivel de infestación",
+    accion_tomada: "Acción tomada",
+  }
+  return labels[key] ?? key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
+}
 
-  const isScheduled = service.status === "scheduled"
+export function EditServiceModal({ open, onClose, onSuccess, service }: EditServiceModalProps) {
+  const [technicians, setTechnicians] = useState<any[]>([])
+  const [loadingTechs, setLoadingTechs] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [activeTab, setActiveTab] = useState("servicio")
+
+  // Tab 1 — Servicio
+  const [technicianId, setTechnicianId] = useState(service.technician_id ?? "")
+  const [scheduledDate, setScheduledDate] = useState(service.scheduled_date ?? "")
+  const [scheduledTime, setScheduledTime] = useState(service.scheduled_time?.slice(0, 5) ?? "")
+  const [estimatedDuration, setEstimatedDuration] = useState(service.estimated_duration?.toString() ?? "")
+  const [servicePrice, setServicePrice] = useState(service.service_price?.toString() ?? "")
+  const [specialInstructions, setSpecialInstructions] = useState(service.special_instructions ?? "")
+
+  // Tab 2 — Ejecución
+  const [workPerformed, setWorkPerformed] = useState(service.work_performed ?? "")
+  const [observations, setObservations] = useState(() => {
+    // Strip "Correo representante: xxx" from observations if stored inline
+    return (service.observations ?? "").replace(/\n?Correo representante:\s*[^\n]*/gi, "").trim()
+  })
+  const [recommendations, setRecommendations] = useState(service.recommendations ?? "")
+
+  // Tab 3 — Representante
+  const [clientNameSigned, setClientNameSigned] = useState(service.client_name_signed ?? "")
+  const [clientRut, setClientRut] = useState(service.client_rut ?? "")
+  const [clientPosition, setClientPosition] = useState(service.client_position ?? "")
+  const [representativeEmail, setRepresentativeEmail] = useState(() => {
+    if (service.representative_email) return service.representative_email
+    const match = (service.observations ?? "").match(/Correo representante:\s*([^\n]+)/i)
+    return match?.[1]?.trim() ?? ""
+  })
+
+  // Tab 4 — Unidades (inspections)
+  const [inspEdits, setInspEdits] = useState<Record<string, InspectionEdit>>({})
 
   useEffect(() => {
     if (!open) return
+    // Reset all fields to current service values
+    setActiveTab("servicio")
     setTechnicianId(service.technician_id ?? "")
-    setObservations(service.observations ?? "")
-    setRecommendations(service.recommendations ?? "")
-    setSpecialInstructions(service.special_instructions ?? "")
     setScheduledDate(service.scheduled_date ?? "")
     setScheduledTime(service.scheduled_time?.slice(0, 5) ?? "")
     setEstimatedDuration(service.estimated_duration?.toString() ?? "")
+    setServicePrice(service.service_price?.toString() ?? "")
+    setSpecialInstructions(service.special_instructions ?? "")
+    setWorkPerformed(service.work_performed ?? "")
+    setObservations((service.observations ?? "").replace(/\n?Correo representante:\s*[^\n]*/gi, "").trim())
+    setRecommendations(service.recommendations ?? "")
+    setClientNameSigned(service.client_name_signed ?? "")
+    setClientRut(service.client_rut ?? "")
+    setClientPosition(service.client_position ?? "")
+    setRepresentativeEmail(() => {
+      if (service.representative_email) return service.representative_email
+      const match = (service.observations ?? "").match(/Correo representante:\s*([^\n]+)/i)
+      return match?.[1]?.trim() ?? ""
+    })
+
+    // Build inspection edits map
+    if (service.inspections?.length) {
+      const map: Record<string, InspectionEdit> = {}
+      for (const insp of service.inspections) {
+        const device = insp.client_location_devices
+        map[insp.id] = {
+          id: insp.id,
+          deviceNumber: device?.device_number ?? "—",
+          deviceName: device?.device_name ?? device?.device_types?.name ?? "Dispositivo",
+          zone: device?.location_zones?.name,
+          customData: { ...(insp.custom_data ?? {}) },
+          observations: insp.observations ?? insp.custom_data?.observaciones ?? "",
+          baitGramsUsed: insp.bait_grams_used ?? 0,
+        }
+      }
+      setInspEdits(map)
+    } else {
+      setInspEdits({})
+    }
+
+    // Load technicians
+    setLoadingTechs(true)
     getTechnicians().then((res) => {
-      setTechnicians(Array.isArray(res) ? res : res.data ?? [])
+      setTechnicians(Array.isArray(res) ? res : (res.data ?? []))
       setLoadingTechs(false)
     })
   }, [open, service])
 
   async function handleSave() {
     setSaving(true)
-    const res = await updateServiceAdmin(service.id, service.execution_id ?? null, {
-      technician_id: technicianId || undefined,
-      observations,
-      recommendations,
-      special_instructions: specialInstructions,
-      ...(isScheduled && scheduledDate ? { scheduled_date: scheduledDate } : {}),
-      ...(isScheduled && scheduledTime ? { scheduled_time: scheduledTime } : {}),
-      ...(isScheduled && estimatedDuration ? { estimated_duration: Number(estimatedDuration) } : {}),
-    })
-    setSaving(false)
+    try {
+      // 1. Update service and execution fields
+      const res = await updateServiceAdmin(service.id, service.execution_id ?? null, {
+        technician_id: technicianId || undefined,
+        scheduled_date: scheduledDate || undefined,
+        scheduled_time: scheduledTime || undefined,
+        estimated_duration: estimatedDuration ? Number(estimatedDuration) : undefined,
+        service_price: servicePrice !== "" ? Number(servicePrice) : undefined,
+        special_instructions: specialInstructions,
+        work_performed: workPerformed,
+        observations,
+        recommendations,
+        client_name_signed: clientNameSigned,
+        client_rut: clientRut,
+        client_position: clientPosition,
+        representative_email: representativeEmail,
+      })
 
-    if (!res.success) {
-      toast.error(res.error ?? "Error al guardar cambios")
-      return
+      if (!res.success) {
+        toast.error(res.error ?? "Error al guardar cambios")
+        return
+      }
+
+      // 2. Save inspection edits
+      const inspPromises = Object.values(inspEdits).map((insp) =>
+        updateDeviceInspectionAdmin(insp.id, {
+          custom_data: insp.customData,
+          observations: insp.observations,
+          bait_grams_used:
+            insp.customData.gramos_cebo_1 != null || insp.customData.gramos_cebo_2 != null
+              ? Number(insp.customData.gramos_cebo_1 ?? 0) + Number(insp.customData.gramos_cebo_2 ?? 0)
+              : insp.baitGramsUsed,
+        })
+      )
+      if (inspPromises.length) {
+        const results = await Promise.all(inspPromises)
+        const failed = results.find((r) => !r.success)
+        if (failed) {
+          toast.error("Servicio guardado, pero hubo un error en una inspección")
+        }
+      }
+
+      toast.success("Servicio actualizado")
+      onSuccess()
+      onClose()
+    } finally {
+      setSaving(false)
     }
-    toast.success("Servicio actualizado")
-    onSuccess()
-    onClose()
   }
+
+  const hasInspections = Object.keys(inspEdits).length > 0
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <PencilLine className="h-5 w-5 text-[#2d6a4f]" />
@@ -97,71 +233,68 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-5">
-
-          {/* Technician reassignment */}
-          <div>
-            <Label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1.5">
-              <User className="h-3.5 w-3.5" />
-              Técnico asignado
-            </Label>
-            {loadingTechs ? (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Cargando técnicos...
-              </div>
-            ) : (
-              <Select value={technicianId} onValueChange={setTechnicianId}>
-                <SelectTrigger className="text-sm">
-                  <SelectValue placeholder="Seleccionar técnico..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {technicians.map((t: any) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      {t.full_name ?? t.name ?? t.email}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className={`grid w-full ${hasInspections ? "grid-cols-4" : "grid-cols-3"} mb-4`}>
+            <TabsTrigger value="servicio" className="text-xs">Servicio</TabsTrigger>
+            <TabsTrigger value="ejecucion" className="text-xs">Ejecución</TabsTrigger>
+            <TabsTrigger value="representante" className="text-xs">Representante</TabsTrigger>
+            {hasInspections && (
+              <TabsTrigger value="unidades" className="text-xs">
+                Unidades ({Object.keys(inspEdits).length})
+              </TabsTrigger>
             )}
-            <p className="text-xs text-muted-foreground mt-1">
-              Cambia el técnico responsable de este servicio.
-            </p>
-          </div>
+          </TabsList>
 
-          {/* Date/time reschedule — only for scheduled services */}
-          {isScheduled && (
-            <>
-              <Separator />
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">Reprogramar</p>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1.5">
-                    <Calendar className="h-3.5 w-3.5" />
-                    Fecha
-                  </Label>
-                  <Input
-                    type="date"
-                    value={scheduledDate}
-                    onChange={(e) => setScheduledDate(e.target.value)}
-                    className="text-sm"
-                  />
+          {/* ── Tab 1: Servicio ──────────────────────────────────────── */}
+          <TabsContent value="servicio" className="space-y-4 mt-0">
+            {/* Technician */}
+            <div className="space-y-1.5">
+              <Label className="text-xs text-muted-foreground">Técnico asignado</Label>
+              {loadingTechs ? (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Cargando técnicos...
                 </div>
-                <div>
-                  <Label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1.5">
-                    <Clock className="h-3.5 w-3.5" />
-                    Hora
-                  </Label>
-                  <Input
-                    type="time"
-                    value={scheduledTime}
-                    onChange={(e) => setScheduledTime(e.target.value)}
-                    className="text-sm"
-                  />
-                </div>
+              ) : (
+                <Select value={technicianId} onValueChange={setTechnicianId}>
+                  <SelectTrigger className="text-sm">
+                    <SelectValue placeholder="Seleccionar técnico..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {technicians.map((t: any) => (
+                      <SelectItem key={t.id} value={t.id}>
+                        {t.full_name ?? t.name ?? t.email}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+
+            {/* Date / Time / Duration */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Fecha</Label>
+                <Input
+                  type="date"
+                  value={scheduledDate}
+                  onChange={(e) => setScheduledDate(e.target.value)}
+                  className="text-sm"
+                />
               </div>
-              <div>
-                <Label className="text-xs text-muted-foreground mb-1.5 block">Duración estimada (minutos)</Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Hora</Label>
+                <Input
+                  type="time"
+                  value={scheduledTime}
+                  onChange={(e) => setScheduledTime(e.target.value)}
+                  className="text-sm"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Duración estimada (min)</Label>
                 <Input
                   type="number"
                   min={15}
@@ -172,56 +305,259 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                   className="text-sm"
                 />
               </div>
-            </>
-          )}
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Precio del servicio ($)</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  step={100}
+                  value={servicePrice}
+                  onChange={(e) => setServicePrice(e.target.value)}
+                  placeholder="0"
+                  className="text-sm"
+                />
+              </div>
+            </div>
 
-          <Separator />
+            {/* Special instructions */}
+            <div className="space-y-1.5">
+              <Label className="text-xs text-muted-foreground">Instrucciones especiales para el técnico</Label>
+              <Textarea
+                value={specialInstructions}
+                onChange={(e) => setSpecialInstructions(e.target.value)}
+                placeholder="Instrucciones adicionales..."
+                className="text-sm resize-none h-20"
+              />
+            </div>
+          </TabsContent>
 
-          {/* Instructions */}
-          <div>
-            <Label className="text-xs text-muted-foreground mb-1.5 block">Instrucciones especiales</Label>
-            <Textarea
-              value={specialInstructions}
-              onChange={(e) => setSpecialInstructions(e.target.value)}
-              placeholder="Instrucciones para el técnico..."
-              className="text-sm resize-none h-20"
-            />
-          </div>
-
-          {/* Execution notes — only if service has been executed */}
-          {service.execution_id && (
-            <>
-              <Separator />
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wide">
-                Notas del registro de ejecución
+          {/* ── Tab 2: Ejecución ─────────────────────────────────────── */}
+          <TabsContent value="ejecucion" className="space-y-4 mt-0">
+            {!service.execution_id ? (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                Disponible después de que el técnico inicie la ejecución del servicio.
               </p>
-              <div>
-                <Label className="text-xs text-muted-foreground mb-1.5 block">Observaciones del técnico</Label>
-                <Textarea
-                  value={observations}
-                  onChange={(e) => setObservations(e.target.value)}
-                  placeholder="Observaciones del trabajo realizado..."
-                  className="text-sm resize-none h-24"
-                />
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Trabajo realizado</Label>
+                  <Textarea
+                    value={workPerformed}
+                    onChange={(e) => setWorkPerformed(e.target.value)}
+                    placeholder="Descripción del trabajo realizado..."
+                    className="text-sm resize-none h-24"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Observaciones del técnico</Label>
+                  <Textarea
+                    value={observations}
+                    onChange={(e) => setObservations(e.target.value)}
+                    placeholder="Observaciones generales..."
+                    className="text-sm resize-none h-24"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Recomendaciones</Label>
+                  <Textarea
+                    value={recommendations}
+                    onChange={(e) => setRecommendations(e.target.value)}
+                    placeholder="Recomendaciones para el cliente..."
+                    className="text-sm resize-none h-24"
+                  />
+                </div>
+              </>
+            )}
+          </TabsContent>
+
+          {/* ── Tab 3: Representante ─────────────────────────────────── */}
+          <TabsContent value="representante" className="space-y-4 mt-0">
+            {!service.execution_id ? (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                Disponible después de que el técnico registre la ejecución.
+              </p>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5 col-span-2">
+                    <Label className="text-xs text-muted-foreground">Nombre de quien recibió</Label>
+                    <Input
+                      value={clientNameSigned}
+                      onChange={(e) => setClientNameSigned(e.target.value)}
+                      placeholder="Nombre completo..."
+                      className="text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">RUT</Label>
+                    <Input
+                      value={clientRut}
+                      onChange={(e) => setClientRut(e.target.value)}
+                      placeholder="12.345.678-9"
+                      className="text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Cargo</Label>
+                    <Input
+                      value={clientPosition}
+                      onChange={(e) => setClientPosition(e.target.value)}
+                      placeholder="Gerente, Encargado..."
+                      className="text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1.5 col-span-2">
+                    <Label className="text-xs text-muted-foreground">Correo del representante</Label>
+                    <Input
+                      type="email"
+                      value={representativeEmail}
+                      onChange={(e) => setRepresentativeEmail(e.target.value)}
+                      placeholder="correo@empresa.cl"
+                      className="text-sm"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+          </TabsContent>
+
+          {/* ── Tab 4: Unidades ─────────────────────────────────────── */}
+          {hasInspections && (
+            <TabsContent value="unidades" className="mt-0">
+              <div className="space-y-4">
+                {Object.values(inspEdits).map((insp) => (
+                  <div key={insp.id} className="border rounded-lg p-4 space-y-3">
+                    {/* Device header */}
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold">#{insp.deviceNumber} — {insp.deviceName}</span>
+                      {insp.zone && (
+                        <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{insp.zone}</span>
+                      )}
+                    </div>
+
+                    {/* Custom data fields */}
+                    <div className="grid grid-cols-2 gap-3">
+                      {Object.entries(insp.customData)
+                        .filter(([key]) => key !== "observaciones")
+                        .map(([key, value]) => {
+                          const isBoolean = typeof value === "boolean"
+                          const isNumber = typeof value === "number"
+                          return (
+                            <div key={key} className="space-y-1">
+                              <Label className="text-[11px] text-muted-foreground">{fieldLabel(key)}</Label>
+                              {isBoolean ? (
+                                <Select
+                                  value={insp.customData[key] ? "true" : "false"}
+                                  onValueChange={(v) =>
+                                    setInspEdits((prev) => ({
+                                      ...prev,
+                                      [insp.id]: {
+                                        ...prev[insp.id],
+                                        customData: { ...prev[insp.id].customData, [key]: v === "true" },
+                                      },
+                                    }))
+                                  }
+                                >
+                                  <SelectTrigger className="h-8 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="true">Sí</SelectItem>
+                                    <SelectItem value="false">No</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              ) : isNumber ? (
+                                <Input
+                                  type="number"
+                                  value={insp.customData[key] as number}
+                                  className="h-8 text-xs"
+                                  onChange={(e) =>
+                                    setInspEdits((prev) => ({
+                                      ...prev,
+                                      [insp.id]: {
+                                        ...prev[insp.id],
+                                        customData: { ...prev[insp.id].customData, [key]: Number(e.target.value) },
+                                      },
+                                    }))
+                                  }
+                                />
+                              ) : (
+                                <Input
+                                  value={insp.customData[key] as string}
+                                  className="h-8 text-xs"
+                                  onChange={(e) =>
+                                    setInspEdits((prev) => ({
+                                      ...prev,
+                                      [insp.id]: {
+                                        ...prev[insp.id],
+                                        customData: { ...prev[insp.id].customData, [key]: e.target.value },
+                                      },
+                                    }))
+                                  }
+                                />
+                              )}
+                            </div>
+                          )
+                        })}
+                    </div>
+
+                    {/* Observations + grams */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-[11px] text-muted-foreground">Gramos de cebo usados</Label>
+                        <Input
+                          type="number"
+                          min={0}
+                          value={insp.baitGramsUsed}
+                          className="h-8 text-xs"
+                          onChange={(e) =>
+                            setInspEdits((prev) => ({
+                              ...prev,
+                              [insp.id]: { ...prev[insp.id], baitGramsUsed: Number(e.target.value) },
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-[11px] text-muted-foreground">Observaciones de la unidad</Label>
+                      <Textarea
+                        value={insp.observations}
+                        rows={2}
+                        className="text-xs resize-none"
+                        placeholder="Observaciones para esta unidad..."
+                        onChange={(e) =>
+                          setInspEdits((prev) => ({
+                            ...prev,
+                            [insp.id]: { ...prev[insp.id], observations: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                ))}
               </div>
-              <div>
-                <Label className="text-xs text-muted-foreground mb-1.5 block">Recomendaciones</Label>
-                <Textarea
-                  value={recommendations}
-                  onChange={(e) => setRecommendations(e.target.value)}
-                  placeholder="Recomendaciones para el cliente..."
-                  className="text-sm resize-none h-24"
-                />
-              </div>
-            </>
+            </TabsContent>
           )}
+        </Tabs>
 
-        </div>
-
-        <DialogFooter className="gap-2 pt-4">
-          <Button variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button>
-          <Button onClick={handleSave} disabled={saving} className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white">
-            {saving ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Guardando...</> : "Guardar cambios"}
+        <DialogFooter className="gap-2 pt-2">
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            Cancelar
+          </Button>
+          <Button
+            onClick={handleSave}
+            disabled={saving}
+            className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white"
+          >
+            {saving ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Guardando...
+              </>
+            ) : (
+              "Guardar cambios"
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>

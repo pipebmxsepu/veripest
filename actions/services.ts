@@ -606,20 +606,36 @@ export async function updateServiceAdmin(
   serviceId: string,
   executionId: string | null,
   updates: {
+    // Scheduling
     technician_id?: string
     special_instructions?: string
+    scheduled_date?: string
+    scheduled_time?: string
+    estimated_duration?: number
+    service_price?: number | null
+    // Execution notes
     observations?: string
     recommendations?: string
+    work_performed?: string
+    // Representative / client who signed
+    client_name_signed?: string
+    client_rut?: string
+    client_position?: string
+    representative_email?: string
   },
 ) {
   const supabase = await createClient()
 
   const results: { success: boolean; error?: string }[] = []
 
-  // Update scheduled_services fields
+  // Fields that live on scheduled_services
   const svcFields: Record<string, unknown> = {}
-  if (updates.technician_id !== undefined) svcFields.technician_id = updates.technician_id
+  if (updates.technician_id !== undefined)       svcFields.technician_id = updates.technician_id
   if (updates.special_instructions !== undefined) svcFields.special_instructions = updates.special_instructions
+  if (updates.scheduled_date !== undefined)       svcFields.scheduled_date = updates.scheduled_date
+  if (updates.scheduled_time !== undefined)       svcFields.scheduled_time = updates.scheduled_time
+  if (updates.estimated_duration !== undefined)   svcFields.estimated_duration = updates.estimated_duration
+  if (updates.service_price !== undefined)        svcFields.service_price = updates.service_price
 
   if (Object.keys(svcFields).length > 0) {
     const { error } = await supabase
@@ -629,23 +645,31 @@ export async function updateServiceAdmin(
     results.push({ success: !error, error: error?.message })
   }
 
-  // Update service_executions notes if execution exists
-  if (executionId && (updates.observations !== undefined || updates.recommendations !== undefined)) {
+  // Fields that live on service_executions
+  if (executionId) {
     const execFields: Record<string, unknown> = {}
-    if (updates.observations !== undefined) execFields.observations = updates.observations
-    if (updates.recommendations !== undefined) execFields.recommendations = updates.recommendations
+    if (updates.observations !== undefined)        execFields.observations = updates.observations
+    if (updates.recommendations !== undefined)     execFields.recommendations = updates.recommendations
+    if (updates.work_performed !== undefined)      execFields.work_performed = updates.work_performed
+    if (updates.client_name_signed !== undefined)  execFields.client_name_signed = updates.client_name_signed
+    if (updates.client_rut !== undefined)          execFields.client_rut = updates.client_rut
+    if (updates.client_position !== undefined)     execFields.client_position = updates.client_position
+    if (updates.representative_email !== undefined) execFields.representative_email = updates.representative_email
 
-    const { error } = await supabase
-      .from("service_executions")
-      .update(execFields)
-      .eq("id", executionId)
-    results.push({ success: !error, error: error?.message })
+    if (Object.keys(execFields).length > 0) {
+      const { error } = await supabase
+        .from("service_executions")
+        .update(execFields)
+        .eq("id", executionId)
+      results.push({ success: !error, error: error?.message })
+    }
   }
 
   const failed = results.find((r) => !r.success)
   if (failed) return { success: false, error: failed.error }
 
   revalidatePath("/dashboard/services")
+  revalidatePath(`/dashboard/services/${serviceId}`)
   return { success: true }
 }
 
