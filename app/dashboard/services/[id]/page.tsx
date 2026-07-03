@@ -30,7 +30,7 @@ import { es } from "date-fns/locale"
 import { getServiceById, cancelService, deleteService } from "@/actions/services"
 import { getExecutionInspectionsForAdmin } from "@/actions/service-execution"
 import { getServiceIncome } from "@/actions/financial-incomes"
-import { sendServiceEmail } from "@/actions/certificates"
+import { sendServiceEmail, finalizeService } from "@/actions/certificates"
 import { DeviceInspectionDetail } from "./components/device-inspection-detail"
 import { CertificatePanel } from "./components/certificate-panel"
 import { RegisterPaymentModal } from "./components/register-payment-modal"
@@ -79,6 +79,20 @@ export default function ServiceDetailPage() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [sendingEmail, setSendingEmail] = useState(false)
+  const [validating, setValidating] = useState(false)
+
+  async function handleValidate() {
+    if (!service?.execution_id) { toast.error("Sin ejecución registrada"); return }
+    setValidating(true)
+    const res = await finalizeService(service.execution_id, id)
+    setValidating(false)
+    if (res.success) {
+      toast.success("Servicio validado y finalizado correctamente")
+      loadData()
+    } else {
+      toast.error(res.error || "Error al validar el servicio")
+    }
+  }
 
   async function handleCancel() {
     setCancelling(true)
@@ -165,7 +179,10 @@ export default function ServiceDetailPage() {
 
   const status  = statusConfig[service.status]  || statusConfig.scheduled
   const payment = paymentConfig[service.payment_status] || paymentConfig.pending
-  const isCompleted = service.status === "completed" || service.execution_status === "completed"
+  // pending_validation = técnico completó y envió para revisión del admin
+  // completed = admin validó y finalizó
+  const isPendingValidation = service.status === "pending_validation"
+  const isCompleted = service.status === "completed" || service.status === "pending_validation" || service.execution_status === "completed"
 
   // Calculate real duration between start and end
   const realDurationMinutes = (() => {
@@ -206,7 +223,13 @@ export default function ServiceDetailPage() {
           <PencilLine className="h-3.5 w-3.5 mr-1.5" />
           Editar
         </Button>
-        {service.status !== "cancelled" && service.status !== "completed" && (
+        {service.status === "pending_validation" && (
+          <Button size="sm" className="flex-1 h-9 bg-green-600 hover:bg-green-700 text-white" onClick={handleValidate} disabled={validating}>
+            {validating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5 mr-1" />}
+            Validar
+          </Button>
+        )}
+        {service.status !== "cancelled" && service.status !== "completed" && service.status !== "pending_validation" && (
           <Button size="sm" variant="destructive" className="flex-1 h-9" onClick={() => setShowCancelDialog(true)}>
             Cancelar
           </Button>
@@ -440,8 +463,8 @@ export default function ServiceDetailPage() {
             </Card>
           )}
 
-          {/* Device inspections — shown when execution is in progress or complete */}
-          {(isCompleted || service.execution_status === "in_progress" || service.status === "in_progress") && inspections.length > 0 && (
+          {/* Device inspections — shown when execution is started or complete/pending review */}
+          {(isCompleted || service.execution_status === "in_progress" || service.status === "in_progress" || isPendingValidation) && inspections.length > 0 && (
             <DeviceInspectionDetail
               inspections={inspections}
               onUpdated={() => loadData()}
@@ -589,9 +612,17 @@ export default function ServiceDetailPage() {
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Acciones</h2>
             <div className="flex flex-col gap-2">
               {service.status === "pending_validation" && (
-                <Button size="sm" className="w-full bg-green-600 hover:bg-green-700 text-white">
-                  <CheckCircle2 className="mr-2 h-4 w-4" />
-                  Validar Servicio
+                <Button
+                  size="sm"
+                  className="w-full bg-green-600 hover:bg-green-700 text-white"
+                  onClick={handleValidate}
+                  disabled={validating}
+                >
+                  {validating
+                    ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    : <CheckCircle2 className="mr-2 h-4 w-4" />
+                  }
+                  {validating ? "Validando..." : "Validar Servicio"}
                 </Button>
               )}
               <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => setShowEditModal(true)}>Editar Servicio</Button>
@@ -655,6 +686,7 @@ export default function ServiceDetailPage() {
               client_rut: (service as any).client_rut,
               client_position: (service as any).client_position,
               representative_email: (service as any).representative_email,
+              client_signature_url: (service as any).client_signature_url,
               inspections: inspections,
             }}
           />

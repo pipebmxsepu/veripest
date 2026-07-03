@@ -9,7 +9,6 @@ import type {
   ProductApplication,
   ServiceWithDetails,
 } from "@/types/service-execution"
-import { generateCertificateAutomatically } from "./automatic-certificate"
 
 // Get service details for execution
 export async function getServiceForExecution(serviceId: string): Promise<{
@@ -910,10 +909,11 @@ export async function completeServiceExecution(
     return { success: false, error: execError.message }
   }
 
-  // Update scheduled service status
+  // Update scheduled service status to pending_validation
+  // (admin must review and validate before it becomes "completed")
   const { error: serviceError } = await supabase
     .from("scheduled_services")
-    .update({ status: "completed" })
+    .update({ status: "pending_validation" })
     .eq("id", serviceId)
 
   if (serviceError) {
@@ -921,16 +921,7 @@ export async function completeServiceExecution(
     return { success: false, error: serviceError.message }
   }
 
-  console.log("[v0] Service completed, triggering automatic certificate generation")
-  const certResult = await generateCertificateAutomatically(executionId, serviceId)
-
-  if (certResult.success) {
-    console.log("[v0] Certificate generated automatically:", certResult.certificateNumber)
-  } else {
-    console.error("[v0] Failed to auto-generate certificate:", certResult.error)
-    // Don't fail the completion if certificate generation fails
-  }
-
+  // Certificate is generated manually by admin after validation — not auto-generated here
   revalidatePath("/dashboard/services")
   return { success: true }
 }

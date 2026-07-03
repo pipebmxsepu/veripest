@@ -27,7 +27,9 @@ interface CertificatePanelProps {
 type Step = "review" | "generate" | "send"
 
 export function CertificatePanel({ service, onServiceUpdated }: CertificatePanelProps) {
-  const isCompleted = service.status === "completed" || service.execution_status === "completed"
+  // pending_validation = técnico completó y está en revisión del admin → habilitar certificado
+  // completed = admin validó y finalizó
+  const isCompleted = service.status === "completed" || service.status === "pending_validation" || service.execution_status === "completed"
   const isFinalized = service.status === "completed"
 
   // Step state

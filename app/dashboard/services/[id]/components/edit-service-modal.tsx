@@ -59,6 +59,7 @@ interface EditServiceModalProps {
     client_rut?: string
     client_position?: string
     representative_email?: string
+    client_signature_url?: string
     // Inspections
     inspections?: any[]
   }
@@ -417,6 +418,22 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                     />
                   </div>
                 </div>
+
+                {/* Signature — read-only preview */}
+                {service.client_signature_url && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Firma del representante</Label>
+                    <div className="border rounded-xl bg-white p-3 flex justify-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={service.client_signature_url}
+                        alt="Firma del representante"
+                        className="max-h-28 object-contain"
+                      />
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">La firma fue capturada en el dispositivo del técnico y no es editable.</p>
+                  </div>
+                )}
               </>
             )}
           </TabsContent>
