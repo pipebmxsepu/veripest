@@ -321,6 +321,7 @@ export default async function LocationDetailPage({
         </div>
         <ServiceTabs
           locationId={params.locationId}
+          locationName={location.location_name}
           clientId={params.id}
           companyId={userProfile.company_id}
           devices={devices || []}

@@ -1,5 +1,6 @@
 "use client"
 
+import React from "react"
 import Link from "next/link"
 import {
   Clock,
@@ -9,8 +10,9 @@ import {
   CalendarDays,
   PlayCircle,
   CheckCircle2,
-  AlertCircle,
   Wrench,
+  TrendingUp,
+  Star,
 } from "lucide-react"
 
 interface TechnicianDashboardProps {
@@ -18,6 +20,7 @@ interface TechnicianDashboardProps {
   todayServices: any[]
   upcomingServices: any[]
   metrics: any
+  weekServices?: any[]
 }
 
 export function TechnicianDashboard({
@@ -25,6 +28,7 @@ export function TechnicianDashboard({
   todayServices,
   upcomingServices,
   metrics,
+  weekServices = [],
 }: TechnicianDashboardProps) {
   const pendingServices = todayServices.filter(
     (s) => s.status === "scheduled" || s.status === "confirmed",
@@ -33,6 +37,34 @@ export function TechnicianDashboard({
   const completedServices = todayServices.filter((s) => s.status === "completed")
 
   const firstName = technician?.full_name?.split(" ")[0] || "Técnico"
+
+  // Week grid: Monday–Sunday of current week
+  const today = new Date()
+  const dayOfWeek = today.getDay() // 0=Sun
+  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(today)
+    d.setDate(today.getDate() + mondayOffset + i)
+    return d
+  })
+  const DAY_LABELS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+
+  // All services this week (combine today + upcoming + weekServices prop)
+  const allWeekServices = [...weekServices, ...todayServices, ...upcomingServices]
+  // Count per date string
+  const countByDate: Record<string, number> = {}
+  for (const s of allWeekServices) {
+    const d = s.scheduled_date?.slice(0, 10)
+    if (d) countByDate[d] = (countByDate[d] || 0) + 1
+  }
+
+  // Computed metrics from real data
+  const totalThisWeek = Object.values(countByDate).reduce((a, b) => a + b, 0)
+  const completedThisWeek = allWeekServices.filter((s) => s.status === "completed").length
+  const onTimeRate =
+    metrics?.total_services_completed > 0
+      ? Math.round(((metrics?.services_on_time || 0) / metrics.total_services_completed) * 100)
+      : null
 
   return (
     <div className="min-h-screen bg-[#f5f5f0] pb-24">
@@ -61,6 +93,34 @@ export function TechnicianDashboard({
             <StatPill label="Pendientes" value={pendingServices.length} color="text-white" />
             <StatPill label="En curso" value={inProgressServices.length} color="text-amber-400" accent />
             <StatPill label="Listos" value={completedServices.length} color="text-[#52b788]" />
+          </div>
+
+          {/* Week mini-grid */}
+          <div className="mt-5 bg-white/8 rounded-2xl p-3">
+            <p className="text-white/40 text-[10px] uppercase tracking-widest mb-2.5">Semana actual</p>
+            <div className="grid grid-cols-7 gap-1">
+              {weekDays.map((d, i) => {
+                const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+                const count = countByDate[key] || 0
+                const isToday = key === `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+                return (
+                  <div key={i} className="flex flex-col items-center gap-1">
+                    <span className={`text-[10px] ${isToday ? "text-[#52b788] font-bold" : "text-white/40"}`}>
+                      {DAY_LABELS[i]}
+                    </span>
+                    <div
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-semibold
+                        ${isToday ? "bg-[#52b788] text-white" : count > 0 ? "bg-white/15 text-white" : "bg-white/5 text-white/20"}`}
+                    >
+                      {count > 0 ? count : d.getDate()}
+                    </div>
+                    {count > 0 && !isToday && (
+                      <span className="h-1 w-1 rounded-full bg-white/30" />
+                    )}
+                  </div>
+                )
+              })}
+            </div>
           </div>
         </div>
       </div>
@@ -169,25 +229,39 @@ export function TechnicianDashboard({
         )}
 
         {/* ── Performance ──────────────────────────────────────────────── */}
-        {metrics && (
-          <section>
-            <h2 className="text-[#1b263b] font-semibold text-base mb-3">Mi desempeño</h2>
-            <div className="grid grid-cols-2 gap-3">
+        <section>
+          <h2 className="text-[#1b263b] font-semibold text-base mb-3">Mi desempeño</h2>
+          <div className="grid grid-cols-2 gap-3">
+            <MetricTile
+              icon={<CalendarDays className="h-4 w-4 text-[#1b263b]/30" />}
+              value={totalThisWeek}
+              label="Esta semana"
+              sub={`${completedThisWeek} completados`}
+            />
+            <MetricTile
+              icon={<TrendingUp className="h-4 w-4 text-[#1b263b]/30" />}
+              value={metrics?.total_services_completed ?? 0}
+              label="Total histórico"
+              sub="completados"
+            />
+            {onTimeRate !== null && (
               <MetricTile
-                value={metrics.total_services_completed ?? 0}
-                label="Completados"
+                icon={<CheckCircle2 className="h-4 w-4 text-[#52b788]/60" />}
+                value={`${onTimeRate}%`}
+                label="A tiempo"
+                sub="puntualidad"
               />
+            )}
+            {metrics?.client_satisfaction_score > 0 && (
               <MetricTile
-                value={
-                  metrics.client_satisfaction_score
-                    ? metrics.client_satisfaction_score.toFixed(1)
-                    : "—"
-                }
+                icon={<Star className="h-4 w-4 text-amber-400/60" />}
+                value={metrics.client_satisfaction_score.toFixed(1)}
                 label="Calificación"
+                sub="satisfacción"
               />
-            </div>
-          </section>
-        )}
+            )}
+          </div>
+        </section>
       </div>
     </div>
   )
@@ -315,11 +389,23 @@ function ActionTile({
   return <Link href={href}>{inner}</Link>
 }
 
-function MetricTile({ value, label }: { value: string | number; label: string }) {
+function MetricTile({
+  value,
+  label,
+  sub,
+  icon,
+}: {
+  value: string | number
+  label: string
+  sub?: string
+  icon?: React.ReactNode
+}) {
   return (
-    <div className="bg-white rounded-2xl px-4 py-4 shadow-sm text-center">
-      <p className="text-2xl font-bold text-[#1b263b]">{value}</p>
-      <p className="text-xs text-[#1b263b]/40 mt-1">{label}</p>
+    <div className="bg-white rounded-2xl px-4 py-4 shadow-sm">
+      {icon && <div className="mb-2">{icon}</div>}
+      <p className="text-2xl font-bold text-[#1b263b] leading-none">{value}</p>
+      <p className="text-xs font-medium text-[#1b263b]/60 mt-1">{label}</p>
+      {sub && <p className="text-[10px] text-[#1b263b]/30 mt-0.5">{sub}</p>}
     </div>
   )
 }

@@ -79,6 +79,22 @@ export default function TechnicianHomePage() {
         }
       }
 
+      // Full current week (Mon–Sun) for the week grid
+      const dayOfWeek = now.getDay()
+      const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
+      const monday = new Date(now); monday.setDate(now.getDate() + mondayOffset)
+      const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6)
+      const mondayStr = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, "0")}-${String(monday.getDate()).padStart(2, "0")}`
+      const sundayStr = `${sunday.getFullYear()}-${String(sunday.getMonth() + 1).padStart(2, "0")}-${String(sunday.getDate()).padStart(2, "0")}`
+
+      const { data: weekServices } = await supabase
+        .from("scheduled_services")
+        .select("id, scheduled_date, status")
+        .eq("technician_id", user.id)
+        .gte("scheduled_date", mondayStr)
+        .lte("scheduled_date", sundayStr)
+        .order("scheduled_date", { ascending: true })
+
       const nextWeek = new Date()
       nextWeek.setDate(nextWeek.getDate() + 7)
       const nextWeekDate = nextWeek.toISOString().split("T")[0]
@@ -111,6 +127,7 @@ export default function TechnicianHomePage() {
         technician: profileWithEmail,
         todayServices: mergedServices,
         upcomingServices: upcomingServices || [],
+        weekServices: weekServices || [],
         metrics: metricsData || {
           total_services_completed: 0,
           services_on_time: 0,
@@ -155,6 +172,7 @@ export default function TechnicianHomePage() {
       technician={data.technician}
       todayServices={data.todayServices}
       upcomingServices={data.upcomingServices}
+      weekServices={data.weekServices}
       metrics={data.metrics}
     />
   )

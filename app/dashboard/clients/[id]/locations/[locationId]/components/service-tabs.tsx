@@ -11,10 +11,11 @@ import { useState } from "react"
 
 interface ServiceTabsProps {
   locationId: string
+  locationName?: string
   clientId: string
   companyId: string
   devices: any[]
-  serviceOnlyRecords: any[] // Added serviceOnlyRecords prop
+  serviceOnlyRecords: any[]
 }
 
 function groupDevicesByCategory(devices: any[], serviceOnlyRecords: any[]) {
@@ -53,14 +54,14 @@ const CATEGORY_LABELS: Record<string, string> = {
 
 const NON_POINT_SERVICES = ["higienizado", "sanitizacion", "desinsectacion"]
 
-export function ServiceTabs({ locationId, clientId, companyId, devices, serviceOnlyRecords }: ServiceTabsProps) {
+export function ServiceTabs({ locationId, locationName = "Sede", clientId, companyId, devices, serviceOnlyRecords }: ServiceTabsProps) {
   const [showRegisterDialog, setShowRegisterDialog] = useState(false)
 
   const groupedByCategory = groupDevicesByCategory(devices, serviceOnlyRecords)
   const categories = Array.from(groupedByCategory.keys()).sort()
 
   if (categories.length === 0) {
-    return <DevicesSection locationId={locationId} clientId={clientId} companyId={companyId} initialDevices={[]} />
+    return <DevicesSection locationId={locationId} locationName={locationName} clientId={clientId} companyId={companyId} initialDevices={[]} />
   }
 
   if (categories.length === 1) {
@@ -81,6 +82,7 @@ export function ServiceTabs({ locationId, clientId, companyId, devices, serviceO
     return (
       <DevicesSection
         locationId={locationId}
+        locationName={locationName}
         clientId={clientId}
         companyId={companyId}
         initialDevices={categoryData.devices}
@@ -131,6 +133,7 @@ export function ServiceTabs({ locationId, clientId, companyId, devices, serviceO
               ) : (
                 <DevicesSection
                   locationId={locationId}
+                  locationName={locationName}
                   clientId={clientId}
                   companyId={companyId}
                   initialDevices={categoryData.devices}
