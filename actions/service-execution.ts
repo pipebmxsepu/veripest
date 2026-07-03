@@ -502,22 +502,40 @@ export async function saveDeviceInspectionV4(
   const rawGrams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["gramos_cebo_2"] ?? 0)
   const baitGramsUsed = rawGrams1 + rawGrams2
 
-  // UPSERT: create the row if it doesn't exist yet (start-execution doesn't pre-create rows)
-  const { error } = await supabase
+  // Check if a row already exists for this execution + device pair
+  const { data: existing } = await supabase
     .from("device_inspections")
-    .upsert(
-      {
-        service_execution_id: serviceExecutionId,
-        device_id: deviceId,
-        custom_data: formData,
-        units_consumed: unitsConsumed,
-        bait_grams_used: baitGramsUsed,
-        status: "ok",
-        observations: (formData["observaciones"] as string) || null,
-        inspection_date: new Date().toISOString(),
-      },
-      { onConflict: "service_execution_id,device_id", ignoreDuplicates: false },
-    )
+    .select("id")
+    .eq("service_execution_id", serviceExecutionId)
+    .eq("device_id", deviceId)
+    .maybeSingle()
+
+  const payload = {
+    service_execution_id: serviceExecutionId,
+    device_id: deviceId,
+    custom_data: formData,
+    units_consumed: unitsConsumed,
+    bait_grams_used: baitGramsUsed,
+    status: "ok",
+    observations: (formData["observaciones"] as string) || null,
+    inspection_date: new Date().toISOString(),
+  }
+
+  let error
+  if (existing?.id) {
+    // Row exists — update it
+    const res = await supabase
+      .from("device_inspections")
+      .update(payload)
+      .eq("id", existing.id)
+    error = res.error
+  } else {
+    // Row does not exist — insert
+    const res = await supabase
+      .from("device_inspections")
+      .insert(payload)
+    error = res.error
+  }
 
   if (error) {
     console.error("[v0] Error saving inspection v4:", error)

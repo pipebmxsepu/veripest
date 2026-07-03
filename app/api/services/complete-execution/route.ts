@@ -42,7 +42,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: executionError.message }, { status: 400 })
     }
 
-    await supabase.from("scheduled_services").update({ status: "completed" }).eq("id", service_id)
+    // Technician submits → pending_validation (admin must review and finalize)
+    await supabase.from("scheduled_services").update({ status: "pending_validation" }).eq("id", service_id)
 
     if (end_latitude && end_longitude) {
       await supabase.from("service_execution_route").insert({

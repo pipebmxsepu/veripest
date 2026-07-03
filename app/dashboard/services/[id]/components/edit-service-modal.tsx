@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select"
 import { Loader2, PencilLine, Sparkles, Check, X, Plus } from "lucide-react"
 import { updateServiceAdmin } from "@/actions/services"
-import { updateDeviceInspectionAdmin, addManualDeviceInspection } from "@/actions/service-execution"
+import { updateDeviceInspectionAdmin, addManualDeviceInspection, getExecutionInspectionsForAdmin } from "@/actions/service-execution"
 import { getTechnicians } from "@/actions/users"
 import { correctSpanishText } from "@/actions/ai-correction"
 import { toast } from "sonner"
@@ -169,10 +169,10 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
       return match?.[1]?.trim() ?? service.client_contact_email ?? ""
     })
 
-    // Build inspection edits map
-    if (service.inspections?.length) {
+    // Build inspection edits map — either from prop or by fetching directly
+    function buildInspEdits(inspections: any[]) {
       const map: Record<string, InspectionEdit> = {}
-      for (const insp of service.inspections) {
+      for (const insp of inspections) {
         const device = insp.client_location_devices
         map[insp.id] = {
           id: insp.id,
@@ -185,6 +185,16 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
         }
       }
       setInspEdits(map)
+    }
+
+    if (service.inspections?.length) {
+      buildInspEdits(service.inspections)
+    } else if (service.execution_id) {
+      // Inspections weren't passed in yet — fetch directly so the Unidades tab is never empty
+      getExecutionInspectionsForAdmin(service.execution_id).then((res) => {
+        if (res.success && res.data?.length) buildInspEdits(res.data)
+        else setInspEdits({})
+      })
     } else {
       setInspEdits({})
     }

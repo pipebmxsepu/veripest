@@ -59,8 +59,73 @@ export function ServiceSummaryStep({
   onComplete,
   onBackToInspection,
 }: ServiceSummaryStepProps) {
-  const [recommendations, setRecommendations] = useState("")
-  const [observations, setObservations] = useState("")
+  // Auto-generate initial observations from inspected service types
+  const autoObservations = (() => {
+    // Collect unique service categories/types that were inspected
+    const inspectedTypeNames = new Set<string>()
+    for (const deviceId of Array.from(inspectedDevices)) {
+      const device = devices.find((d) => d.id === deviceId)
+      const typeName = device?.device_type?.service_category
+        || device?.device_types?.service_category
+        || device?.device_type?.name
+        || device?.device_types?.name
+        || null
+      if (typeName) inspectedTypeNames.add(typeName.toLowerCase())
+    }
+
+    const parts: string[] = []
+    // Map service category to a human-readable label
+    const catLabel: Record<string, string> = {
+      desratizacion: "desratización",
+      desratización: "desratización",
+      higienizado: "higienizado",
+      fumigacion: "fumigación",
+      fumigación: "fumigación",
+      desinsectacion: "desinsectación",
+      desinsectación: "desinsectación",
+    }
+
+    const labels = Array.from(inspectedTypeNames).map(
+      (t) => catLabel[t] ?? t
+    )
+    if (labels.length > 0) {
+      parts.push(`Se realiza ${labels.join(" y ")}.`)
+    }
+
+    // If zero inspections, fall back to service type from contract
+    if (parts.length === 0) {
+      const contractType = service?.service_type?.name ?? service?.service_types?.name ?? ""
+      if (contractType) parts.push(`Se realiza ${contractType.toLowerCase()}.`)
+    }
+
+    return parts.join(" ")
+  })()
+
+  const [selectedRecs, setSelectedRecs] = useState<Set<string>>(new Set())
+  const [observations, setObservations] = useState(autoObservations)
+
+  const RECOMMENDATION_PRESETS = [
+    "No bloquear estaciones",
+    "Sellar puntos de ingreso",
+    "Revisar estaciones periódicamente",
+    "Mantener áreas sin residuos",
+    "Almacenar alimentos en recipientes herméticos",
+    "Programar visita de seguimiento",
+  ]
+
+  function toggleRec(rec: string) {
+    setSelectedRecs((prev) => {
+      const next = new Set(prev)
+      if (next.has(rec)) next.delete(rec)
+      else next.add(rec)
+      return next
+    })
+  }
+
+  // Keep recommendations textarea in sync with chips + free text
+  const chipText = Array.from(selectedRecs).join(". ") + (selectedRecs.size > 0 ? ". " : "")
+  const [freeRec, setFreeRec] = useState("")
+  const combinedRecs = chipText + freeRec
   const [isCompleting, setIsCompleting] = useState(false)
 
   // Client representative data — pre-filled from service client record
@@ -279,7 +344,7 @@ export function ServiceSummaryStep({
         body: JSON.stringify({
           execution_id: executionId,
           service_id: serviceId,
-          recommendations,
+          recommendations: combinedRecs || null,
           observations: observations || null,
           end_latitude: location?.latitude,
           end_longitude: location?.longitude,
@@ -331,7 +396,7 @@ export function ServiceSummaryStep({
           devices: deviceRows,
           materials,
           observations,
-          recommendations,
+          recommendations: combinedRecs,
           clientRepName: clientName,
           clientRepRut: clientRut,
           clientRepEmail: clientEmail,
@@ -609,13 +674,34 @@ export function ServiceSummaryStep({
 
             <div className="space-y-2">
               <label className="text-xs font-medium">Recomendaciones para el Cliente</label>
+              <div className="flex flex-wrap gap-2">
+                {RECOMMENDATION_PRESETS.map((rec) => (
+                  <button
+                    key={rec}
+                    type="button"
+                    onClick={() => toggleRec(rec)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                      selectedRecs.has(rec)
+                        ? "bg-[#2d6a4f] text-white border-[#2d6a4f]"
+                        : "bg-transparent text-foreground border-border hover:border-[#2d6a4f]/60"
+                    }`}
+                  >
+                    {rec}
+                  </button>
+                ))}
+              </div>
               <Textarea
-                value={recommendations}
-                onChange={(e) => setRecommendations(e.target.value)}
-                placeholder="Sugerencias de mejoras, acciones preventivas, etc."
-                rows={3}
-                className="text-sm"
+                value={freeRec}
+                onChange={(e) => setFreeRec(e.target.value)}
+                placeholder="Escribe recomendaciones adicionales..."
+                rows={2}
+                className="text-sm mt-2"
               />
+              {combinedRecs && (
+                <p className="text-xs text-muted-foreground bg-muted/50 rounded px-2 py-1.5">
+                  <span className="font-medium">Vista previa: </span>{combinedRecs}
+                </p>
+              )}
             </div>
           </CardContent>
         </Card>
