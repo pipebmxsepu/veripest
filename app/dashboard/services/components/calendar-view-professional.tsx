@@ -529,6 +529,7 @@ function TimelineView({
   services,
   technicians,
   onServiceClick,
+  isMobile,
 }: {
   viewMode: "day" | "week"
   currentDate: Date
