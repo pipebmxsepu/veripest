@@ -151,44 +151,88 @@ export function validateGPSAccuracy(coords: GPSCoordinates): GPSValidationResult
 }
 
 /**
- * Hook para obtener ubicación GPS del navegador
+ * Obtiene la posición GPS del navegador con estrategia resiliente para señal débil.
+ *
+ * Estrategia en cascada:
+ * 1. Intento rápido sin alta precisión + acepta cache de hasta 60 s (cell tower / WiFi).
+ *    Devuelve resultado en ~1-2 s incluso con mala señal.
+ * 2. Si falla, reintenta con enableHighAccuracy pero garantizando timeout real via Promise.race.
+ *
+ * El parámetro `onProgress` emite mensajes de estado opcionales mientras espera.
  */
-export async function getCurrentPosition(): Promise<GPSCoordinates> {
-  return new Promise((resolve, reject) => {
-    if (!navigator.geolocation) {
-      reject(new Error("Tu navegador no soporta geolocalización"))
-      return
+export async function getCurrentPosition(
+  onProgress?: (msg: string) => void,
+): Promise<GPSCoordinates> {
+  if (!navigator.geolocation) {
+    throw new Error("Tu navegador no soporta geolocalización")
+  }
+
+  /** Envuelve getCurrentPosition en una promesa con timeout garantizado */
+  function tryGetPosition(opts: PositionOptions, hardTimeoutMs: number): Promise<GPSCoordinates> {
+    return new Promise<GPSCoordinates>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        reject(new Error("TIMEOUT"))
+      }, hardTimeoutMs)
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          clearTimeout(timer)
+          resolve({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            accuracy: pos.coords.accuracy,
+            timestamp: pos.timestamp,
+          })
+        },
+        (err) => {
+          clearTimeout(timer)
+          reject(err)
+        },
+        opts,
+      )
+    })
+  }
+
+  // — Intento 1: rápido, sin GPS de alta precisión, acepta cache de 60 s —
+  onProgress?.("Buscando señal...")
+  try {
+    const coords = await tryGetPosition(
+      { enableHighAccuracy: false, timeout: 7000, maximumAge: 60000 },
+      8000,
+    )
+    return coords
+  } catch {
+    // continua al intento 2
+  }
+
+  // — Intento 2: alta precisión, cache de 30 s, timeout extendido —
+  onProgress?.("Señal débil, intentando GPS de alta precisión...")
+  try {
+    const coords = await tryGetPosition(
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
+      14000,
+    )
+    return coords
+  } catch (err) {
+    const geoErr = err as GeolocationPositionError | Error
+    let errorMessage = "No se pudo obtener la ubicación"
+
+    if ("code" in geoErr) {
+      switch (geoErr.code) {
+        case 1: // PERMISSION_DENIED
+          errorMessage = "Debes permitir el acceso a tu ubicación para usar esta función"
+          break
+        case 2: // POSITION_UNAVAILABLE
+          errorMessage = "No se pudo determinar tu ubicación. Verifica tu señal GPS"
+          break
+        case 3: // TIMEOUT
+          errorMessage = "Tiempo de espera agotado. Puedes omitir la verificación e iniciar igual."
+          break
+      }
+    } else if ((geoErr as Error).message === "TIMEOUT") {
+      errorMessage = "Tiempo de espera agotado. Puedes omitir la verificación e iniciar igual."
     }
 
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        resolve({
-          latitude: position.coords.latitude,
-          longitude: position.coords.longitude,
-          accuracy: position.coords.accuracy,
-          timestamp: position.timestamp,
-        })
-      },
-      (error) => {
-        let errorMessage = "Error al obtener ubicación GPS"
-        switch (error.code) {
-          case error.PERMISSION_DENIED:
-            errorMessage = "Debes permitir el acceso a tu ubicación para usar esta función"
-            break
-          case error.POSITION_UNAVAILABLE:
-            errorMessage = "No se pudo determinar tu ubicación. Verifica tu señal GPS"
-            break
-          case error.TIMEOUT:
-            errorMessage = "Tiempo de espera agotado. Intenta nuevamente"
-            break
-        }
-        reject(new Error(errorMessage))
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0,
-      },
-    )
-  })
+    throw new Error(errorMessage)
+  }
 }

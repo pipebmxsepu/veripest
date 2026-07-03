@@ -27,6 +27,8 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   const [currentLocation, setCurrentLocation] = useState<GPSCoordinates | null>(null)
   const [locationValidation, setLocationValidation] = useState<any>(null)
   const [isLoadingGPS, setIsLoadingGPS] = useState(false)
+  const [gpsMessage, setGpsMessage] = useState("")
+  const [gpsSkipped, setGpsSkipped] = useState(false)
   const [executionId, setExecutionId] = useState<string | null>(service.execution?.[0]?.id || null)
   const [inspectedDevices, setInspectedDevices] = useState<Set<string>>(new Set())
   const [accumulatedMaterials, setAccumulatedMaterials] = useState<AccumulatedMaterials>({
@@ -58,9 +60,12 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
 
   async function handleRequestLocation() {
     setIsLoadingGPS(true)
+    setGpsMessage("Buscando señal...")
+    setGpsSkipped(false)
     try {
-      const coords = await getCurrentPosition()
+      const coords = await getCurrentPosition((msg) => setGpsMessage(msg))
       setCurrentLocation(coords)
+      setGpsMessage("")
 
       if (locationCoords) {
         const validation = validateLocationProximity(coords, locationCoords)
@@ -69,6 +74,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         setLocationValidation({ isValid: true, warning: "La sede no tiene coordenadas configuradas" })
       }
     } catch (error) {
+      setGpsMessage("")
       setLocationValidation({
         isValid: false,
         error: (error as Error).message,
@@ -76,6 +82,16 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     } finally {
       setIsLoadingGPS(false)
     }
+  }
+
+  function handleSkipGPS() {
+    // Mark as skipped — treat as valid so technician can proceed
+    setGpsSkipped(true)
+    setCurrentLocation({ latitude: 0, longitude: 0, accuracy: 9999 })
+    setLocationValidation({
+      isValid: true,
+      warning: "Verificación GPS omitida. Se registrará el inicio sin coordenadas.",
+    })
   }
 
   async function handleStartService() {
@@ -90,9 +106,9 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         body: JSON.stringify({
           scheduled_service_id: service.id,
           technician_id: technicianId,
-          start_latitude: currentLocation.latitude,
-          start_longitude: currentLocation.longitude,
-          gps_accuracy: currentLocation.accuracy,
+          start_latitude: gpsSkipped ? null : currentLocation.latitude,
+          start_longitude: gpsSkipped ? null : currentLocation.longitude,
+          gps_accuracy: gpsSkipped ? null : currentLocation.accuracy,
         }),
       })
 
@@ -268,19 +284,31 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           </CardHeader>
           <CardContent className="space-y-4">
             {!currentLocation && (
-              <Button onClick={handleRequestLocation} disabled={isLoadingGPS} className="w-full" size="lg">
-                {isLoadingGPS ? (
-                  <>
-                    <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
-                    Obteniendo ubicación...
-                  </>
-                ) : (
-                  <>
-                    <MapPin className="h-5 w-5 mr-2" />
-                    Activar GPS y Verificar Ubicación
-                  </>
-                )}
-              </Button>
+              <div className="space-y-3">
+                <Button onClick={handleRequestLocation} disabled={isLoadingGPS} className="w-full" size="lg">
+                  {isLoadingGPS ? (
+                    <>
+                      <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
+                      {gpsMessage || "Obteniendo ubicación..."}
+                    </>
+                  ) : (
+                    <>
+                      <MapPin className="h-5 w-5 mr-2" />
+                      Activar GPS y Verificar Ubicación
+                    </>
+                  )}
+                </Button>
+
+                {/* Skip option — shown immediately so technician is never stuck */}
+                <button
+                  type="button"
+                  onClick={handleSkipGPS}
+                  disabled={isLoadingGPS}
+                  className="w-full text-xs text-muted-foreground underline underline-offset-2 py-1 disabled:opacity-40"
+                >
+                  Omitir verificación GPS y continuar
+                </button>
+              </div>
             )}
 
             {currentLocation && locationValidation && (
