@@ -133,7 +133,9 @@ function getTechColor(technicians: any[], techId: string) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export function CalendarViewProfessional() {
-  const [viewMode, setViewMode] = useState<ViewMode>("week")
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    typeof window !== "undefined" && window.innerWidth < 768 ? "agenda" : "week"
+  )
   const [currentDate, setCurrentDate] = useState(new Date())
   // Start closed on mobile (< 768 px), open on desktop
   const [sidebarOpen, setSidebarOpen] = useState(() =>
@@ -381,6 +383,49 @@ export function CalendarViewProfessional() {
               {getTitle()}
             </h2>
 
+            {/* Technician quick-filter (visible in header on mobile) */}
+            {technicians.length > 0 && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 relative">
+                    <User className="h-4 w-4" />
+                    {selectedTechnician !== "all" && (
+                      <span
+                        className="absolute top-1 right-1 w-2 h-2 rounded-full border border-background"
+                        style={{
+                          backgroundColor: TECH_COLORS[
+                            technicians.findIndex((t) => t.id === selectedTechnician) % TECH_COLORS.length
+                          ] ?? TECH_COLORS[0],
+                        }}
+                      />
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem
+                    className={cn(selectedTechnician === "all" && "font-semibold bg-accent")}
+                    onClick={() => setSelectedTechnician("all")}
+                  >
+                    <span className="w-3 h-3 rounded-sm mr-2 border" style={{ backgroundColor: "#e5e7eb", display: "inline-block" }} />
+                    Todos
+                  </DropdownMenuItem>
+                  {technicians.map((tech, i) => (
+                    <DropdownMenuItem
+                      key={tech.id}
+                      className={cn(selectedTechnician === tech.id && "font-semibold bg-accent")}
+                      onClick={() => setSelectedTechnician(selectedTechnician === tech.id ? "all" : tech.id)}
+                    >
+                      <span
+                        className="w-3 h-3 rounded-sm mr-2 inline-block flex-shrink-0"
+                        style={{ backgroundColor: TECH_COLORS[i % TECH_COLORS.length] }}
+                      />
+                      {tech.full_name?.split(" ")[0] || tech.full_name}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+
             {/* View selector dropdown */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -438,6 +483,7 @@ export function CalendarViewProfessional() {
               services={filteredServices}
               technicians={technicians}
               onServiceClick={setSelectedService}
+              isMobile={isMobile}
             />
           )}
         </div>
@@ -480,22 +526,28 @@ function TimelineView({
   services: any[]
   technicians: any[]
   onServiceClick: (s: any) => void
+  isMobile?: boolean
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const hours = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => START_HOUR + i)
 
+  // Mobile week = 3 days centered on currentDate; desktop = full 7-day week
   const days =
     viewMode === "day"
       ? [currentDate]
+      : isMobile
+      ? [addDays(currentDate, -1), currentDate, addDays(currentDate, 1)]
       : eachDayOfInterval({
           start: startOfWeek(currentDate, { weekStartsOn: 1 }),
           end: endOfWeek(currentDate, { weekStartsOn: 1 }),
         })
 
-  // Scroll to 8am on mount
+  // Scroll to current hour (or 8am minimum) on mount and when view changes
   useEffect(() => {
     if (scrollRef.current) {
-      scrollRef.current.scrollTop = 8 * HOUR_HEIGHT - 32
+      const now = new Date()
+      const scrollHour = Math.max(getHours(now) - 1, 8)
+      scrollRef.current.scrollTop = scrollHour * HOUR_HEIGHT - 32
     }
   }, [viewMode])
 
@@ -709,11 +761,12 @@ function MonthView({
                       onClick={(e) => { e.stopPropagation(); onServiceClick(svc) }}
                     >
                       <div
-                        className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] leading-tight truncate text-white font-medium"
+                        className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] leading-tight text-white font-medium overflow-hidden"
                         style={{ backgroundColor: getStatusDot(svc.status) }}
                         title={getClientName(svc)}
                       >
-                        <span className="truncate">{svc.scheduled_time?.slice(0, 5)} {getClientName(svc)}</span>
+                        <span className="shrink-0 opacity-80">{svc.scheduled_time?.slice(0, 5)}</span>
+                        <span className="truncate">{getClientName(svc)}</span>
                       </div>
                     </button>
                   ))}
