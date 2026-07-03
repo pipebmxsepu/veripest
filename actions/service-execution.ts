@@ -495,6 +495,19 @@ export async function saveDeviceInspectionV4(
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
 
+  // Virtual devices (no physical device_id in the DB) — save observations into
+  // the execution's work_description field keyed by service category
+  if (deviceId.startsWith("virtual_")) {
+    const { error } = await supabase
+      .from("service_executions")
+      .update({
+        work_description: JSON.stringify({ ...formData, _device_type: deviceTypeName }),
+      })
+      .eq("id", serviceExecutionId)
+    if (error) return { success: false, error: error.message }
+    return { success: true }
+  }
+
   // Derive summary counters from the form_data
   const unitsConsumed = formData["repone_unidad"] === true ? 1 : 0
 

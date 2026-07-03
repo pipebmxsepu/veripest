@@ -179,6 +179,10 @@ export async function createService(serviceData: any) {
       client_id: serviceData.client_id,
       location_id: serviceData.location_id,
       service_type_id: serviceType?.id || null,
+      // Store all selected service categories (array of service_type ids)
+      service_categories: Array.isArray(serviceData.service_categories) && serviceData.service_categories.length > 0
+        ? serviceData.service_categories
+        : null,
       technician_id: technicianIds[0], // Primary technician
       scheduled_date: scheduledDate,
       scheduled_time: serviceData.service_time,
@@ -508,6 +512,7 @@ export async function getServiceById(serviceId: string) {
         name,
         category
       ),
+      service_categories,
       technician:user_profiles!scheduled_services_technician_id_fkey (
         id,
         full_name
@@ -555,6 +560,7 @@ export async function getServiceById(serviceId: string) {
     location_address: data.client_locations?.address,
     service_type_name: data.service_types?.name,
     service_type_category: data.service_types?.category,
+    service_category_ids: (data as any).service_categories || [],
     technician_name: data.technician?.full_name,
     recurrence_type: data.service_recurrence_config?.[0]?.recurrence_type,
     execution_id: data.service_executions?.[0]?.id,

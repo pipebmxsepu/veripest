@@ -29,7 +29,8 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
         access_instructions,
         special_instructions
       ),
-      service_type:service_types(id, name, category)
+      service_type:service_types(id, name, category),
+      service_categories
     `,
     )
     .eq("id", id)
@@ -65,6 +66,47 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
     .eq("is_active", true)
     .order("device_number")
 
+  // For each service category in the contract that has NO physical devices in this location,
+  // generate a virtual "general application" device so the technician can still fill in the form.
+  const allServiceCategoryIds: string[] = (serviceWithExecution as any).service_categories || []
+  let augmentedDevices = [...(devices || [])]
+
+  if (allServiceCategoryIds.length > 0) {
+    // Fetch all service_types referenced by the contract categories
+    const { data: contractServiceTypes } = await supabase
+      .from("service_types")
+      .select("id, name, category")
+      .in("id", allServiceCategoryIds)
+
+    if (contractServiceTypes) {
+      const existingCategories = new Set(
+        augmentedDevices.map((d) => d.device_type?.service_category).filter(Boolean)
+      )
+
+      for (const svcType of contractServiceTypes) {
+        const category = svcType.category || svcType.name?.toLowerCase().replace(/\s+/g, "_") || "general"
+        if (!existingCategories.has(category)) {
+          // No physical devices for this service type — add a virtual device
+          augmentedDevices.push({
+            id: `virtual_${svcType.id}`,
+            device_number: 1,
+            device_name: `Aplicación General — ${svcType.name}`,
+            location_id: serviceWithExecution.location.id,
+            is_active: true,
+            is_virtual: true,
+            device_type: {
+              id: svcType.id,
+              name: svcType.name,
+              service_category: category,
+              requires_bait: false,
+              requires_product_application: true,
+            },
+          })
+        }
+      }
+    }
+  }
+
   // Fetch technician warehouse first, then stock
   const { data: warehouse } = await supabase
     .from("technician_warehouses")
@@ -94,7 +136,7 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
   return (
     <ServiceExecutionFlow
       service={serviceWithExecution}
-      devices={devices || []}
+      devices={augmentedDevices}
       availableProducts={products || []}
       technicianId={user.id}
     />
