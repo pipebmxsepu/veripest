@@ -689,6 +689,7 @@ export default function ServiceDetailPage() {
               scheduled_time: service.scheduled_time,
               estimated_duration_minutes: service.estimated_duration_minutes,
               service_price: service.service_price,
+              client_contact_email: (service as any).client_contact_email,
               client_name_signed: (service as any).client_name_signed,
               client_rut: (service as any).client_rut,
               client_position: (service as any).client_position,

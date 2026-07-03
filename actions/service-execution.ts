@@ -1070,3 +1070,41 @@ export async function updateDeviceInspectionAdmin(
   revalidatePath("/dashboard/services")
   return { success: true }
 }
+
+export async function addManualDeviceInspection(
+  executionId: string,
+  fields: {
+    device_name: string
+    device_number?: string
+    zone?: string
+    observations?: string
+    bait_grams_used?: number
+    status?: string
+    custom_data?: Record<string, unknown>
+  },
+) {
+  "use server"
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("device_inspections")
+    .insert({
+      service_execution_id: executionId,
+      status: fields.status ?? "inspected",
+      observations: fields.observations ?? null,
+      bait_grams_used: fields.bait_grams_used ?? 0,
+      custom_data: {
+        device_name: fields.device_name,
+        device_number: fields.device_number ?? "",
+        zone: fields.zone ?? "",
+        ...(fields.custom_data ?? {}),
+      },
+    })
+    .select("id")
+    .single()
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services")
+  return { success: true, id: data.id }
+}

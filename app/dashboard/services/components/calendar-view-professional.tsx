@@ -1099,6 +1099,7 @@ function DraggableServiceBlock({
   compact?: boolean
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: service.id })
+  const statusColor = getStatusDot(service.status)
 
   return (
     <div
@@ -1117,7 +1118,12 @@ function DraggableServiceBlock({
         zIndex: 10,
       }}
     >
-      <div className="p-1 h-full flex flex-col text-white overflow-hidden">
+      {/* Status stripe on the left edge */}
+      <div
+        className="absolute left-0 top-0 bottom-0 w-1 rounded-l"
+        style={{ backgroundColor: statusColor }}
+      />
+      <div className="pl-2 pr-1 py-1 h-full flex flex-col text-white overflow-hidden">
         {!compact && (
           <p className="text-[11px] font-semibold leading-tight truncate">
             {getClientName(service)}

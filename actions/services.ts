@@ -494,12 +494,14 @@ export async function getServiceById(serviceId: string) {
       *,
       clients!inner (
         id,
-        client_name
+        client_name,
+        contact_email
       ),
       client_locations!inner (
         id,
         location_name,
-        address
+        address,
+        contact_email
       ),
       service_types (
         id,
@@ -548,6 +550,7 @@ export async function getServiceById(serviceId: string) {
   const transformedData = {
     ...data,
     client_name: data.clients?.client_name,
+    client_contact_email: data.client_locations?.contact_email || data.clients?.contact_email,
     location_name: data.client_locations?.location_name,
     location_address: data.client_locations?.address,
     service_type_name: data.service_types?.name,

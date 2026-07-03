@@ -20,11 +20,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Loader2, PencilLine } from "lucide-react"
+import { Loader2, PencilLine, Sparkles, Check, X, Plus } from "lucide-react"
 import { updateServiceAdmin } from "@/actions/services"
-import { updateDeviceInspectionAdmin } from "@/actions/service-execution"
+import { updateDeviceInspectionAdmin, addManualDeviceInspection } from "@/actions/service-execution"
 import { getTechnicians } from "@/actions/users"
+import { correctSpanishText } from "@/actions/ai-correction"
 import { toast } from "sonner"
+import { Badge } from "@/components/ui/badge"
 
 interface InspectionEdit {
   id: string
@@ -54,6 +56,8 @@ interface EditServiceModalProps {
     scheduled_time?: string
     estimated_duration_minutes?: number
     service_price?: number | null
+    // Client default email (from client/sede profile)
+    client_contact_email?: string
     // Representative
     client_name_signed?: string
     client_rut?: string
@@ -114,11 +118,33 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
   const [representativeEmail, setRepresentativeEmail] = useState(() => {
     if (service.representative_email) return service.representative_email
     const match = (service.observations ?? "").match(/Correo representante:\s*([^\n]+)/i)
-    return match?.[1]?.trim() ?? ""
+    return match?.[1]?.trim() ?? service.client_contact_email ?? ""
   })
+  const [signatureUrl, setSignatureUrl] = useState(service.client_signature_url ?? "")
+
+  // Tab 2 — AI correction state
+  const [correctingObs, setCorrectingObs] = useState(false)
+  const [correctedObsPreview, setCorrectedObsPreview] = useState<string | null>(null)
 
   // Tab 4 — Unidades (inspections)
   const [inspEdits, setInspEdits] = useState<Record<string, InspectionEdit>>({})
+  const [showAddUnit, setShowAddUnit] = useState(false)
+  const [newUnitName, setNewUnitName] = useState("")
+  const [newUnitNumber, setNewUnitNumber] = useState("")
+  const [newUnitZone, setNewUnitZone] = useState("")
+  const [newUnitObs, setNewUnitObs] = useState("")
+  const [newUnitBait, setNewUnitBait] = useState("")
+  const [addingUnit, setAddingUnit] = useState(false)
+
+  // Preset recommendations for the service type
+  const RECOMMENDATION_PRESETS = [
+    "Se recomienda no bloquear estaciones",
+    "Se recomienda mantener sellados puntos de ingreso",
+    "Se recomienda revisar periódicamente las estaciones",
+    "Se recomienda mantener áreas limpias y sin residuos de alimentos",
+    "Se recomienda programar visita de seguimiento",
+    "Se recomienda almacenar productos alimenticios en recipientes herméticos",
+  ]
 
   useEffect(() => {
     if (!open) return
@@ -136,10 +162,11 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
     setClientNameSigned(service.client_name_signed ?? "")
     setClientRut(service.client_rut ?? "")
     setClientPosition(service.client_position ?? "")
+    setSignatureUrl(service.client_signature_url ?? "")
     setRepresentativeEmail(() => {
       if (service.representative_email) return service.representative_email
       const match = (service.observations ?? "").match(/Correo representante:\s*([^\n]+)/i)
-      return match?.[1]?.trim() ?? ""
+      return match?.[1]?.trim() ?? service.client_contact_email ?? ""
     })
 
     // Build inspection edits map
@@ -342,31 +369,122 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
               </p>
             ) : (
               <>
+                {/* Observations (= what the technician did) with AI correction */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">Trabajo realizado</Label>
-                  <Textarea
-                    value={workPerformed}
-                    onChange={(e) => setWorkPerformed(e.target.value)}
-                    placeholder="Descripción del trabajo realizado..."
-                    className="text-sm resize-none h-24"
-                  />
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs text-muted-foreground">Observaciones del servicio</Label>
+                    {!correctedObsPreview ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
+                        disabled={correctingObs || !observations.trim()}
+                        onClick={async () => {
+                          setCorrectingObs(true)
+                          try {
+                            const corrected = await correctSpanishText(observations)
+                            if (corrected !== observations) {
+                              setCorrectedObsPreview(corrected)
+                            } else {
+                              toast.info("El texto ya está bien escrito.")
+                            }
+                          } catch {
+                            toast.error("No se pudo corregir el texto.")
+                          } finally {
+                            setCorrectingObs(false)
+                          }
+                        }}
+                      >
+                        {correctingObs ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
+                        Corregir con IA
+                      </Button>
+                    ) : (
+                      <div className="flex gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-xs gap-1 text-green-600 hover:text-green-700"
+                          onClick={() => { setObservations(correctedObsPreview); setCorrectedObsPreview(null) }}
+                        >
+                          <Check className="h-3 w-3" /> Aplicar
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-xs gap-1 text-muted-foreground"
+                          onClick={() => setCorrectedObsPreview(null)}
+                        >
+                          <X className="h-3 w-3" /> Descartar
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+
+                  {correctedObsPreview ? (
+                    <div className="space-y-2">
+                      <div className="rounded-md border border-dashed border-muted-foreground/30 bg-muted/30 p-2.5 text-xs text-muted-foreground line-through leading-relaxed">
+                        {observations}
+                      </div>
+                      <div className="rounded-md border border-green-500/40 bg-green-50/50 dark:bg-green-950/20 p-2.5 text-sm leading-relaxed">
+                        {correctedObsPreview}
+                      </div>
+                    </div>
+                  ) : (
+                    <Textarea
+                      value={observations}
+                      onChange={(e) => setObservations(e.target.value)}
+                      placeholder="Describe el trabajo realizado y observaciones generales..."
+                      className="text-sm resize-none h-28"
+                    />
+                  )}
                 </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs text-muted-foreground">Observaciones del técnico</Label>
-                  <Textarea
-                    value={observations}
-                    onChange={(e) => setObservations(e.target.value)}
-                    placeholder="Observaciones generales..."
-                    className="text-sm resize-none h-24"
-                  />
-                </div>
-                <div className="space-y-1.5">
+
+                {/* Recommendations: presets + free text */}
+                <div className="space-y-2">
                   <Label className="text-xs text-muted-foreground">Recomendaciones</Label>
+
+                  {/* Preset chips */}
+                  <div className="flex flex-wrap gap-1.5">
+                    {RECOMMENDATION_PRESETS.map((preset) => {
+                      const isActive = recommendations.includes(preset)
+                      return (
+                        <button
+                          key={preset}
+                          type="button"
+                          onClick={() => {
+                            if (isActive) {
+                              // Remove preset from text
+                              setRecommendations(prev =>
+                                prev.replace(preset, "").replace(/\n{2,}/g, "\n").trim()
+                              )
+                            } else {
+                              // Add preset to text
+                              setRecommendations(prev =>
+                                prev.trim() ? `${prev.trim()}\n${preset}` : preset
+                              )
+                            }
+                          }}
+                          className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs transition-colors cursor-pointer ${
+                            isActive
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                          }`}
+                        >
+                          {isActive && <Check className="mr-1 h-3 w-3" />}
+                          {preset}
+                        </button>
+                      )
+                    })}
+                  </div>
+
                   <Textarea
                     value={recommendations}
                     onChange={(e) => setRecommendations(e.target.value)}
-                    placeholder="Recomendaciones para el cliente..."
-                    className="text-sm resize-none h-24"
+                    placeholder="Agrega recomendaciones adicionales para el cliente..."
+                    className="text-sm resize-none h-20"
                   />
                 </div>
               </>
@@ -410,32 +528,63 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                     />
                   </div>
                   <div className="space-y-1.5 col-span-2">
-                    <Label className="text-xs text-muted-foreground">Correo del representante</Label>
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs text-muted-foreground">Correo del representante</Label>
+                      {service.client_contact_email && representativeEmail !== service.client_contact_email && (
+                        <button
+                          type="button"
+                          className="text-xs text-primary hover:underline"
+                          onClick={() => setRepresentativeEmail(service.client_contact_email ?? "")}
+                        >
+                          Usar correo del perfil
+                        </button>
+                      )}
+                    </div>
                     <Input
                       type="email"
                       value={representativeEmail}
                       onChange={(e) => setRepresentativeEmail(e.target.value)}
-                      placeholder="correo@empresa.cl"
+                      placeholder={service.client_contact_email ?? "correo@empresa.cl"}
                       className="text-sm"
                     />
+                    {service.client_contact_email && (
+                      <p className="text-[11px] text-muted-foreground">
+                        Perfil del cliente: {service.client_contact_email}
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                {/* Signature — read-only preview */}
-                {service.client_signature_url && (
-                  <div className="space-y-1.5">
+                {/* Signature — preview with delete option */}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
                     <Label className="text-xs text-muted-foreground">Firma del representante</Label>
+                    {signatureUrl && (
+                      <button
+                        type="button"
+                        className="text-xs text-destructive hover:underline flex items-center gap-1"
+                        onClick={() => setSignatureUrl("")}
+                      >
+                        <X className="h-3 w-3" /> Eliminar firma
+                      </button>
+                    )}
+                  </div>
+                  {signatureUrl ? (
                     <div className="border rounded-xl bg-white p-3 flex justify-center">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={service.client_signature_url}
+                        src={signatureUrl}
                         alt="Firma del representante"
                         className="max-h-28 object-contain"
                       />
                     </div>
-                    <p className="text-[11px] text-muted-foreground">La firma fue capturada en el dispositivo del técnico y no es editable.</p>
-                  </div>
-                )}
+                  ) : (
+                    <div className="border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center gap-2 text-muted-foreground">
+                      <p className="text-xs">Sin firma registrada</p>
+                      <p className="text-[11px]">La firma se captura en el dispositivo del técnico durante la ejecución.</p>
+                    </div>
+                  )}
+                </div>
               </>
             )}
           </TabsContent>
@@ -443,10 +592,94 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
           {/* ── Tab 4: Unidades ─────────────────────────────────────── */}
           {showUnidadesTab && (
             <TabsContent value="unidades" className="mt-0">
+              <div className="space-y-4">
+                {/* Add unit button + inline form */}
+                {showAddUnit ? (
+                  <div className="border rounded-lg p-4 space-y-3 bg-muted/30">
+                    <p className="text-sm font-medium">Nueva unidad</p>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1 col-span-2">
+                        <Label className="text-xs text-muted-foreground">Nombre del equipo / estación *</Label>
+                        <Input value={newUnitName} onChange={(e) => setNewUnitName(e.target.value)} placeholder="Ej: Estación de cebo, Trampa adhesiva..." className="text-sm" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs text-muted-foreground">Número</Label>
+                        <Input value={newUnitNumber} onChange={(e) => setNewUnitNumber(e.target.value)} placeholder="Ej: 01" className="text-sm" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs text-muted-foreground">Zona / Sector</Label>
+                        <Input value={newUnitZone} onChange={(e) => setNewUnitZone(e.target.value)} placeholder="Ej: Bodega, Comedor..." className="text-sm" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs text-muted-foreground">Gramos de cebo usados</Label>
+                        <Input type="number" min={0} value={newUnitBait} onChange={(e) => setNewUnitBait(e.target.value)} placeholder="0" className="text-sm" />
+                      </div>
+                      <div className="space-y-1 col-span-2">
+                        <Label className="text-xs text-muted-foreground">Observaciones</Label>
+                        <Textarea value={newUnitObs} onChange={(e) => setNewUnitObs(e.target.value)} placeholder="Observaciones de la unidad..." className="text-sm resize-none h-16" />
+                      </div>
+                    </div>
+                    <div className="flex gap-2 justify-end">
+                      <Button type="button" variant="outline" size="sm" onClick={() => setShowAddUnit(false)} disabled={addingUnit}>
+                        Cancelar
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white"
+                        disabled={addingUnit || !newUnitName.trim() || !service.execution_id}
+                        onClick={async () => {
+                          if (!service.execution_id) return
+                          setAddingUnit(true)
+                          try {
+                            const res = await addManualDeviceInspection(service.execution_id, {
+                              device_name: newUnitName.trim(),
+                              device_number: newUnitNumber.trim() || undefined,
+                              zone: newUnitZone.trim() || undefined,
+                              observations: newUnitObs.trim() || undefined,
+                              bait_grams_used: newUnitBait ? Number(newUnitBait) : 0,
+                            })
+                            if (!res.success) {
+                              toast.error(res.error ?? "Error al agregar unidad")
+                            } else {
+                              // Add to local inspEdits so it shows immediately
+                              const tempId = res.id ?? `manual-${Date.now()}`
+                              setInspEdits((prev) => ({
+                                ...prev,
+                                [tempId]: {
+                                  id: tempId,
+                                  deviceNumber: newUnitNumber || "–",
+                                  deviceName: newUnitName,
+                                  zone: newUnitZone || undefined,
+                                  customData: {},
+                                  observations: newUnitObs,
+                                  baitGramsUsed: newUnitBait ? Number(newUnitBait) : 0,
+                                },
+                              }))
+                              setNewUnitName(""); setNewUnitNumber(""); setNewUnitZone(""); setNewUnitObs(""); setNewUnitBait("")
+                              setShowAddUnit(false)
+                              toast.success("Unidad agregada")
+                            }
+                          } finally {
+                            setAddingUnit(false)
+                          }
+                        }}
+                      >
+                        {addingUnit ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Plus className="h-3 w-3 mr-1" />}
+                        Agregar
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <Button type="button" variant="outline" size="sm" className="w-full gap-1.5" onClick={() => setShowAddUnit(true)}>
+                    <Plus className="h-3.5 w-3.5" /> Agregar unidad manualmente
+                  </Button>
+                )}
+
               {!hasInspections ? (
-                <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
+                <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
                   <p className="text-sm font-medium">Sin unidades registradas</p>
-                  <p className="text-xs mt-1">El técnico no registró inspecciones de unidades en esta ejecución.</p>
+                  <p className="text-xs mt-1">El técnico no registró inspecciones. Puedes agregarlas manualmente arriba.</p>
                 </div>
               ) : (
               <div className="space-y-4">
@@ -563,6 +796,7 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                 ))}
               </div>
               )}
+              </div>{/* end outer space-y-4 */}
             </TabsContent>
           )}
         </Tabs>
