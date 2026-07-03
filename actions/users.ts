@@ -610,7 +610,6 @@ export async function createUser(formData: FormData): Promise<UserActionResult> 
 // OBTENER TÉCNICOS PARA LA VISTA DE CALENDARIO
 export async function getTechnicians() {
   try {
-    console.log("[v0] getTechnicians called")
     const supabase = await createClient()
     const adminClient = createAdminClient()
 
@@ -642,11 +641,6 @@ export async function getTechnicians() {
       console.error("Error fetching technicians:", error)
       return { success: false, error: error.message }
     }
-
-    console.log(
-      "[v0] Fetched technicians:",
-      data?.map((t) => ({ id: t.id, name: t.full_name, signature_url: t.signature_url })),
-    )
 
     // Get emails from auth.users using admin client
     if (adminClient && data) {

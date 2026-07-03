@@ -551,14 +551,18 @@ function TimelineView({
           end: endOfWeek(currentDate, { weekStartsOn: 1 }),
         })
 
-  // Scroll to current hour (or 8am minimum) on mount and when view changes
+  // Scroll to current hour (or 8am minimum) on mount and when view changes.
+  // RAF defers until after paint so scrollRef.current is guaranteed populated.
   useEffect(() => {
-    if (scrollRef.current) {
-      const now = new Date()
-      const scrollHour = Math.max(getHours(now) - 1, 8)
-      scrollRef.current.scrollTop = scrollHour * HOUR_HEIGHT - 32
-    }
-  }, [viewMode])
+    const raf = requestAnimationFrame(() => {
+      if (scrollRef.current) {
+        const now = new Date()
+        const scrollHour = Math.max(getHours(now) - 1, 8)
+        scrollRef.current.scrollTop = scrollHour * HOUR_HEIGHT - 32
+      }
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [viewMode, isMobile])
 
   function getCurrentTimeTop() {
     const now = new Date()
