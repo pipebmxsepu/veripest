@@ -133,17 +133,11 @@ function getTechColor(technicians: any[], techId: string) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export function CalendarViewProfessional() {
-  const [viewMode, setViewMode] = useState<ViewMode>(() =>
-    typeof window !== "undefined" && window.innerWidth < 768 ? "agenda" : "week"
-  )
+  // Start with null until after mount to avoid SSR/client hydration mismatch
+  const [isMobile, setIsMobile] = useState<boolean | null>(null)
+  const [viewMode, setViewMode] = useState<ViewMode>("week")
   const [currentDate, setCurrentDate] = useState(new Date())
-  // Start closed on mobile (< 768 px), open on desktop
-  const [sidebarOpen, setSidebarOpen] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth >= 768 : true
-  )
-  const [isMobile, setIsMobile] = useState(() =>
-    typeof window !== "undefined" ? window.innerWidth < 768 : false
-  )
+  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [services, setServices] = useState<any[]>([])
   const [technicians, setTechnicians] = useState<any[]>([])
   const [selectedService, setSelectedService] = useState<any>(null)
@@ -157,12 +151,18 @@ export function CalendarViewProfessional() {
   )
 
   useEffect(() => {
+    // Initialize after mount to avoid SSR mismatch
+    const mobile = window.innerWidth < 768
+    setIsMobile(mobile)
+    setSidebarOpen(!mobile)
+    if (mobile) setViewMode("agenda")
+
     loadData()
+
     function handleResize() {
-      const mobile = window.innerWidth < 768
-      setIsMobile(mobile)
-      // Auto-close sidebar when switching to mobile breakpoint
-      if (mobile) setSidebarOpen(false)
+      const m = window.innerWidth < 768
+      setIsMobile(m)
+      if (m) setSidebarOpen(false)
     }
     window.addEventListener("resize", handleResize)
     return () => window.removeEventListener("resize", handleResize)
@@ -242,6 +242,15 @@ export function CalendarViewProfessional() {
   const activeService = activeId ? services.find((s) => s.id === activeId) : null
 
   // ── Render ─────────────────────────────────────────────────────────────────
+
+  // Don't render until we know whether we're on mobile (avoids SSR flash)
+  if (isMobile === null) {
+    return (
+      <div className="flex h-[calc(100vh-8rem)] items-center justify-center rounded-xl border bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
 
   return (
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
@@ -535,7 +544,7 @@ function TimelineView({
   const days =
     viewMode === "day"
       ? [currentDate]
-      : isMobile
+      : isMobile === true
       ? [addDays(currentDate, -1), currentDate, addDays(currentDate, 1)]
       : eachDayOfInterval({
           start: startOfWeek(currentDate, { weekStartsOn: 1 }),
@@ -632,10 +641,10 @@ function TimelineView({
                 {/* Hour lines */}
                 {hours.map((h) => (
                   <DroppableTimeSlot
-                    key={h}
+                    key={`${day.toISOString()}-${h}`}
                     date={day}
                     hour={h}
-                    technicianId={services[0]?.technician_id ?? ""}
+                    technicianId=""
                     height={HOUR_HEIGHT}
                   />
                 ))}
