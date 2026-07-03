@@ -237,6 +237,7 @@ export async function finalizeService(executionId: string, serviceId: string) {
   }
 
   revalidatePath("/dashboard/services")
+  revalidatePath(`/dashboard/services/${serviceId}`)
   return { success: true }
 }
 

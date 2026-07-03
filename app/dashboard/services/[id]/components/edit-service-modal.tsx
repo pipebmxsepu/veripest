@@ -223,6 +223,8 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
   }
 
   const hasInspections = Object.keys(inspEdits).length > 0
+  // Show Unidades tab whenever the service has an execution (even with 0 inspections recorded)
+  const showUnidadesTab = !!service.execution_id
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
@@ -235,13 +237,13 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className={`grid w-full ${hasInspections ? "grid-cols-4" : "grid-cols-3"} mb-4`}>
+          <TabsList className={`grid w-full ${showUnidadesTab ? "grid-cols-4" : "grid-cols-3"} mb-4`}>
             <TabsTrigger value="servicio" className="text-xs">Servicio</TabsTrigger>
             <TabsTrigger value="ejecucion" className="text-xs">Ejecución</TabsTrigger>
             <TabsTrigger value="representante" className="text-xs">Representante</TabsTrigger>
-            {hasInspections && (
+            {showUnidadesTab && (
               <TabsTrigger value="unidades" className="text-xs">
-                Unidades ({Object.keys(inspEdits).length})
+                Unidades {hasInspections ? `(${Object.keys(inspEdits).length})` : ""}
               </TabsTrigger>
             )}
           </TabsList>
@@ -439,8 +441,14 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
           </TabsContent>
 
           {/* ── Tab 4: Unidades ─────────────────────────────────────── */}
-          {hasInspections && (
+          {showUnidadesTab && (
             <TabsContent value="unidades" className="mt-0">
+              {!hasInspections ? (
+                <div className="flex flex-col items-center justify-center py-12 text-center text-muted-foreground">
+                  <p className="text-sm font-medium">Sin unidades registradas</p>
+                  <p className="text-xs mt-1">El técnico no registró inspecciones de unidades en esta ejecución.</p>
+                </div>
+              ) : (
               <div className="space-y-4">
                 {Object.values(inspEdits).map((insp) => (
                   <div key={insp.id} className="border rounded-lg p-4 space-y-3">
@@ -554,6 +562,7 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                   </div>
                 ))}
               </div>
+              )}
             </TabsContent>
           )}
         </Tabs>

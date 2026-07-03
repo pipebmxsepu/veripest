@@ -32,7 +32,7 @@ interface ServiceDetailDialogProps {
 const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
   scheduled:          { label: "Planificado",  className: "bg-blue-100 text-blue-800 border-blue-200" },
   in_progress:        { label: "En Progreso",  className: "bg-amber-100 text-amber-800 border-amber-200" },
-  pending_validation: { label: "Por Validar",  className: "bg-orange-100 text-orange-800 border-orange-200" },
+  pending_validation: { label: "Por Validar",  className: "bg-violet-100 text-violet-800 border-violet-200" },
   completed:          { label: "Finalizado",   className: "bg-green-100 text-green-800 border-green-200" },
   cancelled:          { label: "Cancelado",    className: "bg-red-100 text-red-800 border-red-200" },
 }
