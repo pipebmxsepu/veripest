@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import {
   ArrowLeft,
+  Award,
   Calendar,
   Clock,
   MapPin,
@@ -35,6 +36,7 @@ import { DeviceInspectionDetail } from "./components/device-inspection-detail"
 import { CertificatePanel } from "./components/certificate-panel"
 import { RegisterPaymentModal } from "./components/register-payment-modal"
 import { EditServiceModal } from "./components/edit-service-modal"
+import { ServiceCompletionWizard } from "./components/service-completion-wizard"
 import { toast } from "sonner"
 import {
   AlertDialog,
@@ -51,7 +53,7 @@ import {
 const statusConfig: Record<string, { label: string; className: string }> = {
   scheduled:           { label: "Planificado",      className: "bg-blue-100 text-blue-800 border-blue-200" },
   in_progress:         { label: "En Proceso",        className: "bg-yellow-100 text-yellow-800 border-yellow-200" },
-  pending_validation:  { label: "Por Validar",       className: "bg-orange-100 text-orange-800 border-orange-200" },
+  pending_validation:  { label: "Por Validar",       className: "bg-violet-100 text-violet-800 border-violet-200" },
   completed:           { label: "Finalizado",        className: "bg-green-100 text-green-800 border-green-200" },
   cancelled:           { label: "Cancelado",         className: "bg-red-100 text-red-800 border-red-200" },
 }
@@ -80,6 +82,7 @@ export default function ServiceDetailPage() {
   const [deleting, setDeleting] = useState(false)
   const [sendingEmail, setSendingEmail] = useState(false)
   const [validating, setValidating] = useState(false)
+  const [showWizard, setShowWizard] = useState(false)
 
   async function handleValidate() {
     if (!service?.execution_id) { toast.error("Sin ejecución registrada"); return }
@@ -87,8 +90,9 @@ export default function ServiceDetailPage() {
     const res = await finalizeService(service.execution_id, id)
     setValidating(false)
     if (res.success) {
-      toast.success("Servicio validado y finalizado correctamente")
-      loadData()
+      toast.success("Servicio validado — completa la certificación")
+      await loadData()
+      setShowWizard(true)
     } else {
       toast.error(res.error || "Error al validar el servicio")
     }
@@ -177,6 +181,16 @@ export default function ServiceDetailPage() {
     )
   }
 
+  if (validating) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
+        <Loader2 className="h-10 w-10 animate-spin text-[#2d6a4f]" />
+        <p className="text-base font-medium">Validando servicio...</p>
+        <p className="text-sm text-muted-foreground">Preparando el flujo de certificación</p>
+      </div>
+    )
+  }
+
   const status  = statusConfig[service.status]  || statusConfig.scheduled
   const payment = paymentConfig[service.payment_status] || paymentConfig.pending
   // pending_validation = técnico completó y envió para revisión del admin
@@ -194,6 +208,21 @@ export default function ServiceDetailPage() {
     const m = mins % 60
     return m > 0 ? `${h}h ${m}min` : `${h}h`
   })()
+
+  // Show full-screen wizard for completed services
+  if (showWizard || service.status === "completed") {
+    return (
+      <div className="p-4 md:p-6 max-w-5xl mx-auto">
+        <ServiceCompletionWizard
+          service={service}
+          inspections={inspections}
+          income={income}
+          onBack={() => setShowWizard(false)}
+          onServiceUpdated={loadData}
+        />
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6 max-w-5xl mx-auto">
@@ -630,6 +659,16 @@ export default function ServiceDetailPage() {
                     : <CheckCircle2 className="mr-2 h-4 w-4" />
                   }
                   {validating ? "Validando..." : "Validar Servicio"}
+                </Button>
+              )}
+              {service.status === "completed" && (
+                <Button
+                  size="sm"
+                  className="w-full bg-[#2d6a4f] hover:bg-[#1b4332] text-white gap-1.5"
+                  onClick={() => setShowWizard(true)}
+                >
+                  <Award className="h-4 w-4" />
+                  Certificado y envío
                 </Button>
               )}
               <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => setShowEditModal(true)}>Editar Servicio</Button>
