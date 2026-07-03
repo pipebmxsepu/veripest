@@ -115,10 +115,11 @@ export async function createClientLocation(locationData: Partial<ClientLocation>
 
     if (servicesError) {
       console.error("[v0] Error creating location services:", servicesError)
-      // Location was created but services failed - still return success but log the error
       console.warn("[v0] Location created but services could not be saved")
     } else {
       console.log("[v0] Services saved successfully")
+      // Auto-create physical devices for categories that require them (e.g. higienizado)
+      await ensureDevicesForServices(supabase, location.id, services)
     }
   }
 
@@ -245,8 +246,83 @@ export async function updateLocationServices(locationId: string, services: strin
       console.error("Error updating location services:", error)
       return { success: false, error: error.message }
     }
+
+    // Auto-create physical devices for service categories that require them
+    await ensureDevicesForServices(supabase, locationId, services)
   }
 
   revalidatePath(`/dashboard/clients`)
   return { success: true }
+}
+
+// Maps service_category slugs to device_type names that should be auto-created
+const SERVICE_CATEGORY_DEVICE_MAP: Record<string, string> = {
+  higienizado: "Equipo de Higienizado",
+  sanitizacion: "Equipo de Higienizado", // reuse same device type for sanitizacion
+}
+
+async function ensureDevicesForServices(
+  supabase: any,
+  locationId: string,
+  categories: string[],
+) {
+  for (const category of categories) {
+    const deviceTypeName = SERVICE_CATEGORY_DEVICE_MAP[category]
+    if (!deviceTypeName) continue // No auto-device for this category (e.g. desratizacion has manual devices)
+
+    // Find the device_type id by name
+    const { data: deviceType } = await supabase
+      .from("device_types")
+      .select("id")
+      .ilike("name", `%${deviceTypeName}%`)
+      .limit(1)
+      .single()
+
+    if (!deviceType) continue
+
+    // Check if this location already has a device of this type
+    const { data: existing } = await supabase
+      .from("client_location_devices")
+      .select("id")
+      .eq("location_id", locationId)
+      .eq("device_type_id", deviceType.id)
+      .eq("is_active", true)
+      .limit(1)
+
+    if (existing && existing.length > 0) continue // Already exists, skip
+
+    // Get next device_number for this location
+    const { data: maxRow } = await supabase
+      .from("client_location_devices")
+      .select("device_number")
+      .eq("location_id", locationId)
+      .order("device_number", { ascending: false })
+      .limit(1)
+      .single()
+
+    const nextNumber = maxRow ? maxRow.device_number + 1 : 1
+
+    // Get a zone for this location (required by check_location_info constraint)
+    const { data: zone } = await supabase
+      .from("location_zones")
+      .select("id")
+      .eq("location_id", locationId)
+      .limit(1)
+      .single()
+
+    const insertData: any = {
+      location_id: locationId,
+      device_type_id: deviceType.id,
+      device_number: nextNumber,
+      is_active: true,
+    }
+
+    if (zone) {
+      insertData.zone_id = zone.id
+    } else {
+      insertData.location_detail = "General"
+    }
+
+    await supabase.from("client_location_devices").insert(insertData)
+  }
 }
