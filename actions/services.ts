@@ -159,15 +159,13 @@ export async function createService(serviceData: any) {
     ? serviceData.technician_ids
     : [serviceData.technician_ids]
 
-  // Get a service type for the company
-  const { data: serviceType } = await supabase
-    .from("service_types")
-    .select("id")
-    .eq("company_id", profile.company_id)
-    .limit(1)
-    .single()
-
   const scheduledDates: string[] = serviceData.scheduled_dates || [serviceData.service_date]
+
+  // Use the first selected service_category UUID as the primary service_type_id
+  const primaryServiceTypeId =
+    Array.isArray(serviceData.service_categories) && serviceData.service_categories.length > 0
+      ? serviceData.service_categories[0]
+      : null
 
   const servicesToCreate = []
   const technicianAssignments = []
@@ -178,7 +176,7 @@ export async function createService(serviceData: any) {
       company_id: profile.company_id,
       client_id: serviceData.client_id,
       location_id: serviceData.location_id,
-      service_type_id: serviceType?.id || null,
+      service_type_id: primaryServiceTypeId,
       // Store all selected service categories (array of service_type ids)
       service_categories: Array.isArray(serviceData.service_categories) && serviceData.service_categories.length > 0
         ? serviceData.service_categories
