@@ -24,19 +24,13 @@ import { getClientLocations, getLocationServices } from "@/actions/client-locati
 import { getTechnicians } from "@/actions/users"
 import { getSuggestedTechnicians } from "@/actions/intelligent-assignment"
 import { getServiceFrequencies } from "@/actions/system-config"
+import { getServiceTypes } from "@/actions/service-types"
 import { Badge } from "@/components/ui/badge"
 import { toast } from "sonner"
 
 interface CreateServiceDialogProps {
   children: React.ReactNode
 }
-
-const ALL_SERVICE_CATEGORIES = [
-  { id: "desratizacion", label: "Desratización", description: "Control y eliminación de roedores" },
-  { id: "desinsectacion", label: "Desinsectación", description: "Control de insectos y plagas" },
-  { id: "higienizado", label: "Higienizado", description: "Limpieza y desinfección" },
-  { id: "sanitizado", label: "Sanitizado", description: "Sanitización profunda" },
-]
 
 // const FREQUENCY_OPTIONS = [...]
 
@@ -51,6 +45,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const [locations, setLocations] = useState<any[]>([])
   const [technicians, setTechnicians] = useState<any[]>([])
   const [frequencies, setFrequencies] = useState<any[]>([])
+  const [serviceTypes, setServiceTypes] = useState<any[]>([])
 
   // Form fields
   const [selectedClient, setSelectedClient] = useState("")
@@ -90,8 +85,16 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
       loadClients()
       loadTechnicians()
       loadFrequencies()
+      loadServiceTypes()
     }
   }, [open])
+
+  async function loadServiceTypes() {
+    const result = await getServiceTypes()
+    if (result.success && result.data) {
+      setServiceTypes(result.data)
+    }
+  }
 
   async function loadFrequencies() {
     const result = await getServiceFrequencies()
@@ -509,7 +512,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {ALL_SERVICE_CATEGORIES.map((service) => (
+                {serviceTypes.map((service) => (
                   <div
                     key={service.id}
                     className="flex items-start space-x-3 rounded-lg border p-4 hover:bg-accent transition-colors"
@@ -521,9 +524,9 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                     />
                     <div className="flex-1">
                       <Label htmlFor={service.id} className="font-medium cursor-pointer">
-                        {service.label}
+                        {service.name}
                       </Label>
-                      <p className="text-sm text-muted-foreground">{service.description}</p>
+                      <p className="text-sm text-muted-foreground">{service.description ?? service.category}</p>
                     </div>
                   </div>
                 ))}
