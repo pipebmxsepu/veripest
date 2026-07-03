@@ -454,6 +454,13 @@ export default function ServiceDetailPage() {
                 </>
               )}
 
+              {(service as any).work_description && (
+                <div className="mt-3">
+                  <p className="text-xs text-muted-foreground mb-1">Trabajo realizado</p>
+                  <p className="text-sm bg-muted/50 rounded-lg p-3 leading-relaxed">{(service as any).work_description}</p>
+                </div>
+              )}
+
               {service.recommendations && (
                 <div className="mt-3">
                   <p className="text-xs text-muted-foreground mb-1">Recomendaciones</p>
@@ -675,12 +682,12 @@ export default function ServiceDetailPage() {
               technician_name: service.technician_name,
               observations: service.observations,
               recommendations: service.recommendations,
-              work_performed: (service as any).work_performed,
+              work_description: (service as any).work_description,
               special_instructions: service.special_instructions,
               status: service.status,
               scheduled_date: service.scheduled_date,
               scheduled_time: service.scheduled_time,
-              estimated_duration: service.estimated_duration,
+              estimated_duration_minutes: service.estimated_duration_minutes,
               service_price: service.service_price,
               client_name_signed: (service as any).client_name_signed,
               client_rut: (service as any).client_rut,

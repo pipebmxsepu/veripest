@@ -529,6 +529,8 @@ export async function getServiceById(serviceId: string) {
         client_name_signed,
         client_rut,
         client_position,
+        representative_email,
+        work_description,
         execution_status,
         certificate_sent_to,
         client_signature_url
@@ -568,7 +570,7 @@ export async function getServiceById(serviceId: string) {
     client_rut: data.service_executions?.[0]?.client_rut,
     client_position: data.service_executions?.[0]?.client_position,
     representative_email: data.service_executions?.[0]?.representative_email,
-    work_performed: data.service_executions?.[0]?.work_performed,
+    work_description: data.service_executions?.[0]?.work_description,
     execution_status: data.service_executions?.[0]?.execution_status,
     certificate_sent_to: data.service_executions?.[0]?.certificate_sent_to,
     client_signature_url: data.service_executions?.[0]?.client_signature_url,
@@ -613,12 +615,12 @@ export async function updateServiceAdmin(
     special_instructions?: string
     scheduled_date?: string
     scheduled_time?: string
-    estimated_duration?: number
+    estimated_duration_minutes?: number
     service_price?: number | null
     // Execution notes
     observations?: string
     recommendations?: string
-    work_performed?: string
+    work_description?: string
     // Representative / client who signed
     client_name_signed?: string
     client_rut?: string
@@ -636,7 +638,7 @@ export async function updateServiceAdmin(
   if (updates.special_instructions !== undefined) svcFields.special_instructions = updates.special_instructions
   if (updates.scheduled_date !== undefined)       svcFields.scheduled_date = updates.scheduled_date
   if (updates.scheduled_time !== undefined)       svcFields.scheduled_time = updates.scheduled_time
-  if (updates.estimated_duration !== undefined)   svcFields.estimated_duration = updates.estimated_duration
+  if (updates.estimated_duration_minutes !== undefined) svcFields.estimated_duration_minutes = updates.estimated_duration_minutes
   if (updates.service_price !== undefined)        svcFields.service_price = updates.service_price
 
   if (Object.keys(svcFields).length > 0) {
@@ -652,7 +654,7 @@ export async function updateServiceAdmin(
     const execFields: Record<string, unknown> = {}
     if (updates.observations !== undefined)        execFields.observations = updates.observations
     if (updates.recommendations !== undefined)     execFields.recommendations = updates.recommendations
-    if (updates.work_performed !== undefined)      execFields.work_performed = updates.work_performed
+    if (updates.work_description !== undefined)    execFields.work_description = updates.work_description
     if (updates.client_name_signed !== undefined)  execFields.client_name_signed = updates.client_name_signed
     if (updates.client_rut !== undefined)          execFields.client_rut = updates.client_rut
     if (updates.client_position !== undefined)     execFields.client_position = updates.client_position

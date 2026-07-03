@@ -47,12 +47,12 @@ interface EditServiceModalProps {
     technician_name?: string
     observations?: string
     recommendations?: string
-    work_performed?: string
+    work_description?: string
     special_instructions?: string
     status?: string
     scheduled_date?: string
     scheduled_time?: string
-    estimated_duration?: number
+    estimated_duration_minutes?: number
     service_price?: number | null
     // Representative
     client_name_signed?: string
@@ -95,12 +95,12 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
   const [technicianId, setTechnicianId] = useState(service.technician_id ?? "")
   const [scheduledDate, setScheduledDate] = useState(service.scheduled_date ?? "")
   const [scheduledTime, setScheduledTime] = useState(service.scheduled_time?.slice(0, 5) ?? "")
-  const [estimatedDuration, setEstimatedDuration] = useState(service.estimated_duration?.toString() ?? "")
+  const [estimatedDuration, setEstimatedDuration] = useState(service.estimated_duration_minutes?.toString() ?? "")
   const [servicePrice, setServicePrice] = useState(service.service_price?.toString() ?? "")
   const [specialInstructions, setSpecialInstructions] = useState(service.special_instructions ?? "")
 
   // Tab 2 — Ejecución
-  const [workPerformed, setWorkPerformed] = useState(service.work_performed ?? "")
+  const [workPerformed, setWorkPerformed] = useState(service.work_description ?? "")
   const [observations, setObservations] = useState(() => {
     // Strip "Correo representante: xxx" from observations if stored inline
     return (service.observations ?? "").replace(/\n?Correo representante:\s*[^\n]*/gi, "").trim()
@@ -127,10 +127,10 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
     setTechnicianId(service.technician_id ?? "")
     setScheduledDate(service.scheduled_date ?? "")
     setScheduledTime(service.scheduled_time?.slice(0, 5) ?? "")
-    setEstimatedDuration(service.estimated_duration?.toString() ?? "")
+    setEstimatedDuration(service.estimated_duration_minutes?.toString() ?? "")
     setServicePrice(service.service_price?.toString() ?? "")
     setSpecialInstructions(service.special_instructions ?? "")
-    setWorkPerformed(service.work_performed ?? "")
+    setWorkPerformed(service.work_description ?? "")
     setObservations((service.observations ?? "").replace(/\n?Correo representante:\s*[^\n]*/gi, "").trim())
     setRecommendations(service.recommendations ?? "")
     setClientNameSigned(service.client_name_signed ?? "")
@@ -178,10 +178,10 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
         technician_id: technicianId || undefined,
         scheduled_date: scheduledDate || undefined,
         scheduled_time: scheduledTime || undefined,
-        estimated_duration: estimatedDuration ? Number(estimatedDuration) : undefined,
+        estimated_duration_minutes: estimatedDuration ? Number(estimatedDuration) : undefined,
         service_price: servicePrice !== "" ? Number(servicePrice) : undefined,
         special_instructions: specialInstructions,
-        work_performed: workPerformed,
+        work_description: workPerformed,
         observations,
         recommendations,
         client_name_signed: clientNameSigned,
