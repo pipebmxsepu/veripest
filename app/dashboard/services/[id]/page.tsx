@@ -47,6 +47,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
+
 const statusConfig: Record<string, { label: string; className: string }> = {
   scheduled:           { label: "Planificado",      className: "bg-blue-100 text-blue-800 border-blue-200" },
   in_progress:         { label: "En Proceso",        className: "bg-yellow-100 text-yellow-800 border-yellow-200" },
@@ -197,6 +198,27 @@ export default function ServiceDetailPage() {
             <Badge variant="outline" className={payment.className}>{payment.label}</Badge>
           )}
         </div>
+      </div>
+
+      {/* Mobile sticky action bar */}
+      <div className="lg:hidden flex gap-2 pb-1">
+        <Button size="sm" variant="outline" className="flex-1 h-9" onClick={() => setShowEditModal(true)}>
+          <PencilLine className="h-3.5 w-3.5 mr-1.5" />
+          Editar
+        </Button>
+        {service.status !== "cancelled" && service.status !== "completed" && (
+          <Button size="sm" variant="destructive" className="flex-1 h-9" onClick={() => setShowCancelDialog(true)}>
+            Cancelar
+          </Button>
+        )}
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-9 w-9 shrink-0 text-destructive border-destructive/30 hover:bg-destructive/10"
+          onClick={() => setShowDeleteDialog(true)}
+        >
+          <Trash2 className="h-3.5 w-3.5" />
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

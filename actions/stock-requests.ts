@@ -185,7 +185,7 @@ export async function getCompanyStockRequests(
     .select(`
       *,
       product:inventory_products(id, name, storage_unit, brand, main_warehouse_stock),
-      technician:user_profiles!technician_id(id, full_name, email),
+      technician:user_profiles!technician_id(id, full_name),
       reviewed_by_user:user_profiles!reviewed_by(id, full_name)
     `)
     .order("created_at", { ascending: false })

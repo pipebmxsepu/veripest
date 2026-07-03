@@ -685,6 +685,7 @@ export async function deleteServices(serviceIds: string[]) {
   }
 
   revalidatePath("/dashboard/services")
+  revalidatePath("/dashboard/orders")
   return { success: true, deletedCount: serviceIds.length }
 }
 
