@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -30,6 +30,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   const [gpsMessage, setGpsMessage] = useState("")
   const [gpsSkipped, setGpsSkipped] = useState(false)
   const [executionId, setExecutionId] = useState<string | null>(service.execution?.[0]?.id || null)
+  const gpsWatchIdRef = useRef<number | null>(null)
   const [inspectedDevices, setInspectedDevices] = useState<Set<string>>(new Set())
   const [accumulatedMaterials, setAccumulatedMaterials] = useState<AccumulatedMaterials>({
     units_by_type: {},
@@ -38,6 +39,40 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     uv_tubes: 0,
   })
   const [inspectionSavedData, setInspectionSavedData] = useState<Record<string, Record<string, unknown>>>({})
+
+  // When GPS was skipped, watch silently in the background.
+  // As soon as real coords arrive, patch the execution row and stop watching.
+  useEffect(() => {
+    if (!gpsSkipped || !executionId || !navigator.geolocation) return
+
+    gpsWatchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        // Got real GPS — patch the server and clear the watch
+        const { latitude, longitude, accuracy } = pos.coords
+        fetch("/api/services/update-location", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ execution_id: executionId, latitude, longitude, gps_accuracy: accuracy }),
+        })
+        // Update local state so downstream steps see real coords
+        setCurrentLocation({ latitude, longitude, accuracy, timestamp: pos.timestamp })
+        setGpsSkipped(false)
+        if (gpsWatchIdRef.current !== null) {
+          navigator.geolocation.clearWatch(gpsWatchIdRef.current)
+          gpsWatchIdRef.current = null
+        }
+      },
+      () => { /* silent — keep watching */ },
+      { enableHighAccuracy: false, maximumAge: 30000, timeout: 20000 },
+    )
+
+    return () => {
+      if (gpsWatchIdRef.current !== null) {
+        navigator.geolocation.clearWatch(gpsWatchIdRef.current)
+        gpsWatchIdRef.current = null
+      }
+    }
+  }, [gpsSkipped, executionId])
 
   const locationCoords =
     service.location.latitude && service.location.longitude
