@@ -292,15 +292,18 @@ async function ensureDevicesForServices(
     if (existing && existing.length > 0) continue // Already exists, skip
 
     // Get next device_number for this location
-    const { data: maxRow } = await supabase
+    // device_number is stored as text in the DB so we parse to int before comparing
+    const { data: allDevices } = await supabase
       .from("client_location_devices")
       .select("device_number")
       .eq("location_id", locationId)
-      .order("device_number", { ascending: false })
-      .limit(1)
-      .single()
 
-    const nextNumber = maxRow ? maxRow.device_number + 1 : 1
+    const maxNumber =
+      allDevices && allDevices.length > 0
+        ? Math.max(...allDevices.map((d: any) => parseInt(d.device_number, 10) || 0))
+        : 0
+
+    const nextNumber = maxNumber + 1
 
     // Get a zone for this location (required by check_location_info constraint)
     const { data: zone } = await supabase
