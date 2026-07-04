@@ -36,7 +36,7 @@ async function uploadToStorage(
   })
 
   if (error) {
-    console.error("[v0] Storage upload error:", error.message)
+    console.error("Storage upload error:", error.message)
     return null
   }
 
@@ -77,9 +77,9 @@ export async function createServiceIncome(
       payment_status: payload.payment_status,
       payment_method: payload.payment_method || null,
       payment_date: payload.payment_status === "paid" ? (payload.payment_date || new Date().toISOString().split("T")[0]) : null,
-      description: payload.payment_reference
-        ? JSON.stringify({ payment_reference: payload.payment_reference, receipt_url: receiptUrl })
-        : (receiptUrl ? JSON.stringify({ receipt_url: receiptUrl }) : null),
+      payment_reference: payload.payment_reference || null,
+      receipt_url: receiptUrl,
+      description: payload.description || null,
       created_by: userData.user?.id || null,
     })
     .select("id")
@@ -137,17 +137,9 @@ export async function updateServiceIncome(
     if (url) fields.receipt_url = url
   }
 
-  const descUpdate: Record<string, unknown> = {}
-  if (fields.payment_reference || fields.receipt_url) {
-    descUpdate.description = JSON.stringify({
-      payment_reference: fields.payment_reference,
-      receipt_url: fields.receipt_url,
-    })
-  }
-
   const { error } = await supabase
     .from("financial_incomes")
-    .update({ ...fields, ...descUpdate })
+    .update({ ...fields })
     .eq("id", incomeId)
 
   if (error) return { success: false, error: error.message }
