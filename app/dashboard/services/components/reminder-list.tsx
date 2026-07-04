@@ -28,12 +28,12 @@ export function ReminderList() {
     setLoading(false)
   }
 
-  async function markAsSent(serviceId: string) {
+  async function markAsContacted(serviceId: string) {
     const result = await updateReminderStatus(serviceId, "sent")
     if (result.success) {
       toast({
-        title: "Recordatorio marcado",
-        description: "El recordatorio se marcó como enviado",
+        title: "Aviso registrado",
+        description: "Se marcó que ya se avisó al cliente",
       })
       loadReminders()
     }
@@ -43,8 +43,8 @@ export function ReminderList() {
     const result = await updateReminderStatus(serviceId, "confirmed")
     if (result.success) {
       toast({
-        title: "Servicio confirmado",
-        description: "El cliente confirmó el servicio",
+        title: "Coordinacion confirmada",
+        description: "El cliente confirmó la visita",
       })
       loadReminders()
     }
@@ -94,20 +94,25 @@ export function ReminderList() {
               )}
             </div>
 
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                className="flex-1 bg-transparent"
-                onClick={() => markAsSent(service.id)}
-              >
-                <Mail className="h-3 w-3 mr-1" />
-                Enviad o
-              </Button>
-              <Button size="sm" className="flex-1" onClick={() => markAsConfirmed(service.id)}>
-                <Check className="h-3 w-3 mr-1" />
-                Confirmado
-              </Button>
+            <div className="flex flex-col gap-1.5">
+              <p className="text-xs text-muted-foreground">
+                Coordinacion pendiente — avisa al cliente y luego confirma
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="flex-1 bg-transparent"
+                  onClick={() => markAsContacted(service.id)}
+                >
+                  <Mail className="h-3 w-3 mr-1" />
+                  Ya avisé
+                </Button>
+                <Button size="sm" className="flex-1" onClick={() => markAsConfirmed(service.id)}>
+                  <Check className="h-3 w-3 mr-1" />
+                  Coordinado
+                </Button>
+              </div>
             </div>
           </div>
         </Card>

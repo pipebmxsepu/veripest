@@ -28,8 +28,11 @@ export function ReminderAlerts({ count }: ReminderAlertsProps) {
       </SheetTrigger>
       <SheetContent>
         <SheetHeader>
-          <SheetTitle>Recordatorios Pendientes</SheetTitle>
-          <SheetDescription>Servicios que requieren contactar al cliente</SheetDescription>
+          <SheetTitle>Coordinaciones Pendientes</SheetTitle>
+          <SheetDescription>
+            Servicios proximos que requieren coordinar con el cliente antes de la visita. Marca cada uno
+            cuando hayas avisado o cuando el cliente confirme.
+          </SheetDescription>
         </SheetHeader>
         <div className="mt-6">
           <ReminderList />

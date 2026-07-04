@@ -189,6 +189,11 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     const location = locations.find((l) => l.id === locationId)
     if (location) {
       setLocationData(location)
+      // Auto-activate reminder if the sede has reminder_enabled configured
+      if (location.reminder_enabled) {
+        setRequiresReminder(true)
+        setReminderDaysBefore(location.reminder_days_before?.toString() || "3")
+      }
     }
   }
 

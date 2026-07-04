@@ -418,7 +418,9 @@ export async function getServicesNeedingReminders() {
         id,
         location_name,
         contact_person,
-        contact_phone
+        contact_phone,
+        reminder_enabled,
+        reminder_days_before
       ),
       service_types (
         id,
@@ -431,8 +433,7 @@ export async function getServicesNeedingReminders() {
       )
     `)
     .eq("company_id", profile.company_id)
-    .eq("requires_reminder", true)
-    .eq("reminder_status", "pending")
+    .not("reminder_status", "in", '("confirmed","not_needed")')
     .gte("scheduled_date", today.toISOString().split("T")[0])
     .lte("scheduled_date", maxDate.toISOString().split("T")[0])
     .in("status", ["scheduled", "confirmed"])
@@ -443,27 +444,39 @@ export async function getServicesNeedingReminders() {
     return { success: false, error: error.message }
   }
 
-  // Calculate days until service for each
+  // Include service if: the service itself has requires_reminder=true,
+  // OR the location has reminder_enabled=true — whichever window triggers first
   const transformedData = data
     .map((service: any) => {
       const serviceDate = new Date(service.scheduled_date)
       const daysUntil = Math.ceil((serviceDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
-      const shouldRemindToday = daysUntil <= (service.reminder_days_before || 3)
+
+      const locationReminderEnabled = service.client_locations?.reminder_enabled
+      const locationReminderDays   = service.client_locations?.reminder_days_before ?? 3
+      const serviceReminderEnabled = service.requires_reminder
+      const serviceReminderDays    = service.reminder_days_before ?? 3
+
+      // Determine effective reminder window: prefer the service-level config, fall back to location
+      const effectiveEnabled = serviceReminderEnabled || locationReminderEnabled
+      const effectiveDays    = serviceReminderEnabled ? serviceReminderDays : locationReminderDays
+
+      const shouldRemind = effectiveEnabled && daysUntil <= effectiveDays
 
       return {
         ...service,
-        client_name: service.clients?.client_name,
-        location_name: service.client_locations?.location_name,
-        service_type_name: service.service_types?.name,
+        client_name:          service.clients?.client_name,
+        location_name:        service.client_locations?.location_name,
+        service_type_name:    service.service_types?.name,
         service_type_category: service.service_types?.category,
-        technician_name: service.technician?.full_name,
-        days_until_service: daysUntil,
-        should_remind_today: shouldRemindToday,
-        contact_phone: service.client_locations?.contact_phone || service.clients?.contact_phone,
-        contact_person: service.client_locations?.contact_person,
+        technician_name:      service.technician?.full_name,
+        days_until_service:   daysUntil,
+        effective_reminder_days: effectiveDays,
+        should_remind:        shouldRemind,
+        contact_phone:        service.client_locations?.contact_phone || service.clients?.contact_phone,
+        contact_person:       service.client_locations?.contact_person,
       }
     })
-    .filter((service: any) => service.should_remind_today)
+    .filter((service: any) => service.should_remind)
 
   return { success: true, data: transformedData }
 }
