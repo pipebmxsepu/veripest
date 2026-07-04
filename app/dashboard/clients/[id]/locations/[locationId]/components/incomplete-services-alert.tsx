@@ -45,31 +45,30 @@ export function IncompleteServicesAlert({ locationId, clientId }: IncompleteServ
   return (
     <Alert variant="default" className="border-orange-200 bg-orange-50">
       <AlertCircle className="h-4 w-4 text-orange-600" />
-      <AlertTitle className="text-orange-900">Servicios pendientes de configuración</AlertTitle>
+      <AlertTitle className="text-orange-900">Unidades pendientes de registro</AlertTitle>
       <AlertDescription className="text-orange-800">
         <p className="mb-3">
-          Esta sede tiene servicios que requieren información adicional para poder programarse en el calendario:
+          Para poder programar servicios en el calendario, esta sede necesita tener sus unidades físicas registradas:
         </p>
         <div className="space-y-2">
           {incompleteServices.map((category) => (
-            <div key={category} className="flex items-center justify-between bg-white/50 p-2 rounded">
-              <span className="font-medium">{SERVICE_LABELS[category] || category}</span>
-              <Link href={`/dashboard/clients/${clientId}/locations/${locationId}`}>
-                <Button size="sm" variant="outline">
-                  Completar información
-                </Button>
-              </Link>
+            <div key={category} className="flex items-center gap-3 bg-white/50 p-3 rounded-lg">
+              <div className="flex-1">
+                <span className="font-medium">{SERVICE_LABELS[category] || category}</span>
+                <p className="text-xs text-orange-700 mt-0.5">
+                  {category === "desratizacion"
+                    ? "Agrega los tubos cebaderos, cajas cebadoras o trampas de captura."
+                    : category === "desinsectacion"
+                    ? "Agrega los equipos UV/TUV o registra las áreas de aplicación química."
+                    : "Agrega las unidades correspondientes."}
+                </p>
+              </div>
+              <Button size="sm" variant="outline" className="shrink-0" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+                Ir a unidades
+              </Button>
             </div>
           ))}
         </div>
-        <p className="text-xs mt-3">
-          {incompleteServices.some((s) => s === "desratizacion" || s === "desinsectacion")
-            ? "Para desratización/desinsectación, agrega los dispositivos (tubos cebaderos, trampas). "
-            : ""}
-          {incompleteServices.some((s) => s === "higienizado" || s === "sanitizado")
-            ? "Para higienizado/sanitizado, registra las zonas donde se realizará el servicio."
-            : ""}
-        </p>
       </AlertDescription>
     </Alert>
   )

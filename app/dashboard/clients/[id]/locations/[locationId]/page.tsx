@@ -157,7 +157,11 @@ export default async function LocationDetailPage({
             <div>
               <p className="text-sm text-muted-foreground">Último Servicio</p>
               <p className="text-lg font-semibold">
-                {lastService ? new Date(lastService.completed_at).toLocaleDateString("es-CL") : "Sin servicios"}
+                {lastService
+                  ? new Date(
+                      lastService.completed_at || lastService.scheduled_services?.scheduled_date || ""
+                    ).toLocaleDateString("es-CL")
+                  : "Sin servicios"}
               </p>
             </div>
           </div>
@@ -317,7 +321,7 @@ export default async function LocationDetailPage({
             <Package className="h-5 w-5" />
             <h2 className="text-lg font-semibold">Servicios y Dispositivos</h2>
           </div>
-          <Badge variant="secondary">{(devices?.length || 0) + (serviceOnlyRecords?.length || 0)} registros</Badge>
+          <Badge variant="secondary">{devices?.length || 0} unidades</Badge>
         </div>
         <ServiceTabs
           locationId={params.locationId}

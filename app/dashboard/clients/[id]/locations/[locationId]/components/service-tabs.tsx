@@ -104,13 +104,18 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
         <TabsList className="grid w-full" style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)` }}>
           {categories.map((category) => {
             const categoryData = groupedByCategory.get(category) || { devices: [], services: [] }
-            const totalCount = categoryData.devices.length + categoryData.services.length
+            // For physical-device categories show device count only.
+            // For area services (higienizado, sanitizacion) show no count — they have no numbered units.
+            const isAreaService = NON_POINT_SERVICES.includes(category) && categoryData.devices.length === 0
+            const displayCount = isAreaService ? null : categoryData.devices.length
             return (
               <TabsTrigger key={category} value={category} className="flex items-center gap-2">
                 {CATEGORY_LABELS[category] || category}
-                <Badge variant="secondary" className="ml-1">
-                  {totalCount}
-                </Badge>
+                {displayCount !== null && (
+                  <Badge variant="secondary" className="ml-1">
+                    {displayCount}
+                  </Badge>
+                )}
               </TabsTrigger>
             )
           })}

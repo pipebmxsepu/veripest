@@ -12,6 +12,7 @@ import { getClientLocations } from "@/actions/client-locations"
 import { CreateLocationDialog } from "../components/create-location-dialog"
 import { LocationCard } from "../components/location-card"
 import { translateServiceFrequency } from "@/lib/utils/translations"
+import { formatRut } from "@/lib/rut-validator"
 import { EditClientDialog } from "../components/edit-client-dialog"
 
 export default async function ClientDetailPage({
@@ -65,7 +66,7 @@ export default async function ClientDetailPage({
           </Link>
           <div>
             <h1 className="text-3xl font-bold">{client.fantasy_name || client.client_name}</h1>
-            <p className="text-muted-foreground">{client.client_rut}</p>
+            <p className="text-muted-foreground">{client.client_rut ? formatRut(client.client_rut) : ""}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">

@@ -19,11 +19,17 @@ export async function GET(request: Request, { params }: { params: Promise<{ loca
 
     const incompleteServices: string[] = []
 
+    // Area services (higienizado, sanitizacion) require no physical devices — they are always ready
+    const AREA_SERVICES = ["higienizado", "sanitizacion"]
+
     for (const service of configuredServices) {
       const category = service.service_category
 
+      // Skip area services — they don't need units configured
+      if (AREA_SERVICES.includes(category)) continue
+
       if (category === "desratizacion" || category === "desinsectacion") {
-        // Check if there are devices for this service
+        // Must have at least one physical device registered
         const { data: devices } = await supabase
           .from("client_location_devices")
           .select("id")
@@ -32,19 +38,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ loca
           .limit(1)
 
         if (!devices || devices.length === 0) {
-          incompleteServices.push(category)
-        }
-      } else {
-        // Check if there are zones registered for this service
-        const { data: zones } = await supabase
-          .from("client_location_services")
-          .select("location_zones(id)")
-          .eq("location_id", locationId)
-          .eq("service_category", category)
-          .eq("is_active", true)
-          .limit(1)
-
-        if (!zones || zones.length === 0) {
           incompleteServices.push(category)
         }
       }
