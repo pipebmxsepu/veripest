@@ -9,12 +9,15 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { ServiceTabs } from "./components/service-tabs"
 import { IncompleteServicesAlert } from "./components/incomplete-services-alert"
+import { EditLocationDialog } from "@/app/dashboard/clients/components/edit-location-dialog"
+import { Pencil } from "lucide-react"
 
 export default async function LocationDetailPage({
   params,
 }: {
-  params: { id: string; locationId: string }
+  params: Promise<{ id: string; locationId: string }>
 }) {
+  const { id, locationId } = await params
   const supabase = await createClient()
 
   // Obtener datos del usuario actual
@@ -36,7 +39,7 @@ export default async function LocationDetailPage({
   const { data: location, error: locationError } = await supabase
     .from("client_locations")
     .select("*")
-    .eq("id", params.locationId)
+    .eq("id", locationId)
     .single()
 
   if (locationError || !location) {
@@ -44,7 +47,7 @@ export default async function LocationDetailPage({
   }
 
   // Obtener datos del cliente
-  const { data: client } = await supabase.from("clients").select("*").eq("id", params.id).single()
+  const { data: client } = await supabase.from("clients").select("*").eq("id", id).single()
 
   // Obtener servicios de esta sede
   const { data: services } = await supabase
@@ -54,7 +57,7 @@ export default async function LocationDetailPage({
       service_types (name, category),
       user_profiles (full_name)
     `)
-    .eq("location_id", params.locationId)
+    .eq("location_id", locationId)
     .order("scheduled_date", { ascending: false })
     .limit(10)
 
@@ -96,7 +99,7 @@ export default async function LocationDetailPage({
         name
       )
     `)
-    .eq("location_id", params.locationId)
+    .eq("location_id", locationId)
     .eq("is_active", true)
     .order("device_number", { ascending: true })
 
@@ -109,30 +112,51 @@ export default async function LocationDetailPage({
         name
       )
     `)
-    .eq("location_id", params.locationId)
+    .eq("location_id", locationId)
     .eq("is_active", true)
     .order("created_at", { ascending: false })
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link href={`/dashboard/clients/${params.id}`}>
+      <div className="flex flex-col gap-4 rounded-xl border bg-card p-6 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-start gap-4">
+          <Link href={`/dashboard/clients/${id}`} className="mt-1">
             <Button variant="ghost" size="icon">
               <ArrowLeft className="h-5 w-5" />
             </Button>
           </Link>
-          <div>
-            <h1 className="text-3xl font-bold">{location.location_name}</h1>
-            <p className="text-muted-foreground">
-              {client?.fantasy_name || client?.client_name} • {location.location_code}
-            </p>
+          <div className="flex items-start gap-4">
+            <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-blue-100 sm:flex">
+              <Building2 className="h-7 w-7 text-blue-600" />
+            </div>
+            <div className="space-y-1">
+              <h1 className="text-2xl font-bold leading-tight md:text-3xl">{location.location_name}</h1>
+              <p className="text-muted-foreground">
+                {client?.fantasy_name || client?.client_name}
+                {location.location_code && ` • ${location.location_code}`}
+              </p>
+              <div className="flex items-start gap-2 pt-1 text-sm text-muted-foreground">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  {location.address}
+                  {location.city && `, ${location.city}`}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
-        <Badge variant={location.is_active ? "default" : "secondary"}>
-          {location.is_active ? "Activa" : "Inactiva"}
-        </Badge>
+        <div className="flex items-center gap-2 self-start md:self-auto">
+          <Badge variant={location.is_active ? "default" : "secondary"}>
+            {location.is_active ? "Activa" : "Inactiva"}
+          </Badge>
+          <EditLocationDialog location={location}>
+            <Button variant="outline" size="sm">
+              <Pencil className="mr-2 h-4 w-4" />
+              Editar sede
+            </Button>
+          </EditLocationDialog>
+        </div>
       </div>
 
       {/* Indicadores Clave */}
@@ -315,7 +339,7 @@ export default async function LocationDetailPage({
         </Card>
       )}
 
-      <Card className="p-6">
+      <Card id="unidades-servicios" className="scroll-mt-24 p-6">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Package className="h-5 w-5" />
@@ -324,16 +348,16 @@ export default async function LocationDetailPage({
           <Badge variant="secondary">{devices?.length || 0} unidades</Badge>
         </div>
         <ServiceTabs
-          locationId={params.locationId}
+          locationId={locationId}
           locationName={location.location_name}
-          clientId={params.id}
+          clientId={id}
           companyId={userProfile.company_id}
           devices={devices || []}
           serviceOnlyRecords={serviceOnlyRecords || []}
         />
       </Card>
 
-      <IncompleteServicesAlert locationId={params.locationId} clientId={params.id} />
+      <IncompleteServicesAlert locationId={locationId} clientId={id} />
 
       {/* Próximos Servicios Programados */}
       <Card className="p-6">

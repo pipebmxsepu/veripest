@@ -18,12 +18,13 @@ import { EditClientDialog } from "../components/edit-client-dialog"
 export default async function ClientDetailPage({
   params,
 }: {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }) {
+  const { id } = await params
   const supabase = await createClient()
 
   // Obtener datos del cliente
-  const { data: client, error } = await supabase.from("clients").select("*").eq("id", params.id).single()
+  const { data: client, error } = await supabase.from("clients").select("*").eq("id", id).single()
 
   if (error || !client) {
     notFound()
@@ -36,7 +37,7 @@ export default async function ClientDetailPage({
     .single()
 
   // Obtener sedes del cliente
-  const locationsResult = await getClientLocations(params.id)
+  const locationsResult = await getClientLocations(id)
   const locations = locationsResult.success ? locationsResult.data : []
 
   const { count: totalServices } = await supabase
@@ -57,19 +58,36 @@ export default async function ClientDetailPage({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Link href="/dashboard/clients">
+      <div className="flex flex-col gap-4 rounded-xl border bg-card p-6 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-start gap-4">
+          <Link href="/dashboard/clients" className="mt-1">
             <Button variant="ghost" size="icon">
               <ArrowLeft className="h-5 w-5" />
             </Button>
           </Link>
-          <div>
-            <h1 className="text-3xl font-bold">{client.fantasy_name || client.client_name}</h1>
-            <p className="text-muted-foreground">{client.client_rut ? formatRut(client.client_rut) : ""}</p>
+          <div className="flex items-start gap-4">
+            <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-blue-100 sm:flex">
+              <Building2 className="h-7 w-7 text-blue-600" />
+            </div>
+            <div className="space-y-1">
+              <h1 className="text-2xl font-bold leading-tight md:text-3xl">
+                {client.fantasy_name || client.client_name}
+              </h1>
+              {client.fantasy_name && client.client_name !== client.fantasy_name && (
+                <p className="text-sm text-muted-foreground">{client.client_name}</p>
+              )}
+              {client.client_rut && (
+                <div className="flex items-center gap-2 pt-1">
+                  <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    RUT
+                  </span>
+                  <span className="font-mono text-sm font-medium tabular-nums">{formatRut(client.client_rut)}</span>
+                </div>
+              )}
+            </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 self-start md:self-auto">
           <Badge variant={client.is_active ? "default" : "secondary"}>{client.is_active ? "Activo" : "Inactivo"}</Badge>
           <EditClientDialog client={client} />
         </div>
@@ -180,7 +198,7 @@ export default async function ClientDetailPage({
           <div className="flex items-center justify-between">
             <h2 className="text-2xl font-bold">Sedes del Cliente</h2>
             <CreateLocationDialog
-              clientId={params.id}
+              clientId={id}
               clientEmail={client.requester_email}
               clientContactName={client.requester_name}
               clientContactPhone={client.contact_phone}
@@ -199,7 +217,7 @@ export default async function ClientDetailPage({
               <h3 className="text-lg font-semibold mb-2">No hay sedes registradas</h3>
               <p className="text-muted-foreground mb-4">Agrega la primera sede para este cliente</p>
               <CreateLocationDialog
-                clientId={params.id}
+                clientId={id}
                 clientEmail={client.requester_email}
                 clientContactName={client.requester_name}
                 clientContactPhone={client.contact_phone}

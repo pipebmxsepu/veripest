@@ -147,7 +147,8 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
         if (createAsLocation) {
           const locationData = {
             client_id: result.data.id,
-            location_name: formData.property_address,
+            location_name: `Sede Principal - ${formData.fantasy_name}`,
+            location_code: "SEDE-01",
             address: formData.property_address,
             city: formData.city,
             region: formData.region,

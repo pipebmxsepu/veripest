@@ -63,7 +63,16 @@ export function IncompleteServicesAlert({ locationId, clientId }: IncompleteServ
                     : "Agrega las unidades correspondientes."}
                 </p>
               </div>
-              <Button size="sm" variant="outline" className="shrink-0" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="shrink-0"
+                onClick={() => {
+                  document
+                    .getElementById("unidades-servicios")
+                    ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                }}
+              >
                 Ir a unidades
               </Button>
             </div>
