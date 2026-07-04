@@ -700,7 +700,7 @@ export default function ServiceDetailPage() {
             onSuccess={() => loadData()}
             service={{
               id,
-              client_id: service.client?.id,
+              client_id: service.client_id ?? service.client?.id ?? "",
               service_price: service.service_price,
               client: service.client,
               certificate_number: service.certificate_number,

@@ -20,7 +20,7 @@ interface RegisterPaymentModalProps {
   onSuccess: () => void
   service: {
     id: string
-    client_id?: string
+    client_id: string
     service_price?: number
     client?: { billing_email?: string; contact_email?: string }
     certificate_number?: string
@@ -71,22 +71,29 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
       return
     }
 
+    if (!service.client_id) {
+      toast.error("No se encontró el ID del cliente para registrar el pago")
+      return
+    }
+
     setSaving(true)
-    const res = await createServiceIncome(
-      {
-        work_order_id: service.id,
-        client_id: service.client_id ?? "",
-        amount: Number(amount),
-        document_type: docType,
-        invoice_number: folioNumber || undefined,
-        due_date: dueDate || undefined,
-        payment_status: payStatus,
-        payment_method: payMethod || undefined,
-        payment_date: payStatus === "paid" ? payDate : undefined,
-        payment_reference: payReference || undefined,
-      },
-      { invoiceFile, receiptFile },
-    )
+
+    // Build FormData so File objects are serialized correctly to the server action
+    const fd = new FormData()
+    fd.append("work_order_id",    service.id)
+    fd.append("client_id",        service.client_id)
+    fd.append("amount",           amount)
+    fd.append("document_type",    docType)
+    fd.append("payment_status",   payStatus)
+    if (folioNumber)   fd.append("invoice_number",    folioNumber)
+    if (dueDate)       fd.append("due_date",           dueDate)
+    if (payMethod)     fd.append("payment_method",     payMethod)
+    if (payStatus === "paid") fd.append("payment_date", payDate)
+    if (payReference)  fd.append("payment_reference",  payReference)
+    if (invoiceFile)   fd.append("invoiceFile",        invoiceFile)
+    if (receiptFile)   fd.append("receiptFile",        receiptFile)
+
+    const res = await createServiceIncome(fd)
     setSaving(false)
 
     if (!res.success) {

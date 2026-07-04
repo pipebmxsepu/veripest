@@ -45,50 +45,70 @@ async function uploadToStorage(
 }
 
 // ─── Create income record for a completed service ─────────────────────────────
-export async function createServiceIncome(
-  payload: CreateIncomePayload,
-  files?: { invoiceFile?: File | null; receiptFile?: File | null },
-) {
+// Accepts a FormData so that File objects can be passed from client to server action
+export async function createServiceIncome(formData: FormData) {
   const supabase = await createClient()
 
   const { data: userData } = await supabase.auth.getUser()
+  if (!userData.user) return { success: false, error: "No autenticado" }
 
   // Get the company_id from the user's profile — required by financial_incomes
   const { data: profile } = await supabase
     .from("user_profiles")
     .select("company_id")
-    .eq("id", userData.user?.id ?? "")
+    .eq("id", userData.user.id)
     .single()
 
-  // Upload files if provided
-  let invoiceUrl = payload.invoice_url ?? null
-  let receiptUrl = payload.receipt_url ?? null
+  if (!profile?.company_id) return { success: false, error: "No se encontró la empresa del usuario" }
 
-  if (files?.invoiceFile && files.invoiceFile.size > 0) {
-    invoiceUrl = await uploadToStorage(supabase, files.invoiceFile, "documents")
+  // Extract scalar fields from FormData
+  const work_order_id    = formData.get("work_order_id") as string | null
+  const client_id        = formData.get("client_id") as string | null
+  const amount           = Number(formData.get("amount"))
+  const document_type    = formData.get("document_type") as string
+  const invoice_number   = formData.get("invoice_number") as string | null
+  const due_date         = formData.get("due_date") as string | null
+  const payment_status   = formData.get("payment_status") as string
+  const payment_method   = formData.get("payment_method") as string | null
+  const payment_date     = formData.get("payment_date") as string | null
+  const payment_reference = formData.get("payment_reference") as string | null
+  const description      = formData.get("description") as string | null
+
+  if (!client_id) return { success: false, error: "client_id es requerido" }
+  if (!amount || isNaN(amount)) return { success: false, error: "Monto inválido" }
+
+  // Upload files if provided
+  let invoiceUrl: string | null = null
+  let receiptUrl: string | null = null
+
+  const invoiceFile = formData.get("invoiceFile") as File | null
+  const receiptFile = formData.get("receiptFile") as File | null
+
+  if (invoiceFile && invoiceFile.size > 0) {
+    invoiceUrl = await uploadToStorage(supabase, invoiceFile, "documents")
   }
-  if (files?.receiptFile && files.receiptFile.size > 0) {
-    receiptUrl = await uploadToStorage(supabase, files.receiptFile, "receipts")
+  if (receiptFile && receiptFile.size > 0) {
+    receiptUrl = await uploadToStorage(supabase, receiptFile, "receipts")
   }
 
   const { data, error } = await supabase
     .from("financial_incomes")
     .insert({
-      company_id: profile?.company_id ?? null,
-      work_order_id: payload.work_order_id,
-      client_id: payload.client_id,
-      amount: payload.amount,
-      document_type: payload.document_type,
-      invoice_number: payload.invoice_number || null,
-      invoice_url: invoiceUrl,
-      due_date: payload.due_date || null,
-      payment_status: payload.payment_status,
-      payment_method: payload.payment_method || null,
-      payment_date: payload.payment_status === "paid" ? (payload.payment_date || new Date().toISOString().split("T")[0]) : null,
-      payment_reference: payload.payment_reference || null,
-      receipt_url: receiptUrl,
-      description: payload.description || null,
-      created_by: userData.user?.id || null,
+      company_id:        profile.company_id,
+      work_order_id:     work_order_id || null,
+      client_id,
+      amount,
+      document_type:     document_type || null,
+      invoice_number:    invoice_number || null,
+      invoice_url:       invoiceUrl,
+      due_date:          due_date || null,
+      payment_status:    payment_status || "pending",
+      payment_method:    payment_method || null,
+      payment_date:      payment_status === "paid" ? (payment_date || new Date().toISOString().split("T")[0]) : null,
+      payment_reference: payment_reference || null,
+      receipt_url:       receiptUrl,
+      description:       description || null,
+      created_by:        userData.user.id,
     })
     .select("id")
     .single()
