@@ -53,6 +53,13 @@ export async function createServiceIncome(
 
   const { data: userData } = await supabase.auth.getUser()
 
+  // Get the company_id from the user's profile — required by financial_incomes
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", userData.user?.id ?? "")
+    .single()
+
   // Upload files if provided
   let invoiceUrl = payload.invoice_url ?? null
   let receiptUrl = payload.receipt_url ?? null
@@ -67,6 +74,7 @@ export async function createServiceIncome(
   const { data, error } = await supabase
     .from("financial_incomes")
     .insert({
+      company_id: profile?.company_id ?? null,
       work_order_id: payload.work_order_id,
       client_id: payload.client_id,
       amount: payload.amount,
