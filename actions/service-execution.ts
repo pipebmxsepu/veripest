@@ -473,6 +473,22 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
     ]
   }
 
+  // Higienizado / Sanitizado — area service, no physical units
+  if (c.includes("higienizacion") || c.includes("higienizado") || c.includes("sanitiz")) {
+    return [
+      mk("zona_tratada",           "Zona Tratada",              "text",    1,  null,                                                                                                    true),
+      mk("metros_cuadrados",       "Superficie Tratada (m²)",   "number",  2,  null,                                                                                                    false),
+      mk("metodo_aplicacion",      "Método de Aplicación",      "select",  3,  ["Manual con paños", "Pistola atomizadora", "Nebulizador", "Mochila aspersora", "Otro"],                  true),
+      mk("metodo_otro",            "Especificar método",        "text",    4,  null,                                                                                                    false, "metodo_aplicacion", "Otro"),
+      mk("producto_utilizado",     "Producto Utilizado",        "text",    5,  null,                                                                                                    true),
+      mk("concentracion",          "Concentración / Dosis",     "text",    6,  null,                                                                                                    false),
+      mk("superficies_tratadas",   "Superficies Tratadas",      "select",  7,  ["Pisos", "Paredes", "Techos", "Sanitarios", "Mesones", "Equipos", "Todas"],                             false),
+      mk("resultado",              "Resultado",                 "select",  8,  ["Correcto", "Parcial", "No realizado"],                                                                  true),
+      mk("motivo_parcial",         "Motivo Parcial/No realizado","text",   9,  null,                                                                                                    false, "resultado", "Parcial"),
+      mk("observaciones",          "Observaciones",             "text",    10, null,                                                                                                    false),
+    ]
+  }
+
   // Generic fallback for any other device type
   return [
     mk("unidad_presente",         "Unidad Presente",          "boolean", 1, null,                                              true),

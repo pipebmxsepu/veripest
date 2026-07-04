@@ -84,7 +84,13 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
       )
 
       for (const svcType of contractServiceTypes) {
-        const category = svcType.category || svcType.name?.toLowerCase().replace(/\s+/g, "_") || "general"
+        // Normalize the category to match getDefaultFormFields detection patterns
+        const rawCategory = (svcType.category || svcType.name || "").toLowerCase()
+        const category = rawCategory.includes("higieniz")
+          ? "higienizacion"
+          : rawCategory.includes("sanitiz")
+          ? "sanitizacion"
+          : rawCategory.replace(/\s+/g, "_") || "general"
         if (!existingCategories.has(category)) {
           // No physical devices for this service type — add a virtual device
           augmentedDevices.push({
