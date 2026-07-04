@@ -78,14 +78,10 @@ export async function getClientLocation(locationId: string) {
 }
 
 export async function createClientLocation(locationData: Partial<ClientLocation> & { services?: string[] }) {
-  console.log("[v0] createClientLocation called with data:", locationData)
   const supabase = await createClient()
 
   // Extract services from locationData
   const { services, ...locationFields } = locationData
-
-  console.log("[v0] Inserting location fields:", locationFields)
-  console.log("[v0] Services to insert:", services)
 
   // Create the location
   const { data: location, error: locationError } = await supabase
@@ -95,11 +91,9 @@ export async function createClientLocation(locationData: Partial<ClientLocation>
     .single()
 
   if (locationError) {
-    console.error("[v0] Error creating client location:", locationError)
+    console.error("Error creating client location:", locationError)
     return { success: false, error: locationError.message }
   }
-
-  console.log("[v0] Location created successfully:", location)
 
   // If services were provided, save them
   if (services && services.length > 0 && location) {
@@ -109,15 +103,11 @@ export async function createClientLocation(locationData: Partial<ClientLocation>
       is_active: true,
     }))
 
-    console.log("[v0] Inserting service records:", serviceRecords)
-
     const { error: servicesError } = await supabase.from("client_location_services").insert(serviceRecords)
 
     if (servicesError) {
-      console.error("[v0] Error creating location services:", servicesError)
-      console.warn("[v0] Location created but services could not be saved")
+      console.error("Error creating location services:", servicesError)
     } else {
-      console.log("[v0] Services saved successfully")
       // Auto-create physical devices for categories that require them (e.g. higienizado)
       await ensureDevicesForServices(supabase, location.id, services)
     }

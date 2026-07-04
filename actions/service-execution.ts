@@ -206,9 +206,11 @@ export async function getDevicesForInspection(
     photo_urls: [],
   }))
 
-  // Insert inspection records — persist device_type_id so the form fields can be loaded
+  // Insert inspection records — persist device_type_id so the form fields can be loaded.
+  // Use upsert on (service_execution_id, device_id) to avoid duplicates if the technician
+  // opens the service page more than once before saving any inspection.
   if (inspections.length > 0) {
-    const { error: insertError } = await supabase.from("device_inspections").insert(
+    const { error: insertError } = await supabase.from("device_inspections").upsert(
       inspections.map((i) => ({
         id: i.id,
         service_execution_id: i.service_execution_id,
@@ -217,6 +219,7 @@ export async function getDevicesForInspection(
         status: i.status,
         custom_data: {},
       })),
+      { onConflict: "service_execution_id,device_id", ignoreDuplicates: true },
     )
 
     if (insertError) {
