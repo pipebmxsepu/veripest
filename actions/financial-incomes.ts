@@ -47,9 +47,11 @@ async function uploadToStorage(
 // ─── Create income record for a completed service ─────────────────────────────
 // Accepts a FormData so that File objects can be passed from client to server action
 export async function createServiceIncome(formData: FormData) {
+  console.log("[v0] createServiceIncome called")
   const supabase = await createClient()
 
   const { data: userData } = await supabase.auth.getUser()
+  console.log("[v0] user id:", userData.user?.id ?? "NOT FOUND")
   if (!userData.user) return { success: false, error: "No autenticado" }
 
   // Get the company_id from the user's profile — required by financial_incomes
@@ -59,6 +61,7 @@ export async function createServiceIncome(formData: FormData) {
     .eq("id", userData.user.id)
     .single()
 
+  console.log("[v0] profile company_id:", profile?.company_id ?? "NOT FOUND")
   if (!profile?.company_id) return { success: false, error: "No se encontró la empresa del usuario" }
 
   // Extract scalar fields from FormData
@@ -66,6 +69,7 @@ export async function createServiceIncome(formData: FormData) {
   const client_id        = formData.get("client_id") as string | null
   const amount           = Number(formData.get("amount"))
   const document_type    = formData.get("document_type") as string
+  console.log("[v0] payload — client_id:", client_id, "amount:", amount, "work_order_id:", work_order_id)
   const invoice_number   = formData.get("invoice_number") as string | null
   const due_date         = formData.get("due_date") as string | null
   const payment_status   = formData.get("payment_status") as string
@@ -113,6 +117,7 @@ export async function createServiceIncome(formData: FormData) {
     .select("id")
     .single()
 
+  console.log("[v0] insert result — error:", error?.message ?? "none", "data:", data?.id ?? "no id")
   if (error) return { success: false, error: error.message }
 
   revalidatePath("/dashboard/services")

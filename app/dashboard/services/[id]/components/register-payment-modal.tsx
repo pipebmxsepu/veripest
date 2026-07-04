@@ -66,6 +66,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
   )
 
   async function handleSave() {
+    console.log("[v0] handleSave called — client_id:", service.client_id, "amount:", amount)
     if (!amount || isNaN(Number(amount))) {
       toast.error("Ingresa un monto válido")
       return
@@ -94,6 +95,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
     if (receiptFile)   fd.append("receiptFile",        receiptFile)
 
     const res = await createServiceIncome(fd)
+    console.log("[v0] createServiceIncome result:", res)
     setSaving(false)
 
     if (!res.success) {
