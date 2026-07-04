@@ -298,6 +298,19 @@ export async function createBulkDevices(
     serviceCategoryToRegister = deviceType?.service_category || null
   }
 
+  // Fetch all existing device_numbers for this location once to avoid conflicts
+  const locationId = devices[0]?.location_id
+  const { data: existingDevices } = locationId
+    ? await supabase.from("client_location_devices").select("device_number").eq("location_id", locationId)
+    : { data: [] }
+
+  const usedNumbers = new Set(
+    (existingDevices ?? []).map((d: any) => parseInt(d.device_number, 10)).filter(Boolean),
+  )
+
+  // For each device that has a conflicting device_number, find the next available one
+  let nextAvailable = usedNumbers.size > 0 ? Math.max(...usedNumbers) + 1 : 1
+
   const processedDevices = await Promise.all(
     devices.map(async (device, index) => {
       const processedDevice = { ...device }
@@ -306,6 +319,17 @@ export async function createBulkDevices(
         const baseNumber = await getNextCRBNumber(device.location_id)
         const baseNumericValue = Number.parseInt(baseNumber)
         processedDevice.device_number = (baseNumericValue + index).toString().padStart(3, "0")
+      }
+
+      // If the assigned device_number conflicts with an existing one, reassign to next available
+      const assignedNum = parseInt(processedDevice.device_number, 10)
+      if (usedNumbers.has(assignedNum)) {
+        while (usedNumbers.has(nextAvailable)) nextAvailable++
+        processedDevice.device_number = nextAvailable.toString()
+        usedNumbers.add(nextAvailable)
+        nextAvailable++
+      } else {
+        usedNumbers.add(assignedNum)
       }
 
       if (!device.zone_id && device.zone) {
