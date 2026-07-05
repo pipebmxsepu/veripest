@@ -212,14 +212,16 @@ export default function ServiceDetailPage() {
   // Show full-screen wizard for completed services
   if (showWizard || service.status === "completed") {
     return (
-      <div className="p-4 md:p-6 max-w-5xl mx-auto">
-        <ServiceCompletionWizard
-          service={service}
-          inspections={inspections}
-          income={income}
-          onBack={() => setShowWizard(false)}
-          onServiceUpdated={loadData}
-        />
+      <div className="min-h-screen bg-background">
+        <div className="max-w-5xl mx-auto px-4 py-6 md:px-8 md:py-10">
+          <ServiceCompletionWizard
+            service={service}
+            inspections={inspections}
+            income={income}
+            onBack={() => setShowWizard(false)}
+            onServiceUpdated={loadData}
+          />
+        </div>
       </div>
     )
   }
@@ -517,6 +519,32 @@ export default function ServiceDetailPage() {
 
         {/* RIGHT — sidebar */}
         <div className="space-y-5">
+
+          {/* Pending validation banner */}
+          {isPendingValidation && (
+            <Card className="p-5 border-violet-200 bg-violet-50 dark:bg-violet-950/20 dark:border-violet-800">
+              <div className="flex items-start gap-3 mb-4">
+                <CheckCircle2 className="h-5 w-5 text-violet-600 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold text-violet-900 dark:text-violet-200 text-sm">El tecnico completo el servicio</p>
+                  <p className="text-xs text-violet-700 dark:text-violet-300 mt-0.5 leading-relaxed">
+                    Revisa la informacion de ejecucion, las observaciones y las unidades inspeccionadas. Cuando todo este correcto, valida para continuar con la certificacion.
+                  </p>
+                </div>
+              </div>
+              <Button
+                className="w-full bg-green-600 hover:bg-green-700 text-white font-semibold"
+                onClick={handleValidate}
+                disabled={validating}
+              >
+                {validating
+                  ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  : <CheckCircle2 className="mr-2 h-4 w-4" />
+                }
+                {validating ? "Validando..." : "Validar y Certificar"}
+              </Button>
+            </Card>
+          )}
 
           {/* Certificate step-by-step panel */}
           <CertificatePanel

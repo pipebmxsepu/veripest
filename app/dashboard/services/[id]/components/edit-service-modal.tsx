@@ -104,7 +104,6 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
   const [specialInstructions, setSpecialInstructions] = useState(service.special_instructions ?? "")
 
   // Tab 2 — Ejecución
-  const [workPerformed, setWorkPerformed] = useState(service.work_description ?? "")
   const [observations, setObservations] = useState(() => {
     // Strip "Correo representante: xxx" from observations if stored inline
     return (service.observations ?? "").replace(/\n?Correo representante:\s*[^\n]*/gi, "").trim()
@@ -156,7 +155,6 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
     setEstimatedDuration(service.estimated_duration_minutes?.toString() ?? "")
     setServicePrice(service.service_price?.toString() ?? "")
     setSpecialInstructions(service.special_instructions ?? "")
-    setWorkPerformed(service.work_description ?? "")
     setObservations((service.observations ?? "").replace(/\n?Correo representante:\s*[^\n]*/gi, "").trim())
     setRecommendations(service.recommendations ?? "")
     setClientNameSigned(service.client_name_signed ?? "")
@@ -218,7 +216,6 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
         estimated_duration_minutes: estimatedDuration ? Number(estimatedDuration) : undefined,
         service_price: servicePrice !== "" ? Number(servicePrice) : undefined,
         special_instructions: specialInstructions,
-        work_description: workPerformed,
         observations,
         recommendations,
         client_name_signed: clientNameSigned,

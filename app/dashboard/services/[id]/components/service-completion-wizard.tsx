@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Card } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
 import {
   ArrowLeft,
   ArrowRight,
@@ -208,18 +209,32 @@ export function ServiceCompletionWizard({
 
   // ─── Render ─────────────────────────────────────────────────────────────────
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {/* Header */}
-      <div className="flex items-center gap-3">
-        <button type="button" onClick={onBack} className="text-muted-foreground hover:text-foreground transition-colors">
+      <div className="flex items-center gap-4 pb-2 border-b">
+        <button
+          type="button"
+          onClick={onBack}
+          className="p-2 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+          aria-label="Volver al detalle del servicio"
+        >
           <ArrowLeft className="h-5 w-5" />
         </button>
-        <div>
-          <h1 className="text-lg font-semibold">Completar servicio</h1>
-          <p className="text-sm text-muted-foreground">
-            {service.clients?.client_name || service.client_name} · {service.scheduled_date && format(new Date(service.scheduled_date), "d MMM yyyy", { locale: es })}
+        <div className="flex-1">
+          <div className="flex items-center gap-2">
+            <Award className="h-5 w-5 text-[#2d6a4f]" />
+            <h1 className="text-xl font-bold">Certificacion del servicio</h1>
+          </div>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            {service.clients?.client_name || service.client_name}
+            {service.location_name ? ` · ${service.location_name}` : ""}
+            {service.scheduled_date ? ` · ${format(new Date(service.scheduled_date), "d MMM yyyy", { locale: es })}` : ""}
           </p>
         </div>
+        <Badge variant="outline" className="hidden sm:flex items-center gap-1.5 border-[#2d6a4f]/30 text-[#2d6a4f]">
+          <CheckCircle2 className="h-3.5 w-3.5" />
+          Servicio completado
+        </Badge>
       </div>
 
       {/* Step bar */}

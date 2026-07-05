@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic"
 
 import { createClient } from "@/lib/supabase/server"
 import { notFound } from "next/navigation"
-import { ArrowLeft, MapPin, Phone, Mail, Building2, Calendar, FileText, TrendingUp, Package } from "lucide-react"
+import { ArrowLeft, MapPin, Phone, Mail, Building2, Calendar, FileText, TrendingUp, Package, Pencil } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -10,7 +10,6 @@ import { Badge } from "@/components/ui/badge"
 import { ServiceTabs } from "./components/service-tabs"
 import { IncompleteServicesAlert } from "./components/incomplete-services-alert"
 import { EditLocationDialog } from "@/app/dashboard/clients/components/edit-location-dialog"
-import { Pencil } from "lucide-react"
 
 export default async function LocationDetailPage({
   params,
@@ -181,10 +180,10 @@ export default async function LocationDetailPage({
             <div>
               <p className="text-sm text-muted-foreground">Último Servicio</p>
               <p className="text-lg font-semibold">
-                {lastService
+                {lastService && (lastService.completed_at || lastService.scheduled_services?.scheduled_date)
                   ? new Date(
-                      lastService.completed_at || lastService.scheduled_services?.scheduled_date || ""
-                    ).toLocaleDateString("es-CL")
+                      lastService.completed_at || lastService.scheduled_services?.scheduled_date
+                    ).toLocaleDateString("es-CL", { timeZone: "America/Santiago" })
                   : "Sin servicios"}
               </p>
             </div>
@@ -199,7 +198,9 @@ export default async function LocationDetailPage({
             <div>
               <p className="text-sm text-muted-foreground">Próximo Servicio</p>
               <p className="text-lg font-semibold">
-                {nextService ? new Date(nextService.scheduled_date).toLocaleDateString("es-CL") : "Sin programar"}
+                {nextService
+                  ? new Date(nextService.scheduled_date).toLocaleDateString("es-CL", { timeZone: "America/Santiago" })
+                  : "Sin programar"}
               </p>
             </div>
           </div>
@@ -382,6 +383,7 @@ export default async function LocationDetailPage({
                       <p className="font-medium">{service.service_types?.name}</p>
                       <p className="text-sm text-muted-foreground">
                         {new Date(service.scheduled_date).toLocaleDateString("es-CL", {
+                          timeZone: "America/Santiago",
                           weekday: "long",
                           year: "numeric",
                           month: "long",
@@ -421,7 +423,9 @@ export default async function LocationDetailPage({
                   <div>
                     <p className="font-medium">{execution.scheduled_services?.service_types?.name}</p>
                     <p className="text-sm text-muted-foreground">
-                      {new Date(execution.completed_at).toLocaleDateString("es-CL")}
+                      {execution.completed_at
+                        ? new Date(execution.completed_at).toLocaleDateString("es-CL", { timeZone: "America/Santiago" })
+                        : "—"}
                     </p>
                     {execution.certificate_number && (
                       <p className="text-sm text-muted-foreground">Certificado: {execution.certificate_number}</p>
@@ -470,7 +474,10 @@ export default async function LocationDetailPage({
                     {execution.scheduled_services?.service_types?.name}
                   </p>
                   <p className="text-xs text-muted-foreground mb-3">
-                    Emitido: {new Date(execution.completed_at).toLocaleDateString("es-CL")}
+                    Emitido:{" "}
+                    {execution.completed_at
+                      ? new Date(execution.completed_at).toLocaleDateString("es-CL", { timeZone: "America/Santiago" })
+                      : "—"}
                   </p>
                   <Button variant="outline" size="sm" className="w-full bg-transparent">
                     Descargar
