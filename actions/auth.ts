@@ -8,7 +8,7 @@ import { ROLE_REDIRECTS } from "@/lib/auth-constants"
 export async function loginAction(email: string, password: string) {
   console.log("[v0] Server Action: loginAction called with email:", email)
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase.auth.signInWithPassword({
     email,

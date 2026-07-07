@@ -25,7 +25,7 @@ export function AdminLayoutClient({ children, user, profile }: AdminLayoutClient
   const handleSignOut = async () => {
     setIsSigningOut(true)
     try {
-      const supabase = createClient()
+      const supabase = await createClient()
 
       // Limpiar completamente la sesión
       const { error } = await supabase.auth.signOut()

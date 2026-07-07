@@ -5,10 +5,10 @@ import { revalidatePath } from "next/cache"
 import type {
   ServiceExecution,
   DeviceInspection,
+  DeviceFormField,
   ProductApplication,
   ServiceWithDetails,
 } from "@/types/service-execution"
-import { generateCertificateAutomatically } from "./automatic-certificate"
 
 // Get service details for execution
 export async function getServiceForExecution(serviceId: string): Promise<{
@@ -137,11 +137,22 @@ export async function getDevicesForInspection(
   // First, check if we already have inspection records for this execution
   const { data: existingInspections } = await supabase
     .from("device_inspections")
-    .select("*")
+    .select(`
+      *,
+      device_types:device_type_id (
+        id,
+        name
+      )
+    `)
     .eq("service_execution_id", executionId)
 
   if (existingInspections && existingInspections.length > 0) {
-    return { success: true, data: existingInspections }
+    // Also expose device_type (singular) for the helper that supports both shapes
+    const enriched = existingInspections.map((i: any) => ({
+      ...i,
+      device_type: i.device_types ?? null,
+    }))
+    return { success: true, data: enriched }
   }
 
   // Get all devices from the location
@@ -178,6 +189,7 @@ export async function getDevicesForInspection(
     device_id: device.id,
     device_number: device.device_number,
     device_type: device.device_types?.name || "Desconocido",
+    device_type_id: device.device_types?.id || null,
     zone_name: device.location_zones?.name || device.location_detail,
     status: "pending" as const,
     condition: null,
@@ -188,29 +200,49 @@ export async function getDevicesForInspection(
     bait_consumed_percentage: null,
     photo_url: null,
     inspected_at: null,
+    form_data: {},
+    units_consumed: 0,
+    bait_grams_used: 0,
+    photo_urls: [],
   }))
 
-  // Insert inspection records
+  // Insert inspection records — persist device_type_id so the form fields can be loaded.
+  // Use upsert on (service_execution_id, device_id) to avoid duplicates if the technician
+  // opens the service page more than once before saving any inspection.
   if (inspections.length > 0) {
-    const { error: insertError } = await supabase.from("device_inspections").insert(
+    const { error: insertError } = await supabase.from("device_inspections").upsert(
       inspections.map((i) => ({
         id: i.id,
         service_execution_id: i.service_execution_id,
         device_id: i.device_id,
-        device_number: i.device_number,
-        device_type: i.device_type,
-        zone_name: i.zone_name,
+        device_type_id: i.device_type_id,
         status: i.status,
+        custom_data: {},
       })),
+      { onConflict: "service_execution_id,device_id", ignoreDuplicates: true },
     )
 
     if (insertError) {
       console.error("Error creating inspection records:", insertError)
-      // Continue anyway with the inspections array
+      // Continue anyway with the in-memory inspections array
     }
   }
 
-  return { success: true, data: inspections }
+  // Enrich each inspection with the device_types shape the component expects
+  const enriched = inspections.map((insp, idx) => ({
+    ...insp,
+    device_types: {
+      id: insp.device_type_id,
+      name: insp.device_type,
+    },
+    // Also keep device_type (singular) for the helper that supports both shapes
+    device_type: {
+      id: insp.device_type_id,
+      name: insp.device_type,
+    },
+  }))
+
+  return { success: true, data: enriched as any }
 }
 
 // Update device inspection
@@ -236,6 +268,316 @@ export async function updateDeviceInspection(
 
   return { success: true }
 }
+
+// ─── NEW v4 ───────────────────────────────────────────────────────────────────
+
+// Get dynamic form fields for a device type.
+// deviceName: the individual device's own name (e.g. "Captura Viva #35"),
+// which is more specific than the device type name from the DB.
+export async function getDeviceFormFields(
+  deviceTypeId: string,
+  deviceName = "",
+  requiresBaitHint?: boolean, // passed from client — avoids re-querying device_types
+): Promise<{
+  success: boolean
+  data?: DeviceFormField[]
+  error?: string
+}> {
+  const supabase = await createClient()
+
+  // Only re-query device_types if the hint wasn't provided
+  const [{ data: customFields, error }, dtResult] = await Promise.all([
+    supabase
+      .from("device_type_custom_fields")
+      .select("*")
+      .eq("device_type_id", deviceTypeId)
+      .order("display_order", { ascending: true }),
+    requiresBaitHint === undefined
+      ? supabase
+          .from("device_types")
+          .select("name, service_category, requires_bait")
+          .eq("id", deviceTypeId)
+          .single()
+      : Promise.resolve({ data: null, error: null }),
+  ])
+
+  if (error) {
+    console.error("[v0] Error fetching form fields:", error)
+    return { success: false, error: error.message }
+  }
+
+  const dt = dtResult.data as { name: string; service_category: string; requires_bait: boolean } | null
+
+  // Parse field_options from string to array if needed
+  const fields: DeviceFormField[] = (customFields || []).map((f: any) => ({
+    ...f,
+    field_options:
+      typeof f.field_options === "string"
+        ? JSON.parse(f.field_options)
+        : f.field_options,
+  }))
+
+  const dtName       = (dt?.name || "").toLowerCase()
+  const dtCategory   = (dt?.service_category || "").toLowerCase()
+  const devName      = deviceName.toLowerCase()
+  // Prefer the hint passed from the client (already available there); fall back to DB value
+  const requiresBait = requiresBaitHint ?? dt?.requires_bait ?? true
+
+  const combined = `${dtName} ${devName}`
+
+  // requires_bait === false is the canonical signal for live traps.
+  // Name matching is a safety net for devices that don't have the flag set.
+  const isLiveTrap  = requiresBait === false
+                   || combined.includes("captura")
+                   || combined.includes("trampa viva")
+                   || combined.includes("live trap")
+  const isGlueBoard = combined.includes("pegamento") || combined.includes("sticky") || combined.includes("glue board")
+  const isUVLamp    = combined.includes("tuv") || combined.includes(" uv ") || combined.includes("lampara") || combined.includes("lámpara") || combined.includes("volador") || dtCategory.includes("volador")
+
+  const forceDefaults = isLiveTrap || isGlueBoard || isUVLamp || fields.length === 0
+
+  if (forceDefaults) {
+    const defaults = getDefaultFormFields(deviceTypeId, `${dt?.name || ""} ${deviceName}`, dt?.service_category || "")
+    return { success: true, data: defaults }
+  }
+
+  return { success: true, data: fields }
+}
+
+// Default form fields used when a device type has no custom fields configured.
+function getDefaultFormFields(deviceTypeId: string, name: string, category: string): DeviceFormField[] {
+  const n = (name || "").toLowerCase()
+  const c = (category || "").toLowerCase()
+  // mk accepts optional conditional_on / conditional_value.
+  // Use conditional_value="any" to show a field once its dependency has any answer (true or false).
+  const mk = (
+    field_name: string,
+    field_label: string,
+    field_type: string,
+    display_order: number,
+    field_options: string[] | null = null,
+    is_required = false,
+    conditional_on: string | null = null,
+    conditional_value: string | null = null,
+  ): DeviceFormField =>
+    ({
+      id: `default-${deviceTypeId}-${field_name}`,
+      device_type_id: deviceTypeId,
+      field_name,
+      field_label,
+      field_type,
+      field_options,
+      is_required,
+      display_order,
+      conditional_on,
+      conditional_value,
+    }) as any
+
+  // Baiting stations: Tubo Cebadero / Caja Cebadora / desratización
+  if (n.includes("tubo") || n.includes("caja") || n.includes("ceba") || c.includes("desrat")) {
+    return [
+      // Step 1 – always visible
+      mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                                         true),
+
+      // --- WHEN PRESENT: physical state excludes "Extraviada" ---
+      mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                                               true,  "unidad_presente", "true"),
+      // Activity & bait replenishment
+      mk("presenta_actividad",        "Presenta Actividad",        "boolean", 3,  null,                                                                                         false, "unidad_presente", "true"),
+      mk("porcentaje_consumo",        "% Consumo de Cebo",         "select",  4,  ["0%", "25%", "50%", "75%", "100%"],                                                          false, "presenta_actividad", "true"),
+      mk("repone_cebo",               "Repone Cebo",               "boolean", 5,  null,                                                                                         false, "unidad_presente", "true"),
+      // Motivo de reposición: visible always when repone_cebo = true (activity is not the only reason)
+      mk("motivo_reposicion_cebo",    "Motivo de Reposición",      "select",  6,  ["Actividad detectada", "Cebo húmedo", "Cebo en mal estado", "Cebo vencido", "Reposición preventiva", "Otro"], false, "repone_cebo", "true"),
+      mk("motivo_reposicion_otro",    "Especificar motivo",        "text",    7,  null,                                                                                         false, "motivo_reposicion_cebo", "Otro"),
+      mk("cantidad_cebo_gr_1",        "Cantidad de Cebo (gr)",     "number",  8,  null,                                                                                         false, "repone_cebo", "true"),
+      // Operative status – only when present
+      mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 9,  null,                                                                                         false, "unidad_presente", "true"),
+      // Motivo no operativa – only when present AND not operative
+      mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  10, ["Dañada irreparable", "Bloqueada sin acceso", "Mojada", "En reparación", "Otro"],             false, "unidad_operativa", "false"),
+      mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    11, null,                                                                                         false, "motivo_no_operativa", "Otro"),
+
+      // --- WHEN NOT PRESENT: only option is "Extraviada" (auto-filled), then replace ---
+      // estado_ausente is a read-only display field when not present
+      mk("estado_ausente",            "Estado (Extraviada)",       "info",    12, ["Extraviada"],                                                                                false, "unidad_presente", "false"),
+      mk("repone_unidad",             "Reponer Unidad",            "boolean", 13, null,                                                                                         false, "unidad_presente", "false"),
+      // When replacing the missing unit, bait goes in with it — no need to explain why (it's obvious)
+      mk("repone_cebo_ausente",       "Repone Cebo (nueva unidad)","boolean", 14, null,                                                                                         false, "repone_unidad", "true"),
+      mk("cantidad_cebo_ausente",     "Cantidad de Cebo (gr)",     "number",  15, null,                                                                                         false, "repone_cebo_ausente", "true"),
+
+      // Observations always visible once something has been answered
+      mk("observaciones",             "Observaciones",             "text",    18, null,                                                                                         false, "unidad_presente", "any"),
+    ]
+  }
+
+  // Live traps: Captura Viva / trampa viva — match broadly on "captura"
+  if (n.includes("captura") || n.includes("trampa viva") || n.includes("live trap")) {
+    return [
+      mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
+
+      // When present
+      mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                             true,  "unidad_presente", "true"),
+      mk("animal_capturado",          "Animal Capturado",          "boolean", 3,  null,                                                                       false, "unidad_presente", "true"),
+      mk("especie_capturada",         "Especie Capturada",         "select",  4,  ["Rata café (Rattus norvegicus)", "Rata negra (Rattus rattus)", "Ratón doméstico (Mus musculus)", "Laucha", "Otro roedor", "Otro animal"], false, "animal_capturado", "true"),
+      mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro animal"),
+      mk("cantidad_capturada",        "Cantidad Capturada",        "number",  6,  null,                                                                       false, "animal_capturado", "true"),
+      mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 7,  null,                                                                       false, "unidad_presente", "true"),
+      mk("cebo_en_trampa",            "Repone Cebo de Atracción",  "boolean", 8,  null,                                                                       false, "unidad_presente", "true"),
+      mk("tipo_cebo_atraccion",       "Tipo de Cebo de Atracción", "select",  9,  ["Alimento sólido", "Pasta atrayente", "Gel atrayente", "Otro"],             false, "cebo_en_trampa", "true"),
+      mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 10, null,                                                                       false, "unidad_presente", "true"),
+      mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  11, ["Dañada irreparable", "Bloqueada sin acceso", "Mojada", "En reparación", "Otro"], false, "unidad_operativa", "false"),
+      mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    12, null,                                                                       false, "motivo_no_operativa", "Otro"),
+
+      // When not present
+      mk("estado_ausente",            "Estado (Extraviada)",       "info",    13, ["Extraviada"],                                                              false, "unidad_presente", "false"),
+      mk("repone_unidad",             "Reponer Unidad",            "boolean", 14, null,                                                                       false, "unidad_presente", "false"),
+
+      mk("observaciones",             "Observaciones",             "text",    15, null,                                                                       false, "unidad_presente", "any"),
+    ]
+  }
+
+  // Glue boards / sticky traps: Tablero de pegamento / trampa de pegamento
+  if (n.includes("pegamento") || n.includes("tablero") || n.includes("sticky") || n.includes("glue") || c.includes("pegamento")) {
+    return [
+      mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
+
+      // When present
+      mk("estado_trampa",             "Estado de la Trampa",       "select",  2,  ["Limpia", "Con capturas", "Saturada", "Dañada"],                            true,  "unidad_presente", "true"),
+      mk("insectos_capturados",       "Insectos Capturados",       "boolean", 3,  null,                                                                       false, "unidad_presente", "true"),
+      mk("tipo_insecto",              "Tipo de Insecto",           "select",  4,  ["Cucaracha", "Mosca", "Mosquito", "Polilla", "Hormiga", "Otro"],            false, "insectos_capturados", "true"),
+      mk("cantidad_insectos",         "Cantidad Aproximada",       "select",  5,  ["1-5", "6-20", "21-50", "Más de 50"],                                      false, "insectos_capturados", "true"),
+      mk("cambia_tablero",            "Cambio de Tablero",         "boolean", 6,  null,                                                                       false, "unidad_presente", "true"),
+      mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 7,  null,                                                                       false, "unidad_presente", "true"),
+      mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  8,  ["Sin acceso", "Dañada", "Saturada sin reposición", "Otro"],                 false, "unidad_operativa", "false"),
+      mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    9,  null,                                                                       false, "motivo_no_operativa", "Otro"),
+
+      // When not present
+      mk("estado_ausente",            "Estado (Extraviada)",       "info",    10, ["Extraviada"],                                                              false, "unidad_presente", "false"),
+      mk("repone_unidad",             "Reponer Unidad",            "boolean", 11, null,                                                                       false, "unidad_presente", "false"),
+
+      mk("observaciones",             "Observaciones",             "text",    12, null,                                                                       false, "unidad_presente", "any"),
+    ]
+  }
+
+  // Insect light traps: TUV / lámparas / control de voladores
+  if (n.includes("tuv") || n.includes("uv") || n.includes("lampara") || n.includes("lámpara") || n.includes("volador") || c.includes("volador")) {
+    return [
+      mk("moscas",                   "Cantidad de Moscas",        "number",  1),
+      mk("mosquitos",                "Cantidad de Mosquitos",     "number",  2),
+      mk("polillas",                 "Cantidad de Polillas",      "number",  3),
+      mk("otros_insectos",           "Otros Insectos",            "number",  4),
+      mk("cambio_placa_adhesiva",    "Cambio de Placa Adhesiva",  "boolean", 5, null, true),
+      mk("cambio_tubo",              "Cambio de Tubo UV",         "boolean", 6),
+      mk("queda_operativo",          "Equipo Queda Operativo",    "boolean", 7, null, true),
+      mk("motivo_no_operativo",      "Motivo No Operativo",       "select",  8, ["Tubo quemado", "Sin energía", "Dañado", "En reparación", "Otro"], false, "queda_operativo", "false"),
+      mk("motivo_no_operativo_otro", "Especificar motivo",        "text",    9, null,                                                                       false, "motivo_no_operativo", "Otro"),
+      mk("observaciones",            "Observaciones",             "text",    10),
+    ]
+  }
+
+  // Higienizado / Sanitizado — area service, no physical units
+  if (c.includes("higienizacion") || c.includes("higienizado") || c.includes("sanitiz")) {
+    return [
+      mk("zona_tratada",           "Zona Tratada",              "text",    1,  null,                                                                                                    true),
+      mk("metros_cuadrados",       "Superficie Tratada (m²)",   "number",  2,  null,                                                                                                    false),
+      mk("metodo_aplicacion",      "Método de Aplicación",      "select",  3,  ["Manual con paños", "Pistola atomizadora", "Nebulizador", "Mochila aspersora", "Otro"],                  true),
+      mk("metodo_otro",            "Especificar método",        "text",    4,  null,                                                                                                    false, "metodo_aplicacion", "Otro"),
+      mk("producto_utilizado",     "Producto Utilizado",        "text",    5,  null,                                                                                                    true),
+      mk("concentracion",          "Concentración / Dosis",     "text",    6,  null,                                                                                                    false),
+      mk("superficies_tratadas",   "Superficies Tratadas",      "select",  7,  ["Pisos", "Paredes", "Techos", "Sanitarios", "Mesones", "Equipos", "Todas"],                             false),
+      mk("resultado",              "Resultado",                 "select",  8,  ["Correcto", "Parcial", "No realizado"],                                                                  true),
+      mk("motivo_parcial",         "Motivo Parcial/No realizado","text",   9,  null,                                                                                                    false, "resultado", "Parcial"),
+      mk("observaciones",          "Observaciones",             "text",    10, null,                                                                                                    false),
+    ]
+  }
+
+  // Generic fallback for any other device type
+  return [
+    mk("unidad_presente",         "Unidad Presente",          "boolean", 1, null,                                              true),
+    // Present: physical states without "Extraviada"
+    mk("estado_conservacion",     "Estado de Conservación",   "select",  2, ["Buena", "Deteriorada", "Dañada", "Bloqueada"],   true,  "unidad_presente", "true"),
+    mk("presenta_actividad",      "Presenta Actividad",       "boolean", 3, null,                                              false, "unidad_presente", "true"),
+    mk("queda_operativo",         "Queda Operativo",          "boolean", 4, null,                                              false, "unidad_presente", "true"),
+    mk("motivo_no_operativo",     "Motivo No Operativo",      "select",  5, ["Dañado", "Sin acceso", "Otro"],                  false, "queda_operativo", "false"),
+    mk("motivo_no_operativo_otro","Especificar motivo",       "text",    6, null,                                              false, "motivo_no_operativo", "Otro"),
+    // Not present: only extraviada + replace option
+    mk("estado_ausente",          "Estado (Extraviada)",      "info",    7, ["Extraviada"],                                    false, "unidad_presente", "false"),
+    mk("repone_unidad",           "Reponer Unidad",           "boolean", 8, null,                                              false, "unidad_presente", "false"),
+    mk("observaciones",           "Observaciones",            "text",    9, null,                                              false, "unidad_presente", "any"),
+  ]
+}
+
+// Save device inspection with dynamic form_data (v4)
+export async function saveDeviceInspectionV4(
+  serviceExecutionId: string,
+  deviceId: string,
+  deviceTypeName: string,
+  formData: Record<string, unknown>,
+): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient()
+
+  // Virtual devices (no physical device_id in the DB) — save observations into
+  // the execution's work_description field keyed by service category
+  if (deviceId.startsWith("virtual_")) {
+    const { error } = await supabase
+      .from("service_executions")
+      .update({
+        work_description: JSON.stringify({ ...formData, _device_type: deviceTypeName }),
+      })
+      .eq("id", serviceExecutionId)
+    if (error) return { success: false, error: error.message }
+    return { success: true }
+  }
+
+  // Derive summary counters from the form_data
+  const unitsConsumed = formData["repone_unidad"] === true ? 1 : 0
+
+  const rawGrams1 = Number(formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
+  const rawGrams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["gramos_cebo_2"] ?? 0)
+  const baitGramsUsed = rawGrams1 + rawGrams2
+
+  // Check if a row already exists for this execution + device pair
+  const { data: existing } = await supabase
+    .from("device_inspections")
+    .select("id")
+    .eq("service_execution_id", serviceExecutionId)
+    .eq("device_id", deviceId)
+    .maybeSingle()
+
+  const payload = {
+    service_execution_id: serviceExecutionId,
+    device_id: deviceId,
+    custom_data: formData,
+    units_consumed: unitsConsumed,
+    bait_grams_used: baitGramsUsed,
+    status: "ok",
+    observations: (formData["observaciones"] as string) || null,
+    inspection_date: new Date().toISOString(),
+  }
+
+  let error
+  if (existing?.id) {
+    // Row exists — update it
+    const res = await supabase
+      .from("device_inspections")
+      .update(payload)
+      .eq("id", existing.id)
+    error = res.error
+  } else {
+    // Row does not exist — insert
+    const res = await supabase
+      .from("device_inspections")
+      .insert(payload)
+    error = res.error
+  }
+
+  if (error) {
+    console.error("[v0] Error saving inspection v4:", error)
+    return { success: false, error: error.message }
+  }
+
+  return { success: true }
+}
+
+// ─── END NEW v4 ───────────────────────────────────────────────────────────────
 
 // Skip device inspection
 export async function skipDeviceInspection(
@@ -617,10 +959,11 @@ export async function completeServiceExecution(
     return { success: false, error: execError.message }
   }
 
-  // Update scheduled service status
+  // Update scheduled service status to pending_validation
+  // (admin must review and validate before it becomes "completed")
   const { error: serviceError } = await supabase
     .from("scheduled_services")
-    .update({ status: "completed" })
+    .update({ status: "pending_validation" })
     .eq("id", serviceId)
 
   if (serviceError) {
@@ -628,16 +971,7 @@ export async function completeServiceExecution(
     return { success: false, error: serviceError.message }
   }
 
-  console.log("[v0] Service completed, triggering automatic certificate generation")
-  const certResult = await generateCertificateAutomatically(executionId, serviceId)
-
-  if (certResult.success) {
-    console.log("[v0] Certificate generated automatically:", certResult.certificateNumber)
-  } else {
-    console.error("[v0] Failed to auto-generate certificate:", certResult.error)
-    // Don't fail the completion if certificate generation fails
-  }
-
+  // Certificate is generated manually by admin after validation — not auto-generated here
   revalidatePath("/dashboard/services")
   return { success: true }
 }
@@ -718,4 +1052,109 @@ export async function getExecutionSummary(executionId: string): Promise<{
       service: transformedService,
     },
   }
+}
+
+// ─── Admin: fetch inspections with device info for a given execution ──────────
+export async function getExecutionInspectionsForAdmin(executionId: string) {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("device_inspections")
+    .select(`
+      id,
+      device_id,
+      status,
+      custom_data,
+      observations,
+      bait_grams_used,
+      units_consumed,
+      inspection_date,
+      photo_before,
+      photo_after,
+      device_photos,
+      client_location_devices!device_id (
+        device_number,
+        device_name,
+        location_detail,
+        device_types (
+          id,
+          name,
+          service_category
+        ),
+        location_zones (
+          name
+        )
+      )
+    `)
+    .eq("service_execution_id", executionId)
+    .order("inspection_date")
+
+  if (error) return { success: false, error: error.message, data: [] }
+  return { success: true, data: data || [] }
+}
+
+// ─── Admin: update an inspection's custom_data and observations ───────────────
+export async function updateDeviceInspectionAdmin(
+  inspectionId: string,
+  fields: {
+    custom_data?: Record<string, unknown>
+    observations?: string
+    bait_grams_used?: number
+    units_consumed?: number
+  },
+) {
+  const supabase = await createClient()
+
+  const { error } = await supabase
+    .from("device_inspections")
+    .update({
+      ...fields,
+      ...(fields.custom_data && {
+        observations: (fields.custom_data["observaciones"] as string) || fields.observations || null,
+      }),
+    })
+    .eq("id", inspectionId)
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services")
+  return { success: true }
+}
+
+export async function addManualDeviceInspection(
+  executionId: string,
+  fields: {
+    device_name: string
+    device_number?: string
+    zone?: string
+    observations?: string
+    bait_grams_used?: number
+    status?: string
+    custom_data?: Record<string, unknown>
+  },
+) {
+  "use server"
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("device_inspections")
+    .insert({
+      service_execution_id: executionId,
+      status: fields.status ?? "inspected",
+      observations: fields.observations ?? null,
+      bait_grams_used: fields.bait_grams_used ?? 0,
+      custom_data: {
+        device_name: fields.device_name,
+        device_number: fields.device_number ?? "",
+        zone: fields.zone ?? "",
+        ...(fields.custom_data ?? {}),
+      },
+    })
+    .select("id")
+    .single()
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services")
+  return { success: true, id: data.id }
 }

@@ -16,7 +16,7 @@ export function ServiceCard({ service, technicianColor, onClick, compact = false
     scheduled: "bg-blue-500/10 text-blue-700 border-blue-500/20",
     confirmed: "bg-green-500/10 text-green-700 border-green-500/20",
     in_progress: "bg-yellow-500/10 text-yellow-700 border-yellow-500/20",
-    pending_validation: "bg-orange-500/10 text-orange-700 border-orange-500/20",
+    pending_validation: "bg-violet-500/10 text-violet-700 border-violet-500/20",
     completed: "bg-gray-500/10 text-gray-700 border-gray-500/20",
     cancelled: "bg-red-500/10 text-red-700 border-red-500/20",
   }

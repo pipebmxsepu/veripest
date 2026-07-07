@@ -373,7 +373,9 @@ export function CreateDeviceDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Agregar Servicios</DialogTitle>
+          <DialogTitle>
+            {selectedServiceCategory && !isServiceOnly ? "Agregar Unidades" : selectedServiceCategory && isServiceOnly ? "Registrar Servicio de Área" : "Agregar Unidades"}
+          </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">

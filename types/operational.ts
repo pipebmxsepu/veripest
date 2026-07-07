@@ -517,6 +517,44 @@ export type ServiceProductUsage = {
 }
 
 // =====================================================
+// SOLICITUDES DE STOCK
+// =====================================================
+
+export type StockRequestStatus = "pending" | "approved" | "rejected"
+
+export type StockRequest = {
+  id: string
+  company_id: string
+  technician_id: string
+  product_id: string
+  quantity_requested: number
+  reason?: string
+  status: StockRequestStatus
+  admin_notes?: string
+  reviewed_by?: string
+  reviewed_at?: string
+  created_at: string
+  updated_at: string
+  // Relaciones
+  product?: InventoryProduct
+  technician?: {
+    id: string
+    full_name: string
+    email: string
+  }
+  reviewed_by_user?: {
+    id: string
+    full_name: string
+  }
+}
+
+export const STOCK_REQUEST_STATUSES: Record<StockRequestStatus, string> = {
+  pending: "Pendiente",
+  approved: "Aprobada",
+  rejected: "Rechazada",
+}
+
+// =====================================================
 // CONSTANTES
 // =====================================================
 

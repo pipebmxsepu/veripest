@@ -9,7 +9,7 @@ interface UpcomingServicesProps {
 }
 
 export async function UpcomingServices({ companyId }: UpcomingServicesProps) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: services } = await supabase
     .from("client_services")

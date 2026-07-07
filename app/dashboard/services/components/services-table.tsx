@@ -44,22 +44,24 @@ import { ServiceValidationAlert } from "./service-validation-alert"
 import { ServicesFilters } from "./services-filters"
 import { toast } from "sonner"
 
-const statusColors = {
-  scheduled: "bg-blue-500/10 text-blue-500",
-  confirmed: "bg-green-500/10 text-green-500",
-  in_progress: "bg-amber-500/10 text-amber-500",
-  completed: "bg-emerald-500/10 text-emerald-500",
-  cancelled: "bg-red-500/10 text-red-500",
-  rescheduled: "bg-yellow-500/10 text-yellow-500",
+const statusColors: Record<string, string> = {
+  scheduled:          "bg-blue-500/10 text-blue-500",
+  confirmed:          "bg-green-500/10 text-green-500",
+  in_progress:        "bg-amber-500/10 text-amber-500",
+  pending_validation: "bg-violet-500/10 text-violet-600",
+  completed:          "bg-emerald-500/10 text-emerald-600",
+  cancelled:          "bg-red-500/10 text-red-500",
+  rescheduled:        "bg-yellow-500/10 text-yellow-600",
 }
 
-const statusLabels = {
-  scheduled: "Programado",
-  confirmed: "Confirmado",
-  in_progress: "En Progreso",
-  completed: "Completado",
-  cancelled: "Cancelado",
-  rescheduled: "Reprogramado",
+const statusLabels: Record<string, string> = {
+  scheduled:          "Planificado",
+  confirmed:          "Confirmado",
+  in_progress:        "En Progreso",
+  pending_validation: "Por Validar",
+  completed:          "Finalizado",
+  cancelled:          "Cancelado",
+  rescheduled:        "Reprogramado",
 }
 
 export function ServicesTable() {

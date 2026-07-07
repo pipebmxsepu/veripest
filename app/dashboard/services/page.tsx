@@ -8,7 +8,6 @@ import { ServicesTable } from "./components/services-table"
 import { ServicesFilters } from "./components/services-filters"
 import { CalendarViewProfessional } from "./components/calendar-view-professional"
 import { ReminderAlerts } from "./components/reminder-alerts"
-import { CalendarLegend } from "./components/calendar-legend"
 import { getServicesNeedingReminders } from "@/actions/services"
 
 export default async function ServicesPage() {
@@ -44,22 +43,17 @@ export default async function ServicesPage() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="calendar" className="space-y-3 m-0">
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr,250px] gap-3">
-            <Suspense
-              fallback={
-                <Card className="p-12 text-center">
-                  <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">Cargando calendario...</p>
-                </Card>
-              }
-            >
-              <CalendarViewProfessional />
-            </Suspense>
-            <div className="hidden lg:block">
-              <CalendarLegend />
-            </div>
-          </div>
+        <TabsContent value="calendar" className="m-0">
+          <Suspense
+            fallback={
+              <Card className="p-12 text-center">
+                <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-2" />
+                <p className="text-sm text-muted-foreground">Cargando calendario...</p>
+              </Card>
+            }
+          >
+            <CalendarViewProfessional />
+          </Suspense>
         </TabsContent>
 
         <TabsContent value="table" className="space-y-3">

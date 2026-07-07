@@ -85,7 +85,7 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
         <Card className="w-full max-w-md bg-white/80 backdrop-blur-xl border-0 shadow-2xl rounded-2xl">
           <CardContent className="p-8 text-center">
             <div className="mx-auto mb-6 relative">
-              <img src="/logo-loading.svg" alt="VeriPest" className="w-20 h-20 mx-auto animate-pulse" />
+              <Image src="/images/logo-icon.png" alt="VeriPest" width={80} height={80} className="w-20 h-20 mx-auto animate-pulse object-contain" />
             </div>
             <h2 className="text-xl font-semibold text-[#2c3e50] mb-2">Verificando credenciales</h2>
             <p className="text-slate-600">Iniciando sesión...</p>
@@ -111,11 +111,11 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
           <div className="relative z-10 text-center max-w-lg w-full">
             <div className="mb-6">
               <Image
-                src="/logo-full.svg"
+                src="/images/logo-full.png"
                 alt="VeriPest - Control Inteligente"
-                width={220}
-                height={80}
-                className="w-56 h-auto mx-auto"
+                width={280}
+                height={140}
+                className="w-64 h-auto mx-auto object-contain"
                 priority
               />
             </div>
@@ -157,16 +157,13 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
             <div className="text-center w-full">
               {!logoError ? (
                 <Image
-                  src="/logo-full.svg"
+                  src="/images/logo-full.png"
                   alt="VeriPest"
-                  width={500}
+                  width={400}
                   height={200}
-                  className="w-80 sm:w-96 h-auto mx-auto"
+                  className="h-auto mx-auto object-contain"
                   priority
-                  style={{
-                    maxWidth: "90vw",
-                    height: "auto",
-                  }}
+                  style={{ maxWidth: "80vw", height: "auto" }}
                   onError={handleLogoError}
                 />
               ) : (

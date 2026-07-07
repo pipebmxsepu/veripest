@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache"
 
 // Helper function to auto-register service in location
 async function ensureServiceRegistered(locationId: string, serviceCategory: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   // Check if service is already registered
   const { data: existing } = await supabase
@@ -27,7 +27,7 @@ async function ensureServiceRegistered(locationId: string, serviceCategory: stri
 }
 
 export async function getLocationDevices(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   // Get all devices first, then sort in JavaScript numerically
   const { data, error } = await supabase
@@ -62,7 +62,7 @@ export async function getLocationDevices(locationId: string) {
 
 export async function getDeviceTypes(companyId: string) {
   console.log("[v0] getDeviceTypes called with companyId:", companyId)
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("device_types")
@@ -84,7 +84,7 @@ export async function getDeviceTypes(companyId: string) {
 
 // Generates next correlative number in CRB format (001, 002, etc.) unique per location
 export async function getNextCRBNumber(locationId: string): Promise<string> {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   // Get ALL device numbers from this location, we'll sort in JavaScript
   const { data, error } = await supabase
@@ -116,7 +116,7 @@ export async function getNextDeviceNumber(
   clientId?: string,
   deviceTypeId?: string,
 ) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   if (isCorrelative && clientId) {
     // Buscar el número más alto entre todas las sedes del cliente (solo activos del mismo tipo)
@@ -177,7 +177,7 @@ export async function createDevice(deviceData: {
   installation_date?: string
   notes?: string
 }) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const processedData = { ...deviceData }
 
@@ -285,7 +285,7 @@ export async function createBulkDevices(
     firstDevice: devices[0],
   })
 
-  const supabase = createClient()
+  const supabase = await createClient()
 
   let serviceCategoryToRegister: string | null = null
   if (devices.length > 0 && devices[0].device_type_id) {
@@ -298,6 +298,19 @@ export async function createBulkDevices(
     serviceCategoryToRegister = deviceType?.service_category || null
   }
 
+  // Fetch all existing device_numbers for this location once to avoid conflicts
+  const locationId = devices[0]?.location_id
+  const { data: existingDevices } = locationId
+    ? await supabase.from("client_location_devices").select("device_number").eq("location_id", locationId)
+    : { data: [] }
+
+  const usedNumbers = new Set(
+    (existingDevices ?? []).map((d: any) => parseInt(d.device_number, 10)).filter(Boolean),
+  )
+
+  // For each device that has a conflicting device_number, find the next available one
+  let nextAvailable = usedNumbers.size > 0 ? Math.max(...usedNumbers) + 1 : 1
+
   const processedDevices = await Promise.all(
     devices.map(async (device, index) => {
       const processedDevice = { ...device }
@@ -306,6 +319,17 @@ export async function createBulkDevices(
         const baseNumber = await getNextCRBNumber(device.location_id)
         const baseNumericValue = Number.parseInt(baseNumber)
         processedDevice.device_number = (baseNumericValue + index).toString().padStart(3, "0")
+      }
+
+      // If the assigned device_number conflicts with an existing one, reassign to next available
+      const assignedNum = parseInt(processedDevice.device_number, 10)
+      if (usedNumbers.has(assignedNum)) {
+        while (usedNumbers.has(nextAvailable)) nextAvailable++
+        processedDevice.device_number = nextAvailable.toString()
+        usedNumbers.add(nextAvailable)
+        nextAvailable++
+      } else {
+        usedNumbers.add(assignedNum)
       }
 
       if (!device.zone_id && device.zone) {
@@ -403,7 +427,7 @@ export async function updateDevice(
   },
 ) {
   console.log("[v0] updateDevice called with:", { deviceId, updates })
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     const processedUpdates = { ...updates }
@@ -452,7 +476,7 @@ export async function updateDevice(
 }
 
 export async function deleteDevice(deviceId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase.from("client_location_devices").update({ is_active: false }).eq("id", deviceId)
 
@@ -463,7 +487,7 @@ export async function deleteDevice(deviceId: string) {
 
 export async function deleteMultipleDevices(deviceIds: string[]) {
   console.log("[v0] deleteMultipleDevices called with:", deviceIds)
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase.from("client_location_devices").update({ is_active: false }).in("id", deviceIds)
 
@@ -478,7 +502,7 @@ export async function deleteMultipleDevices(deviceIds: string[]) {
 
 export async function getLocationZones(locationId: string) {
   console.log("[v0] getLocationZones called with locationId:", locationId)
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("location_zones")
@@ -502,7 +526,7 @@ export async function createLocationZone(zoneData: {
   name: string
   description?: string
 }) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: userProfile } = await supabase
     .from("user_profiles")
@@ -533,7 +557,7 @@ export async function updateLocationZone(
     is_active?: boolean
   },
 ) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase.from("location_zones").update(updates).eq("id", zoneId).select().single()
 
@@ -544,7 +568,7 @@ export async function updateLocationZone(
 }
 
 export async function deleteLocationZone(zoneId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase.from("location_zones").update({ is_active: false }).eq("id", zoneId)
 
@@ -554,7 +578,7 @@ export async function deleteLocationZone(zoneId: string) {
 }
 
 export async function getLocationDevicesComplete(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("v_devices_complete")
@@ -575,7 +599,7 @@ export async function createServiceOnly(serviceData: {
   notes?: string
 }) {
   console.log("[v0] createServiceOnly called with:", serviceData)
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     let finalZoneId = serviceData.zone_id
@@ -673,7 +697,7 @@ export async function createServiceOnly(serviceData: {
 }
 
 export async function getLocationServices(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("client_location_services")
@@ -694,7 +718,7 @@ export async function getLocationServices(locationId: string) {
 
 // Helper function to get service type by category
 export async function getServiceTypeByCategory(category: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase.from("service_types").select("*").eq("category", category).limit(1).single()
 
@@ -708,7 +732,7 @@ export async function getServiceTypeByCategory(category: string) {
 
 export async function bulkUpdateDevices(deviceIds: string[], updates: any) {
   console.log("[v0] bulkUpdateDevices called with:", { deviceIds, updates })
-  const supabase = createClient()
+  const supabase = await createClient()
 
   try {
     // Process zone if needed

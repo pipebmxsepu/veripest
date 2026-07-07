@@ -9,7 +9,7 @@ import type { UserWithDetails, UserStats, UserFilters, UserActionResult } from "
 // Función auxiliar para verificar permisos de admin global
 async function checkGlobalAdminRole() {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const {
       data: { user },
@@ -45,7 +45,7 @@ export async function getAllUsers(filters?: UserFilters): Promise<UserWithDetail
   }
 
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
     const adminClient = createAdminClient()
 
     if (!adminClient) {
@@ -163,7 +163,7 @@ export async function getUserStats(): Promise<UserStats> {
   }
 
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
     const adminClient = createAdminClient()
 
     // Obtener estadísticas básicas de perfiles
@@ -242,7 +242,7 @@ export async function updateUser(formData: FormData): Promise<UserActionResult> 
       return { success: false, message: "ID de usuario requerido." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const { data: user, error } = await supabase
       .from("user_profiles")
@@ -253,12 +253,43 @@ export async function updateUser(formData: FormData): Promise<UserActionResult> 
         is_active,
       })
       .eq("id", userId)
-      .select("full_name, email")
+      .select("full_name, email, company_id")
       .single()
 
     if (error) {
       console.error("Error updating user:", error)
       return { success: false, message: "Error al actualizar el usuario." }
+    }
+
+    // Si el nuevo rol es tecnico, asegurarse de que exista el registro vinculado
+    if (role === "technician") {
+      const { data: existing } = await supabase
+        .from("technicians")
+        .select("id")
+        .eq("user_profile_id", userId)
+        .single()
+
+      if (!existing) {
+        const { error: techError } = await supabase
+          .from("technicians")
+          .insert({
+            user_profile_id: userId,
+            company_id: user.company_id || null,
+            full_name: full_name || null,
+            phone: phone || null,
+            rut: "00.000.000-0", // placeholder — actualizar desde perfil del tecnico
+            is_active: is_active,
+          })
+        if (techError) {
+          console.error("Error creating technician record on role update:", techError)
+        }
+      } else {
+        // Si ya existe, sincronizar nombre y estado
+        await supabase
+          .from("technicians")
+          .update({ full_name: full_name || null, phone: phone || null, is_active })
+          .eq("user_profile_id", userId)
+      }
     }
 
     revalidatePath("/admin/users")
@@ -289,7 +320,7 @@ export async function toggleUserStatus(formData: FormData): Promise<UserActionRe
       return { success: false, message: "ID de usuario requerido." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const newStatus = !currentStatus
 
@@ -389,7 +420,7 @@ export async function deleteUser(formData: FormData): Promise<UserActionResult> 
       return { success: false, message: "No puedes eliminar tu propio usuario." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
     const adminClient = createAdminClient()
 
     if (!adminClient) {
@@ -473,7 +504,7 @@ export async function createUser(formData: FormData): Promise<UserActionResult> 
       return { success: false, message: "Los administradores globales no pueden estar asociados a una empresa." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
     const adminClient = createAdminClient()
 
     if (!adminClient) {
@@ -543,6 +574,26 @@ export async function createUser(formData: FormData): Promise<UserActionResult> 
       return { success: false, message: "Error al crear el perfil del usuario: " + profileError.message }
     }
 
+    // Si el rol es tecnico, crear el registro vinculado en la tabla technicians
+    if (role === "technician" && company_id) {
+      const { error: techError } = await supabase
+        .from("technicians")
+        .insert({
+          user_profile_id: authUser.user.id,
+          company_id: company_id,
+          full_name: full_name || null,
+          email: email || null,
+          phone: phone || null,
+          rut: "00.000.000-0", // placeholder — actualizar desde perfil del tecnico
+          is_active: true,
+        })
+
+      if (techError) {
+        // No bloqueamos la creacion del usuario, solo logueamos el error
+        console.error("Error creating technician record (user created OK):", techError)
+      }
+    }
+
     revalidatePath("/admin/users")
 
     return {
@@ -559,8 +610,7 @@ export async function createUser(formData: FormData): Promise<UserActionResult> 
 // OBTENER TÉCNICOS PARA LA VISTA DE CALENDARIO
 export async function getTechnicians() {
   try {
-    console.log("[v0] getTechnicians called")
-    const supabase = createClient()
+    const supabase = await createClient()
     const adminClient = createAdminClient()
 
     const { data: profile } = await supabase
@@ -591,11 +641,6 @@ export async function getTechnicians() {
       console.error("Error fetching technicians:", error)
       return { success: false, error: error.message }
     }
-
-    console.log(
-      "[v0] Fetched technicians:",
-      data?.map((t) => ({ id: t.id, name: t.full_name, signature_url: t.signature_url })),
-    )
 
     // Get emails from auth.users using admin client
     if (adminClient && data) {
@@ -629,7 +674,7 @@ export async function createTechnician(data: {
   is_active: boolean
 }): Promise<UserActionResult> {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
     const adminClient = createAdminClient()
 
     if (!adminClient) {
@@ -720,7 +765,7 @@ export async function updateTechnician(
   try {
     console.log("[v0] updateTechnician called with:", { technicianId, hasSignature: !!data.signature })
 
-    const supabase = createClient()
+    const supabase = await createClient()
     const adminClient = createAdminClient()
 
     if (!adminClient) {
@@ -884,7 +929,7 @@ export async function createTechnicianWithValidation(data: {
   signatureFile: File | null
 }): Promise<UserActionResult & { limitReached?: boolean }> {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
     const adminClient = createAdminClient()
 
     if (!adminClient) {

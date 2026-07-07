@@ -11,10 +11,11 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { CalendarIcon, Loader2, AlertTriangle, CheckCircle2, Sparkles } from "lucide-react"
-import { format } from "date-fns"
+import { CalendarIcon, Loader2, AlertTriangle, CheckCircle2, Sparkles, ChevronsUpDown, Check } from "lucide-react"
+import { format, isBefore, startOfDay, isToday } from "date-fns"
 import { es } from "date-fns/locale"
 import { cn } from "@/lib/utils"
 import { createService } from "@/actions/services"
@@ -23,19 +24,13 @@ import { getClientLocations, getLocationServices } from "@/actions/client-locati
 import { getTechnicians } from "@/actions/users"
 import { getSuggestedTechnicians } from "@/actions/intelligent-assignment"
 import { getServiceFrequencies } from "@/actions/system-config"
+import { getServiceTypes } from "@/actions/service-types"
 import { Badge } from "@/components/ui/badge"
 import { toast } from "sonner"
 
 interface CreateServiceDialogProps {
   children: React.ReactNode
 }
-
-const ALL_SERVICE_CATEGORIES = [
-  { id: "desratizacion", label: "Desratización", description: "Control y eliminación de roedores" },
-  { id: "desinsectacion", label: "Desinsectación", description: "Control de insectos y plagas" },
-  { id: "higienizado", label: "Higienizado", description: "Limpieza y desinfección" },
-  { id: "sanitizado", label: "Sanitizado", description: "Sanitización profunda" },
-]
 
 // const FREQUENCY_OPTIONS = [...]
 
@@ -50,6 +45,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const [locations, setLocations] = useState<any[]>([])
   const [technicians, setTechnicians] = useState<any[]>([])
   const [frequencies, setFrequencies] = useState<any[]>([])
+  const [serviceTypes, setServiceTypes] = useState<any[]>([])
 
   // Form fields
   const [selectedClient, setSelectedClient] = useState("")
@@ -75,6 +71,10 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const [requiresReminder, setRequiresReminder] = useState(false)
   const [reminderDaysBefore, setReminderDaysBefore] = useState("3")
 
+  // Client combobox search
+  const [clientComboOpen, setClientComboOpen] = useState(false)
+  const [clientSearch, setClientSearch] = useState("")
+
   // Intelligent suggestions
   const [suggestedTechnicians, setSuggestedTechnicians] = useState<any[]>([])
   const [loadingSuggestions, setLoadingSuggestions] = useState(false)
@@ -85,8 +85,16 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
       loadClients()
       loadTechnicians()
       loadFrequencies()
+      loadServiceTypes()
     }
   }, [open])
+
+  async function loadServiceTypes() {
+    const result = await getServiceTypes()
+    if (result.success && result.data) {
+      setServiceTypes(result.data)
+    }
+  }
 
   async function loadFrequencies() {
     const result = await getServiceFrequencies()
@@ -181,6 +189,11 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     const location = locations.find((l) => l.id === locationId)
     if (location) {
       setLocationData(location)
+      // Auto-activate reminder if the sede has reminder_enabled configured
+      if (location.reminder_enabled) {
+        setRequiresReminder(true)
+        setReminderDaysBefore(location.reminder_days_before?.toString() || "3")
+      }
     }
   }
 
@@ -240,6 +253,8 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
 
   function resetForm() {
     setSelectedClient("")
+    setClientSearch("")
+    setClientComboOpen(false)
     setSelectedLocation("")
     setSelectedServices([])
     setSelectedTechnicians([])
@@ -383,6 +398,21 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const selectedFrequency = frequencies.find((f: any) => f.code === frequency)
   const isRecurring = selectedFrequency?.days_interval > 0
 
+  // Validation: warn if date+time is in the past
+  const isDateTimeInPast = (() => {
+    if (!date || !time) return false
+    const [h, m] = time.split(":").map(Number)
+    const dt = new Date(date)
+    dt.setHours(h, m, 0, 0)
+    return isBefore(dt, new Date())
+  })()
+
+  const filteredClients = clients.filter((c) =>
+    c.client_name.toLowerCase().includes(clientSearch.toLowerCase())
+  )
+
+  const selectedClientName = clients.find((c) => c.id === selectedClient)?.client_name
+
   return (
     <Dialog
       open={open}
@@ -407,21 +437,57 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
             </Alert>
           )}
 
-          {/* Cliente */}
+          {/* Cliente — searchable combobox */}
           <div className="space-y-2">
-            <Label htmlFor="client">Cliente *</Label>
-            <Select value={selectedClient} onValueChange={setSelectedClient}>
-              <SelectTrigger>
-                <SelectValue placeholder="Seleccionar cliente" />
-              </SelectTrigger>
-              <SelectContent>
-                {clients.map((client) => (
-                  <SelectItem key={client.id} value={client.id}>
-                    {client.client_name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>Cliente *</Label>
+            <Popover open={clientComboOpen} onOpenChange={setClientComboOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={clientComboOpen}
+                  className="w-full justify-between font-normal"
+                >
+                  <span className={cn(!selectedClientName && "text-muted-foreground")}>
+                    {selectedClientName ?? "Buscar cliente..."}
+                  </span>
+                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-full p-0" align="start" style={{ width: "var(--radix-popover-trigger-width)" }}>
+                <Command>
+                  <CommandInput
+                    placeholder="Buscar por nombre..."
+                    value={clientSearch}
+                    onValueChange={setClientSearch}
+                  />
+                  <CommandList>
+                    <CommandEmpty>No se encontraron clientes.</CommandEmpty>
+                    <CommandGroup>
+                      {filteredClients.map((client) => (
+                        <CommandItem
+                          key={client.id}
+                          value={client.client_name}
+                          onSelect={() => {
+                            setSelectedClient(client.id)
+                            setClientSearch("")
+                            setClientComboOpen(false)
+                          }}
+                        >
+                          <Check
+                            className={cn(
+                              "mr-2 h-4 w-4",
+                              selectedClient === client.id ? "opacity-100" : "opacity-0"
+                            )}
+                          />
+                          {client.client_name}
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
           </div>
 
           {/* Sede */}
@@ -451,7 +517,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {ALL_SERVICE_CATEGORIES.map((service) => (
+                {serviceTypes.map((service) => (
                   <div
                     key={service.id}
                     className="flex items-start space-x-3 rounded-lg border p-4 hover:bg-accent transition-colors"
@@ -463,9 +529,9 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                     />
                     <div className="flex-1">
                       <Label htmlFor={service.id} className="font-medium cursor-pointer">
-                        {service.label}
+                        {service.name}
                       </Label>
-                      <p className="text-sm text-muted-foreground">{service.description}</p>
+                      <p className="text-sm text-muted-foreground">{service.description ?? service.category}</p>
                     </div>
                   </div>
                 ))}
@@ -704,14 +770,33 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar mode="single" selected={date} onSelect={setDate} locale={es} initialFocus />
+                  <Calendar
+                    mode="single"
+                    selected={date}
+                    onSelect={setDate}
+                    locale={es}
+                    initialFocus
+                    disabled={(d) => isBefore(d, startOfDay(new Date()))}
+                  />
                 </PopoverContent>
               </Popover>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="time">Hora *</Label>
-              <Input id="time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
+              <Input
+                id="time"
+                type="time"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+                className={cn(isDateTimeInPast && "border-amber-400 focus-visible:ring-amber-400")}
+              />
+              {isDateTimeInPast && (
+                <p className="text-xs text-amber-600 flex items-center gap-1">
+                  <AlertTriangle className="h-3 w-3" />
+                  La fecha y hora seleccionadas ya pasaron
+                </p>
+              )}
             </div>
           </div>
 

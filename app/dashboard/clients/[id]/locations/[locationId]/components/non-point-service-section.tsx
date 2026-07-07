@@ -127,7 +127,11 @@ export function NonPointServiceSection({
             <div>
               <p className="text-sm text-muted-foreground">Último Servicio</p>
               <p className="text-lg font-semibold">
-                {lastService ? new Date(lastService.installation_date).toLocaleDateString("es-CL") : "Sin servicios"}
+                {lastService
+                  ? new Date(lastService.installation_date).toLocaleDateString("es-CL", {
+                      timeZone: "America/Santiago",
+                    })
+                  : "Sin servicios"}
               </p>
             </div>
           </div>
@@ -164,7 +168,10 @@ export function NonPointServiceSection({
                   )}
                   {service.notes && <p className="text-sm text-muted-foreground mt-1">{service.notes}</p>}
                   <p className="text-xs text-muted-foreground mt-2">
-                    Fecha: {new Date(service.last_service_date || service.created_at).toLocaleDateString("es-CL")}
+                    Fecha:{" "}
+                    {new Date(service.last_service_date || service.created_at).toLocaleDateString("es-CL", {
+                      timeZone: "America/Santiago",
+                    })}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

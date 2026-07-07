@@ -1,5 +1,6 @@
 "use server"
 
+import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import type { CertificateData, DetailedCertificateData, DeviceInspectionRow } from "@/types/certificate"
 
@@ -122,7 +123,6 @@ export async function getCertificateData(executionId: string): Promise<{
     technicianName: service.technician?.full_name || "Técnico Responsable",
     technicianTitle: "Ingeniero Agrónomo",
     technicianSignature: execution.technician_signature_url,
-    clientName: execution.client_name_signed || client.client_name,
     clientPosition: execution.client_position || "Representante",
     clientSignature: execution.client_signature_url,
 
@@ -194,4 +194,64 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
   }
 
   return { success: true, data: detailedData }
+}
+
+// ─── Save the certificate folio / number back to the execution ────────────────
+export async function saveCertificateNumber(
+  executionId: string,
+  certificateNumber: string,
+) {
+  const supabase = await createClient()
+
+  const { error } = await supabase
+    .from("service_executions")
+    .update({
+      certificate_number: certificateNumber,
+      certificate_generated: true,
+    })
+    .eq("id", executionId)
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services")
+  return { success: true }
+}
+
+// ─── Mark service as finalizado after certificate is sent ─────────────────────
+export async function finalizeService(executionId: string, serviceId: string) {
+  const supabase = await createClient()
+
+  const [execRes, svcRes] = await Promise.all([
+    supabase
+      .from("service_executions")
+      .update({ execution_status: "completed" })
+      .eq("id", executionId),
+    supabase
+      .from("scheduled_services")
+      .update({ status: "completed" })
+      .eq("id", serviceId),
+  ])
+
+  if (execRes.error || svcRes.error) {
+    return { success: false, error: execRes.error?.message || svcRes.error?.message }
+  }
+
+  revalidatePath("/dashboard/services")
+  revalidatePath(`/dashboard/services/${serviceId}`)
+  return { success: true }
+}
+
+// ─── Simulate sending certificate email (logs + marks sent) ──────────────────
+export async function sendServiceEmail(opts: {
+  executionId: string
+  serviceId: string
+  recipientEmail: string
+  includeInvoice: boolean
+  invoiceUrl?: string
+}) {
+  // TODO: integrate with email provider (Resend, SendGrid, etc.)
+  // For now: just mark the service as finalized
+  console.log("[v0] Sending service email to", opts.recipientEmail, "includeInvoice:", opts.includeInvoice)
+
+  return finalizeService(opts.executionId, opts.serviceId)
 }

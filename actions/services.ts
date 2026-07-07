@@ -37,7 +37,7 @@ export interface ServiceExecution {
 }
 
 export async function getLocationServices(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("scheduled_services")
@@ -57,7 +57,7 @@ export async function getLocationServices(locationId: string) {
 }
 
 export async function getUpcomingLocationServices(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
   const today = new Date().toISOString().split("T")[0]
 
   const { data, error } = await supabase
@@ -78,7 +78,7 @@ export async function getUpcomingLocationServices(locationId: string) {
 }
 
 export async function getCompletedLocationServices(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("service_executions")
@@ -103,7 +103,7 @@ export async function getCompletedLocationServices(locationId: string) {
 }
 
 export async function getAllServices() {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("scheduled_services")
@@ -137,7 +137,7 @@ export async function getAllServices() {
 }
 
 export async function createService(serviceData: any) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   // Get company_id from user profile
   const { data: userAuth } = await supabase.auth.getUser()
@@ -159,15 +159,13 @@ export async function createService(serviceData: any) {
     ? serviceData.technician_ids
     : [serviceData.technician_ids]
 
-  // Get a service type for the company
-  const { data: serviceType } = await supabase
-    .from("service_types")
-    .select("id")
-    .eq("company_id", profile.company_id)
-    .limit(1)
-    .single()
-
   const scheduledDates: string[] = serviceData.scheduled_dates || [serviceData.service_date]
+
+  // Use the first selected service_category UUID as the primary service_type_id
+  const primaryServiceTypeId =
+    Array.isArray(serviceData.service_categories) && serviceData.service_categories.length > 0
+      ? serviceData.service_categories[0]
+      : null
 
   const servicesToCreate = []
   const technicianAssignments = []
@@ -178,7 +176,11 @@ export async function createService(serviceData: any) {
       company_id: profile.company_id,
       client_id: serviceData.client_id,
       location_id: serviceData.location_id,
-      service_type_id: serviceType?.id || null,
+      service_type_id: primaryServiceTypeId,
+      // Store all selected service categories (array of service_type ids)
+      service_categories: Array.isArray(serviceData.service_categories) && serviceData.service_categories.length > 0
+        ? serviceData.service_categories
+        : null,
       technician_id: technicianIds[0], // Primary technician
       scheduled_date: scheduledDate,
       scheduled_time: serviceData.service_time,
@@ -247,7 +249,7 @@ export async function createService(serviceData: any) {
 }
 
 export async function getScheduledServices() {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: profile } = await supabase
     .from("user_profiles")
@@ -323,7 +325,7 @@ export async function updateServiceSchedule(
     technician_id?: string
   },
 ) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("scheduled_services")
@@ -342,7 +344,7 @@ export async function updateServiceSchedule(
 }
 
 export async function getUnassignedServices() {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: profile } = await supabase
     .from("user_profiles")
@@ -386,7 +388,7 @@ export async function getUnassignedServices() {
 }
 
 export async function getServicesNeedingReminders() {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data: profile } = await supabase
     .from("user_profiles")
@@ -416,7 +418,9 @@ export async function getServicesNeedingReminders() {
         id,
         location_name,
         contact_person,
-        contact_phone
+        contact_phone,
+        reminder_enabled,
+        reminder_days_before
       ),
       service_types (
         id,
@@ -429,8 +433,7 @@ export async function getServicesNeedingReminders() {
       )
     `)
     .eq("company_id", profile.company_id)
-    .eq("requires_reminder", true)
-    .eq("reminder_status", "pending")
+    .not("reminder_status", "in", '("confirmed","not_needed")')
     .gte("scheduled_date", today.toISOString().split("T")[0])
     .lte("scheduled_date", maxDate.toISOString().split("T")[0])
     .in("status", ["scheduled", "confirmed"])
@@ -441,33 +444,45 @@ export async function getServicesNeedingReminders() {
     return { success: false, error: error.message }
   }
 
-  // Calculate days until service for each
+  // Include service if: the service itself has requires_reminder=true,
+  // OR the location has reminder_enabled=true — whichever window triggers first
   const transformedData = data
     .map((service: any) => {
       const serviceDate = new Date(service.scheduled_date)
       const daysUntil = Math.ceil((serviceDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
-      const shouldRemindToday = daysUntil <= (service.reminder_days_before || 3)
+
+      const locationReminderEnabled = service.client_locations?.reminder_enabled
+      const locationReminderDays   = service.client_locations?.reminder_days_before ?? 3
+      const serviceReminderEnabled = service.requires_reminder
+      const serviceReminderDays    = service.reminder_days_before ?? 3
+
+      // Determine effective reminder window: prefer the service-level config, fall back to location
+      const effectiveEnabled = serviceReminderEnabled || locationReminderEnabled
+      const effectiveDays    = serviceReminderEnabled ? serviceReminderDays : locationReminderDays
+
+      const shouldRemind = effectiveEnabled && daysUntil <= effectiveDays
 
       return {
         ...service,
-        client_name: service.clients?.client_name,
-        location_name: service.client_locations?.location_name,
-        service_type_name: service.service_types?.name,
+        client_name:          service.clients?.client_name,
+        location_name:        service.client_locations?.location_name,
+        service_type_name:    service.service_types?.name,
         service_type_category: service.service_types?.category,
-        technician_name: service.technician?.full_name,
-        days_until_service: daysUntil,
-        should_remind_today: shouldRemindToday,
-        contact_phone: service.client_locations?.contact_phone || service.clients?.contact_phone,
-        contact_person: service.client_locations?.contact_person,
+        technician_name:      service.technician?.full_name,
+        days_until_service:   daysUntil,
+        effective_reminder_days: effectiveDays,
+        should_remind:        shouldRemind,
+        contact_phone:        service.client_locations?.contact_phone || service.clients?.contact_phone,
+        contact_person:       service.client_locations?.contact_person,
       }
     })
-    .filter((service: any) => service.should_remind_today)
+    .filter((service: any) => service.should_remind)
 
   return { success: true, data: transformedData }
 }
 
 export async function updateReminderStatus(serviceId: string, status: "pending" | "sent" | "confirmed" | "not_needed") {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("scheduled_services")
@@ -486,7 +501,7 @@ export async function updateReminderStatus(serviceId: string, status: "pending" 
 }
 
 export async function getServiceById(serviceId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("scheduled_services")
@@ -494,18 +509,21 @@ export async function getServiceById(serviceId: string) {
       *,
       clients!inner (
         id,
-        client_name
+        client_name,
+        contact_email
       ),
       client_locations!inner (
         id,
         location_name,
-        address
+        address,
+        contact_email
       ),
       service_types (
         id,
         name,
         category
       ),
+      service_categories,
       technician:user_profiles!scheduled_services_technician_id_fkey (
         id,
         full_name
@@ -515,10 +533,25 @@ export async function getServiceById(serviceId: string) {
       ),
       service_executions (
         id,
-        actual_start_time,
-        actual_end_time,
+        started_at,
+        completed_at,
         observations,
-        payment_status
+        recommendations,
+        payment_status,
+        payment_date,
+        payment_reference,
+        invoice_pdf_url,
+        total_product_cost,
+        certificate_generated,
+        certificate_number,
+        client_name_signed,
+        client_rut,
+        client_position,
+        representative_email,
+        work_description,
+        execution_status,
+        certificate_sent_to,
+        client_signature_url
       )
     `)
     .eq("id", serviceId)
@@ -533,16 +566,34 @@ export async function getServiceById(serviceId: string) {
   const transformedData = {
     ...data,
     client_name: data.clients?.client_name,
+    client_contact_email: data.client_locations?.contact_email || data.clients?.contact_email,
     location_name: data.client_locations?.location_name,
     location_address: data.client_locations?.address,
     service_type_name: data.service_types?.name,
     service_type_category: data.service_types?.category,
+    service_category_ids: (data as any).service_categories || [],
     technician_name: data.technician?.full_name,
     recurrence_type: data.service_recurrence_config?.[0]?.recurrence_type,
-    actual_start_time: data.service_executions?.[0]?.actual_start_time,
-    actual_end_time: data.service_executions?.[0]?.actual_end_time,
+    execution_id: data.service_executions?.[0]?.id,
+    actual_start_time: data.service_executions?.[0]?.started_at,
+    actual_end_time: data.service_executions?.[0]?.completed_at,
     observations: data.service_executions?.[0]?.observations,
+    recommendations: data.service_executions?.[0]?.recommendations,
     payment_status: data.service_executions?.[0]?.payment_status || "pending",
+    payment_date: data.service_executions?.[0]?.payment_date,
+    payment_reference: data.service_executions?.[0]?.payment_reference,
+    invoice_pdf_url: data.service_executions?.[0]?.invoice_pdf_url,
+    total_product_cost: data.service_executions?.[0]?.total_product_cost,
+    certificate_generated: data.service_executions?.[0]?.certificate_generated || false,
+    certificate_number: data.service_executions?.[0]?.certificate_number,
+    client_name_signed: data.service_executions?.[0]?.client_name_signed,
+    client_rut: data.service_executions?.[0]?.client_rut,
+    client_position: data.service_executions?.[0]?.client_position,
+    representative_email: data.service_executions?.[0]?.representative_email,
+    work_description: data.service_executions?.[0]?.work_description,
+    execution_status: data.service_executions?.[0]?.execution_status,
+    certificate_sent_to: data.service_executions?.[0]?.certificate_sent_to,
+    client_signature_url: data.service_executions?.[0]?.client_signature_url,
     device_count: 0,
     product_count: 0,
     photo_count: 0,
@@ -551,8 +602,103 @@ export async function getServiceById(serviceId: string) {
   return { success: true, data: transformedData }
 }
 
+export async function updateServicePaymentStatus(
+  executionId: string,
+  paymentStatus: "pending" | "invoiced" | "paid" | "overdue",
+  opts?: { payment_date?: string; payment_reference?: string; invoice_pdf_url?: string },
+) {
+  const supabase = await createClient()
+
+  const { error } = await supabase
+    .from("service_executions")
+    .update({
+      payment_status: paymentStatus,
+      ...(opts?.payment_date && { payment_date: opts.payment_date }),
+      ...(opts?.payment_reference && { payment_reference: opts.payment_reference }),
+      ...(opts?.invoice_pdf_url && { invoice_pdf_url: opts.invoice_pdf_url }),
+    })
+    .eq("id", executionId)
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services")
+  return { success: true }
+}
+
+// ─── Admin: edit service details, reassign technician, update execution notes ─
+export async function updateServiceAdmin(
+  serviceId: string,
+  executionId: string | null,
+  updates: {
+    // Scheduling
+    technician_id?: string
+    special_instructions?: string
+    scheduled_date?: string
+    scheduled_time?: string
+    estimated_duration_minutes?: number
+    service_price?: number | null
+    // Execution notes
+    observations?: string
+    recommendations?: string
+    work_description?: string
+    // Representative / client who signed
+    client_name_signed?: string
+    client_rut?: string
+    client_position?: string
+    representative_email?: string
+  },
+) {
+  const supabase = await createClient()
+
+  const results: { success: boolean; error?: string }[] = []
+
+  // Fields that live on scheduled_services
+  const svcFields: Record<string, unknown> = {}
+  if (updates.technician_id !== undefined)       svcFields.technician_id = updates.technician_id
+  if (updates.special_instructions !== undefined) svcFields.special_instructions = updates.special_instructions
+  if (updates.scheduled_date !== undefined)       svcFields.scheduled_date = updates.scheduled_date
+  if (updates.scheduled_time !== undefined)       svcFields.scheduled_time = updates.scheduled_time
+  if (updates.estimated_duration_minutes !== undefined) svcFields.estimated_duration_minutes = updates.estimated_duration_minutes
+  if (updates.service_price !== undefined)        svcFields.service_price = updates.service_price
+
+  if (Object.keys(svcFields).length > 0) {
+    const { error } = await supabase
+      .from("scheduled_services")
+      .update(svcFields)
+      .eq("id", serviceId)
+    results.push({ success: !error, error: error?.message })
+  }
+
+  // Fields that live on service_executions
+  if (executionId) {
+    const execFields: Record<string, unknown> = {}
+    if (updates.observations !== undefined)        execFields.observations = updates.observations
+    if (updates.recommendations !== undefined)     execFields.recommendations = updates.recommendations
+    if (updates.work_description !== undefined)    execFields.work_description = updates.work_description
+    if (updates.client_name_signed !== undefined)  execFields.client_name_signed = updates.client_name_signed
+    if (updates.client_rut !== undefined)          execFields.client_rut = updates.client_rut
+    if (updates.client_position !== undefined)     execFields.client_position = updates.client_position
+    if (updates.representative_email !== undefined) execFields.representative_email = updates.representative_email
+
+    if (Object.keys(execFields).length > 0) {
+      const { error } = await supabase
+        .from("service_executions")
+        .update(execFields)
+        .eq("id", executionId)
+      results.push({ success: !error, error: error?.message })
+    }
+  }
+
+  const failed = results.find((r) => !r.success)
+  if (failed) return { success: false, error: failed.error }
+
+  revalidatePath("/dashboard/services")
+  revalidatePath(`/dashboard/services/${serviceId}`)
+  return { success: true }
+}
+
 export async function deleteServices(serviceIds: string[]) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   if (!serviceIds || serviceIds.length === 0) {
     return { success: false, error: "No se proporcionaron servicios para eliminar" }
@@ -587,9 +733,92 @@ export async function deleteServices(serviceIds: string[]) {
   }
 
   revalidatePath("/dashboard/services")
+  revalidatePath("/dashboard/orders")
   return { success: true, deletedCount: serviceIds.length }
 }
 
 export async function deleteService(serviceId: string) {
   return deleteServices([serviceId])
+}
+
+export async function getOrdersForAdmin(): Promise<{ success: boolean; data?: any[]; error?: string }> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "No autenticado" }
+
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .select(`
+      id,
+      scheduled_date,
+      scheduled_time,
+      estimated_duration_minutes,
+      status,
+      service_price,
+      special_instructions,
+      cancellation_reason,
+      created_at,
+      clients (id, client_name),
+      client_locations (id, location_name, address),
+      service_types (id, name, category),
+      user_profiles (id, full_name),
+      service_executions (
+        id,
+        execution_status,
+        actual_start_time,
+        actual_end_time,
+        certificate_number,
+        certificate_generated
+      )
+    `)
+    .order("scheduled_date", { ascending: false })
+    .order("scheduled_time", { ascending: false })
+
+  if (error) return { success: false, error: error.message }
+
+  const mapped = (data ?? []).map((row: any) => ({
+    id: row.id,
+    scheduled_date: row.scheduled_date,
+    scheduled_time: row.scheduled_time,
+    estimated_duration_minutes: row.estimated_duration_minutes,
+    status: row.status,
+    service_price: row.service_price,
+    special_instructions: row.special_instructions,
+    cancellation_reason: row.cancellation_reason,
+    created_at: row.created_at,
+    client_name: row.clients?.client_name ?? "-",
+    location_name: row.client_locations?.location_name ?? "-",
+    location_address: row.client_locations?.address ?? "",
+    service_type_name: row.service_types?.name ?? "-",
+    technician_name: row.user_profiles?.full_name ?? "Sin asignar",
+    execution_id: row.service_executions?.[0]?.id ?? null,
+    execution_status: row.service_executions?.[0]?.execution_status ?? null,
+    actual_start_time: row.service_executions?.[0]?.actual_start_time ?? null,
+    actual_end_time: row.service_executions?.[0]?.actual_end_time ?? null,
+    certificate_number: row.service_executions?.[0]?.certificate_number ?? null,
+    certificate_generated: row.service_executions?.[0]?.certificate_generated ?? false,
+  }))
+
+  return { success: true, data: mapped }
+}
+
+export async function cancelService(serviceId: string, reason?: string): Promise<{ success: boolean; error?: string }> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "No autenticado" }
+
+  const { error } = await supabase
+    .from("scheduled_services")
+    .update({
+      status: "cancelled",
+      cancellation_reason: reason || null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", serviceId)
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services")
+  revalidatePath(`/dashboard/services/${serviceId}`)
+  return { success: true }
 }

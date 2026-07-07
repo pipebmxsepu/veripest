@@ -1,0 +1,197 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { createClient } from "@/lib/supabase/server"
+
+export interface CreateIncomePayload {
+  work_order_id: string
+  client_id: string
+  amount: number
+  document_type: "factura" | "boleta" | "none"
+  invoice_number?: string
+  invoice_url?: string
+  due_date?: string
+  payment_status: "pending" | "paid"
+  payment_method?: string
+  payment_date?: string
+  payment_reference?: string
+  receipt_url?: string
+  description?: string
+}
+
+// ─── Upload a file to the invoices bucket and return its public URL ───────────
+async function uploadToStorage(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  file: File,
+  folder: string,
+): Promise<string | null> {
+  const ext = file.name.split(".").pop() ?? "pdf"
+  const timestamp = Date.now()
+  const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(0, 60)
+  const filePath = `service-payments/${folder}/${timestamp}_${safe}`
+
+  const { error } = await supabase.storage.from("invoices").upload(filePath, file, {
+    cacheControl: "3600",
+    upsert: false,
+  })
+
+  if (error) {
+    console.error("Storage upload error:", error.message)
+    return null
+  }
+
+  const { data } = supabase.storage.from("invoices").getPublicUrl(filePath)
+  return data.publicUrl
+}
+
+// ─── Create income record for a completed service ─────────────────────────────
+// Accepts a FormData so that File objects can be passed from client to server action
+export async function createServiceIncome(formData: FormData) {
+  console.log("[v0] createServiceIncome called")
+  const supabase = await createClient()
+
+  const { data: userData } = await supabase.auth.getUser()
+  console.log("[v0] user id:", userData.user?.id ?? "NOT FOUND")
+  if (!userData.user) return { success: false, error: "No autenticado" }
+
+  // Get the company_id from the user's profile — required by financial_incomes
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", userData.user.id)
+    .single()
+
+  console.log("[v0] profile company_id:", profile?.company_id ?? "NOT FOUND")
+  if (!profile?.company_id) return { success: false, error: "No se encontró la empresa del usuario" }
+
+  // Extract scalar fields from FormData
+  const work_order_id    = formData.get("work_order_id") as string | null
+  const client_id        = formData.get("client_id") as string | null
+  const amount           = Number(formData.get("amount"))
+  const document_type    = formData.get("document_type") as string
+  console.log("[v0] payload — client_id:", client_id, "amount:", amount, "work_order_id:", work_order_id)
+  const invoice_number   = formData.get("invoice_number") as string | null
+  const due_date         = formData.get("due_date") as string | null
+  const payment_status   = formData.get("payment_status") as string
+  const payment_method   = formData.get("payment_method") as string | null
+  const payment_date     = formData.get("payment_date") as string | null
+  const payment_reference = formData.get("payment_reference") as string | null
+  const description      = formData.get("description") as string | null
+
+  if (!client_id) return { success: false, error: "client_id es requerido" }
+  if (!amount || isNaN(amount)) return { success: false, error: "Monto inválido" }
+
+  // Upload files if provided
+  let invoiceUrl: string | null = null
+  let receiptUrl: string | null = null
+
+  const invoiceFile = formData.get("invoiceFile") as File | null
+  const receiptFile = formData.get("receiptFile") as File | null
+
+  if (invoiceFile && invoiceFile.size > 0) {
+    invoiceUrl = await uploadToStorage(supabase, invoiceFile, "documents")
+  }
+  if (receiptFile && receiptFile.size > 0) {
+    receiptUrl = await uploadToStorage(supabase, receiptFile, "receipts")
+  }
+
+  const { data, error } = await supabase
+    .from("financial_incomes")
+    .insert({
+      company_id:        profile.company_id,
+      work_order_id:     work_order_id || null,
+      client_id,
+      amount,
+      document_type:     document_type || null,
+      invoice_number:    invoice_number || null,
+      invoice_url:       invoiceUrl,
+      due_date:          due_date || null,
+      payment_status:    payment_status || "pending",
+      payment_method:    payment_method || null,
+      payment_date:      payment_status === "paid" ? (payment_date || new Date().toISOString().split("T")[0]) : null,
+      payment_reference: payment_reference || null,
+      receipt_url:       receiptUrl,
+      description:       description || null,
+      created_by:        userData.user.id,
+    })
+    .select("id")
+    .single()
+
+  console.log("[v0] insert result — error:", error?.message ?? "none", "data:", data?.id ?? "no id")
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services")
+  revalidatePath("/dashboard/ingresos")
+  return { success: true, data }
+}
+
+// ─── Fetch income record linked to a work order ───────────────────────────────
+export async function getServiceIncome(workOrderId: string) {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("financial_incomes")
+    .select("*")
+    .eq("work_order_id", workOrderId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (error) return { success: false, error: error.message, data: null }
+  return { success: true, data }
+}
+
+// ─── Update existing income (e.g. mark as paid later) ────────────────────────
+export async function updateServiceIncome(
+  incomeId: string,
+  fields: Partial<{
+    payment_status: string
+    payment_method: string
+    payment_date: string
+    payment_reference: string
+    receipt_url: string
+    invoice_url: string
+    invoice_number: string
+    amount: number
+    due_date: string
+    document_type: string
+  }>,
+  files?: { invoiceFile?: File | null; receiptFile?: File | null },
+) {
+  const supabase = await createClient()
+
+  // Upload new files if provided
+  if (files?.invoiceFile && files.invoiceFile.size > 0) {
+    const url = await uploadToStorage(supabase, files.invoiceFile, "documents")
+    if (url) fields.invoice_url = url
+  }
+  if (files?.receiptFile && files.receiptFile.size > 0) {
+    const url = await uploadToStorage(supabase, files.receiptFile, "receipts")
+    if (url) fields.receipt_url = url
+  }
+
+  const { error } = await supabase
+    .from("financial_incomes")
+    .update({ ...fields })
+    .eq("id", incomeId)
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services")
+  revalidatePath("/dashboard/ingresos")
+  return { success: true }
+}
+
+// ─── Fetch available payment methods ─────────────────────────────────────────
+export async function getPaymentMethods() {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("payment_methods")
+    .select("id, name, code, description")
+    .eq("is_active", true)
+    .order("sort_order")
+
+  if (error) return { success: false, data: [] }
+  return { success: true, data: data || [] }
+}

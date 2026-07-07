@@ -13,7 +13,7 @@ import type {
 
 // Get company ID for current user
 async function getCompanyId() {
-  const supabase = createClient()
+  const supabase = await createClient()
   const {
     data: { user },
   } = await supabase.auth.getUser()
@@ -67,7 +67,7 @@ export async function getFinancialSummary(filter: DateFilter = { range: "month" 
   error?: string
 }> {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
     const companyId = await getCompanyId()
 
     if (!companyId) {
@@ -271,7 +271,7 @@ export async function getIncomeRecords(filter: DateFilter = { range: "month" }):
   error?: string
 }> {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
     const companyId = await getCompanyId()
 
     if (!companyId) {

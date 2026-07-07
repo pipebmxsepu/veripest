@@ -7,7 +7,7 @@ import { redirect } from "next/navigation"
 // Función auxiliar para verificar permisos de admin global
 async function checkGlobalAdminRole() {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
 
     const {
       data: { user },
@@ -60,7 +60,7 @@ export async function createPlan(formData: FormData) {
       return { success: false, message: "El precio sugerido debe ser mayor a cero." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Verificar que no exista un plan con el mismo nombre
     const { data: existingPlan } = await supabase.from("plans").select("id").eq("name", name).single()
@@ -135,7 +135,7 @@ export async function updatePlan(formData: FormData) {
       return { success: false, message: "El precio sugerido debe ser mayor a cero." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Verificar que el plan existe
     const { data: currentPlan, error: fetchError } = await supabase
@@ -233,7 +233,7 @@ export async function deletePlan(formData: FormData) {
       return { success: false, message: "ID de plan requerido." }
     }
 
-    const supabase = createClient()
+    const supabase = await createClient()
 
     // Verificar que el plan existe
     const { data: plan, error: fetchError } = await supabase.from("plans").select("name").eq("id", plan_id).single()

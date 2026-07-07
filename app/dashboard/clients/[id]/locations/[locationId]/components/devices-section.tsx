@@ -14,14 +14,16 @@ import { DownloadQRPDF } from "@/components/device-qr/download-qr-pdf"
 
 interface DevicesSectionProps {
   locationId: string
+  locationName?: string
   clientId: string
   companyId: string
   initialDevices: any[]
-  serviceCategory?: string // Added serviceCategory prop to preselect service when adding devices
+  serviceCategory?: string
 }
 
 export function DevicesSection({
   locationId,
+  locationName = "Sede",
   clientId,
   companyId,
   initialDevices,
@@ -124,7 +126,7 @@ export function DevicesSection({
         )}
 
         <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
-          <DownloadQRPDF locationId={locationId} devices={sortedDevices} />
+          <DownloadQRPDF locationId={locationId} locationName={locationName} />
           <Button onClick={() => setIsCreateDialogOpen(true)} size="sm" className="w-full sm:w-auto">
             <Plus className="h-4 w-4 mr-2" />
             Agregar Dispositivos

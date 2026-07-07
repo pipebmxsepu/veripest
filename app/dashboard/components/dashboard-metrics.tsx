@@ -7,7 +7,7 @@ interface DashboardMetricsProps {
 }
 
 export async function DashboardMetrics({ companyId }: DashboardMetricsProps) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   // Obtener métricas
   const [clientsResult, locationsResult, servicesResult, devicesResult] = await Promise.all([
@@ -34,51 +34,44 @@ export async function DashboardMetrics({ companyId }: DashboardMetricsProps) {
       title: "Clientes Activos",
       value: clientsResult.count || 0,
       icon: Users,
-      gradient: "from-emerald-500/20 to-emerald-600/20",
-      iconBg: "bg-emerald-500/20",
-      iconColor: "text-emerald-600",
     },
     {
       title: "Sedes Registradas",
       value: locationsResult.count || 0,
       icon: MapPin,
-      gradient: "from-blue-500/20 to-blue-600/20",
-      iconBg: "bg-blue-500/20",
-      iconColor: "text-blue-600",
     },
     {
       title: "Servicios Activos",
       value: servicesResult.count || 0,
       icon: Calendar,
-      gradient: "from-violet-500/20 to-violet-600/20",
-      iconBg: "bg-violet-500/20",
-      iconColor: "text-violet-600",
     },
     {
       title: "Productos en Inventario",
       value: devicesResult.count || 0,
       icon: Package,
-      gradient: "from-amber-500/20 to-amber-600/20",
-      iconBg: "bg-amber-500/20",
-      iconColor: "text-amber-600",
     },
   ]
 
   return (
-    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {metrics.map((metric) => (
-        <Card key={metric.title} className={`relative overflow-hidden border-2 bg-gradient-to-br ${metric.gradient}`}>
+        <Card
+          key={metric.title}
+          className="relative overflow-hidden border border-border bg-card transition-shadow hover:shadow-md"
+        >
           <div className="p-6">
-            <div className="flex items-start justify-between">
+            <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">{metric.title}</p>
-                <p className="mt-2 text-3xl font-bold">{metric.value}</p>
+                <p className="text-sm font-medium text-muted-foreground leading-relaxed">{metric.title}</p>
+                <p className="mt-1 text-3xl font-bold tracking-tight text-foreground">{metric.value}</p>
               </div>
-              <div className={`rounded-full p-3 ${metric.iconBg}`}>
-                <metric.icon className={`h-6 w-6 ${metric.iconColor}`} />
+              <div className="rounded-lg bg-primary/10 p-2.5 shrink-0">
+                <metric.icon className="h-5 w-5 text-primary" />
               </div>
             </div>
           </div>
+          {/* Franja de color inferior como acento sutil */}
+          <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary/40" />
         </Card>
       ))}
     </div>

@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
 export async function getDeviceTypes(companyId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("device_types")
@@ -24,7 +24,7 @@ export async function createDeviceType(deviceTypeData: {
   icon_name?: string
   description?: string
 }) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase.from("device_types").insert(deviceTypeData).select().single()
 
@@ -43,7 +43,7 @@ export async function updateDeviceType(
     description?: string
   },
 ) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase.from("device_types").update(updates).eq("id", deviceTypeId).select().single()
 
@@ -54,7 +54,7 @@ export async function updateDeviceType(
 }
 
 export async function deleteDeviceType(deviceTypeId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase.from("device_types").update({ is_active: false }).eq("id", deviceTypeId)
 

@@ -3,10 +3,22 @@ import { NextResponse } from "next/server"
 
 export async function POST(request: Request) {
   try {
-    const supabase = createClient()
+    const supabase = await createClient()
     const body = await request.json()
 
-    const { execution_id, service_id, recommendations, observations, end_latitude, end_longitude } = body
+    const {
+      execution_id,
+      service_id,
+      recommendations,
+      observations,
+      end_latitude,
+      end_longitude,
+      client_name_signed,
+      client_rut,
+      certificate_number,
+      certificate_sent_to,
+      client_signature_url,
+    } = body
 
     const { error: executionError } = await supabase
       .from("service_executions")
@@ -17,6 +29,12 @@ export async function POST(request: Request) {
         observations,
         end_latitude,
         end_longitude,
+        client_name_signed: client_name_signed ?? null,
+        client_rut: client_rut ?? null,
+        certificate_generated: true,
+        certificate_number: certificate_number ?? null,
+        certificate_sent_to: certificate_sent_to ?? null,
+        client_signature_url: client_signature_url ?? null,
       })
       .eq("id", execution_id)
 
@@ -24,7 +42,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: executionError.message }, { status: 400 })
     }
 
-    await supabase.from("scheduled_services").update({ status: "completed" }).eq("id", service_id)
+    // Technician submits → pending_validation (admin must review and finalize)
+    await supabase.from("scheduled_services").update({ status: "pending_validation" }).eq("id", service_id)
 
     if (end_latitude && end_longitude) {
       await supabase.from("service_execution_route").insert({

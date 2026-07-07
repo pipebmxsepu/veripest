@@ -4,8 +4,11 @@ import { Button } from "@/components/ui/button"
 import type React from "react"
 import { useEffect, useState } from "react"
 import { createBrowserClient } from "@supabase/ssr"
-import { useRouter } from "next/navigation"
+import { useRouter, usePathname } from "next/navigation"
 import Script from "next/script"
+import Link from "next/link"
+import { Package } from "lucide-react"
+import { getMyStockRequestsBadge } from "@/actions/stock-requests"
 
 function WrenchIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -31,10 +34,21 @@ function WrenchIcon(props: React.SVGProps<SVGSVGElement>) {
 
 export default function TechnicianLayoutContent({ children }: { children: React.ReactNode }) {
   const router = useRouter()
+  const pathname = usePathname()
+  // Use a ref so auth only runs once per mount, not on every pathname change
   const [isLoading, setIsLoading] = useState(true)
   const [isAuthorized, setIsAuthorized] = useState(false)
+  const [stockBadge, setStockBadge] = useState(0)
+  const authChecked = typeof window !== "undefined" && (window as any).__techAuthChecked
 
   useEffect(() => {
+    // If we already verified in this browser session, skip re-checking
+    if ((window as any).__techAuthChecked) {
+      setIsAuthorized(true)
+      setIsLoading(false)
+      return
+    }
+
     const checkAuth = async () => {
       const supabase = createBrowserClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -46,21 +60,20 @@ export default function TechnicianLayoutContent({ children }: { children: React.
       } = await supabase.auth.getUser()
 
       if (!user) {
-        console.log("[v0] No user found, redirecting to login")
         router.push("/login")
+        setIsLoading(false)
         return
       }
 
       const { data: profile } = await supabase.from("user_profiles").select("role").eq("id", user.id).single()
 
       if (!profile) {
-        console.log("[v0] No profile found, redirecting to login")
         router.push("/login")
+        setIsLoading(false)
         return
       }
 
       if (profile.role !== "technician") {
-        console.log("[v0] User is not a technician, redirecting based on role:", profile.role)
         if (profile.role === "company_admin") {
           router.push("/dashboard")
         } else if (profile.role === "global_admin") {
@@ -68,16 +81,27 @@ export default function TechnicianLayoutContent({ children }: { children: React.
         } else {
           router.push("/login")
         }
+        setIsLoading(false)
         return
       }
 
-      console.log("[v0] User authorized as technician")
+      // Mark as checked so sub-page navigations don't re-trigger the loader
+      ;(window as any).__techAuthChecked = true
       setIsAuthorized(true)
       setIsLoading(false)
     }
 
     checkAuth()
-  }, [router])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Cargar badge de solicitudes (pendientes + rechazadas sin leer)
+  useEffect(() => {
+    if (!isAuthorized) return
+    getMyStockRequestsBadge().then(({ pending, rejected }) => {
+      setStockBadge(pending + rejected)
+    })
+  }, [isAuthorized, pathname])
 
   const handleSignOut = async () => {
     const supabase = createBrowserClient(
@@ -129,9 +153,23 @@ export default function TechnicianLayoutContent({ children }: { children: React.
               <span className="sr-only">VeriPest Técnico</span>
               <span>VeriPest Técnico</span>
             </a>
-            <Button variant="ghost" onClick={handleSignOut}>
-              Cerrar Sesión
-            </Button>
+            <div className="flex items-center gap-1">
+              <Link
+                href="/tecnico/stock"
+                className="relative inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
+              >
+                <Package className="h-4 w-4" />
+                <span className="hidden sm:inline">Mi Stock</span>
+                {stockBadge > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
+                    {stockBadge > 9 ? "9+" : stockBadge}
+                  </span>
+                )}
+              </Link>
+              <Button variant="ghost" size="sm" onClick={handleSignOut}>
+                Cerrar Sesión
+              </Button>
+            </div>
           </div>
         </header>
         <main className="flex-1">{children}</main>

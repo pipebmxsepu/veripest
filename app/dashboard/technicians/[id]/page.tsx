@@ -12,10 +12,11 @@ import { redirect } from "next/navigation"
 export const dynamic = "force-dynamic"
 export const revalidate = 0
 
-export default async function TechnicianDetailPage({ params }: { params: { id: string } }) {
+export default async function TechnicianDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
   const techniciansResult = await getTechnicians()
   const technicians = techniciansResult.success ? techniciansResult.data : []
-  const technician = technicians.find((t: any) => t.id === params.id)
+  const technician = technicians.find((t: any) => t.id === id)
 
   if (!technician) {
     redirect("/dashboard/technicians")

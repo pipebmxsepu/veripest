@@ -52,7 +52,7 @@ export function CreateUserDialog({ onCreateUser, isCreating }: CreateUserDialogP
   const loadCompanies = async () => {
     setLoadingCompanies(true)
     try {
-      const supabase = createClient()
+      const supabase = await createClient()
       const { data, error } = await supabase
         .from("companies")
         .select("id, name, rut, status")

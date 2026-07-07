@@ -47,7 +47,7 @@ export interface ClientLocationService {
 }
 
 export async function getClientLocations(clientId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("client_locations")
@@ -65,7 +65,7 @@ export async function getClientLocations(clientId: string) {
 }
 
 export async function getClientLocation(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase.from("client_locations").select("*").eq("id", locationId).single()
 
@@ -78,14 +78,10 @@ export async function getClientLocation(locationId: string) {
 }
 
 export async function createClientLocation(locationData: Partial<ClientLocation> & { services?: string[] }) {
-  console.log("[v0] createClientLocation called with data:", locationData)
-  const supabase = createClient()
+  const supabase = await createClient()
 
   // Extract services from locationData
   const { services, ...locationFields } = locationData
-
-  console.log("[v0] Inserting location fields:", locationFields)
-  console.log("[v0] Services to insert:", services)
 
   // Create the location
   const { data: location, error: locationError } = await supabase
@@ -95,11 +91,9 @@ export async function createClientLocation(locationData: Partial<ClientLocation>
     .single()
 
   if (locationError) {
-    console.error("[v0] Error creating client location:", locationError)
+    console.error("Error creating client location:", locationError)
     return { success: false, error: locationError.message }
   }
-
-  console.log("[v0] Location created successfully:", location)
 
   // If services were provided, save them
   if (services && services.length > 0 && location) {
@@ -109,16 +103,10 @@ export async function createClientLocation(locationData: Partial<ClientLocation>
       is_active: true,
     }))
 
-    console.log("[v0] Inserting service records:", serviceRecords)
-
     const { error: servicesError } = await supabase.from("client_location_services").insert(serviceRecords)
 
     if (servicesError) {
-      console.error("[v0] Error creating location services:", servicesError)
-      // Location was created but services failed - still return success but log the error
-      console.warn("[v0] Location created but services could not be saved")
-    } else {
-      console.log("[v0] Services saved successfully")
+      console.error("Error creating location services:", servicesError)
     }
   }
 
@@ -127,7 +115,7 @@ export async function createClientLocation(locationData: Partial<ClientLocation>
 }
 
 export async function updateClientLocation(locationId: string, locationData: Partial<ClientLocation>) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("client_locations")
@@ -146,7 +134,7 @@ export async function updateClientLocation(locationId: string, locationData: Par
 }
 
 export async function deleteClientLocation(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase.from("client_locations").update({ is_active: false }).eq("id", locationId)
 
@@ -161,7 +149,7 @@ export async function deleteClientLocation(locationId: string) {
 
 // Áreas por sede
 export async function getLocationAreas(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("client_location_areas")
@@ -179,7 +167,7 @@ export async function getLocationAreas(locationId: string) {
 }
 
 export async function createLocationArea(areaData: Partial<ClientLocationArea>) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase.from("client_location_areas").insert([areaData]).select().single()
 
@@ -193,7 +181,7 @@ export async function createLocationArea(areaData: Partial<ClientLocationArea>) 
 }
 
 export async function deleteLocationArea(areaId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { error } = await supabase.from("client_location_areas").update({ is_active: false }).eq("id", areaId)
 
@@ -207,7 +195,7 @@ export async function deleteLocationArea(areaId: string) {
 }
 
 export async function getLocationServices(locationId: string) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   const { data, error } = await supabase
     .from("client_location_services")
@@ -224,7 +212,7 @@ export async function getLocationServices(locationId: string) {
 }
 
 export async function updateLocationServices(locationId: string, services: string[]) {
-  const supabase = createClient()
+  const supabase = await createClient()
 
   // First, deactivate all existing services for this location
   await supabase.from("client_location_services").update({ is_active: false }).eq("location_id", locationId)
@@ -245,8 +233,13 @@ export async function updateLocationServices(locationId: string, services: strin
       console.error("Error updating location services:", error)
       return { success: false, error: error.message }
     }
+
+    // Higienizado and sanitizacion are area services — no physical devices auto-created
   }
 
   revalidatePath(`/dashboard/clients`)
   return { success: true }
 }
+
+// Higienizado, sanitizacion and other area services do NOT create physical devices.
+// The technician page handles them via virtual devices injected at runtime.

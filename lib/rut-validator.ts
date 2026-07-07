@@ -7,11 +7,8 @@ function validateRut(rut: string): boolean {
   // Clean the RUT first
   const cleanedRut = cleanRut(rut)
 
-  console.log("[v0] Validating RUT:", { original: rut, cleaned: cleanedRut })
-
   // Check format: numbers followed by hyphen and check digit
   if (!/^[0-9]+-[0-9kK]$/.test(cleanedRut)) {
-    console.log("[v0] RUT format invalid")
     return false
   }
 
@@ -20,11 +17,7 @@ function validateRut(rut: string): boolean {
   const dv = parts[1].toUpperCase()
 
   const calculatedDv = rutCalculate(number)
-  const isValid = dv === calculatedDv
-
-  console.log("[v0] RUT validation result:", { number, dv, calculatedDv, isValid })
-
-  return isValid
+  return dv === calculatedDv
 }
 
 function rutCalculate(rut: string): string {
@@ -46,16 +39,24 @@ function rutCalculate(rut: string): string {
 }
 
 function formatRut(rut: string): string {
+  if (!rut) return ""
+
   const cleaned = cleanRut(rut)
 
-  // If it doesn't have a hyphen, we can't format it properly
-  if (!cleaned.includes("-")) {
-    return rut
-  }
+  let number: string
+  let dv: string
 
-  const parts = cleaned.split("-")
-  const number = parts[0]
-  const dv = parts[1]
+  if (cleaned.includes("-")) {
+    const parts = cleaned.split("-")
+    number = parts[0]
+    dv = parts[1]
+  } else {
+    // No hyphen: assume the last character is the check digit
+    const raw = cleaned.replace(/[^0-9kK]/g, "")
+    if (raw.length < 2) return rut
+    number = raw.slice(0, -1)
+    dv = raw.slice(-1)
+  }
 
   // Format the number part with dots
   const formatted = number.replace(/\B(?=(\d{3})+(?!\d))/g, ".")

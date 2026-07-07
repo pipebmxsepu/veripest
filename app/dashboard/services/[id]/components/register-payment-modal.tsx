@@ -1,0 +1,390 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
+import { Badge } from "@/components/ui/badge"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Loader2, FileText, CreditCard, Receipt, Upload, X } from "lucide-react"
+import { createServiceIncome, getPaymentMethods } from "@/actions/financial-incomes"
+import { toast } from "sonner"
+import { format } from "date-fns"
+
+interface RegisterPaymentModalProps {
+  open: boolean
+  onClose: () => void
+  onSuccess: () => void
+  service: {
+    id: string
+    client_id: string
+    service_price?: number
+    client?: { billing_email?: string; contact_email?: string }
+    certificate_number?: string
+  }
+}
+
+const DOC_TYPES = [
+  { value: "factura", label: "Factura" },
+  { value: "boleta", label: "Boleta" },
+  { value: "none",   label: "Sin documento por ahora" },
+]
+
+export function RegisterPaymentModal({ open, onClose, onSuccess, service }: RegisterPaymentModalProps) {
+  const [step, setStep] = useState<"document" | "payment">("document")
+
+  // Document section
+  const [docType,       setDocType]       = useState<"factura" | "boleta" | "none">("factura")
+  const [folioNumber,   setFolioNumber]   = useState("")
+  const [issueDate,     setIssueDate]     = useState(format(new Date(), "yyyy-MM-dd"))
+  const [dueDate,       setDueDate]       = useState("")
+  const [amount,        setAmount]        = useState(service.service_price?.toString() ?? "")
+  const [invoiceFile,   setInvoiceFile]   = useState<File | null>(null)
+
+  // Payment section
+  const [payStatus,     setPayStatus]     = useState<"pending" | "paid">("pending")
+  const [payMethods,    setPayMethods]    = useState<{ id: string; name: string; code: string }[]>([])
+  const [payMethod,     setPayMethod]     = useState("")
+  const [payDate,       setPayDate]       = useState(format(new Date(), "yyyy-MM-dd"))
+  const [payReference,  setPayReference]  = useState("")
+  const [receiptFile,   setReceiptFile]   = useState<File | null>(null)
+
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    if (open) {
+      getPaymentMethods().then((r) => { if (r.success) setPayMethods(r.data) })
+      setAmount(service.service_price?.toString() ?? "")
+    }
+  }, [open, service.service_price])
+
+  const needsReference = ["transferencia", "cheque", "tarjeta", "transfer", "card", "check"].some(
+    (k) => payMethod.toLowerCase().includes(k)
+  )
+
+  async function handleSave() {
+    console.log("[v0] handleSave called — client_id:", service.client_id, "amount:", amount)
+    if (!amount || isNaN(Number(amount))) {
+      toast.error("Ingresa un monto válido")
+      return
+    }
+
+    if (!service.client_id) {
+      toast.error("No se encontró el ID del cliente para registrar el pago")
+      return
+    }
+
+    setSaving(true)
+
+    // Build FormData so File objects are serialized correctly to the server action
+    const fd = new FormData()
+    fd.append("work_order_id",    service.id)
+    fd.append("client_id",        service.client_id)
+    fd.append("amount",           amount)
+    fd.append("document_type",    docType)
+    fd.append("payment_status",   payStatus)
+    if (folioNumber)   fd.append("invoice_number",    folioNumber)
+    if (dueDate)       fd.append("due_date",           dueDate)
+    if (payMethod)     fd.append("payment_method",     payMethod)
+    if (payStatus === "paid") fd.append("payment_date", payDate)
+    if (payReference)  fd.append("payment_reference",  payReference)
+    if (invoiceFile)   fd.append("invoiceFile",        invoiceFile)
+    if (receiptFile)   fd.append("receiptFile",        receiptFile)
+
+    const res = await createServiceIncome(fd)
+    console.log("[v0] createServiceIncome result:", res)
+    setSaving(false)
+
+    if (!res.success) {
+      toast.error(res.error ?? "Error al registrar")
+      return
+    }
+
+    toast.success("Pago registrado correctamente")
+    onSuccess()
+    onClose()
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Receipt className="h-5 w-5 text-[#2d6a4f]" />
+            Registrar Pago
+          </DialogTitle>
+        </DialogHeader>
+
+        {/* Step tabs */}
+        <div className="flex gap-1 p-1 bg-muted rounded-lg mb-2">
+          {(["document", "payment"] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setStep(s)}
+              className={`flex-1 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                step === s ? "bg-white shadow text-foreground" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {s === "document" ? "Documento tributario" : "Estado de pago"}
+            </button>
+          ))}
+        </div>
+
+        {/* ── Section A: Document ── */}
+        {step === "document" && (
+          <div className="space-y-4">
+            <div>
+              <Label className="text-xs text-muted-foreground mb-2 block">Tipo de documento</Label>
+              <div className="grid grid-cols-3 gap-2">
+                {DOC_TYPES.map((d) => (
+                  <button
+                    key={d.value}
+                    type="button"
+                    onClick={() => setDocType(d.value as "factura" | "boleta" | "none")}
+                    className={`border rounded-lg p-3 text-sm font-medium text-center transition-all ${
+                      docType === d.value
+                        ? "border-[#2d6a4f] bg-[#2d6a4f]/5 text-[#2d6a4f]"
+                        : "border-border hover:border-muted-foreground"
+                    }`}
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {docType !== "none" && (
+              <>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label className="text-xs text-muted-foreground">N° Folio / Documento *</Label>
+                    <Input
+                      value={folioNumber}
+                      onChange={(e) => setFolioNumber(e.target.value)}
+                      placeholder="Ej: 15423"
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Monto *</Label>
+                    <Input
+                      type="number"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                      placeholder="0"
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Fecha de emisión *</Label>
+                    <Input
+                      type="date"
+                      value={issueDate}
+                      onChange={(e) => setIssueDate(e.target.value)}
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Fecha de vencimiento</Label>
+                    <Input
+                      type="date"
+                      value={dueDate}
+                      onChange={(e) => setDueDate(e.target.value)}
+                      className="mt-1"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <Label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1.5">
+                    <FileText className="h-3.5 w-3.5" />
+                    PDF del documento (opcional)
+                  </Label>
+                  {invoiceFile ? (
+                    <div className="flex items-center gap-2 border rounded-lg px-3 py-2 bg-muted/50">
+                      <FileText className="h-4 w-4 text-[#2d6a4f] shrink-0" />
+                      <span className="text-xs truncate flex-1">{invoiceFile.name}</span>
+                      <button type="button" onClick={() => setInvoiceFile(null)} className="text-muted-foreground hover:text-destructive">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex items-center gap-2 border border-dashed rounded-lg px-3 py-2.5 cursor-pointer hover:bg-muted/50 transition-colors">
+                      <Upload className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-xs text-muted-foreground">Adjuntar PDF del documento...</span>
+                      <input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        className="sr-only"
+                        onChange={(e) => setInvoiceFile(e.target.files?.[0] ?? null)}
+                      />
+                    </label>
+                  )}
+                  <p className="text-xs text-muted-foreground mt-1">Puedes adjuntarlo después si no lo tienes ahora.</p>
+                </div>
+              </>
+            )}
+
+            {docType === "none" && (
+              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
+                Se registrará el pago sin documento tributario. Puedes asociar uno después editando este registro.
+              </div>
+            )}
+
+            <div className="flex justify-end">
+              <Button size="sm" onClick={() => setStep("payment")} className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white">
+                Continuar →
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* ── Section B: Payment ── */}
+        {step === "payment" && (
+          <div className="space-y-4">
+            <div>
+              <Label className="text-xs text-muted-foreground mb-2 block">Estado del pago</Label>
+              <RadioGroup value={payStatus} onValueChange={(v) => setPayStatus(v as "pending" | "paid")} className="grid grid-cols-2 gap-2">
+                {[
+                  { value: "pending", label: "Pendiente de pago" },
+                  { value: "paid",    label: "Pagado al registrar" },
+                ].map((opt) => (
+                  <Label
+                    key={opt.value}
+                    htmlFor={`pay-${opt.value}`}
+                    className={`flex items-center gap-2 border rounded-lg p-3 cursor-pointer transition-all ${
+                      payStatus === opt.value
+                        ? "border-[#2d6a4f] bg-[#2d6a4f]/5"
+                        : "border-border hover:border-muted-foreground"
+                    }`}
+                  >
+                    <RadioGroupItem value={opt.value} id={`pay-${opt.value}`} />
+                    <span className="text-sm font-medium">{opt.label}</span>
+                  </Label>
+                ))}
+              </RadioGroup>
+            </div>
+
+            {payStatus === "paid" && (
+              <>
+                <Separator />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Fecha de pago *</Label>
+                    <Input
+                      type="date"
+                      value={payDate}
+                      onChange={(e) => setPayDate(e.target.value)}
+                      className="mt-1"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs text-muted-foreground">Método de pago *</Label>
+                    {payMethods.length > 0 ? (
+                      <Select value={payMethod} onValueChange={setPayMethod}>
+                        <SelectTrigger className="mt-1 text-sm">
+                          <SelectValue placeholder="Seleccionar..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {payMethods.map((m) => (
+                            <SelectItem key={m.id} value={m.code || m.name}>
+                              {m.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <Input
+                        value={payMethod}
+                        onChange={(e) => setPayMethod(e.target.value)}
+                        placeholder="Ej: Transferencia"
+                        className="mt-1"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {needsReference && (
+                  <div>
+                    <Label className="text-xs text-muted-foreground">N° Transacción / Referencia</Label>
+                    <Input
+                      value={payReference}
+                      onChange={(e) => setPayReference(e.target.value)}
+                      placeholder="Ej: 000123456789"
+                      className="mt-1"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <Label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1.5">
+                    <CreditCard className="h-3.5 w-3.5" />
+                    Comprobante de pago (opcional)
+                  </Label>
+                  {receiptFile ? (
+                    <div className="flex items-center gap-2 border rounded-lg px-3 py-2 bg-muted/50">
+                      <FileText className="h-4 w-4 text-[#2d6a4f] shrink-0" />
+                      <span className="text-xs truncate flex-1">{receiptFile.name}</span>
+                      <button type="button" onClick={() => setReceiptFile(null)} className="text-muted-foreground hover:text-destructive">
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex items-center gap-2 border border-dashed rounded-lg px-3 py-2.5 cursor-pointer hover:bg-muted/50 transition-colors">
+                      <Upload className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-xs text-muted-foreground">Adjuntar comprobante PDF o imagen...</span>
+                      <input
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png"
+                        className="sr-only"
+                        onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
+                      />
+                    </label>
+                  )}
+                </div>
+              </>
+            )}
+
+            {/* Summary before saving */}
+            <div className="bg-muted/50 rounded-lg p-3 space-y-1 text-sm">
+              <p className="font-medium text-xs text-muted-foreground uppercase mb-2">Resumen</p>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Documento</span>
+                <Badge variant="outline" className="capitalize">{DOC_TYPES.find(d => d.value === docType)?.label}</Badge>
+              </div>
+              {folioNumber && (
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Folio</span>
+                  <span className="font-mono font-medium">{folioNumber}</span>
+                </div>
+              )}
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Monto</span>
+                <span className="font-semibold">${Number(amount || 0).toLocaleString("es-CL")}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Estado pago</span>
+                <Badge className={payStatus === "paid" ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}>
+                  {payStatus === "paid" ? "Pagado" : "Pendiente"}
+                </Badge>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <DialogFooter className="gap-2 pt-2">
+          <Button variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button>
+          {step === "payment" && (
+            <Button onClick={handleSave} disabled={saving} className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white">
+              {saving ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Guardando...</> : "Guardar registro"}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

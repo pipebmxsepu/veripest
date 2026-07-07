@@ -1,15 +1,16 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import { MapPin, AlertCircle, CheckCircle2, Clock, Navigation, PlayCircle } from "lucide-react"
+import { MapPin, AlertCircle, CheckCircle2, Clock, Navigation, PlayCircle, ArrowLeft } from "lucide-react"
 import { getCurrentPosition, validateLocationProximity, type GPSCoordinates } from "@/lib/gps-validation"
 import { useRouter } from "next/navigation"
 import { DeviceInspectionStep } from "./device-inspection-step"
 import { ServiceSummaryStep } from "./service-summary-step"
+import type { AccumulatedMaterials } from "@/types/service-execution"
 
 interface ServiceExecutionFlowProps {
   service: any
@@ -26,8 +27,52 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   const [currentLocation, setCurrentLocation] = useState<GPSCoordinates | null>(null)
   const [locationValidation, setLocationValidation] = useState<any>(null)
   const [isLoadingGPS, setIsLoadingGPS] = useState(false)
+  const [gpsMessage, setGpsMessage] = useState("")
+  const [gpsSkipped, setGpsSkipped] = useState(false)
   const [executionId, setExecutionId] = useState<string | null>(service.execution?.[0]?.id || null)
+  const gpsWatchIdRef = useRef<number | null>(null)
   const [inspectedDevices, setInspectedDevices] = useState<Set<string>>(new Set())
+  const [accumulatedMaterials, setAccumulatedMaterials] = useState<AccumulatedMaterials>({
+    units_by_type: {},
+    total_bait_grams: 0,
+    adhesive_plates: 0,
+    uv_tubes: 0,
+  })
+  const [inspectionSavedData, setInspectionSavedData] = useState<Record<string, Record<string, unknown>>>({})
+
+  // When GPS was skipped, watch silently in the background.
+  // As soon as real coords arrive, patch the execution row and stop watching.
+  useEffect(() => {
+    if (!gpsSkipped || !executionId || !navigator.geolocation) return
+
+    gpsWatchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        // Got real GPS — patch the server and clear the watch
+        const { latitude, longitude, accuracy } = pos.coords
+        fetch("/api/services/update-location", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ execution_id: executionId, latitude, longitude, gps_accuracy: accuracy }),
+        })
+        // Update local state so downstream steps see real coords
+        setCurrentLocation({ latitude, longitude, accuracy, timestamp: pos.timestamp })
+        setGpsSkipped(false)
+        if (gpsWatchIdRef.current !== null) {
+          navigator.geolocation.clearWatch(gpsWatchIdRef.current)
+          gpsWatchIdRef.current = null
+        }
+      },
+      () => { /* silent — keep watching */ },
+      { enableHighAccuracy: false, maximumAge: 30000, timeout: 20000 },
+    )
+
+    return () => {
+      if (gpsWatchIdRef.current !== null) {
+        navigator.geolocation.clearWatch(gpsWatchIdRef.current)
+        gpsWatchIdRef.current = null
+      }
+    }
+  }, [gpsSkipped, executionId])
 
   const locationCoords =
     service.location.latitude && service.location.longitude
@@ -50,9 +95,12 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
 
   async function handleRequestLocation() {
     setIsLoadingGPS(true)
+    setGpsMessage("Buscando señal...")
+    setGpsSkipped(false)
     try {
-      const coords = await getCurrentPosition()
+      const coords = await getCurrentPosition((msg) => setGpsMessage(msg))
       setCurrentLocation(coords)
+      setGpsMessage("")
 
       if (locationCoords) {
         const validation = validateLocationProximity(coords, locationCoords)
@@ -61,6 +109,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         setLocationValidation({ isValid: true, warning: "La sede no tiene coordenadas configuradas" })
       }
     } catch (error) {
+      setGpsMessage("")
       setLocationValidation({
         isValid: false,
         error: (error as Error).message,
@@ -68,6 +117,16 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     } finally {
       setIsLoadingGPS(false)
     }
+  }
+
+  function handleSkipGPS() {
+    // Mark as skipped — treat as valid so technician can proceed
+    setGpsSkipped(true)
+    setCurrentLocation({ latitude: 0, longitude: 0, accuracy: 9999 })
+    setLocationValidation({
+      isValid: true,
+      warning: "Verificación GPS omitida. Se registrará el inicio sin coordenadas.",
+    })
   }
 
   async function handleStartService() {
@@ -82,9 +141,9 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         body: JSON.stringify({
           scheduled_service_id: service.id,
           technician_id: technicianId,
-          start_latitude: currentLocation.latitude,
-          start_longitude: currentLocation.longitude,
-          gps_accuracy: currentLocation.accuracy,
+          start_latitude: gpsSkipped ? null : currentLocation.latitude,
+          start_longitude: gpsSkipped ? null : currentLocation.longitude,
+          gps_accuracy: gpsSkipped ? null : currentLocation.accuracy,
         }),
       })
 
@@ -108,11 +167,18 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     }
   }
 
-  async function handleDeviceInspected(deviceId: string) {
+  async function handleDeviceInspected(deviceId: string, materials: Partial<AccumulatedMaterials>) {
     setInspectedDevices((prev) => new Set(prev).add(deviceId))
   }
 
-  function handleContinueToSummary() {
+  function handleContinueToSummary(
+    finalMaterials: AccumulatedMaterials,
+    savedData: Record<string, Record<string, unknown>>,
+    inspectedIds: Set<string>,
+  ) {
+    setAccumulatedMaterials(finalMaterials)
+    setInspectionSavedData(savedData)
+    setInspectedDevices(new Set(inspectedIds))
     setCurrentStep("summary")
   }
 
@@ -140,13 +206,18 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       <ServiceSummaryStep
         serviceId={service.id}
         executionId={executionId!}
+        service={service}
         devices={devices}
         inspectedDevices={inspectedDevices}
+        inspectionSavedData={inspectionSavedData}
+        accumulatedMaterials={accumulatedMaterials}
+        availableProducts={availableProducts}
         location={currentLocation}
         onComplete={() => {
           setCurrentStep("completed")
           router.push("/")
         }}
+        onBackToInspection={() => setCurrentStep("inspecting")}
       />
     )
   }
@@ -158,8 +229,11 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         devices={devices}
         availableProducts={availableProducts}
         onDeviceInspected={handleDeviceInspected}
-        onComplete={handleContinueToSummary}
+        onComplete={(materials, savedData, inspectedIds) => handleContinueToSummary(materials, savedData, inspectedIds)}
         locationCoords={locationCoords}
+        initialSavedData={inspectionSavedData}
+        initialInspectedIds={inspectedDevices}
+        initialAccumulated={accumulatedMaterials}
       />
     )
   }
@@ -169,6 +243,14 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       {/* Service Header */}
       <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 mb-6">
         <div className="max-w-4xl mx-auto">
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="flex items-center gap-1.5 text-white/80 hover:text-white text-sm mb-4 -ml-0.5 transition-colors"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Volver
+          </button>
           <h1 className="text-2xl font-bold mb-2">{service.client.client_name}</h1>
           <p className="text-blue-100">{service.location.location_name}</p>
           <div className="flex items-center gap-2 mt-3">
@@ -237,19 +319,31 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           </CardHeader>
           <CardContent className="space-y-4">
             {!currentLocation && (
-              <Button onClick={handleRequestLocation} disabled={isLoadingGPS} className="w-full" size="lg">
-                {isLoadingGPS ? (
-                  <>
-                    <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
-                    Obteniendo ubicación...
-                  </>
-                ) : (
-                  <>
-                    <MapPin className="h-5 w-5 mr-2" />
-                    Activar GPS y Verificar Ubicación
-                  </>
-                )}
-              </Button>
+              <div className="space-y-3">
+                <Button onClick={handleRequestLocation} disabled={isLoadingGPS} className="w-full" size="lg">
+                  {isLoadingGPS ? (
+                    <>
+                      <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
+                      {gpsMessage || "Obteniendo ubicación..."}
+                    </>
+                  ) : (
+                    <>
+                      <MapPin className="h-5 w-5 mr-2" />
+                      Activar GPS y Verificar Ubicación
+                    </>
+                  )}
+                </Button>
+
+                {/* Skip option — shown immediately so technician is never stuck */}
+                <button
+                  type="button"
+                  onClick={handleSkipGPS}
+                  disabled={isLoadingGPS}
+                  className="w-full text-xs text-muted-foreground underline underline-offset-2 py-1 disabled:opacity-40"
+                >
+                  Omitir verificación GPS y continuar
+                </button>
+              </div>
             )}
 
             {currentLocation && locationValidation && (

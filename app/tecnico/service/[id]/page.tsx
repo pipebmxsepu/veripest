@@ -2,8 +2,9 @@ import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { ServiceExecutionFlow } from "./components/service-execution-flow"
 
-export default async function ServiceExecutionPage({ params }: { params: { id: string } }) {
-  const supabase = createClient()
+export default async function ServiceExecutionPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const supabase = await createClient()
 
   const {
     data: { user },
@@ -13,12 +14,12 @@ export default async function ServiceExecutionPage({ params }: { params: { id: s
     redirect("/login")
   }
 
-  const { data: service } = await supabase
+  const { data: service, error: serviceError } = await supabase
     .from("scheduled_services")
     .select(
       `
       *,
-      client:clients(id, client_name, contact_phone),
+      client:clients(id, client_name, contact_phone, contact_person, contact_email, client_rut),
       location:client_locations(
         id, 
         location_name, 
@@ -29,15 +30,22 @@ export default async function ServiceExecutionPage({ params }: { params: { id: s
         special_instructions
       ),
       service_type:service_types(id, name, category),
-      execution:service_executions(*)
+      service_categories
     `,
     )
-    .eq("id", params.id)
-    .eq("technician_id", user.id)
+    .eq("id", id)
     .single()
 
-  if (!service) {
-    redirect("/")
+  // Fetch execution separately to avoid ambiguous FK error
+  const { data: execution } = service
+    ? await supabase.from("service_executions").select("*").eq("service_id", id).maybeSingle()
+    : { data: null }
+
+  const serviceWithExecution = service ? { ...service, execution } : null
+
+  // Verify the technician owns this service
+  if (!serviceWithExecution || serviceWithExecution.technician_id !== user.id) {
+    redirect("/tecnico")
   }
 
   const { data: devices } = await supabase
@@ -54,39 +62,87 @@ export default async function ServiceExecutionPage({ params }: { params: { id: s
       )
     `,
     )
-    .eq("location_id", service.location.id)
+    .eq("location_id", serviceWithExecution.location.id)
     .eq("is_active", true)
     .order("device_number")
 
-  const { data: products } = await supabase
-    .from("technician_warehouse_stock")
-    .select(
-      `
-      *,
-      product:inventory_products(
-        id,
-        name,
-        storage_unit,
-        application_unit,
-        conversion_factor
+  // For each service category in the contract that has NO physical devices in this location,
+  // generate a virtual "general application" device so the technician can still fill in the form.
+  const allServiceCategoryIds: string[] = (serviceWithExecution as any).service_categories || []
+  let augmentedDevices = [...(devices || [])]
+
+  if (allServiceCategoryIds.length > 0) {
+    // Fetch all service_types referenced by the contract categories
+    const { data: contractServiceTypes } = await supabase
+      .from("service_types")
+      .select("id, name, category")
+      .in("id", allServiceCategoryIds)
+
+    if (contractServiceTypes) {
+      const existingCategories = new Set(
+        augmentedDevices.map((d) => d.device_type?.service_category).filter(Boolean)
       )
-    `,
-    )
-    .eq(
-      "warehouse_id",
-      supabase
-        .from("technician_warehouses")
-        .select("id")
-        .eq("technician_id", user.id)
-        .single()
-        .then((r) => r.data?.id),
-    )
-    .gt("current_stock", 0)
+
+      for (const svcType of contractServiceTypes) {
+        // Normalize the category to match getDefaultFormFields detection patterns
+        const rawCategory = (svcType.category || svcType.name || "").toLowerCase()
+        const category = rawCategory.includes("higieniz")
+          ? "higienizacion"
+          : rawCategory.includes("sanitiz")
+          ? "sanitizacion"
+          : rawCategory.replace(/\s+/g, "_") || "general"
+        if (!existingCategories.has(category)) {
+          // No physical devices for this service type — add a virtual device
+          augmentedDevices.push({
+            id: `virtual_${svcType.id}`,
+            device_number: 1,
+            device_name: `Aplicación General — ${svcType.name}`,
+            location_id: serviceWithExecution.location.id,
+            is_active: true,
+            is_virtual: true,
+            device_type: {
+              id: svcType.id,
+              name: svcType.name,
+              service_category: category,
+              requires_bait: false,
+              requires_product_application: true,
+            },
+          })
+        }
+      }
+    }
+  }
+
+  // Fetch technician warehouse first, then stock
+  const { data: warehouse } = await supabase
+    .from("technician_warehouses")
+    .select("id")
+    .eq("technician_id", user.id)
+    .single()
+
+  const { data: products } = warehouse
+    ? await supabase
+        .from("technician_warehouse_stock")
+        .select(
+          `
+          *,
+          product:inventory_products(
+            id,
+            name,
+            storage_unit,
+            application_unit,
+            conversion_factor
+          )
+        `,
+        )
+        .eq("warehouse_id", warehouse.id)
+        .gt("current_stock", 0)
+    : { data: [] }
 
   return (
     <ServiceExecutionFlow
-      service={service}
-      devices={devices || []}
+      service={serviceWithExecution}
+      devices={augmentedDevices}
       availableProducts={products || []}
       technicianId={user.id}
     />
