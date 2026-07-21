@@ -37,7 +37,7 @@ export default function ProfilePage() {
   })
 
   const { toast } = useToast()
-  const supabase = await createClient()
+  const supabase = createClient()
 
   useEffect(() => {
     loadProfile()
