@@ -311,7 +311,7 @@ export async function getTopCompaniesByServices(): Promise<{
             totalServices,
             totalRevenue,
             averageSatisfaction,
-            activeTechnicians: Math.floor(Math.random() * 5) + 1, // Simulado por ahora
+            activeTechnicians: activeTechnicians || 0,
           }
         })
         .sort((a, b) => b.totalRevenue - a.totalRevenue)

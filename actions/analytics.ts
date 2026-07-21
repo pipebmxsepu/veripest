@@ -280,8 +280,6 @@ export async function obtenerRankingEmpresas(): Promise<{
         estado: empresa.status as "activa" | "prueba" | "inactiva",
         plan: "Plan Estándar", // Por ahora simulado
         ingresoMensual: empresa.company_subscriptions[0]?.monthly_price || 0,
-        tecnicosActivos: Math.floor(Math.random() * 10) + 1, // Simulado
-        serviciosRealizados: Math.floor(Math.random() * 50) + 10, // Simulado
         ultimaActividad: new Date().toISOString(),
       })) || []
 
