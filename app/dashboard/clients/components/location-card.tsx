@@ -41,6 +41,11 @@ export function LocationCard({ location }: LocationCardProps) {
               {location.city}
               {location.region && `, ${location.region}`}
             </p>
+            {location.latitude && location.longitude && (
+              <p className="text-[10px] text-muted-foreground mt-0.5 font-mono">
+                {location.latitude.toFixed(6)}, {location.longitude.toFixed(6)}
+              </p>
+            )}
           </div>
         </div>
 

@@ -48,6 +48,8 @@ export function EditLocationDialog({ location, children }: EditLocationDialogPro
     address: location.address || "",
     city: location.city || "",
     region: location.region || "",
+    latitude: location.latitude ?? undefined as number | undefined,
+    longitude: location.longitude ?? undefined as number | undefined,
     contact_person: location.contact_person || "",
     contact_phone: location.contact_phone || "",
     contact_email: location.contact_email || "",
@@ -246,6 +248,29 @@ export function EditLocationDialog({ location, children }: EditLocationDialogPro
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="latitude">Latitud</Label>
+                <Input
+                  id="latitude"
+                  type="number"
+                  step="any"
+                  value={formData.latitude ?? ""}
+                  onChange={(e) => setFormData({ ...formData, latitude: e.target.value ? Number(e.target.value) : undefined })}
+                  placeholder="-33.4489"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="longitude">Longitud</Label>
+                <Input
+                  id="longitude"
+                  type="number"
+                  step="any"
+                  value={formData.longitude ?? ""}
+                  onChange={(e) => setFormData({ ...formData, longitude: e.target.value ? Number(e.target.value) : undefined })}
+                  placeholder="-70.6693"
+                />
               </div>
             </div>
           </div>

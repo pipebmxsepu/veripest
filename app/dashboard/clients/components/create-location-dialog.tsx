@@ -105,6 +105,8 @@ export function CreateLocationDialog({
       access_schedule: formData.get("access_schedule") as string,
       requires_appointment: formData.get("requires_appointment") === "on",
       special_instructions: formData.get("special_instructions") as string,
+      latitude: formData.get("latitude") ? Number(formData.get("latitude")) : undefined,
+      longitude: formData.get("longitude") ? Number(formData.get("longitude")) : undefined,
       is_active: true,
       services: selectedServices.length > 0 ? selectedServices : undefined,
       reminder_enabled: reminderEnabled,
@@ -244,6 +246,15 @@ export function CreateLocationDialog({
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="latitude">Latitud</Label>
+                <Input id="latitude" name="latitude" type="number" step="any" placeholder="-33.4489" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="longitude">Longitud</Label>
+                <Input id="longitude" name="longitude" type="number" step="any" placeholder="-70.6693" />
               </div>
             </div>
           </div>
