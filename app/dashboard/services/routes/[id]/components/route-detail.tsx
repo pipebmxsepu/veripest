@@ -10,9 +10,9 @@ import { Separator } from "@/components/ui/separator"
 import { toast } from "sonner"
 import {
   ArrowLeft, RefreshCw, Loader2, MapPin, Clock, Map, User, Calendar,
-  GripVertical, Plus, Trash2, ArrowUpDown,
+  GripVertical, Plus, Trash2, ArrowUpDown, CalendarDays,
 } from "lucide-react"
-import { getRoute, optimizeRoute, splitRoute, addLocationsToRoute, removeLocationFromRoute, reorderRouteLocations, getUnassignedLocations } from "@/actions/routes"
+import { getRoute, optimizeRoute, splitRoute, addLocationsToRoute, removeLocationFromRoute, reorderRouteLocations, getUnassignedLocations, getRouteServices } from "@/actions/routes"
 
 const RouteMap = dynamic(() => import("./route-map").then((m) => m.RouteMap), { ssr: false })
 
@@ -30,16 +30,18 @@ export function RouteDetail({ id }: { id: string }) {
   const [splitting, setSplitting] = useState(false)
   const [exceedsDaily, setExceedsDaily] = useState<{ total: number; max: number; overflow: number } | null>(null)
   const [adding, setAdding] = useState(false)
+  const [services, setServices] = useState<any[]>([])
 
   useEffect(() => { loadRoute() }, [id])
 
   async function loadRoute() {
     setLoading(true)
     setExceedsDaily(null)
-    const [rRes, uRes] = await Promise.all([getRoute(id), getUnassignedLocations()])
+    const [rRes, uRes, sRes] = await Promise.all([getRoute(id), getUnassignedLocations(), getRouteServices(id)])
     if (rRes.success && rRes.data) setRoute(rRes.data)
     else toast.error("Error al cargar ruta")
     if (uRes.success && uRes.data) setUnassigned(uRes.data)
+    if (sRes.success && sRes.data) setServices(sRes.data)
     setLoading(false)
   }
 
@@ -243,6 +245,40 @@ export function RouteDetail({ id }: { id: string }) {
           )}
         </CardContent>
       </Card>
+
+      {/* Scheduled services for this route */}
+      {services.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <CalendarDays className="h-4 w-4" />
+              Servicios en esta ruta
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-1">
+              {services.map((svc: any) => (
+                <div key={svc.id} className="flex items-center gap-3 rounded-lg border p-2.5 text-sm">
+                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary shrink-0">
+                    {new Date(svc.scheduled_date).getDate()}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-medium">
+                      {new Date(svc.scheduled_date).toLocaleDateString("es-CL", { weekday: "short", day: "numeric", month: "short" })}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {svc.scheduled_time?.slice(0, 5) || "—"} · {svc.technician?.full_name || "Sin técnico"}
+                    </p>
+                  </div>
+                  <Badge variant={svc.status === "scheduled" ? "outline" : "secondary"} className="text-[10px]">
+                    {svc.status === "scheduled" ? "Programado" : svc.status}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Add locations */}
       {unassigned.length > 0 && (

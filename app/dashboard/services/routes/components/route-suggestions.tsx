@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -25,6 +26,7 @@ interface RouteSuggestionsProps {
 }
 
 export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsProps) {
+  const router = useRouter()
   const [creating, setCreating] = useState<string | null>(null)
   const [dismissed, setDismissed] = useState<Set<string>>(new Set())
 
@@ -45,8 +47,8 @@ export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsPro
     setCreating(null)
     if (res.success) {
       toast.success(`Ruta "${s.name}" creada con ${s.location_count} sedes`)
-      setDismissed((prev) => new Set(prev).add(s.name + s.technician_id + s.day_of_week))
       onRefresh()
+      router.push(`/dashboard/services/routes/${res.data.id}`)
     } else {
       const msg = res.error || "Error al crear"
       if (msg.includes("already exists") || msg.includes("duplicate")) {

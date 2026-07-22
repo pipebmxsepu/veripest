@@ -675,6 +675,24 @@ export async function getUnassignedLocations() {
   return { success: true, data: unassigned }
 }
 
+// ─── Get Services for a Route ──────────────────────────────────────────────
+
+export async function getRouteServices(routeId: string) {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .select(`
+      id, scheduled_date, scheduled_time, status, reminder_status, location_id,
+      technician:technician_id (id, full_name)
+    `)
+    .eq("route_id", routeId)
+    .order("scheduled_date", { ascending: true })
+    .order("scheduled_time", { ascending: true })
+
+  if (error) return { success: false, error: error.message }
+  return { success: true, data }
+}
+
 // ─── Route Suggestions ─────────────────────────────────────────────────────
 
 export async function getRouteSuggestions() {
