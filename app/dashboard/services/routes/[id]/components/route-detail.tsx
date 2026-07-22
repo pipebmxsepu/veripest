@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import dynamic from "next/dynamic"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -12,6 +13,8 @@ import {
   GripVertical, Plus, Trash2, ArrowUpDown,
 } from "lucide-react"
 import { getRoute, optimizeRoute, addLocationsToRoute, removeLocationFromRoute, reorderRouteLocations, getUnassignedLocations } from "@/actions/routes"
+
+const RouteMap = dynamic(() => import("./route-map").then((m) => m.RouteMap), { ssr: false })
 
 const DAY_LABELS: Record<number, string> = {
   0: "Domingo", 1: "Lunes", 2: "Martes", 3: "Miércoles",
@@ -122,6 +125,19 @@ export function RouteDetail({ id }: { id: string }) {
         )}
         <Badge variant="secondary" className="gap-1"><MapPin className="h-3 w-3" />{route.locations?.length || 0} sedes</Badge>
       </div>
+
+      {/* Map */}
+      {route.locations?.length > 0 && (
+        <RouteMap locations={route.locations.map((l: any) => ({
+          location_id: l.location_id,
+          location_name: l.location_name,
+          client_name: l.client_name,
+          address: l.address,
+          latitude: Number(l.latitude),
+          longitude: Number(l.longitude),
+          visit_order: l.visit_order,
+        })).filter((l: any) => l.latitude && l.longitude)} />
+      )}
 
       {/* Optimized route order */}
       <Card>
