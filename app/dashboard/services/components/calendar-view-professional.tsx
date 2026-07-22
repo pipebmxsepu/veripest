@@ -138,7 +138,7 @@ function getTechColor(technicians: any[], techId: string) {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export function CalendarViewProfessional() {
+export function CalendarViewProfessional({ fullHeight }: { fullHeight?: boolean }) {
   // Start with null until after mount to avoid SSR/client hydration mismatch
   const [isMobile, setIsMobile] = useState<boolean | null>(null)
   const [viewMode, setViewMode] = useState<ViewMode>("week")
@@ -280,7 +280,7 @@ export function CalendarViewProfessional() {
   // Don't render until we know whether we're on mobile (avoids SSR flash)
   if (isMobile === null) {
     return (
-      <div className="flex h-[calc(100vh-8rem)] items-center justify-center rounded-xl border bg-background">
+      <div className={`flex ${fullHeight ? "h-full" : "h-[calc(100vh-8rem)]"} items-center justify-center rounded-xl border bg-background`}>
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
     )
@@ -288,7 +288,7 @@ export function CalendarViewProfessional() {
 
   return (
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-      <div className="flex h-[calc(100vh-8rem)] overflow-hidden rounded-xl border bg-background">
+      <div className={`flex ${fullHeight ? "h-full" : "h-[calc(100vh-8rem)]"} overflow-hidden rounded-xl border bg-background`}>
 
         {/* ── Main ── */}
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">

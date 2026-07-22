@@ -1,47 +1,52 @@
 "use client"
 
 import { useState } from "react"
-import { CalendarDays, MapPin } from "lucide-react"
+import { ChevronLeft, X } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { CalendarViewProfessional } from "./calendar-view-professional"
 import { RouteList } from "../routes/components/route-list"
 
-type View = "calendar" | "routes"
-
 export function ServicesContent() {
-  const [view, setView] = useState<View>("calendar")
+  const [showRoutes, setShowRoutes] = useState(false)
 
   return (
-    <>
-      <div className="flex items-center border-b border-border mb-3">
-        <button
-          onClick={() => setView("calendar")}
-          className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-            view === "calendar"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <CalendarDays className="h-4 w-4" />
-          Calendario
-        </button>
-        <button
-          onClick={() => setView("routes")}
-          className={`flex items-center gap-1.5 px-4 py-2 text-sm font-medium border-b-2 transition-colors ${
-            view === "routes"
-              ? "border-primary text-primary"
-              : "border-transparent text-muted-foreground hover:text-foreground"
-          }`}
-        >
-          <MapPin className="h-4 w-4" />
-          Rutas
-        </button>
+    <div className="flex h-[calc(100vh-10rem)] gap-0 overflow-hidden">
+      {/* Calendar */}
+      <div className="flex-1 min-w-0 overflow-hidden">
+        <CalendarViewProfessional fullHeight />
       </div>
 
-      {view === "calendar" ? (
-        <CalendarViewProfessional />
-      ) : (
-        <RouteList />
+      {/* Routes panel toggle */}
+      {!showRoutes && (
+        <button
+          onClick={() => setShowRoutes(true)}
+          className="flex-shrink-0 flex items-center justify-center w-8 border-l bg-muted/20 hover:bg-muted/40 cursor-pointer transition-colors text-xs font-medium text-muted-foreground gap-1"
+          title="Mostrar panel de rutas"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
       )}
-    </>
+
+      {/* Routes panel */}
+      {showRoutes && (
+        <div className="flex-shrink-0 w-full md:w-[420px] md:max-w-[45vw] border-l bg-background flex flex-col overflow-hidden">
+          <div className="flex items-center justify-between px-3 py-2 border-b shrink-0">
+            <h2 className="text-sm font-semibold">Rutas</h2>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowRoutes(false)}
+              className="h-7 w-7 p-0"
+              title="Ocultar rutas"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+          <div className="flex-1 overflow-y-auto p-3">
+            <RouteList />
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
