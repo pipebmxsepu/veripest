@@ -15,7 +15,7 @@ const SERVICE_LABELS: Record<string, string> = {
   desratizacion: "Desratización",
   desinsectacion: "Desinsectación",
   higienizado: "Higienizado",
-  sanitizado: "Sanitizado",
+  sanitizacion: "Sanitización",
 }
 
 export function IncompleteServicesAlert({ locationId, clientId }: IncompleteServicesAlertProps) {

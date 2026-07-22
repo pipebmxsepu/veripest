@@ -317,26 +317,9 @@ export async function getDeviceFormFields(
         : f.field_options,
   }))
 
-  const dtName       = (dt?.name || "").toLowerCase()
-  const dtCategory   = (dt?.service_category || "").toLowerCase()
-  const devName      = deviceName.toLowerCase()
-  // Prefer the hint passed from the client (already available there); fall back to DB value
-  const requiresBait = requiresBaitHint ?? dt?.requires_bait ?? true
-
-  const combined = `${dtName} ${devName}`
-
-  // requires_bait === false is the canonical signal for live traps.
-  // Name matching is a safety net for devices that don't have the flag set.
-  const isLiveTrap  = requiresBait === false
-                   || combined.includes("captura")
-                   || combined.includes("trampa viva")
-                   || combined.includes("live trap")
-  const isGlueBoard = combined.includes("pegamento") || combined.includes("sticky") || combined.includes("glue board")
-  const isUVLamp    = combined.includes("tuv") || combined.includes(" uv ") || combined.includes("lampara") || combined.includes("lámpara") || combined.includes("volador") || dtCategory.includes("volador")
-
-  const forceDefaults = isLiveTrap || isGlueBoard || isUVLamp || fields.length === 0
-
-  if (forceDefaults) {
+  // Only fall back to hardcoded defaults when no custom fields exist in the DB.
+  // Otherwise always return the DB fields so seed data takes effect.
+  if (fields.length === 0) {
     const defaults = getDefaultFormFields(deviceTypeId, `${dt?.name || ""} ${deviceName}`, dt?.service_category || "")
     return { success: true, data: defaults }
   }

@@ -52,7 +52,7 @@ export function CalendarFilters({
             <SelectItem value="desratizacion">Desratización</SelectItem>
             <SelectItem value="desinsectacion">Desinsectación</SelectItem>
             <SelectItem value="higienizado">Higienizado</SelectItem>
-            <SelectItem value="sanitizado">Sanitizado</SelectItem>
+            <SelectItem value="sanitizacion">Sanitización</SelectItem>
           </SelectContent>
         </Select>
       </div>
