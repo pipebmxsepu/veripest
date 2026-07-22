@@ -142,15 +142,19 @@ export async function createRoute(data: {
   location_ids?: string[]
 }) {
   const supabase = await createClient()
+  const { data: authUser, error: authErr } = await supabase.auth.getUser()
+  if (authErr) return { success: false, error: "Auth error: " + authErr.message }
+  if (!authUser?.user) return { success: false, error: "No autenticado" }
+
   const { data: profile } = await supabase
     .from("user_profiles")
     .select("company_id")
-    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .eq("id", authUser.user.id)
     .single()
 
-  if (!profile) return { success: false, error: "No profile found" }
+  if (!profile) return { success: false, error: "No se encontró perfil del usuario" }
 
-  // Handle duplicate name: append number if needed
+  // Handle duplicate name
   let finalName = data.name
   let nameSuffix = 1
   for (let attempt = 0; attempt < 20; attempt++) {
@@ -180,7 +184,6 @@ export async function createRoute(data: {
 
   if (error) return { success: false, error: error.message }
 
-  // Add locations if provided
   if (data.location_ids?.length) {
     const locs = data.location_ids.map((lid, i) => ({
       route_id: route.id,
@@ -190,40 +193,35 @@ export async function createRoute(data: {
     await supabase.from("route_locations").insert(locs)
   }
 
-  // Auto-assign route_id and adjust service dates to match route's day_of_week
+  // Link services — incluir los que tengan route_id = null
   if (data.location_ids?.length && route.id && data.day_of_week !== null && data.day_of_week !== undefined) {
-    // Get services matching these locations (not yet assigned to this route)
     const { data: toUpdate } = await supabase
       .from("scheduled_services")
       .select("id, scheduled_date, location_id")
       .in("location_id", data.location_ids)
       .eq("company_id", profile.company_id)
-      .not("route_id", "eq", route.id)
+      .or(`route_id.is.null,route_id.neq.${route.id}`)
 
     if (toUpdate?.length) {
-      // Encontrar el próximo día de la semana que coincide
       const today = new Date()
-      today.setDate(today.getDate() + ((data.day_of_week - today.getDay() + 7) % 7))
-      if (today <= new Date()) today.setDate(today.getDate() + 7)
+      let diff = (data.day_of_week - today.getDay() + 7) % 7
+      if (diff === 0) diff = 7
+      today.setDate(today.getDate() + diff)
       const targetDate = today.toISOString().slice(0, 10)
 
       for (const svc of toUpdate) {
         const locIndex = data.location_ids.indexOf(svc.location_id)
         if (locIndex === -1) continue
-        // Set time based on visit order: 08:00 + (index * 1.5h)
         const visitHour = 8 + Math.floor(locIndex * 1.5)
         const visitMin = (locIndex * 90) % 60
         const visitTime = `${String(visitHour).padStart(2, "0")}:${String(visitMin).padStart(2, "0")}:00`
 
-        await supabase
-          .from("scheduled_services")
-          .update({
-            route_id: route.id,
-            scheduled_date: targetDate,
-            scheduled_time: visitTime,
-            technician_id: data.technician_id || undefined,
-          })
-          .eq("id", svc.id)
+        await supabase.from("scheduled_services").update({
+          route_id: route.id,
+          scheduled_date: targetDate,
+          scheduled_time: visitTime,
+          technician_id: data.technician_id || undefined,
+        }).eq("id", svc.id)
       }
     }
   }

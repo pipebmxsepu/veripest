@@ -39,20 +39,24 @@ export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsPro
   async function handleCreate(s: Suggestion) {
     setCreating(s.name)
     try {
+      console.log("Creando ruta:", s.name, s.technician_id, s.day_of_week, s.location_ids?.length)
       const res = await createRoute({
         name: s.name,
         technician_id: s.technician_id,
         day_of_week: s.day_of_week,
         location_ids: s.location_ids,
       })
+      console.log("Resultado createRoute:", res)
       if (res.success) {
         toast.success(`Ruta creada con ${s.location_count} sedes`)
         setDismissed((prev) => new Set(prev).add(s.name + s.technician_id + s.day_of_week))
         onRefresh()
       } else {
+        console.error("Error createRoute:", res.error)
         toast.error(res.error || "Error al crear ruta")
       }
     } catch (e: any) {
+      console.error("Excepción createRoute:", e)
       toast.error(e?.message || "Error inesperado")
     } finally {
       setCreating(null)
