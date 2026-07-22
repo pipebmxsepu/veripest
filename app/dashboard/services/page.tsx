@@ -6,7 +6,8 @@ import { ServicesContent } from "./components/services-content"
 import { ReminderAlerts } from "./components/reminder-alerts"
 import { getServicesNeedingReminders } from "@/actions/services"
 
-export default async function ServicesPage() {
+export default async function ServicesPage(props: { searchParams?: Promise<{ date?: string; routeId?: string }> }) {
+  const sp = await props.searchParams
   const remindersResult = await getServicesNeedingReminders()
   const remindersCount = remindersResult.success && remindersResult.data ? remindersResult.data.length : 0
 
@@ -35,7 +36,7 @@ export default async function ServicesPage() {
           </div>
         }
       >
-        <ServicesContent />
+        <ServicesContent highlightDate={sp?.date} routeId={sp?.routeId} />
       </Suspense>
     </div>
   )

@@ -139,11 +139,11 @@ function getTechColor(technicians: any[], techId: string) {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export function CalendarViewProfessional({ fullHeight }: { fullHeight?: boolean }) {
+export function CalendarViewProfessional({ fullHeight, highlightDate }: { fullHeight?: boolean; highlightDate?: string }) {
   // Start with null until after mount to avoid SSR/client hydration mismatch
   const [isMobile, setIsMobile] = useState<boolean | null>(null)
   const [viewMode, setViewMode] = useState<ViewMode>("week")
-  const [currentDate, setCurrentDate] = useState(new Date())
+  const [currentDate, setCurrentDate] = useState(highlightDate ? new Date(highlightDate) : new Date())
   const [services, setServices] = useState<any[]>([])
   const [technicians, setTechnicians] = useState<any[]>([])
   const [frequencies, setFrequencies] = useState<any[]>([])
@@ -591,6 +591,7 @@ export function CalendarViewProfessional({ fullHeight }: { fullHeight?: boolean 
               services={filteredServices}
               onServiceClick={setSelectedService}
               onDayClick={(d) => { setCurrentDate(d); setViewMode("day") }}
+              highlightDate={highlightDate}
             />
           ) : viewMode === "year" ? (
             <YearView
@@ -812,10 +813,14 @@ function TimelineView({
       >
         {days.map((day) => {
           const tod = isToday(day)
+          const highlighted = highlightDate && isSameDay(day, parseISO(highlightDate))
           return (
             <div
               key={day.toISOString()}
-              className="flex-1 text-center py-2 border-l first:border-l-0"
+              className={cn(
+                "flex-1 text-center py-2 border-l first:border-l-0",
+                highlighted && "bg-primary/5"
+              )}
             >
               <p className="text-[11px] uppercase text-muted-foreground tracking-wider">
                 {format(day, "EEE", { locale: es })}
@@ -823,7 +828,8 @@ function TimelineView({
               <div
                 className={cn(
                   "text-2xl font-light mx-auto w-10 h-10 flex items-center justify-center rounded-full",
-                  tod && "bg-primary text-primary-foreground font-medium"
+                  tod && "bg-primary text-primary-foreground font-medium",
+                  highlighted && !tod && "ring-2 ring-primary ring-offset-2"
                 )}
               >
                 {format(day, "d")}
@@ -915,11 +921,13 @@ function MonthView({
   services,
   onServiceClick,
   onDayClick,
+  highlightDate,
 }: {
   currentDate: Date
   services: any[]
   onServiceClick: (s: any) => void
   onDayClick: (d: Date) => void
+  highlightDate?: string
 }) {
   const [overflowDate, setOverflowDate] = useState<Date | null>(null)
 
@@ -956,6 +964,7 @@ function MonthView({
             const daySvcs = getServicesForDate(date)
             const inMonth = isSameMonth(date, currentDate)
             const tod = isToday(date)
+            const highlighted = highlightDate && isSameDay(date, parseISO(highlightDate))
             const MAX_VISIBLE = 3
 
             return (
@@ -963,7 +972,8 @@ function MonthView({
                 key={date.toISOString()}
                 className={cn(
                   "border-b border-r last:border-r-0 p-1 min-h-[100px] flex flex-col",
-                  !inMonth && "bg-muted/30"
+                  !inMonth && "bg-muted/30",
+                  highlighted && "bg-primary/5"
                 )}
               >
                 {/* Date number */}
@@ -975,7 +985,8 @@ function MonthView({
                     className={cn(
                       "w-7 h-7 flex items-center justify-center rounded-full text-sm font-medium transition-colors hover:bg-accent",
                       tod && "bg-primary text-primary-foreground hover:bg-primary/90",
-                      !inMonth && "text-muted-foreground"
+                      !inMonth && "text-muted-foreground",
+                      highlighted && !tod && "ring-2 ring-primary ring-offset-1"
                     )}
                   >
                     {format(date, "d")}

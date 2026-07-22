@@ -6,14 +6,14 @@ import { Button } from "@/components/ui/button"
 import { CalendarViewProfessional } from "./calendar-view-professional"
 import { RouteList } from "../routes/components/route-list"
 
-export function ServicesContent() {
-  const [showRoutes, setShowRoutes] = useState(false)
+export function ServicesContent({ highlightDate, routeId }: { highlightDate?: string; routeId?: string }) {
+  const [showRoutes, setShowRoutes] = useState(!routeId) // open panel if coming from route detail
 
   return (
     <div className="flex h-[calc(100vh-10rem)] gap-0 overflow-hidden">
       {/* Calendar */}
       <div className="flex-1 min-w-0 overflow-hidden">
-        <CalendarViewProfessional fullHeight />
+        <CalendarViewProfessional fullHeight highlightDate={highlightDate} />
       </div>
 
       {/* Routes panel toggle */}

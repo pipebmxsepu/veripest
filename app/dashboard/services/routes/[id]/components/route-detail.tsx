@@ -12,7 +12,7 @@ import {
   ArrowLeft, RefreshCw, Loader2, MapPin, Clock, Map, User, Calendar,
   GripVertical, Plus, Trash2, ArrowUpDown, CalendarDays,
 } from "lucide-react"
-import { getRoute, optimizeRoute, splitRoute, addLocationsToRoute, removeLocationFromRoute, reorderRouteLocations, getUnassignedLocations, getRouteServices, applyRouteToCalendar } from "@/actions/routes"
+import { getRoute, optimizeRoute, splitRoute, addLocationsToRoute, removeLocationFromRoute, reorderRouteLocations, getUnassignedLocations, getRouteServices } from "@/actions/routes"
 
 const RouteMap = dynamic(() => import("./route-map").then((m) => m.RouteMap), { ssr: false })
 
@@ -31,7 +31,6 @@ export function RouteDetail({ id }: { id: string }) {
   const [exceedsDaily, setExceedsDaily] = useState<{ total: number; max: number; overflow: number } | null>(null)
   const [adding, setAdding] = useState(false)
   const [services, setServices] = useState<any[]>([])
-  const [applying, setApplying] = useState(false)
 
   useEffect(() => { loadRoute() }, [id])
 
@@ -115,23 +114,28 @@ export function RouteDetail({ id }: { id: string }) {
     await reorderRouteLocations(id, order)
   }
 
-  async function handleApplyToCalendar() {
-    setApplying(true)
-    try {
-      console.log("applyRouteToCalendar - iniciando para ruta:", id)
-      const res = await applyRouteToCalendar(id)
-      console.log("applyRouteToCalendar - resultado:", res)
-      if (res.success) {
-        toast.success(`Ruta programada: ${res.data?.updatedCount} servicios · ${res.data?.date}`)
-        loadRoute()
-      } else {
-        toast.error(res.error || "Error al programar")
-      }
-    } catch (e: any) {
-      console.error("applyRouteToCalendar - excepción:", e)
-      toast.error(e?.message || "Error inesperado")
-    } finally {
-      setApplying(false)
+  function getRouteDate(): string | null {
+    if (!route) return null
+    // Try to get the date from services linked to this route
+    if (services.length > 0) {
+      return services[0].scheduled_date
+    }
+    // Fallback: compute next day_of_week
+    if (route.day_of_week !== null && route.day_of_week !== undefined) {
+      const today = new Date()
+      let diff = (route.day_of_week - today.getDay() + 7) % 7
+      if (diff === 0) diff = 7
+      const d = new Date(today)
+      d.setDate(today.getDate() + diff)
+      return d.toISOString().slice(0, 10)
+    }
+    return null
+  }
+
+  function handleViewInCalendar() {
+    const date = getRouteDate()
+    if (date) {
+      router.push(`/dashboard/services?date=${date}&routeId=${id}`)
     }
   }
 
@@ -157,9 +161,9 @@ export function RouteDetail({ id }: { id: string }) {
           {optimizing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCw className="h-4 w-4 mr-2" />}
           Optimizar
         </Button>
-        <Button variant="default" size="sm" onClick={handleApplyToCalendar} disabled={applying || !route.day_of_week}>
-          {applying ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CalendarDays className="h-4 w-4 mr-2" />}
-          Programar en calendario
+        <Button variant="default" size="sm" onClick={handleViewInCalendar}>
+          <CalendarDays className="h-4 w-4 mr-2" />
+          Ver en calendario
         </Button>
       </div>
 
