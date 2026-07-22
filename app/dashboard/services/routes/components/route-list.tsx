@@ -12,7 +12,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toast } from "sonner"
 import { Plus, Route, MapPin, User, Calendar, Clock, RefreshCw, Trash2, Loader2, Map } from "lucide-react"
-import { getRoutes, createRoute, deleteRoute, optimizeRoute, getRoute, getUnassignedLocations } from "@/actions/routes"
+import { getRoutes, createRoute, deleteRoute, optimizeRoute, getRoute, getUnassignedLocations, getRouteSuggestions } from "@/actions/routes"
+import { RouteSuggestions } from "./route-suggestions"
 import { getTechnicians } from "@/actions/users"
 
 const DAY_LABELS: Record<number, string> = {
@@ -25,6 +26,7 @@ export function RouteList() {
   const [routes, setRoutes] = useState<any[]>([])
   const [technicians, setTechnicians] = useState<any[]>([])
   const [unassignedCount, setUnassignedCount] = useState(0)
+  const [suggestions, setSuggestions] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [createOpen, setCreateOpen] = useState(false)
   const [optimizing, setOptimizing] = useState<string | null>(null)
@@ -34,10 +36,11 @@ export function RouteList() {
 
   async function loadData() {
     setLoading(true)
-    const [rRes, tRes, uRes] = await Promise.all([getRoutes(), getTechnicians(), getUnassignedLocations()])
+    const [rRes, tRes, uRes, sugRes] = await Promise.all([getRoutes(), getTechnicians(), getUnassignedLocations(), getRouteSuggestions()])
     if (rRes.success && rRes.data) setRoutes(rRes.data)
     if (tRes.success && tRes.data) setTechnicians(tRes.data)
     if (uRes.success && uRes.data) setUnassignedCount(uRes.data.length)
+    if (sugRes.success && sugRes.data) setSuggestions(sugRes.data)
     setLoading(false)
   }
 
@@ -47,7 +50,7 @@ export function RouteList() {
       name: form.name.trim(),
       description: form.description,
       color: form.color,
-      day_of_week: form.day_of_week ? Number(form.day_of_week) : null,
+      day_of_week: form.day_of_week && form.day_of_week !== "all" ? Number(form.day_of_week) : null,
       technician_id: form.technician_id || null,
     })
     if (res.success) {
@@ -157,6 +160,8 @@ export function RouteList() {
           </DialogContent>
         </Dialog>
       </div>
+
+      <RouteSuggestions suggestions={suggestions} onRefresh={loadData} />
 
       {routes.length === 0 ? (
         <Card>

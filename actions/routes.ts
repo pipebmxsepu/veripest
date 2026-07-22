@@ -510,3 +510,142 @@ export async function getUnassignedLocations() {
 
   return { success: true, data: unassigned }
 }
+
+// ─── Route Suggestions ─────────────────────────────────────────────────────
+
+export async function getRouteSuggestions() {
+  const supabase = await createClient()
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .single()
+
+  if (!profile) return { success: false, error: "No profile" }
+
+  // Get all scheduled services grouped by technician + day_of_week
+  const { data: services } = await supabase
+    .from("scheduled_services")
+    .select(`
+      technician_id,
+      scheduled_date,
+      location_id,
+      location:location_id (
+        id, location_name, address, latitude, longitude,
+        client:client_id (client_name)
+      ),
+      technician:technician_id (full_name)
+    `)
+    .eq("company_id", profile.company_id)
+    .gte("scheduled_date", new Date().toISOString().slice(0, 10))
+    .order("scheduled_date")
+
+  if (!services?.length) return { success: true, data: [] }
+
+  // Get existing route location IDs to exclude
+  const { data: assigned } = await supabase
+    .from("route_locations")
+    .select("location_id")
+    .eq("is_active", true)
+
+  const assignedIds = new Set((assigned || []).map((r: any) => r.location_id))
+
+  // Group by (technician_id, day_of_week)
+  const groups = new Map<string, {
+    technician_id: string
+    technician_name: string
+    day_of_week: number
+    day_label: string
+    locs: Map<string, { id: string; name: string; address: string; client_name: string; lat: number; lng: number }>
+  }>()
+
+  const dayNames = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]
+
+  for (const s of services) {
+    if (!s.location_id || !s.location?.latitude || !s.location?.longitude) continue
+    const d = new Date(s.scheduled_date)
+    const dow = d.getDay()
+    const key = `${s.technician_id}_${dow}`
+
+    if (!groups.has(key)) {
+      groups.set(key, {
+        technician_id: s.technician_id,
+        technician_name: s.technician?.full_name || "Sin técnico",
+        day_of_week: dow,
+        day_label: dayNames[dow],
+        locs: new Map(),
+      })
+    }
+
+    const g = groups.get(key)!
+    if (!g.locs.has(s.location_id)) {
+      g.locs.set(s.location_id, {
+        id: s.location_id,
+        name: s.location.location_name,
+        address: s.location.address,
+        client_name: s.location.client?.client_name || "",
+        lat: Number(s.location.latitude),
+        lng: Number(s.location.longitude),
+      })
+    }
+  }
+
+  // Build suggestions from groups with 2+ locations
+  // Cluster by proximity within each group (25km radius)
+  const CLUSTER_RADIUS_KM = 25
+  const suggestions: any[] = []
+
+  for (const [, g] of groups) {
+    const locs = Array.from(g.locs.values())
+    if (locs.length < 2) continue
+
+    // Separate already-routed vs unassigned
+    const unrouted = locs.filter((l) => !assignedIds.has(l.id))
+    if (unrouted.length < 2) continue
+
+    // Simple clustering: start from first location, group nearby
+    const remaining = [...unrouted]
+    while (remaining.length > 0) {
+      const cluster: typeof remaining = [remaining[0]]
+      remaining.splice(0, 1)
+
+      for (let i = remaining.length - 1; i >= 0; i--) {
+        const dist = haversineDistance(cluster[0].lat, cluster[0].lng, remaining[i].lat, remaining[i].lng)
+        if (dist <= CLUSTER_RADIUS_KM) {
+          cluster.push(remaining[i])
+          remaining.splice(i, 1)
+        }
+      }
+
+      if (cluster.length >= 2) {
+        // Calculate centroid for name suggestion
+        const avgLat = cluster.reduce((s, l) => s + l.lat, 0) / cluster.length
+        const avgLng = cluster.reduce((s, l) => s + l.lng, 0) / cluster.length
+        const city = cluster[0].address?.split(",").pop()?.trim() || "Zona"
+
+        // Sort cluster by distance from centroid for order suggestion
+        cluster.sort((a, b) => {
+          const da = haversineDistance(avgLat, avgLng, a.lat, a.lng)
+          const db = haversineDistance(avgLat, avgLng, b.lat, b.lng)
+          return da - db
+        })
+
+        suggestions.push({
+          name: `Ruta ${city}`,
+          technician_id: g.technician_id,
+          technician_name: g.technician_name,
+          day_of_week: g.day_of_week,
+          day_label: g.day_label,
+          location_count: cluster.length,
+          location_ids: cluster.map((l) => l.id),
+          locations: cluster,
+        })
+      }
+    }
+  }
+
+  // Sort by most locations first
+  suggestions.sort((a, b) => b.location_count - a.location_count)
+
+  return { success: true, data: suggestions }
+}
