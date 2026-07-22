@@ -20,7 +20,7 @@ import { es } from "date-fns/locale"
 import { cn } from "@/lib/utils"
 import { createService } from "@/actions/services"
 import { getClients } from "@/actions/clients"
-import { getClientLocations, getLocationServices } from "@/actions/client-locations"
+import { getClientLocations, getLocationServices, updateLocationServices } from "@/actions/client-locations"
 import { getTechnicians } from "@/actions/users"
 import { getSuggestedTechnicians } from "@/actions/intelligent-assignment"
 import { getServiceFrequencies } from "@/actions/system-config"
@@ -145,6 +145,13 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
       loadLocationServices(selectedLocation)
     }
   }, [selectedLocation])
+
+  // Convertir category strings a service_type UUIDs al enviar el formulario
+  function getServiceCategoryIds(): string[] {
+    return serviceTypes
+      .filter((st) => selectedServices.includes(st.category))
+      .map((st) => st.id)
+  }
 
   useEffect(() => {
     if (selectedLocation && date && selectedServices.length > 0) {
@@ -296,10 +303,11 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
         scheduledDates = occurrences.map((d) => format(d, "yyyy-MM-dd"))
       }
 
+      const serviceCategoryIds = getServiceCategoryIds()
       const serviceData = {
         client_id: selectedClient,
         location_id: selectedLocation,
-        service_categories: selectedServices,
+        service_categories: serviceCategoryIds,
         technician_ids: selectedTechnicians,
         service_date: format(date, "yyyy-MM-dd"),
         service_time: time,
@@ -318,6 +326,12 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
       const result = await createService(serviceData)
 
       if (result.success) {
+        // Auto-registrar en el perfil del cliente las categorías seleccionadas
+        const newCategories = selectedServices.filter((cat) => !locationServices.includes(cat))
+        if (newCategories.length > 0) {
+          await updateLocationServices(selectedLocation, [...locationServices, ...newCategories])
+        }
+
         const serviceCount = result.count || result.data?.length || 1
         toast.success(`${serviceCount === 1 ? "Servicio creado" : `${serviceCount} servicios creados`} exitosamente`, {
           description: `Para ${clients.find((c) => c.id === selectedClient)?.client_name || "el cliente"}`,
@@ -511,30 +525,47 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Label>Servicios a Realizar *</Label>
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-500" />
-                  <span className="text-sm text-muted-foreground">Servicios configurados en esta sede</span>
-                </div>
+                {locationServices.length > 0 && (
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-green-500" />
+                    <span className="text-sm text-muted-foreground">
+                      {locationServices.length} contratado{locationServices.length !== 1 ? "s" : ""} en esta sede
+                    </span>
+                  </div>
+                )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {serviceTypes.map((service) => (
-                  <div
-                    key={service.id}
-                    className="flex items-start space-x-3 rounded-lg border p-4 hover:bg-accent transition-colors"
-                  >
-                    <Checkbox
-                      id={service.id}
-                      checked={selectedServices.includes(service.id)}
-                      onCheckedChange={() => toggleService(service.id)}
-                    />
-                    <div className="flex-1">
-                      <Label htmlFor={service.id} className="font-medium cursor-pointer">
-                        {service.name}
-                      </Label>
-                      <p className="text-sm text-muted-foreground">{service.description ?? service.category}</p>
+                {serviceTypes.map((service) => {
+                  const isContracted = locationServices.includes(service.category)
+                  return (
+                    <div
+                      key={service.id}
+                      className={cn(
+                        "flex items-start space-x-3 rounded-lg border p-4 hover:bg-accent transition-colors",
+                        isContracted && "border-green-200 bg-green-50/50",
+                      )}
+                    >
+                      <Checkbox
+                        id={service.id}
+                        checked={selectedServices.includes(service.category)}
+                        onCheckedChange={() => toggleService(service.category)}
+                      />
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <Label htmlFor={service.id} className="font-medium cursor-pointer">
+                            {service.name}
+                          </Label>
+                          {isContracted && (
+                            <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-green-700 border-green-300">
+                              Contratado
+                            </Badge>
+                          )}
+                        </div>
+                        <p className="text-sm text-muted-foreground">{service.description ?? service.category}</p>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           )}
