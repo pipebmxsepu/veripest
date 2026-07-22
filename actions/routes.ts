@@ -153,7 +153,7 @@ export async function createRoute(data: {
   // Handle duplicate name: append number if needed
   let finalName = data.name
   let nameSuffix = 1
-  while (true) {
+  for (let attempt = 0; attempt < 20; attempt++) {
     const { data: existing } = await supabase
       .from("routes")
       .select("id")
@@ -179,10 +179,6 @@ export async function createRoute(data: {
     .single()
 
   if (error) return { success: false, error: error.message }
-
-  if (finalName !== data.name) {
-    data.name = finalName
-  }
 
   // Add locations if provided
   if (data.location_ids?.length) {
