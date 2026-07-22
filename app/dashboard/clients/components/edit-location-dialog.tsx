@@ -17,7 +17,7 @@ import {
   type ClientLocation,
 } from "@/actions/client-locations"
 import { useToast } from "@/hooks/use-toast"
-import { Loader2, Pencil } from "lucide-react"
+import { Loader2, Pencil, MapPin } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { CHILE_REGIONS } from "@/lib/data/chile-regions"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -41,6 +41,35 @@ export function EditLocationDialog({ location, children }: EditLocationDialogPro
   const router = useRouter()
 
   const [selectedServices, setSelectedServices] = useState<string[]>([])
+  const [geocoding, setGeocoding] = useState(false)
+
+  async function handleGeocode() {
+    if (!formData.address.trim()) {
+      toast({ title: "Dirección requerida", description: "Ingresa la dirección para obtener coordenadas", variant: "destructive" })
+      return
+    }
+    setGeocoding(true)
+    try {
+      const q = encodeURIComponent(`${formData.address}, ${formData.city}, ${formData.region}, Chile`)
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${q}&limit=1`, {
+        headers: { "User-Agent": "Veripest/1.0" }
+      })
+      const data = await res.json()
+      if (data?.[0]) {
+        setFormData(prev => ({
+          ...prev,
+          latitude: Number.parseFloat(data[0].lat),
+          longitude: Number.parseFloat(data[0].lon),
+        }))
+        toast({ title: "Coordenadas obtenidas", description: `Lat: ${data[0].lat}, Lng: ${data[0].lon}` })
+      } else {
+        toast({ title: "No se encontraron coordenadas", description: "Revisa la dirección e intenta de nuevo", variant: "destructive" })
+      }
+    } catch {
+      toast({ title: "Error de geocodificación", description: "No se pudo conectar con el servicio", variant: "destructive" })
+    }
+    setGeocoding(false)
+  }
 
   const [formData, setFormData] = useState({
     location_name: location.location_name || "",
@@ -273,6 +302,17 @@ export function EditLocationDialog({ location, children }: EditLocationDialogPro
                 />
               </div>
             </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleGeocode}
+              disabled={geocoding || !formData.address}
+              className="gap-1 h-7 text-xs"
+            >
+              {geocoding ? <Loader2 className="h-3 w-3 animate-spin" /> : <MapPin className="h-3 w-3" />}
+              {geocoding ? "Buscando..." : "Obtener coordenadas desde dirección"}
+            </Button>
           </div>
 
           {/* Contacto en Sede */}

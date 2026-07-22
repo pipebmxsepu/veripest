@@ -54,6 +54,28 @@ export async function POST(request: Request) {
           checkpoint_type: "service_end",
         })
       } catch (_) { /* table may not exist yet */ }
+
+      // Backfill: if the location has no coordinates, copy from execution
+      try {
+        const { data: svc } = await supabase
+          .from("scheduled_services")
+          .select("location_id")
+          .eq("id", service_id)
+          .single()
+        if (svc?.location_id) {
+          const { data: loc } = await supabase
+            .from("client_locations")
+            .select("latitude, longitude")
+            .eq("id", svc.location_id)
+            .single()
+          if (loc && (!loc.latitude || !loc.longitude)) {
+            await supabase
+              .from("client_locations")
+              .update({ latitude: end_latitude, longitude: end_longitude })
+              .eq("id", svc.location_id)
+          }
+        }
+      } catch (_) { /* non-critical */ }
     }
 
     return NextResponse.json({ success: true })
