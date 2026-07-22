@@ -9,6 +9,7 @@ import Script from "next/script"
 import Link from "next/link"
 import { Package } from "lucide-react"
 import { getMyStockRequestsBadge } from "@/actions/stock-requests"
+import { OfflineBanner } from "@/components/technician/offline-banner"
 
 function WrenchIcon(props: React.SVGProps<SVGSVGElement>) {
   return (
@@ -145,6 +146,7 @@ export default function TechnicianLayoutContent({ children }: { children: React.
         `}
       </Script>
 
+      <OfflineBanner />
       <div className="flex min-h-screen flex-col">
         <header className="sticky top-0 z-40 w-full border-b bg-background">
           <div className="container flex h-16 items-center justify-between px-4 md:px-6">
