@@ -121,7 +121,8 @@ BEGIN
       INSERT INTO scheduled_services (
         company_id, client_id, location_id, service_type_id,
         technician_id, scheduled_date, scheduled_time,
-        estimated_duration_minutes, status, reminder_status, created_by
+        estimated_duration_minutes, status, reminder_status,
+        is_date_locked, created_by
       ) VALUES (
         v_company_id,
         v_client.id,
@@ -131,7 +132,9 @@ BEGIN
         v_base_date + (v_week_offset * 7) + v_day_offset,
         (LPAD(v_hour::TEXT, 2, '0') || ':' || LPAD((v_clients_used * 13 % 60)::TEXT, 2, '0') || ':00')::TIME,
         60 + ((v_clients_used * 7) % 3) * 15,  -- 60-90 min
-        'scheduled', 'pending', v_user_id
+        'scheduled', 'pending',
+        v_clients_used <= 2,  -- primeros 2 servicios con fecha fija
+        v_user_id
       );
       v_service_count := v_service_count + 1;
     END LOOP;

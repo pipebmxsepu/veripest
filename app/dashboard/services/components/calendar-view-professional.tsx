@@ -242,7 +242,8 @@ export function CalendarViewProfessional({ fullHeight, highlightDate }: { fullHe
     if (!routeName.trim()) return
     setCreatingRoute(true)
     try {
-      const locationIds = [...new Set(filteredServices.map((s: any) => s.location_id).filter(Boolean))]
+      const flexible = filteredServices.filter((s: any) => !s.is_date_locked)
+      const locationIds = [...new Set(flexible.map((s: any) => s.location_id).filter(Boolean))]
       if (locationIds.length === 0) {
         toast({ title: "Error", description: "No hay sedes con ubicación en esta vista", variant: "destructive" })
         setCreatingRoute(false)
@@ -326,6 +327,8 @@ export function CalendarViewProfessional({ fullHeight, highlightDate }: { fullHe
     setActiveId(null)
     if (!over) return
     const serviceId = active.id as string
+    const svc = services.find((s) => s.id === serviceId)
+    if (svc?.is_date_locked) return
     const drop = over.data.current
     if (!drop) return
     const updates: any = {}
@@ -1355,17 +1358,19 @@ function DraggableServiceBlock({
   color: string
   compact?: boolean
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: service.id })
+  const locked = service.is_date_locked
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: service.id, disabled: locked })
   const statusColor = getStatusDot(service.status)
 
   return (
     <div
       ref={setNodeRef}
-      {...listeners}
+      {...(locked ? {} : listeners)}
       {...attributes}
       onClick={onClick}
       className={cn(
-        "absolute left-0.5 right-0.5 rounded overflow-hidden cursor-pointer select-none transition-shadow",
+        "absolute left-0.5 right-0.5 rounded overflow-hidden select-none transition-shadow",
+        locked ? "cursor-default ring-1 ring-white/20" : "cursor-pointer",
         isDragging ? "opacity-40 shadow-xl" : "shadow-sm hover:shadow-md"
       )}
       style={{
@@ -1382,16 +1387,19 @@ function DraggableServiceBlock({
       />
       <div className="pl-2 pr-1 py-1 h-full flex flex-col text-white overflow-hidden">
         {!compact && (
-          <p className="text-[11px] font-semibold leading-tight truncate">
+          <p className="text-[11px] font-semibold leading-tight truncate flex items-center gap-1">
+            {locked && <span className="text-[10px]">🔒</span>}
             {getClientName(service)}
           </p>
         )}
         {compact ? (
-          <p className="text-[10px] leading-tight truncate font-medium">
+          <p className="text-[10px] leading-tight truncate font-medium flex items-center gap-1">
+            {locked && <span className="text-[9px]">🔒</span>}
             {service.scheduled_time?.slice(0, 5)}
           </p>
         ) : (
-          <p className="text-[10px] leading-tight opacity-90 mt-0.5">
+          <p className="text-[10px] leading-tight opacity-90 mt-0.5 flex items-center gap-1">
+            {locked && <span className="text-[9px]">🔒</span>}
             {service.scheduled_time?.slice(0, 5)}
             {service.estimated_duration_minutes ? ` · ${service.estimated_duration_minutes}m` : ""}
           </p>

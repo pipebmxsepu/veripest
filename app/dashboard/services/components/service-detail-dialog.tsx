@@ -1,5 +1,6 @@
 "use client"
 
+import { cn } from "@/lib/utils"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -15,12 +16,17 @@ import {
   FileText,
   CreditCard,
   Wrench,
+  Lock,
+  Unlock,
 } from "lucide-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { EditServiceModal } from "../[id]/components/edit-service-modal"
+import { Lock, Unlock } from "lucide-react"
+import { updateServiceSchedule } from "@/actions/services"
+import { useToast } from "@/hooks/use-toast"
 
 interface ServiceDetailDialogProps {
   service: any
@@ -47,10 +53,25 @@ const PAYMENT_CONFIG: Record<string, { label: string; className: string }> = {
 export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: ServiceDetailDialogProps) {
   const router = useRouter()
   const [editOpen, setEditOpen] = useState(false)
+  const [togglingLock, setTogglingLock] = useState(false)
+  const { toast } = useToast()
 
   const status = STATUS_CONFIG[service.status] ?? { label: service.status, className: "bg-gray-100 text-gray-700" }
   const payment = service.payment_status ? PAYMENT_CONFIG[service.payment_status] : null
   const isScheduled = service.status === "scheduled"
+  const locked = service.is_date_locked
+
+  async function handleToggleLock() {
+    setTogglingLock(true)
+    const res = await updateServiceSchedule(service.id, { is_date_locked: !locked })
+    setTogglingLock(false)
+    if (res.success) {
+      toast({ title: locked ? "Fecha desbloqueada" : "Fecha fijada", description: locked ? "El servicio podrá ser reagrupado" : "El servicio no se moverá en sugerencias de rutas" })
+      onUpdate()
+    } else {
+      toast({ title: "Error", description: res.error || "No se pudo actualizar", variant: "destructive" })
+    }
+  }
 
   const handleViewMore = () => {
     onOpenChange(false)
@@ -125,10 +146,24 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
               <Calendar className="h-3.5 w-3.5 text-muted-foreground mt-0.5 shrink-0" />
               <div>
                 <p className="text-xs text-muted-foreground">Fecha</p>
-                <p className="font-medium">
+                <p className="font-medium flex items-center gap-1.5">
                   {service.scheduled_date
                     ? format(new Date(service.scheduled_date), "d MMM yyyy", { locale: es })
                     : "—"}
+                  {isScheduled && (
+                    <button
+                      onClick={handleToggleLock}
+                      disabled={togglingLock}
+                      className={cn(
+                        "inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded-full border transition-colors",
+                        locked ? "bg-amber-50 text-amber-700 border-amber-200" : "text-muted-foreground border-border hover:bg-muted"
+                      )}
+                      title={locked ? "Fecha fija - hacer clic para desbloquear" : "Hacer clic para fijar fecha"}
+                    >
+                      {locked ? <Lock className="h-2.5 w-2.5" /> : <Unlock className="h-2.5 w-2.5" />}
+                      {locked ? "Fija" : "Móvil"}
+                    </button>
+                  )}
                 </p>
               </div>
             </div>

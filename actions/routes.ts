@@ -811,6 +811,7 @@ export async function getRouteSuggestions() {
       technician_id,
       scheduled_date,
       estimated_duration_minutes,
+      is_date_locked,
       location_id,
       location:location_id (
         id, location_name, address, latitude, longitude,
@@ -855,7 +856,7 @@ export async function getRouteSuggestions() {
     technician_id: string
     technician_name: string
     week_start: string
-    locs: Map<string, { id: string; name: string; address: string; client_name: string; lat: number; lng: number; scheduled_date: string; estimated_duration_minutes: number }>
+    locs: Map<string, { id: string; name: string; address: string; client_name: string; lat: number; lng: number; scheduled_date: string; estimated_duration_minutes: number; is_date_locked: boolean }>
     dates: Set<string>
   }>()
 
@@ -888,6 +889,7 @@ export async function getRouteSuggestions() {
         lng: Number(s.location.longitude),
         scheduled_date: s.scheduled_date,
         estimated_duration_minutes: s.estimated_duration_minutes || 60,
+        is_date_locked: s.is_date_locked || false,
       })
     }
   }
@@ -900,7 +902,31 @@ export async function getRouteSuggestions() {
     const unrouted = techLocs.filter((l) => !assignedIds.has(l.id))
     if (unrouted.length < 2) continue
 
-    const remaining = [...unrouted]
+    // Separar servicios con fecha fija (locked) — no se agrupan
+    const locked = unrouted.filter((l) => l.is_date_locked)
+    const flexible = unrouted.filter((l) => !l.is_date_locked)
+
+    // Agregar sugerencias individuales para locked (fecha fija)
+    for (const l of locked) {
+      suggestions.push({
+        name: `📌 ${l.name}`,
+        technician_id: g.technician_id,
+        technician_name: g.technician_name,
+        day_of_week: new Date(l.scheduled_date).getDay(),
+        day_label: dayNames[new Date(l.scheduled_date).getDay()],
+        scheduled_date: l.scheduled_date,
+        week_start: g.week_start,
+        location_count: 1,
+        total_minutes: l.estimated_duration_minutes || 60,
+        is_date_locked: true,
+        location_ids: [l.id],
+        locations: [{ ...l, visit_order: 1 }],
+      })
+    }
+
+    if (flexible.length < 2) continue
+
+    const remaining = [...flexible]
     while (remaining.length > 0) {
       const cluster = [remaining[0]]
       remaining.splice(0, 1)
@@ -968,6 +994,7 @@ export async function getRouteSuggestions() {
             week_start: g.week_start,
             location_count: subCluster.length,
             total_minutes: subTotalMin,
+            is_date_locked: false,
             location_ids: subCluster.map((l) => l.id),
             locations: subCluster.map((l, i) => ({ ...l, visit_order: i + 1 })),
           })

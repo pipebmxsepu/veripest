@@ -19,6 +19,7 @@ interface Suggestion {
   week_start: string
   location_count: number
   total_minutes?: number
+  is_date_locked?: boolean
   location_ids: string[]
   locations: { id: string; name: string; address: string; client_name: string; lat: number; lng: number }[]
 }
@@ -117,18 +118,27 @@ export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsPro
                   <Eye className="h-3 w-3 mr-1" />
                   Ver
                 </Button>
-                <Button size="sm" className="h-7 text-xs" onClick={() => handleCreate(s)} disabled={creating === s.name}>
-                  {creating === s.name ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3 mr-1" />}
-                  Crear
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7"
-                  onClick={() => setDismissed((prev) => new Set(prev).add(s.name + s.technician_id + s.day_of_week))}
-                >
-                  <X className="h-3 w-3" />
-                </Button>
+                {s.is_date_locked ? (
+                  <Badge variant="outline" className="h-7 text-[10px] gap-1 text-muted-foreground">
+                    <span className="text-[11px]">🔒</span>
+                    Fecha fija
+                  </Badge>
+                ) : (
+                  <Button size="sm" className="h-7 text-xs" onClick={() => handleCreate(s)} disabled={creating === s.name}>
+                    {creating === s.name ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3 mr-1" />}
+                    Crear
+                  </Button>
+                )}
+                {!s.is_date_locked && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7"
+                    onClick={() => setDismissed((prev) => new Set(prev).add(s.name + s.technician_id + s.day_of_week))}
+                  >
+                    <X className="h-3 w-3" />
+                  </Button>
+                )}
               </div>
             </div>
           ))}
