@@ -32,7 +32,12 @@ interface CreateServiceDialogProps {
   children: React.ReactNode
 }
 
-// const FREQUENCY_OPTIONS = [...]
+const SERVICE_CATEGORIES = [
+  { id: "desratizacion", label: "Desratización", description: "Control de roedores con dispositivos físicos" },
+  { id: "desinsectacion", label: "Desinsectación", description: "Control de insectos" },
+  { id: "higienizado", label: "Higienizado", description: "Higienización de áreas" },
+  { id: "sanitizacion", label: "Sanitización", description: "Sanitización de áreas" },
+]
 
 export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const router = useRouter()
@@ -146,11 +151,12 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     }
   }, [selectedLocation])
 
-  // Convertir category strings a service_type UUIDs al enviar el formulario
+  // Convertir categorías seleccionadas a UUIDs del primer service_type de cada categoría
   function getServiceCategoryIds(): string[] {
-    return serviceTypes
-      .filter((st) => selectedServices.includes(st.category))
-      .map((st) => st.id)
+    return selectedServices.map((cat) => {
+      const match = serviceTypes.find((st) => st.category === cat)
+      return match?.id
+    }).filter(Boolean) as string[]
   }
 
   useEffect(() => {
@@ -535,25 +541,25 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                 )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {serviceTypes.map((service) => {
-                  const isContracted = locationServices.includes(service.category)
+                {SERVICE_CATEGORIES.map((cat) => {
+                  const isContracted = locationServices.includes(cat.id)
                   return (
                     <div
-                      key={service.id}
+                      key={cat.id}
                       className={cn(
                         "flex items-start space-x-3 rounded-lg border p-4 hover:bg-accent transition-colors",
                         isContracted && "border-green-200 bg-green-50/50",
                       )}
                     >
                       <Checkbox
-                        id={service.id}
-                        checked={selectedServices.includes(service.category)}
-                        onCheckedChange={() => toggleService(service.category)}
+                        id={cat.id}
+                        checked={selectedServices.includes(cat.id)}
+                        onCheckedChange={() => toggleService(cat.id)}
                       />
                       <div className="flex-1">
                         <div className="flex items-center gap-2">
-                          <Label htmlFor={service.id} className="font-medium cursor-pointer">
-                            {service.name}
+                          <Label htmlFor={cat.id} className="font-medium cursor-pointer">
+                            {cat.label}
                           </Label>
                           {isContracted && (
                             <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-green-700 border-green-300">
@@ -561,7 +567,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                             </Badge>
                           )}
                         </div>
-                        <p className="text-sm text-muted-foreground">{service.description ?? service.category}</p>
+                        <p className="text-sm text-muted-foreground">{cat.description}</p>
                       </div>
                     </div>
                   )
