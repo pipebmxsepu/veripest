@@ -183,6 +183,7 @@ export function CalendarViewProfessional({ fullHeight }: { fullHeight?: boolean 
     setRefreshingReminder(null)
     if (res.success) {
       toast({ title: "Actualizado", description: "Estado de recordatorio actualizado" })
+      setDetailClient(null)
       loadData()
     } else {
       toast({ title: "Error", description: res.error || "No se pudo actualizar", variant: "destructive" })
