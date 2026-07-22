@@ -303,14 +303,23 @@ export async function applyRouteToCalendar(routeId: string) {
   const dateStr = targetDate.toISOString().slice(0, 10)
 
   const activeLocs = (route.route_locations || []).filter((rl: any) => rl.is_active !== false)
-
-  // Pre-fetch client_id for each location
   const locIds = activeLocs.map((rl: any) => rl.location_id)
-  const { data: locs } = await supabase
-    .from("client_locations")
-    .select("id, client_id")
-    .in("id", locIds)
-  const clientByLocId = new Map((locs || []).map((l: any) => [l.id, l.client_id]))
+
+  // Pre-fetch client_id + service_type_id from existing services for these locations
+  const { data: existingServices } = await supabase
+    .from("scheduled_services")
+    .select("id, location_id, client_id, service_type_id, scheduled_date")
+    .in("location_id", locIds)
+    .gte("scheduled_date", new Date().toISOString().slice(0, 10))
+    .order("scheduled_date", { ascending: true })
+
+  // Group by location_id, pick the earliest future service
+  const bestPerLoc = new Map<string, any>()
+  for (const svc of existingServices || []) {
+    if (!bestPerLoc.has(svc.location_id)) {
+      bestPerLoc.set(svc.location_id, svc)
+    }
+  }
 
   let updatedCount = 0
   let errors: string[] = []
@@ -320,42 +329,24 @@ export async function applyRouteToCalendar(routeId: string) {
     const visitHour = 8 + Math.floor(visitIdx * 1.5)
     const visitMin = (visitIdx * 90) % 60
     const visitTime = `${String(visitHour).padStart(2, "0")}:${String(visitMin).padStart(2, "0")}:00`
-    const clientId = clientByLocId.get(rl.location_id)
 
-    const { data: existing } = await supabase
-      .from("scheduled_services")
-      .select("id")
-      .eq("location_id", rl.location_id)
-      .eq("scheduled_date", dateStr)
-      .maybeSingle()
-
-    let err: any
-    if (existing) {
-      const { error: e } = await supabase
-        .from("scheduled_services")
-        .update({ route_id: routeId, scheduled_time: visitTime, technician_id: route.technician_id || undefined })
-        .eq("id", existing.id)
-      err = e
-    } else if (clientId) {
-      const { error: e } = await supabase
-        .from("scheduled_services")
-        .insert({
-          company_id: profile.company_id,
-          client_id: clientId,
-          location_id: rl.location_id,
-          route_id: routeId,
-          scheduled_date: dateStr,
-          scheduled_time: visitTime,
-          technician_id: route.technician_id || undefined,
-          status: "scheduled",
-          reminder_status: "pending",
-        })
-      err = e
-    } else {
-      errors.push(`Ubicación ${rl.location_id} no tiene client_id`)
+    const candidate = bestPerLoc.get(rl.location_id)
+    if (!candidate) {
+      errors.push(`No hay servicio futuro para ubicación ${rl.location_id}`)
       continue
     }
-    if (err) errors.push(err.message)
+
+    const { error: e } = await supabase
+      .from("scheduled_services")
+      .update({
+        route_id: routeId,
+        scheduled_date: dateStr,
+        scheduled_time: visitTime,
+        technician_id: route.technician_id || undefined,
+      })
+      .eq("id", candidate.id)
+
+    if (e) errors.push(e.message)
     else updatedCount++
   }
 
