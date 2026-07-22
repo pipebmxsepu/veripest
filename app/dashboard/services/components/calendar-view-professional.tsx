@@ -1389,6 +1389,7 @@ function DraggableServiceBlock({
         {!compact && (
           <p className="text-[11px] font-semibold leading-tight truncate flex items-center gap-1">
             {locked && <span className="text-[10px]">🔒</span>}
+            {service.time_window_start && service.time_window_end && <span className="text-[9px]" title={`Ventana: ${service.time_window_start?.slice(0,5)}–${service.time_window_end?.slice(0,5)}`}>⏰</span>}
             {getClientName(service)}
           </p>
         )}

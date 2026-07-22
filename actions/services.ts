@@ -386,6 +386,9 @@ export async function updateServiceSchedule(
     scheduled_date?: string
     scheduled_time?: string
     technician_id?: string
+    is_date_locked?: boolean
+    time_window_start?: string | null
+    time_window_end?: string | null
   },
 ) {
   const supabase = await createClient()

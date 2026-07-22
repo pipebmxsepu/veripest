@@ -20,6 +20,8 @@ interface Suggestion {
   location_count: number
   total_minutes?: number
   is_date_locked?: boolean
+  time_window_start?: string | null
+  time_window_end?: string | null
   location_ids: string[]
   locations: { id: string; name: string; address: string; client_name: string; lat: number; lng: number }[]
 }
@@ -99,6 +101,12 @@ export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsPro
                     <Badge variant="outline" className="text-[10px] gap-1">
                       <Clock className="h-3 w-3" />
                       {Math.round(s.total_minutes / 60)}h {s.total_minutes % 60}m
+                    </Badge>
+                  )}
+                  {s.time_window_start && s.time_window_end && (
+                    <Badge variant="secondary" className="text-[10px] gap-1 text-amber-700 bg-amber-50 border-amber-200">
+                      <Clock className="h-3 w-3" />
+                      {s.time_window_start.slice(0, 5)}–{s.time_window_end.slice(0, 5)}
                     </Badge>
                   )}
                 </div>

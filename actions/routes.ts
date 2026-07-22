@@ -219,7 +219,7 @@ export async function createRoute(data: {
     const today = new Date().toISOString().slice(0, 10)
     const { data: toUpdate } = await supabase
       .from("scheduled_services")
-      .select("id, location_id, scheduled_date")
+      .select("id, location_id, scheduled_date, time_window_start, time_window_end")
       .in("location_id", data.location_ids)
       .eq("company_id", profile.company_id)
       .gte("scheduled_date", today)
@@ -240,11 +240,16 @@ export async function createRoute(data: {
       for (const svc of svcByLoc.values()) {
         const updateData: any = { route_id: route.id }
         if (data.scheduled_date && svc.scheduled_date !== data.scheduled_date) {
-          const locIndex = data.location_ids.indexOf(svc.location_id)
-          const visitHour = 8 + Math.floor((locIndex || 0) * 1.5)
-          const visitMin = ((locIndex || 0) * 90) % 60
           updateData.scheduled_date = data.scheduled_date
-          updateData.scheduled_time = `${String(visitHour).padStart(2, "0")}:${String(visitMin).padStart(2, "0")}:00`
+          // Use time window if available, otherwise spread visits across the day
+          if (svc.time_window_start) {
+            updateData.scheduled_time = svc.time_window_start
+          } else {
+            const locIndex = data.location_ids.indexOf(svc.location_id)
+            const visitHour = 8 + Math.floor((locIndex || 0) * 1.5)
+            const visitMin = ((locIndex || 0) * 90) % 60
+            updateData.scheduled_time = `${String(visitHour).padStart(2, "0")}:${String(visitMin).padStart(2, "0")}:00`
+          }
           if (data.technician_id) updateData.technician_id = data.technician_id
         }
         await supabase.from("scheduled_services").update(updateData).eq("id", svc.id)
@@ -812,6 +817,8 @@ export async function getRouteSuggestions() {
       scheduled_date,
       estimated_duration_minutes,
       is_date_locked,
+      time_window_start,
+      time_window_end,
       location_id,
       location:location_id (
         id, location_name, address, latitude, longitude,
@@ -856,7 +863,7 @@ export async function getRouteSuggestions() {
     technician_id: string
     technician_name: string
     week_start: string
-    locs: Map<string, { id: string; name: string; address: string; client_name: string; lat: number; lng: number; scheduled_date: string; estimated_duration_minutes: number; is_date_locked: boolean }>
+    locs: Map<string, { id: string; name: string; address: string; client_name: string; lat: number; lng: number; scheduled_date: string; estimated_duration_minutes: number; is_date_locked: boolean; time_window_start: string | null; time_window_end: string | null }>
     dates: Set<string>
   }>()
 
@@ -890,6 +897,8 @@ export async function getRouteSuggestions() {
         scheduled_date: s.scheduled_date,
         estimated_duration_minutes: s.estimated_duration_minutes || 60,
         is_date_locked: s.is_date_locked || false,
+        time_window_start: s.time_window_start || null,
+        time_window_end: s.time_window_end || null,
       })
     }
   }
@@ -919,12 +928,25 @@ export async function getRouteSuggestions() {
         location_count: 1,
         total_minutes: l.estimated_duration_minutes || 60,
         is_date_locked: true,
+        time_window_start: l.time_window_start,
+        time_window_end: l.time_window_end,
         location_ids: [l.id],
         locations: [{ ...l, visit_order: 1 }],
       })
     }
 
     if (flexible.length < 2) continue
+
+    // Helper to check if two locations have compatible time windows
+    function windowsOverlap(a: typeof flexible[0], b: typeof flexible[0]): boolean {
+      if (!a.time_window_start || !a.time_window_end) return true
+      if (!b.time_window_start || !b.time_window_end) return true
+      return a.time_window_start < b.time_window_end && b.time_window_start < a.time_window_end
+    }
+
+    function isCompatibleWithCluster(candidate: typeof flexible[0], cluster: typeof flexible): boolean {
+      return cluster.every((m) => windowsOverlap(candidate, m))
+    }
 
     const remaining = [...flexible]
     while (remaining.length > 0) {
@@ -933,7 +955,7 @@ export async function getRouteSuggestions() {
 
       for (let i = remaining.length - 1; i >= 0; i--) {
         const dist = haversineDistance(cluster[0].lat, cluster[0].lng, remaining[i].lat, remaining[i].lng)
-        if (dist <= CLUSTER_RADIUS_KM) {
+        if (dist <= CLUSTER_RADIUS_KM && isCompatibleWithCluster(remaining[i], cluster)) {
           cluster.push(remaining[i])
           remaining.splice(i, 1)
         }
@@ -984,6 +1006,15 @@ export async function getRouteSuggestions() {
 
           const subTotalMin = subCluster.reduce((s, l) => s + (l.estimated_duration_minutes || 60), 0)
 
+          // Compute best time window for the cluster
+          const twServices = subCluster.filter((l) => l.time_window_start && l.time_window_end)
+          const twStart = twServices.length > 0
+            ? twServices.reduce((earliest, l) => l.time_window_start < earliest ? l.time_window_start : earliest, twServices[0].time_window_start!)
+            : null
+          const twEnd = twServices.length > 0
+            ? twServices.reduce((latest, l) => l.time_window_end > latest ? l.time_window_end : latest, twServices[0].time_window_end!)
+            : null
+
           suggestions.push({
             name: chunks > 1 ? `Ruta ${city} (${chunkIdx + 1}/${daySpan})` : `Ruta ${city}`,
             technician_id: g.technician_id,
@@ -995,6 +1026,8 @@ export async function getRouteSuggestions() {
             location_count: subCluster.length,
             total_minutes: subTotalMin,
             is_date_locked: false,
+            time_window_start: twStart,
+            time_window_end: twEnd,
             location_ids: subCluster.map((l) => l.id),
             locations: subCluster.map((l, i) => ({ ...l, visit_order: i + 1 })),
           })

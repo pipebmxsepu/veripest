@@ -16,8 +16,6 @@ import {
   FileText,
   CreditCard,
   Wrench,
-  Lock,
-  Unlock,
 } from "lucide-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
@@ -27,6 +25,8 @@ import { EditServiceModal } from "../[id]/components/edit-service-modal"
 import { Lock, Unlock } from "lucide-react"
 import { updateServiceSchedule } from "@/actions/services"
 import { useToast } from "@/hooks/use-toast"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 
 interface ServiceDetailDialogProps {
   service: any
@@ -179,6 +179,49 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
                 </p>
               </div>
             </div>
+
+            {isScheduled && (
+              <div className="col-span-2 flex items-start gap-2 pt-1">
+                <Clock className="h-3.5 w-3.5 text-muted-foreground mt-1 shrink-0" />
+                <div className="flex-1">
+                  <p className="text-xs text-muted-foreground mb-1">Ventana horaria (opcional)</p>
+                  <div className="flex items-center gap-2">
+                    <div>
+                      <Label className="text-[10px] text-muted-foreground">Desde</Label>
+                      <Input
+                        type="time"
+                        className="h-7 text-xs w-28"
+                        defaultValue={service.time_window_start?.slice(0, 5) || ""}
+                        onBlur={(e) => {
+                          const val = e.target.value || null
+                          updateServiceSchedule(service.id, { time_window_start: val ? val + ":00" : null })
+                            .then((r) => { if (r.success) onUpdate(); else toast({ title: "Error", variant: "destructive", description: r.error }) })
+                        }}
+                      />
+                    </div>
+                    <span className="text-muted-foreground text-xs mt-5">—</span>
+                    <div>
+                      <Label className="text-[10px] text-muted-foreground">Hasta</Label>
+                      <Input
+                        type="time"
+                        className="h-7 text-xs w-28"
+                        defaultValue={service.time_window_end?.slice(0, 5) || ""}
+                        onBlur={(e) => {
+                          const val = e.target.value || null
+                          updateServiceSchedule(service.id, { time_window_end: val ? val + ":00" : null })
+                            .then((r) => { if (r.success) onUpdate(); else toast({ title: "Error", variant: "destructive", description: r.error }) })
+                        }}
+                      />
+                    </div>
+                    {service.time_window_start && (
+                      <span className="text-[10px] text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-full border border-amber-200 mt-5 whitespace-nowrap">
+                        Ventana activa
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
 
             {!!service.service_price && (
               <div className="flex items-start gap-2">
