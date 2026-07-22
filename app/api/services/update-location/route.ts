@@ -17,14 +17,16 @@ export async function POST(request: Request) {
       .eq("id", execution_id)
 
     // Also log a route checkpoint so the track is complete
-    await supabase.from("service_execution_route").insert({
-      service_execution_id: execution_id,
-      latitude,
-      longitude,
-      accuracy_meters: gps_accuracy ?? null,
-      checkpoint_type: "service_start",
-      captured_at: new Date().toISOString(),
-    })
+    try {
+      await supabase.from("service_execution_route").insert({
+        service_execution_id: execution_id,
+        latitude,
+        longitude,
+        accuracy_meters: gps_accuracy ?? null,
+        checkpoint_type: "service_start",
+        captured_at: new Date().toISOString(),
+      })
+    } catch (_) { /* table may not exist yet */ }
 
     return NextResponse.json({ success: true })
   } catch (error) {

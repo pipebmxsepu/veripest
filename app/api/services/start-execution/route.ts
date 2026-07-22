@@ -25,14 +25,16 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 })
     }
 
-    await supabase.from("service_execution_route").insert({
-      service_execution_id: execution.id,
-      latitude: start_latitude,
-      longitude: start_longitude,
-      accuracy_meters: gps_accuracy,
-      checkpoint_type: "service_start",
-      captured_at: new Date().toISOString(),
-    })
+    try {
+      await supabase.from("service_execution_route").insert({
+        service_execution_id: execution.id,
+        latitude: start_latitude,
+        longitude: start_longitude,
+        accuracy_meters: gps_accuracy,
+        checkpoint_type: "service_start",
+        captured_at: new Date().toISOString(),
+      })
+    } catch (_) { /* table may not exist yet */ }
 
     return NextResponse.json({ success: true, execution_id: execution.id })
   } catch (error) {

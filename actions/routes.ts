@@ -1,0 +1,512 @@
+"use server"
+
+import { createClient } from "@/lib/supabase/server"
+import { revalidatePath } from "next/cache"
+
+// ─── Types ─────────────────────────────────────────────────────────────────
+
+export interface Route {
+  id: string
+  company_id: string
+  name: string
+  description?: string
+  color: string
+  day_of_week?: number | null
+  technician_id?: string | null
+  is_active: boolean
+  optimized_order?: any
+  total_estimated_minutes?: number
+  total_distance_km?: number
+  last_optimized_at?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface RouteLocation {
+  id: string
+  route_id: string
+  location_id: string
+  visit_order: number
+  estimated_travel_minutes: number
+  estimated_service_minutes: number
+  is_active: boolean
+  location?: {
+    id: string
+    location_name: string
+    address: string
+    latitude?: number
+    longitude?: number
+    client_name?: string
+  }
+}
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+function toRad(deg: number): number {
+  return (deg * Math.PI) / 180
+}
+
+function haversineDistance(
+  lat1: number, lng1: number,
+  lat2: number, lng2: number
+): number {
+  const R = 6371 // Earth radius in km
+  const dLat = toRad(lat2 - lat1)
+  const dLng = toRad(lng2 - lng1)
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLng / 2) * Math.sin(dLng / 2)
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+  return R * c
+}
+
+// ─── CRUD Routes ────────────────────────────────────────────────────────────
+
+export async function getRoutes() {
+  const supabase = await createClient()
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .single()
+
+  if (!profile) return { success: false, error: "No profile found" }
+
+  const { data, error } = await supabase
+    .from("routes")
+    .select(`
+      *,
+      technician:technician_id (id, full_name),
+      route_locations:route_locations (count)
+    `)
+    .eq("company_id", profile.company_id)
+    .order("name")
+
+  if (error) return { success: false, error: error.message }
+
+  const enriched = data.map((r: any) => ({
+    ...r,
+    technician_name: r.technician?.full_name,
+    location_count: r.route_locations?.[0]?.count || 0,
+  }))
+
+  return { success: true, data: enriched }
+}
+
+export async function getRoute(id: string) {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from("routes")
+    .select(`
+      *,
+      technician:technician_id (id, full_name),
+      route_locations:route_locations (
+        *,
+        location:location_id (
+          id, location_name, address, latitude, longitude,
+          client:client_id (client_name)
+        )
+      )
+    `)
+    .eq("id", id)
+    .single()
+
+  if (error) return { success: false, error: error.message }
+
+  const route: any = {
+    ...data,
+    technician_name: data.technician?.full_name,
+    locations: (data.route_locations || [])
+      .filter((rl: any) => rl.is_active)
+      .sort((a: any, b: any) => a.visit_order - b.visit_order)
+      .map((rl: any) => ({
+        ...rl,
+        client_name: rl.location?.client?.client_name,
+        location_name: rl.location?.location_name,
+        address: rl.location?.address,
+        latitude: rl.location?.latitude,
+        longitude: rl.location?.longitude,
+      })),
+  }
+
+  return { success: true, data: route }
+}
+
+export async function createRoute(data: {
+  name: string
+  description?: string
+  color?: string
+  day_of_week?: number | null
+  technician_id?: string | null
+  location_ids?: string[]
+}) {
+  const supabase = await createClient()
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .single()
+
+  if (!profile) return { success: false, error: "No profile found" }
+
+  const { data: route, error } = await supabase
+    .from("routes")
+    .insert({
+      company_id: profile.company_id,
+      name: data.name,
+      description: data.description,
+      color: data.color || "#3b82f6",
+      day_of_week: data.day_of_week || null,
+      technician_id: data.technician_id || null,
+    })
+    .select()
+    .single()
+
+  if (error) return { success: false, error: error.message }
+
+  // Add locations if provided
+  if (data.location_ids?.length) {
+    const locs = data.location_ids.map((lid, i) => ({
+      route_id: route.id,
+      location_id: lid,
+      visit_order: i + 1,
+    }))
+    await supabase.from("route_locations").insert(locs)
+  }
+
+  revalidatePath("/dashboard/services/routes")
+  return { success: true, data: route }
+}
+
+export async function updateRoute(id: string, data: {
+  name?: string
+  description?: string
+  color?: string
+  day_of_week?: number | null
+  technician_id?: string | null
+  is_active?: boolean
+}) {
+  const supabase = await createClient()
+  const { error } = await supabase.from("routes").update(data).eq("id", id)
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services/routes")
+  return { success: true }
+}
+
+export async function deleteRoute(id: string) {
+  const supabase = await createClient()
+  const { error } = await supabase.from("routes").delete().eq("id", id)
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services/routes")
+  return { success: true }
+}
+
+// ─── Route Locations ────────────────────────────────────────────────────────
+
+export async function addLocationsToRoute(routeId: string, locationIds: string[]) {
+  const supabase = await createClient()
+
+  // Get current max order
+  const { data: existing } = await supabase
+    .from("route_locations")
+    .select("visit_order")
+    .eq("route_id", routeId)
+    .order("visit_order", { ascending: false })
+    .limit(1)
+
+  const startOrder = existing?.[0]?.visit_order || 0
+  const locs = locationIds.map((lid, i) => ({
+    route_id: routeId,
+    location_id: lid,
+    visit_order: startOrder + i + 1,
+  }))
+
+  const { error } = await supabase.from("route_locations").upsert(locs, {
+    onConflict: "route_id,location_id",
+  })
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services/routes")
+  return { success: true }
+}
+
+export async function removeLocationFromRoute(routeId: string, locationId: string) {
+  const supabase = await createClient()
+  const { error } = await supabase
+    .from("route_locations")
+    .delete()
+    .eq("route_id", routeId)
+    .eq("location_id", locationId)
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services/routes")
+  return { success: true }
+}
+
+export async function reorderRouteLocations(routeId: string, locationIds: string[]) {
+  const supabase = await createClient()
+  const updates = locationIds.map((lid, i) => ({
+    route_id: routeId,
+    location_id: lid,
+    visit_order: i + 1,
+  }))
+
+  const { error } = await supabase.from("route_locations").upsert(updates, {
+    onConflict: "route_id,location_id",
+  })
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services/routes")
+  return { success: true }
+}
+
+// ─── Route Optimization (Nearest Neighbor) ──────────────────────────────────
+
+export async function optimizeRoute(routeId: string) {
+  const supabase = await createClient()
+
+  // Get route with locations that have coordinates
+  const { data: route } = await supabase
+    .from("routes")
+    .select("id")
+    .eq("id", routeId)
+    .single()
+
+  if (!route) return { success: false, error: "Route not found" }
+
+  const { data: locs } = await supabase
+    .from("route_locations")
+    .select(`
+      location_id,
+      estimated_service_minutes,
+      location:location_id (
+        latitude, longitude, location_name, address
+      )
+    `)
+    .eq("route_id", routeId)
+    .eq("is_active", true)
+
+  if (!locs || locs.length === 0) return { success: false, error: "No locations with coordinates" }
+
+  // Filter locations that have lat/lng
+  const points = locs
+    .filter((rl: any) => rl.location?.latitude && rl.location?.longitude)
+    .map((rl: any) => ({
+      location_id: rl.location_id,
+      lat: Number(rl.location.latitude),
+      lng: Number(rl.location.longitude),
+      minutes: rl.estimated_service_minutes || 60,
+      name: rl.location.location_name,
+    }))
+
+  if (points.length < 2) return { success: false, error: "Need at least 2 locations with coordinates" }
+
+  // Nearest neighbor algorithm: start from first point, visit nearest unvisited next
+  const visited = new Set<number>()
+  const order: typeof points = []
+  let current = 0
+  visited.add(0)
+  order.push(points[0])
+
+  while (visited.size < points.length) {
+    let nearest = -1
+    let nearestDist = Infinity
+
+    for (let i = 0; i < points.length; i++) {
+      if (visited.has(i)) continue
+
+      const dist = haversineDistance(
+        points[current].lat, points[current].lng,
+        points[i].lat, points[i].lng
+      )
+
+      if (dist < nearestDist) {
+        nearestDist = dist
+        nearest = i
+      }
+    }
+
+    if (nearest === -1) break
+    visited.add(nearest)
+    order.push(points[nearest])
+    current = nearest
+  }
+
+  // Build optimized data
+  let totalDist = 0
+  const optimizedOrder = order.map((p, i) => {
+    const travelKm = i > 0
+      ? haversineDistance(order[i - 1].lat, order[i - 1].lng, p.lat, p.lng)
+      : 0
+    totalDist += travelKm
+    return {
+      location_id: p.location_id,
+      visit_order: i + 1,
+      estimated_travel_minutes: Math.round((travelKm / 40) * 60), // avg 40 km/h
+      estimated_service_minutes: p.minutes,
+      distance_km: Math.round(travelKm * 100) / 100,
+    }
+  })
+
+  // Update route with optimized order
+  const totalMinutes = optimizedOrder.reduce((sum, o) => sum + o.estimated_travel_minutes + o.estimated_service_minutes, 0)
+
+  await supabase
+    .from("routes")
+    .update({
+      optimized_order: optimizedOrder,
+      total_estimated_minutes: totalMinutes,
+      total_distance_km: Math.round(totalDist * 100) / 100,
+      last_optimized_at: new Date().toISOString(),
+    })
+    .eq("id", routeId)
+
+  // Update visit_order in route_locations
+  for (const o of optimizedOrder) {
+    await supabase
+      .from("route_locations")
+      .update({ visit_order: o.visit_order, estimated_travel_minutes: o.estimated_travel_minutes })
+      .eq("route_id", routeId)
+      .eq("location_id", o.location_id)
+  }
+
+  revalidatePath("/dashboard/services/routes")
+  return { success: true, data: { optimizedOrder, totalMinutes, totalDist } }
+}
+
+// ─── Suggest route for a location ────────────────────────────────────────────
+
+export async function suggestRouteForLocation(locationId: string) {
+  const supabase = await createClient()
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .single()
+
+  if (!profile) return { success: false, error: "No profile" }
+
+  // Get location coords
+  const { data: loc } = await supabase
+    .from("client_locations")
+    .select("latitude, longitude")
+    .eq("id", locationId)
+    .single()
+
+  if (!loc?.latitude || !loc?.longitude) return { success: false, error: "Location has no coordinates" }
+
+  // Get all routes for the company with their locations' avg coords
+  const { data: routes } = await supabase
+    .from("routes")
+    .select(`
+      id, name, color, day_of_week,
+      technician:technician_id (id, full_name)
+    `)
+    .eq("company_id", profile.company_id)
+    .eq("is_active", true)
+
+  if (!routes?.length) return { success: false, error: "No routes available" }
+
+  const suggestions = await Promise.all(
+    routes.map(async (route: any) => {
+      const { data: locs } = await supabase
+        .from("route_locations")
+        .select("location:location_id(latitude,longitude)")
+        .eq("route_id", route.id)
+        .eq("is_active", true)
+
+      const coords = (locs || [])
+        .filter((rl: any) => rl.location?.latitude && rl.location?.longitude)
+        .map((rl: any) => ({
+          lat: Number(rl.location.latitude),
+          lng: Number(rl.location.longitude),
+        }))
+
+      if (coords.length === 0) return { ...route, avg_distance: null }
+
+      // Calculate centroid of route locations
+      const avgLat = coords.reduce((s, c) => s + c.lat, 0) / coords.length
+      const avgLng = coords.reduce((s, c) => s + c.lng, 0) / coords.length
+
+      const dist = haversineDistance(
+        Number(loc.latitude), Number(loc.longitude),
+        avgLat, avgLng
+      )
+
+      // Also calculate min distance to any route location
+      const minDist = Math.min(
+        ...coords.map((c) => haversineDistance(
+          Number(loc.latitude), Number(loc.longitude),
+          c.lat, c.lng
+        ))
+      )
+
+      return {
+        ...route,
+        technician_name: route.technician?.full_name,
+        centroid_distance: Math.round(dist * 10) / 10,
+        min_distance: Math.round(minDist * 10) / 10,
+      }
+    })
+  )
+
+  // Sort by closest (min distance)
+  suggestions.sort((a, b) => (a.min_distance ?? Infinity) - (b.min_distance ?? Infinity))
+
+  return { success: true, data: suggestions.slice(0, 5) }
+}
+
+// ─── Get unassigned locations (not in any active route) ────────────────────
+
+export async function getUnassignedLocations() {
+  const supabase = await createClient()
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .single()
+
+  if (!profile) return { success: false, error: "No profile" }
+
+  const { data, error } = await supabase
+    .from("client_locations")
+    .select(`
+      id, location_name, address, latitude, longitude, city,
+      client:client_id (id, client_name)
+    `)
+    .eq("is_active", true)
+    .not("latitude", "is", null)
+    .not("longitude", "is", null)
+
+  if (error) return { success: false, error: error.message }
+
+  // Filter out locations already assigned to active routes
+  const { data: assigned } = await supabase
+    .from("route_locations")
+    .select("location_id")
+    .eq("is_active", true)
+
+  const assignedIds = new Set((assigned || []).map((r: any) => r.location_id))
+
+  const unassigned = (data || [])
+    .filter((l: any) => !assignedIds.has(l.id))
+    .map((l: any) => ({
+      id: l.id,
+      location_name: l.location_name,
+      address: l.address,
+      latitude: l.latitude,
+      longitude: l.longitude,
+      city: l.city,
+      client_name: l.client?.client_name,
+    }))
+
+  return { success: true, data: unassigned }
+}

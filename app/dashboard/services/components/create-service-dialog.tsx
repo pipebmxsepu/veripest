@@ -25,6 +25,7 @@ import { getTechnicians } from "@/actions/users"
 import { getSuggestedTechnicians } from "@/actions/intelligent-assignment"
 import { getServiceFrequencies } from "@/actions/system-config"
 import { getServiceTypes } from "@/actions/service-types"
+import { getRoutes } from "@/actions/routes"
 import { Badge } from "@/components/ui/badge"
 import { toast } from "sonner"
 
@@ -51,6 +52,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const [technicians, setTechnicians] = useState<any[]>([])
   const [frequencies, setFrequencies] = useState<any[]>([])
   const [serviceTypes, setServiceTypes] = useState<any[]>([])
+  const [routes, setRoutes] = useState<any[]>([])
 
   // Form fields
   const [selectedClient, setSelectedClient] = useState("")
@@ -84,6 +86,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
   const [suggestedTechnicians, setSuggestedTechnicians] = useState<any[]>([])
   const [loadingSuggestions, setLoadingSuggestions] = useState(false)
   const [showSuggestions, setShowSuggestions] = useState(false)
+  const [selectedRoute, setSelectedRoute] = useState("")
 
   useEffect(() => {
     if (open) {
@@ -91,6 +94,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
       loadTechnicians()
       loadFrequencies()
       loadServiceTypes()
+      loadRoutes()
     }
   }, [open])
 
@@ -98,6 +102,13 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     const result = await getServiceTypes()
     if (result.success && result.data) {
       setServiceTypes(result.data)
+    }
+  }
+
+  async function loadRoutes() {
+    const result = await getRoutes()
+    if (result.success && result.data) {
+      setRoutes(result.data)
     }
   }
 
@@ -279,6 +290,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
     setInternalNote("")
     setRequiresReminder(false)
     setReminderDaysBefore("3")
+    setSelectedRoute("")
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -326,6 +338,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
         internal_note: internalNote,
         requires_reminder: requiresReminder,
         reminder_days_before: requiresReminder ? Number.parseInt(reminderDaysBefore) : null,
+        route_id: selectedRoute || null,
         scheduled_dates: scheduledDates,
       }
 
@@ -682,6 +695,25 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
                     <div className="flex flex-col">
                       <span>{freq.name}</span>
                       {freq.description && <span className="text-xs text-muted-foreground">{freq.description}</span>}
+                    </div>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Ruta (opcional)</Label>
+            <Select value={selectedRoute} onValueChange={setSelectedRoute}>
+              <SelectTrigger>
+                <SelectValue placeholder="Sin ruta asignada" />
+              </SelectTrigger>
+              <SelectContent>
+                {routes.map((ruta) => (
+                  <SelectItem key={ruta.id} value={ruta.id}>
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ruta.color }} />
+                      <span>{ruta.name}</span>
                     </div>
                   </SelectItem>
                 ))}

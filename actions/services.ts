@@ -221,6 +221,7 @@ export async function createService(serviceData: any) {
       status: "scheduled",
       special_instructions: serviceData.internal_note || null,
       is_recurring: serviceData.frequency_id && serviceData.frequency_id !== "once",
+      route_id: serviceData.route_id || null,
       created_by: userAuth.user.id,
     }
 

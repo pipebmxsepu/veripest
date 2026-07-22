@@ -37,12 +37,14 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: inspectionError.message }, { status: 400 })
     }
 
-    await supabase.from("device_inspection_gps").insert({
-      device_inspection_id: inspection.id,
-      technician_latitude,
-      technician_longitude,
-      gps_accuracy_meters: gps_accuracy,
-    })
+    try {
+      await supabase.from("device_inspection_gps").insert({
+        device_inspection_id: inspection.id,
+        technician_latitude,
+        technician_longitude,
+        gps_accuracy_meters: gps_accuracy,
+      })
+    } catch (_) { /* table may not exist yet */ }
 
     if (product_id && quantity_applied > 0) {
       await supabase.from("service_product_usage").insert({
@@ -54,14 +56,16 @@ export async function POST(request: Request) {
       })
     }
 
-    await supabase.from("service_execution_route").insert({
-      service_execution_id: execution_id,
-      latitude: technician_latitude,
-      longitude: technician_longitude,
-      accuracy_meters: gps_accuracy,
-      checkpoint_type: "device_inspection",
-      checkpoint_reference_id: device_id,
-    })
+    try {
+      await supabase.from("service_execution_route").insert({
+        service_execution_id: execution_id,
+        latitude: technician_latitude,
+        longitude: technician_longitude,
+        accuracy_meters: gps_accuracy,
+        checkpoint_type: "device_inspection",
+        checkpoint_reference_id: device_id,
+      })
+    } catch (_) { /* table may not exist yet */ }
 
     return NextResponse.json({ success: true })
   } catch (error) {

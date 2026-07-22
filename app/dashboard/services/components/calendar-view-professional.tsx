@@ -71,6 +71,7 @@ import { ServiceDetailDialog } from "./service-detail-dialog"
 import { getScheduledServices, updateServiceSchedule } from "@/actions/services"
 import { getTechnicians } from "@/actions/users"
 import { getServiceFrequencies } from "@/actions/system-config"
+import { getRoutes } from "@/actions/routes"
 import { useToast } from "@/hooks/use-toast"
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -143,12 +144,14 @@ export function CalendarViewProfessional() {
   const [services, setServices] = useState<any[]>([])
   const [technicians, setTechnicians] = useState<any[]>([])
   const [frequencies, setFrequencies] = useState<any[]>([])
+  const [routes, setRoutes] = useState<any[]>([])
   const [clients, setClients] = useState<any[]>([])
   const [selectedService, setSelectedService] = useState<any>(null)
   const [selectedTechnician, setSelectedTechnician] = useState<string>("all")
   const [selectedServiceType, setSelectedServiceType] = useState<string>("all")
   const [selectedClient, setSelectedClient] = useState<string>("all")
   const [selectedFrequency, setSelectedFrequency] = useState<string>("all")
+  const [selectedRoute, setSelectedRoute] = useState<string>("all")
   const [clientSearch, setClientSearch] = useState("")
   const [clientComboOpen, setClientComboOpen] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
@@ -178,7 +181,7 @@ export function CalendarViewProfessional() {
 
   async function loadData() {
     setLoading(true)
-    const [svcRes, techRes, freqRes] = await Promise.all([getScheduledServices(), getTechnicians(), getServiceFrequencies()])
+    const [svcRes, techRes, freqRes, routesRes] = await Promise.all([getScheduledServices(), getTechnicians(), getServiceFrequencies(), getRoutes()])
     if (svcRes.success && svcRes.data) {
       setServices(svcRes.data)
       // Extract unique clients from services
@@ -189,6 +192,7 @@ export function CalendarViewProfessional() {
     }
     if (techRes.success && techRes.data) setTechnicians(techRes.data)
     if (freqRes.success && freqRes.data) setFrequencies(freqRes.data)
+    if (routesRes.success && routesRes.data) setRoutes(routesRes.data)
     setLoading(false)
   }
 
@@ -201,6 +205,7 @@ export function CalendarViewProfessional() {
       if (selectedFrequency === "recurring" && !isRecurring) return false
       if (selectedFrequency === "once" && isRecurring) return false
     }
+    if (selectedRoute !== "all" && s.route_id !== selectedRoute) return false
     return true
   })
 
@@ -460,6 +465,22 @@ export function CalendarViewProfessional() {
                   {frequencies.map((f) => (
                     <option key={f.id} value={f.code}>
                       {f.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {/* Route filter */}
+              {routes.length > 0 && (
+                <select
+                  className="h-8 rounded-md border bg-background px-2 text-xs font-medium shadow-sm"
+                  value={selectedRoute}
+                  onChange={(e) => setSelectedRoute(e.target.value)}
+                >
+                  <option value="all">Todas las rutas</option>
+                  {routes.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
                     </option>
                   ))}
                 </select>

@@ -38,6 +38,7 @@ import {
   BarChart3,
   Cog,
   ClipboardList,
+  MapPin,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
@@ -101,6 +102,11 @@ export function DashboardLayoutClient({
           name: "Servicios",
           href: "/dashboard/services",
           icon: Calendar,
+        },
+        {
+          name: "Rutas",
+          href: "/dashboard/services/routes",
+          icon: MapPin,
         },
         {
           name: "Técnicos",

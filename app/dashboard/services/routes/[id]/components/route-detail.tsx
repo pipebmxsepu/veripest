@@ -1,0 +1,206 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Separator } from "@/components/ui/separator"
+import { toast } from "sonner"
+import {
+  ArrowLeft, RefreshCw, Loader2, MapPin, Clock, Map, User, Calendar,
+  GripVertical, Plus, Trash2, ArrowUpDown,
+} from "lucide-react"
+import { getRoute, optimizeRoute, addLocationsToRoute, removeLocationFromRoute, reorderRouteLocations, getUnassignedLocations } from "@/actions/routes"
+
+const DAY_LABELS: Record<number, string> = {
+  0: "Domingo", 1: "Lunes", 2: "Martes", 3: "Miércoles",
+  4: "Jueves", 5: "Viernes", 6: "Sábado",
+}
+
+export function RouteDetail({ id }: { id: string }) {
+  const router = useRouter()
+  const [route, setRoute] = useState<any>(null)
+  const [unassigned, setUnassigned] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [optimizing, setOptimizing] = useState(false)
+  const [adding, setAdding] = useState(false)
+
+  useEffect(() => { loadRoute() }, [id])
+
+  async function loadRoute() {
+    setLoading(true)
+    const [rRes, uRes] = await Promise.all([getRoute(id), getUnassignedLocations()])
+    if (rRes.success && rRes.data) setRoute(rRes.data)
+    else toast.error("Error al cargar ruta")
+    if (uRes.success && uRes.data) setUnassigned(uRes.data)
+    setLoading(false)
+  }
+
+  async function handleOptimize() {
+    setOptimizing(true)
+    const res = await optimizeRoute(id)
+    setOptimizing(false)
+    if (res.success) {
+      toast.success(`Ruta optimizada: ~${Math.round(res.data!.totalMinutes / 60)}h${res.data!.totalMinutes % 60}m`)
+      loadRoute()
+    } else {
+      toast.error(res.error || "Error")
+    }
+  }
+
+  async function handleAddLocation(locationId: string) {
+    setAdding(true)
+    const res = await addLocationsToRoute(id, [locationId])
+    setAdding(false)
+    if (res.success) { toast.success("Sede agregada"); loadRoute() }
+    else toast.error(res.error || "Error")
+  }
+
+  async function handleRemoveLocation(locationId: string) {
+    if (!confirm("¿Quitar esta sede de la ruta?")) return
+    const res = await removeLocationFromRoute(id, locationId)
+    if (res.success) { toast.success("Sede eliminada"); loadRoute() }
+    else toast.error(res.error || "Error")
+  }
+
+  async function handleMoveUp(index: number) {
+    if (!route?.locations || index === 0) return
+    const locs = [...route.locations]
+    ;[locs[index - 1], locs[index]] = [locs[index], locs[index - 1]]
+    const order = locs.map((l: any) => l.location_id)
+    const res = await reorderRouteLocations(id, order)
+    if (res.success) loadRoute()
+  }
+
+  async function handleMoveDown(index: number) {
+    if (!route?.locations || index === route.locations.length - 1) return
+    const locs = [...route.locations]
+    ;[locs[index], locs[index + 1]] = [locs[index + 1], locs[index]]
+    const order = locs.map((l: any) => l.location_id)
+    const res = await reorderRouteLocations(id, order)
+    if (res.success) loadRoute()
+  }
+
+  if (loading) {
+    return <div className="flex h-64 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>
+  }
+
+  if (!route) {
+    return <div className="text-center py-12 text-muted-foreground">Ruta no encontrada</div>
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center gap-3">
+        <Button variant="ghost" size="icon" onClick={() => router.push("/dashboard/services/routes")}>
+          <ArrowLeft className="h-4 w-4" />
+        </Button>
+        <div className="flex items-center gap-3">
+          <div className="w-4 h-4 rounded-full" style={{ backgroundColor: route.color }} />
+          <h1 className="text-xl font-bold">{route.name}</h1>
+        </div>
+        <Button variant="outline" size="sm" onClick={handleOptimize} disabled={optimizing}>
+          {optimizing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCw className="h-4 w-4 mr-2" />}
+          Optimizar ruta
+        </Button>
+      </div>
+
+      {/* Info badges */}
+      <div className="flex flex-wrap gap-2">
+        {route.technician_name && (
+          <Badge variant="secondary" className="gap-1"><User className="h-3 w-3" />{route.technician_name}</Badge>
+        )}
+        {route.day_of_week !== null && route.day_of_week !== undefined && (
+          <Badge variant="secondary" className="gap-1"><Calendar className="h-3 w-3" />{DAY_LABELS[route.day_of_week]}</Badge>
+        )}
+        {route.total_estimated_minutes && (
+          <Badge variant="secondary" className="gap-1"><Clock className="h-3 w-3" />{Math.round(route.total_estimated_minutes / 60)}h{route.total_estimated_minutes % 60}m</Badge>
+        )}
+        {route.total_distance_km && (
+          <Badge variant="secondary" className="gap-1"><Map className="h-3 w-3" />{route.total_distance_km} km</Badge>
+        )}
+        <Badge variant="secondary" className="gap-1"><MapPin className="h-3 w-3" />{route.locations?.length || 0} sedes</Badge>
+      </div>
+
+      {/* Optimized route order */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base">Orden de Visita</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {route.optimized_order && (
+            <p className="text-xs text-muted-foreground mb-3">
+              Última optimización: {new Date(route.last_optimized_at).toLocaleString()}
+            </p>
+          )}
+
+          {!route.locations?.length ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <MapPin className="h-8 w-8 mx-auto mb-2 opacity-50" />
+              <p className="text-sm">No hay sedes en esta ruta</p>
+              <p className="text-xs mt-1">Agrega sedes desde la sección de abajo</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {route.locations.map((loc: any, i: number) => (
+                <div key={loc.id} className="flex items-center gap-3 rounded-lg border p-3 bg-background hover:bg-accent/30 transition-colors">
+                  <div className="flex flex-col gap-0.5">
+                    <button onClick={() => handleMoveUp(i)} disabled={i === 0} className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground disabled:opacity-20">
+                      ▲
+                    </button>
+                    <button onClick={() => handleMoveDown(i)} disabled={i === route.locations.length - 1} className="h-3.5 w-3.5 text-muted-foreground hover:text-foreground disabled:opacity-20">
+                      ▼
+                    </button>
+                  </div>
+                  <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary flex-shrink-0">
+                    {i + 1}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{loc.location_name}</p>
+                    <p className="text-xs text-muted-foreground truncate">{loc.client_name} · {loc.address}</p>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground shrink-0">
+                    {loc.estimated_travel_minutes > 0 && (
+                      <Badge variant="outline" className="text-[10px] gap-1">
+                        <Clock className="h-3 w-3" />{loc.estimated_travel_minutes} min
+                      </Badge>
+                    )}
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => handleRemoveLocation(loc.location_id)}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Add locations */}
+      {unassigned.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Agregar Sedes</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {unassigned.map((loc) => (
+                <div key={loc.id} className="flex items-start justify-between rounded-lg border p-3 gap-2">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium truncate">{loc.location_name}</p>
+                    <p className="text-xs text-muted-foreground truncate">{loc.client_name}</p>
+                    <p className="text-[10px] text-muted-foreground truncate">{loc.address}</p>
+                  </div>
+                  <Button variant="outline" size="sm" className="h-7 shrink-0 text-xs" onClick={() => handleAddLocation(loc.id)} disabled={adding}>
+                    <Plus className="h-3 w-3" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}

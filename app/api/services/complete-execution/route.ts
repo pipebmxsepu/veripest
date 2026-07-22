@@ -46,12 +46,14 @@ export async function POST(request: Request) {
     await supabase.from("scheduled_services").update({ status: "pending_validation" }).eq("id", service_id)
 
     if (end_latitude && end_longitude) {
-      await supabase.from("service_execution_route").insert({
-        service_execution_id: execution_id,
-        latitude: end_latitude,
-        longitude: end_longitude,
-        checkpoint_type: "service_end",
-      })
+      try {
+        await supabase.from("service_execution_route").insert({
+          service_execution_id: execution_id,
+          latitude: end_latitude,
+          longitude: end_longitude,
+          checkpoint_type: "service_end",
+        })
+      } catch (_) { /* table may not exist yet */ }
     }
 
     return NextResponse.json({ success: true })
