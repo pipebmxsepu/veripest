@@ -235,10 +235,10 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
 
   const fetchUFRate = async () => {
     try {
-      const response = await fetch("https://mindicador.cl/api/uf")
+      const response = await fetch("/api/uf")
       const data = await response.json()
-      if (data?.serie?.[0]?.valor) {
-        setUfRate(data.serie[0].valor)
+      if (data?.uf) {
+        setUfRate(data.uf)
       }
     } catch (error) {
       console.error("[v0] Error fetching UF rate:", error)
