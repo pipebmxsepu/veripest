@@ -1,8 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
-import L from "leaflet"
-import "leaflet/dist/leaflet.css"
+import { useEffect, useRef, useState } from "react"
 
 interface RouteMapProps {
   locations: {
@@ -16,13 +14,45 @@ interface RouteMapProps {
   }[]
 }
 
+declare global {
+  interface Window {
+    L: any
+  }
+}
+
+function loadLeaflet(): Promise<void> {
+  return new Promise((resolve) => {
+    if (window.L) { resolve(); return }
+
+    const link = document.createElement("link")
+    link.rel = "stylesheet"
+    link.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    link.integrity = "sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    link.crossOrigin = ""
+    document.head.appendChild(link)
+
+    const script = document.createElement("script")
+    script.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    script.integrity = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    script.crossOrigin = ""
+    script.onload = () => resolve()
+    document.body.appendChild(script)
+  })
+}
+
 export function RouteMap({ locations }: RouteMapProps) {
   const mapRef = useRef<HTMLDivElement>(null)
-  const leafletMap = useRef<L.Map | null>(null)
+  const leafletMap = useRef<any>(null)
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    if (!mapRef.current || leafletMap.current) return
+    loadLeaflet().then(() => setReady(true))
+  }, [])
 
+  useEffect(() => {
+    if (!ready || !mapRef.current || leafletMap.current) return
+
+    const L = window.L
     const map = L.map(mapRef.current, {
       zoomControl: true,
       scrollWheelZoom: true,
@@ -38,14 +68,15 @@ export function RouteMap({ locations }: RouteMapProps) {
       map.remove()
       leafletMap.current = null
     }
-  }, [])
+  }, [ready])
 
   useEffect(() => {
     const map = leafletMap.current
-    if (!map || locations.length === 0) return
+    const L = window.L
+    if (!map || !L || locations.length === 0) return
 
     const bounds = L.latLngBounds([])
-    const markers: L.Marker[] = []
+    const markers: any[] = []
 
     const sorted = [...locations].sort((a, b) => a.visit_order - b.visit_order)
 
@@ -96,9 +127,9 @@ export function RouteMap({ locations }: RouteMapProps) {
     }
 
     return () => {
-      markers.forEach((m) => m.remove())
+      markers.forEach((m: any) => m.remove())
     }
-  }, [locations])
+  }, [locations, ready])
 
   return <div ref={mapRef} className="w-full h-[400px] rounded-lg border shadow-sm" />
 }
