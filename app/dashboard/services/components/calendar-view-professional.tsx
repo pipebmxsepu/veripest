@@ -734,6 +734,7 @@ export function CalendarViewProfessional({ fullHeight }: { fullHeight?: boolean 
           </div>
         </DialogContent>
       </Dialog>
+    </DndContext>
     </>
   )
 }
