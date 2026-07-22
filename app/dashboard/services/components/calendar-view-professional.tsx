@@ -491,6 +491,7 @@ export function CalendarViewProfessional() {
                 </select>
               )}
 
+
               {/* Service count badge */}
               <Badge variant="secondary" className="text-xs font-normal ml-auto">
                 {filteredServices.length} servicio{filteredServices.length !== 1 ? "s" : ""}

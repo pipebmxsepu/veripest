@@ -2,7 +2,7 @@ import { Suspense } from "react"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { CreateServiceDialog } from "./components/create-service-dialog"
-import { CalendarViewProfessional } from "./components/calendar-view-professional"
+import { ServicesContent } from "./components/services-content"
 import { ReminderAlerts } from "./components/reminder-alerts"
 import { getServicesNeedingReminders } from "@/actions/services"
 
@@ -30,12 +30,12 @@ export default async function ServicesPage() {
           <div className="flex h-[calc(100vh-12rem)] items-center justify-center rounded-xl border bg-background">
             <div className="text-center">
               <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-2" />
-              <p className="text-sm text-muted-foreground">Cargando calendario...</p>
+              <p className="text-sm text-muted-foreground">Cargando...</p>
             </div>
           </div>
         }
       >
-        <CalendarViewProfessional />
+        <ServicesContent />
       </Suspense>
     </div>
   )
