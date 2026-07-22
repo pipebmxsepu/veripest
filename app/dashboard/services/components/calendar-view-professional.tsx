@@ -614,6 +614,7 @@ export function CalendarViewProfessional({ fullHeight, highlightDate }: { fullHe
               technicians={technicians}
               onServiceClick={setSelectedService}
               isMobile={isMobile}
+              highlightDate={highlightDate}
             />
           )}
         </div>
@@ -718,6 +719,7 @@ function TimelineView({
   technicians,
   onServiceClick,
   isMobile,
+  highlightDate,
 }: {
   viewMode: "day" | "week"
   currentDate: Date
@@ -725,6 +727,7 @@ function TimelineView({
   technicians: any[]
   onServiceClick: (s: any) => void
   isMobile?: boolean
+  highlightDate?: string
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const hours = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => START_HOUR + i)
