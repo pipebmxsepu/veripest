@@ -175,6 +175,40 @@ export async function createRoute(data: {
     await supabase.from("route_locations").insert(locs)
   }
 
+  // Auto-assign route_id to existing scheduled_services that match
+  if (data.location_ids?.length && route.id) {
+    let matchQuery = supabase
+      .from("scheduled_services")
+      .update({ route_id: route.id })
+      .in("location_id", data.location_ids)
+      .eq("company_id", profile.company_id)
+
+    if (data.technician_id) {
+      matchQuery = matchQuery.eq("technician_id", data.technician_id)
+    }
+
+    if (data.day_of_week !== null && data.day_of_week !== undefined) {
+      // Get matching IDs first to filter by day_of_week
+      const { data: toUpdate } = await supabase
+        .from("scheduled_services")
+        .select("id, scheduled_date")
+        .in("location_id", data.location_ids)
+        .eq("company_id", profile.company_id)
+        .not("route_id", "eq", route.id)
+
+      if (toUpdate?.length) {
+        const matchIds = toUpdate
+          .filter((s: any) => new Date(s.scheduled_date).getDay() === data.day_of_week)
+          .map((s: any) => s.id)
+        if (matchIds.length > 0) {
+          await supabase.from("scheduled_services").update({ route_id: route.id }).in("id", matchIds)
+        }
+      }
+    } else {
+      await matchQuery
+    }
+  }
+
   revalidatePath("/dashboard/services/routes")
   return { success: true, data: route }
 }
@@ -587,6 +621,68 @@ export async function getRouteSuggestions() {
         lat: Number(s.location.latitude),
         lng: Number(s.location.longitude),
       })
+    }
+  }
+
+  // ── GPS histórico: analizar ejecuciones completadas en los últimos 60 días ──
+  const sixtyDaysAgo = new Date()
+  sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60)
+
+  const { data: pastExecutions } = await supabase
+    .from("service_executions")
+    .select(`
+      technician_id,
+      started_at,
+      scheduled_service_id,
+      scheduled_services!inner(
+        location_id,
+        scheduled_date,
+        location:location_id (
+          id, location_name, address, latitude, longitude,
+          client:client_id (client_name)
+        ),
+        technician:technician_id (full_name)
+      )
+    `)
+    .gte("started_at", sixtyDaysAgo.toISOString())
+    .eq("execution_status", "completed")
+    .order("started_at", { ascending: false })
+
+  if (pastExecutions?.length) {
+    const techMap = new Map<string, string>()
+    for (const ex of pastExecutions) {
+      const ss = (ex as any).scheduled_services
+      if (!ss?.location_id || !ss.location?.latitude || !ss.location?.longitude) continue
+      if (assignedIds.has(ss.location_id)) continue
+      if (!ex.started_at) continue
+
+      const d = new Date(ex.started_at)
+      const dow = d.getDay()
+      const key = `${ex.technician_id}_${dow}`
+      const techName = ss.technician?.full_name || "Técnico"
+
+      if (!groups.has(key)) {
+        groups.set(key, {
+          technician_id: ex.technician_id,
+          technician_name: techName,
+          day_of_week: dow,
+          day_label: dayNames[dow],
+          locs: new Map(),
+        })
+      }
+
+      techMap.set(ex.technician_id, techName)
+      const g = groups.get(key)!
+      if (!g.locs.has(ss.location_id)) {
+        g.locs.set(ss.location_id, {
+          id: ss.location_id,
+          name: ss.location.location_name,
+          address: ss.location.address,
+          client_name: ss.location.client?.client_name || "",
+          lat: Number(ss.location.latitude),
+          lng: Number(ss.location.longitude),
+        })
+      }
     }
   }
 

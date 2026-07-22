@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server"
 import { DashboardMetrics } from "./components/dashboard-metrics"
 import { RecentActivity } from "./components/recent-activity"
 import { UpcomingServices } from "./components/upcoming-services"
+import { ActiveRoutes } from "./components/active-routes"
 
 export const dynamic = "force-dynamic"
 
@@ -35,6 +36,8 @@ export default async function DashboardPage() {
       </div>
 
       <DashboardMetrics companyId={profile.company_id} />
+
+      <ActiveRoutes companyId={profile.company_id} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <UpcomingServices companyId={profile.company_id} />
