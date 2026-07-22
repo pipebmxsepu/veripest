@@ -39,9 +39,9 @@ BEGIN
     RETURN;
   END IF;
 
-  -- Buscar hasta 2 técnicos
+  -- Buscar hasta 2 técnicos de la misma compañía
   SELECT id INTO v_tech1_id FROM user_profiles WHERE role = 'technician' AND company_id = v_company_id ORDER BY created_at ASC LIMIT 1;
-  SELECT id INTO v_tech2_id FROM user_profiles WHERE role = 'technician' AND company_id = v_company_id AND id != v_tech1_id ORDER BY created_at ASC LIMIT 1 OFFSET 0;
+  SELECT id INTO v_tech2_id FROM user_profiles WHERE role = 'technician' AND company_id = v_company_id AND id != v_tech1_id ORDER BY created_at ASC LIMIT 1;
 
   IF v_tech1_id IS NULL THEN
     RAISE NOTICE '❌ No hay técnicos. Debes crear al menos un técnico en el módulo de Técnicos.';
@@ -60,9 +60,10 @@ BEGIN
   -- ───────────────────────────────────────────────────────────────────────────
   v_loc_ids := '{}';
   FOR v_loc IN
-    SELECT id, location_name FROM client_locations
-    WHERE company_id = v_company_id AND city = 'Rancagua' AND latitude IS NOT NULL
-    ORDER BY location_name LIMIT 5
+    SELECT cl.id, cl.location_name FROM client_locations cl
+    JOIN clients c ON c.id = cl.client_id
+    WHERE c.company_id = v_company_id AND cl.city = 'Rancagua' AND cl.latitude IS NOT NULL
+    ORDER BY cl.location_name LIMIT 5
   LOOP
     v_loc_ids := array_append(v_loc_ids, v_loc.id);
   END LOOP;
@@ -85,9 +86,10 @@ BEGIN
     -- Fallback: usar cualquier sede con coordenadas
     v_loc_ids := '{}';
     FOR v_loc IN
-      SELECT id, location_name FROM client_locations
-      WHERE company_id = v_company_id AND latitude IS NOT NULL
-      ORDER BY location_name LIMIT 5
+      SELECT cl.id, cl.location_name FROM client_locations cl
+      JOIN clients c ON c.id = cl.client_id
+      WHERE c.company_id = v_company_id AND cl.latitude IS NOT NULL
+      ORDER BY cl.location_name LIMIT 5
     LOOP
       v_loc_ids := array_append(v_loc_ids, v_loc.id);
     END LOOP;
@@ -110,10 +112,11 @@ BEGIN
   -- ───────────────────────────────────────────────────────────────────────────
   v_loc_ids := '{}';
   FOR v_loc IN
-    SELECT id, location_name FROM client_locations
-    WHERE company_id = v_company_id AND latitude IS NOT NULL
-      AND id NOT IN (SELECT location_id FROM route_locations WHERE is_active = true)
-    ORDER BY location_name LIMIT 5
+    SELECT cl.id, cl.location_name FROM client_locations cl
+    JOIN clients c ON c.id = cl.client_id
+    WHERE c.company_id = v_company_id AND cl.latitude IS NOT NULL
+      AND cl.id NOT IN (SELECT location_id FROM route_locations WHERE is_active = true)
+    ORDER BY cl.location_name LIMIT 5
   LOOP
     v_loc_ids := array_append(v_loc_ids, v_loc.id);
   END LOOP;
