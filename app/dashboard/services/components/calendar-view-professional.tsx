@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
 import {
   format,
@@ -45,6 +47,8 @@ import {
   MapPin,
   Loader2,
   ChevronDown,
+  Check,
+  ChevronsUpDown,
 } from "lucide-react"
 import {
   DropdownMenu,
@@ -66,6 +70,7 @@ import {
 import { ServiceDetailDialog } from "./service-detail-dialog"
 import { getScheduledServices, updateServiceSchedule } from "@/actions/services"
 import { getTechnicians } from "@/actions/users"
+import { getServiceFrequencies } from "@/actions/system-config"
 import { useToast } from "@/hooks/use-toast"
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -137,10 +142,15 @@ export function CalendarViewProfessional() {
   const [currentDate, setCurrentDate] = useState(new Date())
   const [services, setServices] = useState<any[]>([])
   const [technicians, setTechnicians] = useState<any[]>([])
+  const [frequencies, setFrequencies] = useState<any[]>([])
+  const [clients, setClients] = useState<any[]>([])
   const [selectedService, setSelectedService] = useState<any>(null)
   const [selectedTechnician, setSelectedTechnician] = useState<string>("all")
   const [selectedServiceType, setSelectedServiceType] = useState<string>("all")
   const [selectedClient, setSelectedClient] = useState<string>("all")
+  const [selectedFrequency, setSelectedFrequency] = useState<string>("all")
+  const [clientSearch, setClientSearch] = useState("")
+  const [clientComboOpen, setClientComboOpen] = useState(false)
   const [showFilters, setShowFilters] = useState(false)
   const [loading, setLoading] = useState(true)
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -168,9 +178,17 @@ export function CalendarViewProfessional() {
 
   async function loadData() {
     setLoading(true)
-    const [svcRes, techRes] = await Promise.all([getScheduledServices(), getTechnicians()])
-    if (svcRes.success && svcRes.data) setServices(svcRes.data)
+    const [svcRes, techRes, freqRes] = await Promise.all([getScheduledServices(), getTechnicians(), getServiceFrequencies()])
+    if (svcRes.success && svcRes.data) {
+      setServices(svcRes.data)
+      // Extract unique clients from services
+      const uniqueClients = Array.from(
+        new Map(svcRes.data.map((s: any) => [s.client_id, { id: s.client_id, name: s.client_name }])).values()
+      )
+      setClients(uniqueClients as any[])
+    }
     if (techRes.success && techRes.data) setTechnicians(techRes.data)
+    if (freqRes.success && freqRes.data) setFrequencies(freqRes.data)
     setLoading(false)
   }
 
@@ -178,6 +196,11 @@ export function CalendarViewProfessional() {
     if (selectedTechnician !== "all" && s.technician_id !== selectedTechnician) return false
     if (selectedServiceType !== "all" && !(s.service_category_categories?.includes(selectedServiceType) || s.service_type_category === selectedServiceType)) return false
     if (selectedClient !== "all" && s.client_id !== selectedClient) return false
+    if (selectedFrequency !== "all") {
+      const isRecurring = s.is_recurring === true || s.recurrence_type != null
+      if (selectedFrequency === "recurring" && !isRecurring) return false
+      if (selectedFrequency === "once" && isRecurring) return false
+    }
     return true
   })
 
@@ -261,22 +284,22 @@ export function CalendarViewProfessional() {
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
 
           {/* Header */}
-          <div className="flex items-center gap-2 px-3 py-2 border-b flex-shrink-0 bg-background">
+          <div className="flex items-center gap-2 px-3 py-2 border-b flex-shrink-0 bg-gradient-to-b from-background to-muted/10 shadow-sm">
 
             <Button
               variant="outline"
               size="sm"
-              className="h-8 px-3 text-xs shrink-0"
+              className="h-8 px-3 text-xs shrink-0 font-medium"
               onClick={() => setCurrentDate(new Date())}
             >
               Hoy
             </Button>
 
-            <div className="flex items-center gap-0.5">
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate("prev")}>
+            <div className="flex items-center gap-0.5 bg-muted/30 rounded-lg p-0.5">
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => navigate("prev")}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate("next")}>
+              <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => navigate("next")}>
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
@@ -287,9 +310,12 @@ export function CalendarViewProfessional() {
 
             {/* Filter toggle */}
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
-              className={cn("h-8 gap-1 text-xs shrink-0", showFilters && "bg-accent")}
+              className={cn(
+                "h-8 gap-1.5 text-xs shrink-0",
+                showFilters && "bg-accent text-accent-foreground"
+              )}
               onClick={() => setShowFilters(!showFilters)}
             >
               {showFilters ? "Ocultar filtros" : "Filtros"}
@@ -298,7 +324,7 @@ export function CalendarViewProfessional() {
             {/* View selector dropdown */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8 gap-1 text-xs shrink-0">
+                <Button variant="default" size="sm" className="h-8 gap-1 text-xs shrink-0">
                   {VIEW_LABELS[viewMode]}
                   <ChevronDown className="h-3 w-3" />
                 </Button>
@@ -319,17 +345,17 @@ export function CalendarViewProfessional() {
 
           {/* ── Filter bar ── */}
           {showFilters && (
-            <div className="flex flex-wrap items-center gap-3 px-3 py-2 border-b bg-muted/30">
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 border-b bg-muted/40">
               {/* Technician filter */}
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <User className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                 <select
-                  className="h-8 rounded-md border bg-background px-2 text-xs"
+                  className="h-8 rounded-md border bg-background px-2 text-xs font-medium shadow-sm"
                   value={selectedTechnician}
                   onChange={(e) => setSelectedTechnician(e.target.value)}
                 >
                   <option value="all">Todos los técnicos</option>
-                  {technicians.map((tech, i) => (
+                  {technicians.map((tech) => (
                     <option key={tech.id} value={tech.id}>
                       {tech.full_name}
                     </option>
@@ -338,46 +364,116 @@ export function CalendarViewProfessional() {
               </div>
 
               {/* Service type filter */}
-              <div className="flex items-center gap-2">
-                <select
-                  className="h-8 rounded-md border bg-background px-2 text-xs"
-                  value={selectedServiceType}
-                  onChange={(e) => setSelectedServiceType(e.target.value)}
-                >
-                  <option value="all">Todos los servicios</option>
-                  <option value="desratizacion">Desratización</option>
-                  <option value="desinsectacion">Desinsectación</option>
-                  <option value="higienizado">Higienizado</option>
-                  <option value="sanitizacion">Sanitización</option>
-                </select>
-              </div>
+              <select
+                className="h-8 rounded-md border bg-background px-2 text-xs font-medium shadow-sm"
+                value={selectedServiceType}
+                onChange={(e) => setSelectedServiceType(e.target.value)}
+              >
+                <option value="all">Todos los servicios</option>
+                <option value="desratizacion">Desratización</option>
+                <option value="desinsectacion">Desinsectación</option>
+                <option value="higienizado">Higienizado</option>
+                <option value="sanitizacion">Sanitización</option>
+              </select>
 
-              {/* Client filter */}
-              <div className="flex items-center gap-2">
-                <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <select
-                  className="h-8 rounded-md border bg-background px-2 text-xs"
-                  value={selectedClient}
-                  onChange={(e) => setSelectedClient(e.target.value)}
-                >
-                  <option value="all">Todos los clientes</option>
-                  {Array.from(new Set(services.map((s) => s.client_id))).map((cid) => {
-                    const client = services.find((s) => s.client_id === cid)
-                    return (
-                      <option key={cid} value={cid}>
-                        {client?.client_name || cid}
-                      </option>
-                    )
-                  })}
-                </select>
-              </div>
+              {/* Client filter - searchable combobox */}
+              <Popover open={clientComboOpen} onOpenChange={setClientComboOpen}>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={clientComboOpen}
+                    className="h-8 justify-between text-xs font-normal w-44"
+                  >
+                    <span className="truncate">
+                      {selectedClient !== "all"
+                        ? clients.find((c) => c.id === selectedClient)?.name || "Cliente"
+                        : "Todos los clientes"}
+                    </span>
+                    <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 opacity-50" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-56 p-0" align="start">
+                  <Command>
+                    <CommandInput
+                      placeholder="Buscar cliente..."
+                      value={clientSearch}
+                      onValueChange={setClientSearch}
+                    />
+                    <CommandList>
+                      <CommandEmpty>Sin resultados.</CommandEmpty>
+                      <CommandGroup>
+                        <CommandItem
+                          value="all"
+                          onSelect={() => {
+                            setSelectedClient("all")
+                            setClientComboOpen(false)
+                          }}
+                        >
+                          <Check
+                            className={cn(
+                              "mr-2 h-3 w-3",
+                              selectedClient === "all" ? "opacity-100" : "opacity-0"
+                            )}
+                          />
+                          Todos los clientes
+                        </CommandItem>
+                        {clients
+                          .filter((c) =>
+                            clientSearch === "" || c.name?.toLowerCase().includes(clientSearch.toLowerCase())
+                          )
+                          .map((client) => (
+                            <CommandItem
+                              key={client.id}
+                              value={client.name}
+                              onSelect={() => {
+                                setSelectedClient(client.id)
+                                setClientSearch("")
+                                setClientComboOpen(false)
+                              }}
+                            >
+                              <Check
+                                className={cn(
+                                  "mr-2 h-3 w-3",
+                                  selectedClient === client.id ? "opacity-100" : "opacity-0"
+                                )}
+                              />
+                              {client.name}
+                            </CommandItem>
+                          ))}
+                      </CommandGroup>
+                    </CommandList>
+                  </Command>
+                </PopoverContent>
+              </Popover>
 
-              <div className="flex-1" />
+              {/* Frequency filter */}
+              {frequencies.length > 0 && (
+                <select
+                  className="h-8 rounded-md border bg-background px-2 text-xs font-medium shadow-sm"
+                  value={selectedFrequency}
+                  onChange={(e) => setSelectedFrequency(e.target.value)}
+                >
+                  <option value="all">Todas las frecuencias</option>
+                  <option value="once">Solo una vez</option>
+                  <option value="recurring">Recurrentes</option>
+                  {frequencies.map((f) => (
+                    <option key={f.id} value={f.code}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              {/* Service count badge */}
+              <Badge variant="secondary" className="text-xs font-normal ml-auto">
+                {filteredServices.length} servicio{filteredServices.length !== 1 ? "s" : ""}
+              </Badge>
 
               {/* Status legend */}
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
-                  <div key={key} className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                  <div key={key} className="flex items-center gap-1 text-[11px] text-muted-foreground whitespace-nowrap">
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cfg.dot }} />
                     {cfg.label}
                   </div>

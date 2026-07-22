@@ -1,11 +1,7 @@
 import { Suspense } from "react"
-import { Calendar, Plus, LayoutGrid } from "lucide-react"
+import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { CreateServiceDialog } from "./components/create-service-dialog"
-import { ServicesTable } from "./components/services-table"
-import { ServicesFilters } from "./components/services-filters"
 import { CalendarViewProfessional } from "./components/calendar-view-professional"
 import { ReminderAlerts } from "./components/reminder-alerts"
 import { getServicesNeedingReminders } from "@/actions/services"
@@ -17,52 +13,30 @@ export default async function ServicesPage() {
   return (
     <div className="flex flex-col gap-3 p-3 md:p-4 max-w-[2000px] mx-auto">
       <div className="flex items-center justify-between gap-2">
-        <div>
+        <div className="flex items-center gap-4">
           <h1 className="text-2xl font-bold">Servicios</h1>
-        </div>
-        <div className="flex items-center gap-2">
           {remindersCount > 0 && <ReminderAlerts count={remindersCount} />}
-          <CreateServiceDialog>
-            <Button size="sm">
-              <Plus className="h-4 w-4 mr-2" />
-              Nuevo
-            </Button>
-          </CreateServiceDialog>
         </div>
+        <CreateServiceDialog>
+          <Button size="sm">
+            <Plus className="h-4 w-4 mr-2" />
+            Nuevo
+          </Button>
+        </CreateServiceDialog>
       </div>
 
-      <Tabs defaultValue="calendar" className="space-y-3">
-        <TabsList className="w-full md:w-auto grid grid-cols-2 md:inline-flex">
-          <TabsTrigger value="calendar" className="text-sm">
-            <Calendar className="mr-2 h-4 w-4" />
-            Calendario
-          </TabsTrigger>
-          <TabsTrigger value="table" className="text-sm">
-            <LayoutGrid className="mr-2 h-4 w-4" />
-            Lista
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="calendar" className="m-0">
-          <Suspense
-            fallback={
-              <Card className="p-12 text-center">
-                <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-2" />
-                <p className="text-sm text-muted-foreground">Cargando calendario...</p>
-              </Card>
-            }
-          >
-            <CalendarViewProfessional />
-          </Suspense>
-        </TabsContent>
-
-        <TabsContent value="table" className="space-y-3">
-          <ServicesFilters />
-          <Suspense fallback={<div className="text-sm text-muted-foreground">Cargando servicios...</div>}>
-            <ServicesTable />
-          </Suspense>
-        </TabsContent>
-      </Tabs>
+      <Suspense
+        fallback={
+          <div className="flex h-[calc(100vh-12rem)] items-center justify-center rounded-xl border bg-background">
+            <div className="text-center">
+              <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-2" />
+              <p className="text-sm text-muted-foreground">Cargando calendario...</p>
+            </div>
+          </div>
+        }
+      >
+        <CalendarViewProfessional />
+      </Suspense>
     </div>
   )
 }
