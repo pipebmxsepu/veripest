@@ -20,10 +20,13 @@ export function ServicesContent() {
       {!showRoutes && (
         <button
           onClick={() => setShowRoutes(true)}
-          className="flex-shrink-0 flex items-center justify-center w-8 border-l bg-muted/20 hover:bg-muted/40 cursor-pointer transition-colors text-xs font-medium text-muted-foreground gap-1"
+          className="flex-shrink-0 flex flex-col items-center justify-center w-10 border-l bg-muted/20 hover:bg-muted/40 cursor-pointer transition-colors text-[10px] font-medium text-muted-foreground gap-0.5 select-none"
           title="Mostrar panel de rutas"
         >
-          <ChevronLeft className="h-4 w-4" />
+          <ChevronLeft className="h-3.5 w-3.5" />
+          <span style={{ writingMode: "vertical-lr", textOrientation: "mixed" }} className="leading-none">
+            Rutas
+          </span>
         </button>
       )}
 

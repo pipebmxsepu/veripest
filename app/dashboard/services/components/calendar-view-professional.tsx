@@ -10,6 +10,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
+import { CoordinationBar } from "./coordination-bar"
 import {
   format,
   startOfWeek,
@@ -542,6 +543,14 @@ export function CalendarViewProfessional({ fullHeight }: { fullHeight?: boolean 
               )}
             </div>
           )}
+
+          <CoordinationBar
+            services={filteredServices}
+            currentDate={currentDate}
+            viewMode={viewMode}
+            selectedClient={selectedClient}
+            onClientSelect={setSelectedClient}
+          />
 
           {/* Content */}
           {loading ? (
