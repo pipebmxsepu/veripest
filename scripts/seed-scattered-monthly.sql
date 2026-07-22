@@ -135,7 +135,7 @@ BEGIN
           v_st_id,
           CASE WHEN (v_clients_used % 2) = 0 THEN v_tech1_id ELSE COALESCE(v_tech2_id, v_tech1_id) END,
           v_base_date + (v_week_offset * 7) + v_day_offset,
-          LPAD(v_hour::TEXT, 2, '0') || ':' || LPAD(((v_clients_used * 17) % 60)::TEXT, 2, '0') || ':00',
+          (LPAD(v_hour::TEXT, 2, '0') || ':' || LPAD(((v_clients_used * 17) % 60)::TEXT, 2, '0') || ':00')::TIME,
           45 + ((v_clients_used * v_week_offset) % 4) * 15,  -- 45-90 min
           'scheduled', 'pending', v_user_id
         );
