@@ -122,7 +122,8 @@ BEGIN
         company_id, client_id, location_id, service_type_id,
         technician_id, scheduled_date, scheduled_time,
         estimated_duration_minutes, status, reminder_status,
-        is_date_locked, created_by
+        is_date_locked, created_by,
+        time_window_start, time_window_end
       ) VALUES (
         v_company_id,
         v_client.id,
@@ -134,7 +135,9 @@ BEGIN
         60 + ((v_clients_used * 7) % 3) * 15,  -- 60-90 min
         'scheduled', 'pending',
         v_clients_used <= 2,  -- primeros 2 servicios con fecha fija
-        v_user_id
+        v_user_id,
+        CASE WHEN v_clients_used % 3 = 0 THEN '09:00:00'::TIME ELSE NULL END,  -- ventana mañana
+        CASE WHEN v_clients_used % 3 = 0 THEN '12:00:00'::TIME ELSE NULL END
       );
       v_service_count := v_service_count + 1;
     END LOOP;

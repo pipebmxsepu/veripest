@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { getDistanceMatrix } from "@/lib/google-maps"
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -458,7 +459,10 @@ export async function optimizeRoute(routeId: string) {
 
   if (points.length < 2) return { success: false, error: "Need at least 2 locations with coordinates" }
 
-  // Nearest neighbor algorithm: start from first point, visit nearest unvisited next
+  // Build travel time matrix (Google Distance Matrix with haversine fallback)
+  const matrix = await getDistanceMatrix(points, points)
+
+  // Nearest neighbor algorithm using real travel times
   const visited = new Set<number>()
   const order: typeof points = []
   let current = 0
@@ -467,18 +471,13 @@ export async function optimizeRoute(routeId: string) {
 
   while (visited.size < points.length) {
     let nearest = -1
-    let nearestDist = Infinity
+    let nearestTime = Infinity
 
     for (let i = 0; i < points.length; i++) {
       if (visited.has(i)) continue
-
-      const dist = haversineDistance(
-        points[current].lat, points[current].lng,
-        points[i].lat, points[i].lng
-      )
-
-      if (dist < nearestDist) {
-        nearestDist = dist
+      const t = matrix[current][i].duration_seconds
+      if (t < nearestTime) {
+        nearestTime = t
         nearest = i
       }
     }
@@ -489,17 +488,28 @@ export async function optimizeRoute(routeId: string) {
     current = nearest
   }
 
-  // Build optimized data
-  let totalDist = 0
+  // Build optimized data with real travel times
+  let totalDistKm = 0
   const optimizedOrder = order.map((p, i) => {
-    const travelKm = i > 0
-      ? haversineDistance(order[i - 1].lat, order[i - 1].lng, p.lat, p.lng)
-      : 0
-    totalDist += travelKm
+    if (i === 0) {
+      return {
+        location_id: p.location_id,
+        visit_order: 1,
+        estimated_travel_minutes: 0,
+        estimated_service_minutes: p.minutes,
+        distance_km: 0,
+      }
+    }
+    const prev = order[i - 1]
+    const prevIdx = points.indexOf(prev)
+    const currIdx = points.indexOf(p)
+    const travelSec = matrix[prevIdx][currIdx].duration_seconds
+    const travelKm = matrix[prevIdx][currIdx].distance_meters / 1000
+    totalDistKm += travelKm
     return {
       location_id: p.location_id,
       visit_order: i + 1,
-      estimated_travel_minutes: Math.round((travelKm / 40) * 60), // avg 40 km/h
+      estimated_travel_minutes: Math.round(travelSec / 60),
       estimated_service_minutes: p.minutes,
       distance_km: Math.round(travelKm * 100) / 100,
     }
@@ -513,7 +523,7 @@ export async function optimizeRoute(routeId: string) {
     .update({
       optimized_order: optimizedOrder,
       total_estimated_minutes: totalMinutes,
-      total_distance_km: Math.round(totalDist * 100) / 100,
+      total_distance_km: Math.round(totalDistKm * 100) / 100,
       last_optimized_at: new Date().toISOString(),
     })
     .eq("id", routeId)
@@ -533,7 +543,7 @@ export async function optimizeRoute(routeId: string) {
     data: {
       optimizedOrder,
       totalMinutes,
-      totalDist,
+      totalDist: totalDistKm,
       maxDailyMinutes,
       exceedsDaily: totalMinutes > maxDailyMinutes,
       overflowMinutes: Math.max(0, totalMinutes - maxDailyMinutes),
@@ -671,7 +681,9 @@ export async function suggestRouteForLocation(locationId: string) {
 
   if (!loc?.latitude || !loc?.longitude) return { success: false, error: "Location has no coordinates" }
 
-  // Get all routes for the company with their locations' avg coords
+  const origin = { lat: Number(loc.latitude), lng: Number(loc.longitude) }
+
+  // Get all routes for the company with their locations' coords
   const { data: routes } = await supabase
     .from("routes")
     .select(`
@@ -698,36 +710,31 @@ export async function suggestRouteForLocation(locationId: string) {
           lng: Number(rl.location.longitude),
         }))
 
-      if (coords.length === 0) return { ...route, avg_distance: null }
+      if (coords.length === 0) return { ...route, technician_name: route.technician?.full_name, avg_distance_km: null, travel_minutes: null }
 
       // Calculate centroid of route locations
-      const avgLat = coords.reduce((s, c) => s + c.lat, 0) / coords.length
-      const avgLng = coords.reduce((s, c) => s + c.lng, 0) / coords.length
+      const centroid = {
+        lat: coords.reduce((s, c) => s + c.lat, 0) / coords.length,
+        lng: coords.reduce((s, c) => s + c.lng, 0) / coords.length,
+      }
 
-      const dist = haversineDistance(
-        Number(loc.latitude), Number(loc.longitude),
-        avgLat, avgLng
-      )
-
-      // Also calculate min distance to any route location
-      const minDist = Math.min(
-        ...coords.map((c) => haversineDistance(
-          Number(loc.latitude), Number(loc.longitude),
-          c.lat, c.lng
-        ))
-      )
+      // Use real travel time to centroid (with haversine fallback)
+      const tt = await getDistanceMatrix([origin], [centroid])
+      const travelMinutes = Math.round(tt[0][0].duration_seconds / 60)
+      const travelKm = tt[0][0].distance_meters / 1000
 
       return {
         ...route,
         technician_name: route.technician?.full_name,
-        centroid_distance: Math.round(dist * 10) / 10,
-        min_distance: Math.round(minDist * 10) / 10,
+        avg_distance_km: Math.round(travelKm * 10) / 10,
+        travel_minutes: travelMinutes,
+        source: tt[0][0].source,
       }
     })
   )
 
-  // Sort by closest (min distance)
-  suggestions.sort((a, b) => (a.min_distance ?? Infinity) - (b.min_distance ?? Infinity))
+  // Sort by real travel time
+  suggestions.sort((a, b) => (a.travel_minutes ?? Infinity) - (b.travel_minutes ?? Infinity))
 
   return { success: true, data: suggestions.slice(0, 5) }
 }
