@@ -193,24 +193,35 @@ export async function createRoute(data: {
     await supabase.from("route_locations").insert(locs)
   }
 
-  // Link services — incluir los que tengan route_id = null
+  // Link services — solo el próximo service futuro por cada location
   if (data.location_ids?.length && route.id && data.day_of_week !== null && data.day_of_week !== undefined) {
+    const today = new Date().toISOString().slice(0, 10)
     const { data: toUpdate } = await supabase
       .from("scheduled_services")
       .select("id, scheduled_date, location_id")
       .in("location_id", data.location_ids)
       .eq("company_id", profile.company_id)
+      .gte("scheduled_date", today)
       .or(`route_id.is.null,route_id.neq.${route.id}`)
 
     if (toUpdate?.length) {
-      const today = new Date()
-      let diff = (data.day_of_week - today.getDay() + 7) % 7
-      if (diff === 0) diff = 7
-      today.setDate(today.getDate() + diff)
-      const targetDate = today.toISOString().slice(0, 10)
-
+      // Solo el próximo servicio por location_id
+      const latestPerLoc = new Map<string, any>()
       for (const svc of toUpdate) {
-        const locIndex = data.location_ids.indexOf(svc.location_id)
+        const existing = latestPerLoc.get(svc.location_id)
+        if (!existing || svc.scheduled_date < existing.scheduled_date) {
+          latestPerLoc.set(svc.location_id, svc)
+        }
+      }
+
+      const targetDate = new Date()
+      let diff = (data.day_of_week - targetDate.getDay() + 7) % 7
+      if (diff === 0) diff = 7
+      targetDate.setDate(targetDate.getDate() + diff)
+      const dateStr = targetDate.toISOString().slice(0, 10)
+
+      for (const [locId, svc] of latestPerLoc) {
+        const locIndex = data.location_ids.indexOf(locId)
         if (locIndex === -1) continue
         const visitHour = 8 + Math.floor(locIndex * 1.5)
         const visitMin = (locIndex * 90) % 60
@@ -218,7 +229,7 @@ export async function createRoute(data: {
 
         await supabase.from("scheduled_services").update({
           route_id: route.id,
-          scheduled_date: targetDate,
+          scheduled_date: dateStr,
           scheduled_time: visitTime,
           technician_id: data.technician_id || undefined,
         }).eq("id", svc.id)
@@ -262,15 +273,12 @@ export async function deleteRoute(id: string) {
 export async function applyRouteToCalendar(routeId: string) {
   const supabase = await createClient()
 
-  // Get route with locations
+  const { data: authUser } = await supabase.auth.getUser()
+  if (!authUser?.user) return { success: false, error: "No autenticado" }
+
   const { data: route } = await supabase
     .from("routes")
-    .select(`
-      id, name, day_of_week, technician_id,
-      route_locations:route_locations (
-        location_id, visit_order
-      )
-    `)
+    .select(`id, name, day_of_week, technician_id, route_locations:route_locations (location_id, visit_order, is_active)`)
     .eq("id", routeId)
     .single()
 
@@ -279,34 +287,31 @@ export async function applyRouteToCalendar(routeId: string) {
     return { success: false, error: "La ruta debe tener un día asignado" }
   }
 
-  // Get company_id
   const { data: profile } = await supabase
     .from("user_profiles")
     .select("company_id")
-    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .eq("id", authUser.user.id)
     .single()
 
   if (!profile) return { success: false, error: "No profile" }
 
-  // Find next date matching day_of_week
   const today = new Date()
   let daysUntil = (route.day_of_week - today.getDay() + 7) % 7
-  if (daysUntil === 0) daysUntil = 7 // always pick future date
+  if (daysUntil === 0) daysUntil = 7
   const targetDate = new Date(today)
   targetDate.setDate(today.getDate() + daysUntil)
   const dateStr = targetDate.toISOString().slice(0, 10)
 
   const activeLocs = (route.route_locations || []).filter((rl: any) => rl.is_active !== false)
   let updatedCount = 0
+  let errors: string[] = []
 
   for (const rl of activeLocs) {
-    // Calculate time from visit order (08:00 + visit_order * 1.5h)
     const visitIdx = rl.visit_order - 1
     const visitHour = 8 + Math.floor(visitIdx * 1.5)
     const visitMin = (visitIdx * 90) % 60
     const visitTime = `${String(visitHour).padStart(2, "0")}:${String(visitMin).padStart(2, "0")}:00`
 
-    // Update or create scheduled_services for this location on this date
     const { data: existing } = await supabase
       .from("scheduled_services")
       .select("id")
@@ -314,17 +319,15 @@ export async function applyRouteToCalendar(routeId: string) {
       .eq("scheduled_date", dateStr)
       .maybeSingle()
 
+    let err: any
     if (existing) {
-      await supabase
+      const { error: e } = await supabase
         .from("scheduled_services")
-        .update({
-          route_id: routeId,
-          scheduled_time: visitTime,
-          technician_id: route.technician_id || undefined,
-        })
+        .update({ route_id: routeId, scheduled_time: visitTime, technician_id: route.technician_id || undefined })
         .eq("id", existing.id)
+      err = e
     } else {
-      await supabase
+      const { error: e } = await supabase
         .from("scheduled_services")
         .insert({
           company_id: profile.company_id,
@@ -336,12 +339,17 @@ export async function applyRouteToCalendar(routeId: string) {
           status: "scheduled",
           reminder_status: "pending",
         })
+      err = e
     }
-    updatedCount++
+    if (err) errors.push(err.message)
+    else updatedCount++
   }
 
   revalidatePath("/dashboard/services/routes")
   revalidatePath("/dashboard/services")
+  if (errors.length > 0) {
+    return { success: false, error: `Errores (${errors.length}): ${errors[0]}`, data: { updatedCount, errors } }
+  }
   return { success: true, data: { updatedCount, date: dateStr } }
 }
 

@@ -63,9 +63,10 @@ export function RouteMap({ locations }: RouteMapProps) {
     }).addTo(map)
 
     leafletMap.current = map
+    setTimeout(() => map.invalidateSize(), 100)
 
     return () => {
-      map.remove()
+      try { map.remove() } catch {}
       leafletMap.current = null
     }
   }, [ready])

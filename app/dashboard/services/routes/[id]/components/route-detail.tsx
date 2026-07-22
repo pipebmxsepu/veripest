@@ -269,29 +269,37 @@ export function RouteDetail({ id }: { id: string }) {
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <CalendarDays className="h-4 w-4" />
-              Servicios en esta ruta
+              Servicios vinculados
             </CardTitle>
+            <p className="text-xs text-muted-foreground">
+              Servicios agendados asignados a esta ruta. Los que no coincidan con el día ({DAY_LABELS[route.day_of_week]}) serán movidos al próximo {DAY_LABELS[route.day_of_week]} al programar.
+            </p>
           </CardHeader>
           <CardContent>
             <div className="space-y-1">
-              {services.map((svc: any) => (
-                <div key={svc.id} className="flex items-center gap-3 rounded-lg border p-2.5 text-sm">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary shrink-0">
-                    {new Date(svc.scheduled_date).getDate()}
+              {services.map((svc: any) => {
+                const svcDay = new Date(svc.scheduled_date).getDay()
+                const matchesDay = svcDay === route.day_of_week
+                return (
+                  <div key={svc.id} className={`flex items-center gap-3 rounded-lg border p-2.5 text-sm ${matchesDay ? '' : 'opacity-50'}`}>
+                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-[10px] font-bold text-primary shrink-0">
+                      {new Date(svc.scheduled_date).getDate()}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-medium">
+                        {new Date(svc.scheduled_date).toLocaleDateString("es-CL", { weekday: "short", day: "numeric", month: "short" })}
+                      </p>
+                      <p className="text-[10px] text-muted-foreground">
+                        {svc.scheduled_time?.slice(0, 5) || "—"} · {svc.technician?.full_name || "Sin técnico"}
+                        {!matchesDay && <span className="ml-2 text-amber-600">(otro día)</span>}
+                      </p>
+                    </div>
+                    <Badge variant={svc.status === "scheduled" ? "outline" : "secondary"} className="text-[10px]">
+                      {svc.status === "scheduled" ? "Programado" : svc.status}
+                    </Badge>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-medium">
-                      {new Date(svc.scheduled_date).toLocaleDateString("es-CL", { weekday: "short", day: "numeric", month: "short" })}
-                    </p>
-                    <p className="text-[10px] text-muted-foreground">
-                      {svc.scheduled_time?.slice(0, 5) || "—"} · {svc.technician?.full_name || "Sin técnico"}
-                    </p>
-                  </div>
-                  <Badge variant={svc.status === "scheduled" ? "outline" : "secondary"} className="text-[10px]">
-                    {svc.status === "scheduled" ? "Programado" : svc.status}
-                  </Badge>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </CardContent>
         </Card>
