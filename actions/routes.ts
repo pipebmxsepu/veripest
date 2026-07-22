@@ -816,59 +816,66 @@ export async function getRouteSuggestions() {
     }
   }
 
-  // Build suggestions from groups with 2+ locations
-  // Cluster by proximity within each group (25km radius)
+  // Filter: solo mostrar sugerencias de lunes a viernes
+  const groupsArr = Array.from(groups.entries())
+  const weekdayGroups = groupsArr.filter(([, g]) => g.day_of_week >= 1 && g.day_of_week <= 5)
+  const weekendGroups = groupsArr.filter(([, g]) => g.day_of_week === 0 || g.day_of_week === 6)
+
   const CLUSTER_RADIUS_KM = 25
   const suggestions: any[] = []
 
-  for (const [, g] of groups) {
-    const locs = Array.from(g.locs.values())
-    if (locs.length < 2) continue
+  function buildSuggestions(source: Array<[string, any]>, maxResults?: number) {
+    for (const [, g] of source) {
+      const locs = Array.from(g.locs.values())
+      if (locs.length < 2) continue
 
-    // Separate already-routed vs unassigned
-    const unrouted = locs.filter((l) => !assignedIds.has(l.id))
-    if (unrouted.length < 2) continue
+      const unrouted = locs.filter((l) => !assignedIds.has(l.id))
+      if (unrouted.length < 2) continue
 
-    // Simple clustering: start from first location, group nearby
-    const remaining = [...unrouted]
-    while (remaining.length > 0) {
-      const cluster: typeof remaining = [remaining[0]]
-      remaining.splice(0, 1)
+      const remaining = [...unrouted]
+      while (remaining.length > 0) {
+        const cluster: typeof remaining = [remaining[0]]
+        remaining.splice(0, 1)
 
-      for (let i = remaining.length - 1; i >= 0; i--) {
-        const dist = haversineDistance(cluster[0].lat, cluster[0].lng, remaining[i].lat, remaining[i].lng)
-        if (dist <= CLUSTER_RADIUS_KM) {
-          cluster.push(remaining[i])
-          remaining.splice(i, 1)
+        for (let i = remaining.length - 1; i >= 0; i--) {
+          const dist = haversineDistance(cluster[0].lat, cluster[0].lng, remaining[i].lat, remaining[i].lng)
+          if (dist <= CLUSTER_RADIUS_KM) {
+            cluster.push(remaining[i])
+            remaining.splice(i, 1)
+          }
+        }
+
+        if (cluster.length >= 2) {
+          const avgLat = cluster.reduce((s, l) => s + l.lat, 0) / cluster.length
+          const avgLng = cluster.reduce((s, l) => s + l.lng, 0) / cluster.length
+          const city = cluster[0].address?.split(",").pop()?.trim() || "Zona"
+
+          cluster.sort((a, b) => {
+            const da = haversineDistance(avgLat, avgLng, a.lat, a.lng)
+            const db = haversineDistance(avgLat, avgLng, b.lat, b.lng)
+            return da - db
+          })
+
+          suggestions.push({
+            name: `Ruta ${city} (${g.day_label})`,
+            technician_id: g.technician_id,
+            technician_name: g.technician_name,
+            day_of_week: g.day_of_week,
+            day_label: g.day_label,
+            location_count: cluster.length,
+            location_ids: cluster.map((l) => l.id),
+            locations: cluster.map((l, i) => ({ ...l, visit_order: i + 1 })),
+          })
         }
       }
-
-      if (cluster.length >= 2) {
-        // Calculate centroid for name suggestion
-        const avgLat = cluster.reduce((s, l) => s + l.lat, 0) / cluster.length
-        const avgLng = cluster.reduce((s, l) => s + l.lng, 0) / cluster.length
-        const city = cluster[0].address?.split(",").pop()?.trim() || "Zona"
-
-        // Sort cluster by distance from centroid for order suggestion
-        cluster.sort((a, b) => {
-          const da = haversineDistance(avgLat, avgLng, a.lat, a.lng)
-          const db = haversineDistance(avgLat, avgLng, b.lat, b.lng)
-          return da - db
-        })
-
-        suggestions.push({
-          name: `Ruta ${city}`,
-          technician_id: g.technician_id,
-          technician_name: g.technician_name,
-          day_of_week: g.day_of_week,
-          day_label: g.day_label,
-          location_count: cluster.length,
-          location_ids: cluster.map((l) => l.id),
-          locations: cluster,
-        })
-      }
+      if (maxResults && suggestions.length >= maxResults) break
     }
   }
+
+  // Procesar lunes a viernes primero
+  buildSuggestions(weekdayGroups)
+  // Solo agregar fines de semana si hay pocas sugerencias
+  if (suggestions.length < 5) buildSuggestions(weekendGroups, 5 - suggestions.length)
 
   // Sort by most locations first
   suggestions.sort((a, b) => b.location_count - a.location_count)

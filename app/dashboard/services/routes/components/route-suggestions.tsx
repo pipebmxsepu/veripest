@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { toast } from "sonner"
-import { Lightbulb, MapPin, User, Calendar, Plus, Loader2, Check, X } from "lucide-react"
+import { Lightbulb, MapPin, User, Calendar, Plus, Loader2, X } from "lucide-react"
 import { createRoute } from "@/actions/routes"
 
 interface Suggestion {
@@ -48,7 +48,12 @@ export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsPro
       setDismissed((prev) => new Set(prev).add(s.name + s.technician_id + s.day_of_week))
       onRefresh()
     } else {
-      toast.error(res.error || "Error al crear")
+      const msg = res.error || "Error al crear"
+      if (msg.includes("already exists") || msg.includes("duplicate")) {
+        toast.error(`Ya existe una ruta llamada "${s.name}". Usa un nombre diferente.`)
+      } else {
+        toast.error(msg)
+      }
     }
   }
 
@@ -89,10 +94,17 @@ export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsPro
                   {s.day_label}
                 </span>
               </div>
+              <p className="text-[10px] text-muted-foreground/70 mt-1">
+                Orden de visita: {s.locations.slice(0, 3).map((l, i) => `${i + 1}. ${l.client_name ? l.client_name + ' - ' : ''}${l.name}`).join(" → ")}
+                {s.locations.length > 3 && ` → ... (+${s.locations.length - 3} más)`}
+              </p>
               <div className="flex flex-wrap gap-1 mt-2">
-                {s.locations.slice(0, 5).map((l) => (
-                  <Badge key={l.id} variant="outline" className="text-[10px] max-w-[180px] truncate">
-                    {l.name}
+                {s.locations.slice(0, 5).map((l, i) => (
+                  <Badge key={l.id} variant="outline" className="text-[10px] max-w-[200px] truncate gap-1 pl-1">
+                    <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary/10 text-[9px] font-bold text-primary shrink-0">
+                      {(l as any).visit_order || i + 1}
+                    </span>
+                    {l.client_name ? `${l.client_name} - ${l.name}` : l.name}
                   </Badge>
                 ))}
                 {s.locations.length > 5 && (
