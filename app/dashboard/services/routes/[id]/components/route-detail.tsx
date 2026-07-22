@@ -12,7 +12,7 @@ import {
   ArrowLeft, RefreshCw, Loader2, MapPin, Clock, Map, User, Calendar,
   GripVertical, Plus, Trash2, ArrowUpDown, CalendarDays,
 } from "lucide-react"
-import { getRoute, optimizeRoute, splitRoute, addLocationsToRoute, removeLocationFromRoute, reorderRouteLocations, getUnassignedLocations, getRouteServices } from "@/actions/routes"
+import { getRoute, optimizeRoute, splitRoute, addLocationsToRoute, removeLocationFromRoute, reorderRouteLocations, getUnassignedLocations, getRouteServices, applyRouteToCalendar } from "@/actions/routes"
 
 const RouteMap = dynamic(() => import("./route-map").then((m) => m.RouteMap), { ssr: false })
 
@@ -31,6 +31,7 @@ export function RouteDetail({ id }: { id: string }) {
   const [exceedsDaily, setExceedsDaily] = useState<{ total: number; max: number; overflow: number } | null>(null)
   const [adding, setAdding] = useState(false)
   const [services, setServices] = useState<any[]>([])
+  const [applying, setApplying] = useState(false)
 
   useEffect(() => { loadRoute() }, [id])
 
@@ -112,6 +113,18 @@ export function RouteDetail({ id }: { id: string }) {
     if (res.success) loadRoute()
   }
 
+  async function handleApplyToCalendar() {
+    setApplying(true)
+    const res = await applyRouteToCalendar(id)
+    setApplying(false)
+    if (res.success) {
+      toast.success(`Ruta aplicada al calendario: ${res.data?.date}`)
+      loadRoute()
+    } else {
+      toast.error(res.error || "Error al aplicar")
+    }
+  }
+
   if (loading) {
     return <div className="flex h-64 items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>
   }
@@ -132,7 +145,11 @@ export function RouteDetail({ id }: { id: string }) {
         </div>
         <Button variant="outline" size="sm" onClick={handleOptimize} disabled={optimizing}>
           {optimizing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCw className="h-4 w-4 mr-2" />}
-          Optimizar ruta
+          Optimizar
+        </Button>
+        <Button variant="default" size="sm" onClick={handleApplyToCalendar} disabled={applying || !route.day_of_week}>
+          {applying ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CalendarDays className="h-4 w-4 mr-2" />}
+          Programar en calendario
         </Button>
       </div>
 

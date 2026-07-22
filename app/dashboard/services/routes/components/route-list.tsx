@@ -11,8 +11,8 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toast } from "sonner"
-import { Plus, Route, MapPin, User, Calendar, Clock, RefreshCw, Trash2, Loader2, Map } from "lucide-react"
-import { getRoutes, createRoute, deleteRoute, optimizeRoute, getRoute, getUnassignedLocations, getRouteSuggestions } from "@/actions/routes"
+import { Plus, Route, MapPin, User, Calendar, Clock, RefreshCw, Trash2, Loader2, Map, CalendarDays } from "lucide-react"
+import { getRoutes, createRoute, deleteRoute, optimizeRoute, getRoute, getUnassignedLocations, getRouteSuggestions, applyRouteToCalendar } from "@/actions/routes"
 import { RouteSuggestions } from "./route-suggestions"
 import { getTechnicians } from "@/actions/users"
 
@@ -30,6 +30,7 @@ export function RouteList() {
   const [loading, setLoading] = useState(true)
   const [createOpen, setCreateOpen] = useState(false)
   const [optimizing, setOptimizing] = useState<string | null>(null)
+  const [applying, setApplying] = useState<string | null>(null)
   const [form, setForm] = useState({ name: "", description: "", color: "#3b82f6", day_of_week: "", technician_id: "" })
 
   useEffect(() => { loadData() }, [])
@@ -51,7 +52,7 @@ export function RouteList() {
       description: form.description,
       color: form.color,
       day_of_week: form.day_of_week && form.day_of_week !== "all" ? Number(form.day_of_week) : null,
-      technician_id: form.technician_id || null,
+      technician_id: form.technician_id && form.technician_id !== "all" ? form.technician_id : null,
     })
     if (res.success) {
       toast.success("Ruta creada")
@@ -80,6 +81,18 @@ export function RouteList() {
     const res = await deleteRoute(id)
     if (res.success) { toast.success("Ruta eliminada"); loadData() }
     else { toast.error(res.error || "Error al eliminar") }
+  }
+
+  async function handleApplyRoute(id: string) {
+    setApplying(id)
+    const res = await applyRouteToCalendar(id)
+    setApplying(null)
+    if (res.success) {
+      toast.success(`Ruta programada: ${res.data?.updatedCount} servicios · ${res.data?.date}`)
+      loadData()
+    } else {
+      toast.error(res.error || "Error al programar")
+    }
   }
 
   function getStatusColor(color: string) {
@@ -175,7 +188,7 @@ export function RouteList() {
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {routes.map((route) => (
-            <Card key={route.id} className="hover:shadow-md transition-shadow">
+            <Card key={route.id} className="hover:shadow-md transition-shadow cursor-pointer" onClick={() => router.push(`/dashboard/services/routes/${route.id}`)}>
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between">
                   <div className="flex items-center gap-3">
@@ -187,7 +200,11 @@ export function RouteList() {
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                    <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => handleApplyRoute(route.id)} disabled={applying === route.id || route.day_of_week === null}>
+                      {applying === route.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <CalendarDays className="h-3 w-3 mr-1" />}
+                      Programar
+                    </Button>
                     <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleOptimize(route.id)} disabled={optimizing === route.id}>
                       {optimizing === route.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
                     </Button>

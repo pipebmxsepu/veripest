@@ -46,7 +46,8 @@ export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsPro
     })
     setCreating(null)
     if (res.success) {
-      toast.success(`Ruta "${s.name}" creada con ${s.location_count} sedes`)
+      const createdName = res.data.name || s.name
+      toast.success(`Ruta "${createdName}" creada con ${s.location_count} sedes`)
       onRefresh()
       router.push(`/dashboard/services/routes/${res.data.id}`)
     } else {
@@ -119,7 +120,7 @@ export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsPro
             <div className="flex items-center gap-1 shrink-0">
               <Button size="sm" className="h-7 text-xs" onClick={() => handleCreate(s)} disabled={creating === s.name}>
                 {creating === s.name ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3 mr-1" />}
-                Crear
+                Crear y programar
               </Button>
               <Button
                 variant="ghost"

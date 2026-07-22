@@ -150,20 +150,39 @@ export async function createRoute(data: {
 
   if (!profile) return { success: false, error: "No profile found" }
 
+  // Handle duplicate name: append number if needed
+  let finalName = data.name
+  let nameSuffix = 1
+  while (true) {
+    const { data: existing } = await supabase
+      .from("routes")
+      .select("id")
+      .eq("company_id", profile.company_id)
+      .eq("name", finalName)
+      .maybeSingle()
+    if (!existing) break
+    nameSuffix++
+    finalName = `${data.name} (${nameSuffix})`
+  }
+
   const { data: route, error } = await supabase
     .from("routes")
     .insert({
       company_id: profile.company_id,
-      name: data.name,
+      name: finalName,
       description: data.description,
       color: data.color || "#3b82f6",
-      day_of_week: data.day_of_week || null,
+      day_of_week: data.day_of_week ?? null,
       technician_id: data.technician_id || null,
     })
     .select()
     .single()
 
   if (error) return { success: false, error: error.message }
+
+  if (finalName !== data.name) {
+    data.name = finalName
+  }
 
   // Add locations if provided
   if (data.location_ids?.length) {
@@ -175,37 +194,41 @@ export async function createRoute(data: {
     await supabase.from("route_locations").insert(locs)
   }
 
-  // Auto-assign route_id to existing scheduled_services that match
-  if (data.location_ids?.length && route.id) {
-    let matchQuery = supabase
+  // Auto-assign route_id and adjust service dates to match route's day_of_week
+  if (data.location_ids?.length && route.id && data.day_of_week !== null && data.day_of_week !== undefined) {
+    // Get services matching these locations (not yet assigned to this route)
+    const { data: toUpdate } = await supabase
       .from("scheduled_services")
-      .update({ route_id: route.id })
+      .select("id, scheduled_date, location_id")
       .in("location_id", data.location_ids)
       .eq("company_id", profile.company_id)
+      .not("route_id", "eq", route.id)
 
-    if (data.technician_id) {
-      matchQuery = matchQuery.eq("technician_id", data.technician_id)
-    }
+    if (toUpdate?.length) {
+      // Encontrar el próximo día de la semana que coincide
+      const today = new Date()
+      today.setDate(today.getDate() + ((data.day_of_week - today.getDay() + 7) % 7))
+      if (today <= new Date()) today.setDate(today.getDate() + 7)
+      const targetDate = today.toISOString().slice(0, 10)
 
-    if (data.day_of_week !== null && data.day_of_week !== undefined) {
-      // Get matching IDs first to filter by day_of_week
-      const { data: toUpdate } = await supabase
-        .from("scheduled_services")
-        .select("id, scheduled_date")
-        .in("location_id", data.location_ids)
-        .eq("company_id", profile.company_id)
-        .not("route_id", "eq", route.id)
+      for (const svc of toUpdate) {
+        const locIndex = data.location_ids.indexOf(svc.location_id)
+        if (locIndex === -1) continue
+        // Set time based on visit order: 08:00 + (index * 1.5h)
+        const visitHour = 8 + Math.floor(locIndex * 1.5)
+        const visitMin = (locIndex * 90) % 60
+        const visitTime = `${String(visitHour).padStart(2, "0")}:${String(visitMin).padStart(2, "0")}:00`
 
-      if (toUpdate?.length) {
-        const matchIds = toUpdate
-          .filter((s: any) => new Date(s.scheduled_date).getDay() === data.day_of_week)
-          .map((s: any) => s.id)
-        if (matchIds.length > 0) {
-          await supabase.from("scheduled_services").update({ route_id: route.id }).in("id", matchIds)
-        }
+        await supabase
+          .from("scheduled_services")
+          .update({
+            route_id: route.id,
+            scheduled_date: targetDate,
+            scheduled_time: visitTime,
+            technician_id: data.technician_id || undefined,
+          })
+          .eq("id", svc.id)
       }
-    } else {
-      await matchQuery
     }
   }
 
@@ -238,6 +261,94 @@ export async function deleteRoute(id: string) {
 
   revalidatePath("/dashboard/services/routes")
   return { success: true }
+}
+
+// ─── Apply Route to Calendar ────────────────────────────────────────────────
+
+export async function applyRouteToCalendar(routeId: string) {
+  const supabase = await createClient()
+
+  // Get route with locations
+  const { data: route } = await supabase
+    .from("routes")
+    .select(`
+      id, name, day_of_week, technician_id,
+      route_locations:route_locations (
+        location_id, visit_order
+      )
+    `)
+    .eq("id", routeId)
+    .single()
+
+  if (!route) return { success: false, error: "Ruta no encontrada" }
+  if (route.day_of_week === null || route.day_of_week === undefined) {
+    return { success: false, error: "La ruta debe tener un día asignado" }
+  }
+
+  // Get company_id
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .single()
+
+  if (!profile) return { success: false, error: "No profile" }
+
+  // Find next date matching day_of_week
+  const today = new Date()
+  let daysUntil = (route.day_of_week - today.getDay() + 7) % 7
+  if (daysUntil === 0) daysUntil = 7 // always pick future date
+  const targetDate = new Date(today)
+  targetDate.setDate(today.getDate() + daysUntil)
+  const dateStr = targetDate.toISOString().slice(0, 10)
+
+  const activeLocs = (route.route_locations || []).filter((rl: any) => rl.is_active !== false)
+  let updatedCount = 0
+
+  for (const rl of activeLocs) {
+    // Calculate time from visit order (08:00 + visit_order * 1.5h)
+    const visitIdx = rl.visit_order - 1
+    const visitHour = 8 + Math.floor(visitIdx * 1.5)
+    const visitMin = (visitIdx * 90) % 60
+    const visitTime = `${String(visitHour).padStart(2, "0")}:${String(visitMin).padStart(2, "0")}:00`
+
+    // Update or create scheduled_services for this location on this date
+    const { data: existing } = await supabase
+      .from("scheduled_services")
+      .select("id")
+      .eq("location_id", rl.location_id)
+      .eq("scheduled_date", dateStr)
+      .maybeSingle()
+
+    if (existing) {
+      await supabase
+        .from("scheduled_services")
+        .update({
+          route_id: routeId,
+          scheduled_time: visitTime,
+          technician_id: route.technician_id || undefined,
+        })
+        .eq("id", existing.id)
+    } else {
+      await supabase
+        .from("scheduled_services")
+        .insert({
+          company_id: profile.company_id,
+          location_id: rl.location_id,
+          route_id: routeId,
+          scheduled_date: dateStr,
+          scheduled_time: visitTime,
+          technician_id: route.technician_id || undefined,
+          status: "scheduled",
+          reminder_status: "pending",
+        })
+    }
+    updatedCount++
+  }
+
+  revalidatePath("/dashboard/services/routes")
+  revalidatePath("/dashboard/services")
+  return { success: true, data: { updatedCount, date: dateStr } }
 }
 
 // ─── Route Locations ────────────────────────────────────────────────────────
