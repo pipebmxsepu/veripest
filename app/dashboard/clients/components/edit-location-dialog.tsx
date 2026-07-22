@@ -43,34 +43,6 @@ export function EditLocationDialog({ location, children }: EditLocationDialogPro
   const [selectedServices, setSelectedServices] = useState<string[]>([])
   const [geocoding, setGeocoding] = useState(false)
 
-  async function handleGeocode() {
-    if (!formData.address.trim()) {
-      toast({ title: "Dirección requerida", description: "Ingresa la dirección para obtener coordenadas", variant: "destructive" })
-      return
-    }
-    setGeocoding(true)
-    try {
-      const q = encodeURIComponent(`${formData.address}, ${formData.city}, ${formData.region}, Chile`)
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${q}&limit=1`, {
-        headers: { "User-Agent": "Veripest/1.0" }
-      })
-      const data = await res.json()
-      if (data?.[0]) {
-        setFormData(prev => ({
-          ...prev,
-          latitude: Number.parseFloat(data[0].lat),
-          longitude: Number.parseFloat(data[0].lon),
-        }))
-        toast({ title: "Coordenadas obtenidas", description: `Lat: ${data[0].lat}, Lng: ${data[0].lon}` })
-      } else {
-        toast({ title: "No se encontraron coordenadas", description: "Revisa la dirección e intenta de nuevo", variant: "destructive" })
-      }
-    } catch {
-      toast({ title: "Error de geocodificación", description: "No se pudo conectar con el servicio", variant: "destructive" })
-    }
-    setGeocoding(false)
-  }
-
   const [formData, setFormData] = useState({
     location_name: location.location_name || "",
     location_code: location.location_code || "",
@@ -140,6 +112,34 @@ export function EditLocationDialog({ location, children }: EditLocationDialogPro
     } finally {
       setLoading(false)
     }
+  }
+
+  async function handleGeocode() {
+    if (!formData.address.trim()) {
+      toast({ title: "Dirección requerida", description: "Ingresa la dirección para obtener coordenadas", variant: "destructive" })
+      return
+    }
+    setGeocoding(true)
+    try {
+      const q = encodeURIComponent(`${formData.address}, ${formData.city}, ${formData.region}, Chile`)
+      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${q}&limit=1`, {
+        headers: { "User-Agent": "Veripest/1.0" }
+      })
+      const data = await res.json()
+      if (data?.[0]) {
+        setFormData(prev => ({
+          ...prev,
+          latitude: Number.parseFloat(data[0].lat),
+          longitude: Number.parseFloat(data[0].lon),
+        }))
+        toast({ title: "Coordenadas obtenidas", description: `Lat: ${data[0].lat}, Lng: ${data[0].lon}` })
+      } else {
+        toast({ title: "No se encontraron coordenadas", description: "Revisa la dirección e intenta de nuevo", variant: "destructive" })
+      }
+    } catch (_) {
+      toast({ title: "Error de geocodificación", description: "No se pudo conectar con el servicio", variant: "destructive" })
+    }
+    setGeocoding(false)
   }
 
   const selectedRegionData = CHILE_REGIONS.find((r) => r.name === formData.region)
