@@ -115,13 +115,21 @@ export function RouteDetail({ id }: { id: string }) {
 
   async function handleApplyToCalendar() {
     setApplying(true)
-    const res = await applyRouteToCalendar(id)
-    setApplying(false)
-    if (res.success) {
-      toast.success(`Ruta aplicada al calendario: ${res.data?.date}`)
-      loadRoute()
-    } else {
-      toast.error(res.error || "Error al aplicar")
+    try {
+      console.log("applyRouteToCalendar - iniciando para ruta:", id)
+      const res = await applyRouteToCalendar(id)
+      console.log("applyRouteToCalendar - resultado:", res)
+      if (res.success) {
+        toast.success(`Ruta programada: ${res.data?.updatedCount} servicios · ${res.data?.date}`)
+        loadRoute()
+      } else {
+        toast.error(res.error || "Error al programar")
+      }
+    } catch (e: any) {
+      console.error("applyRouteToCalendar - excepción:", e)
+      toast.error(e?.message || "Error inesperado")
+    } finally {
+      setApplying(false)
     }
   }
 
