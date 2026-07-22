@@ -1141,7 +1141,7 @@ function DraggableServiceBlock({
         )}
         {!compact && style.height > 50 && (
           <p className="text-[10px] opacity-80 truncate mt-0.5">
-            {service.service_types?.name || service.service_type_name}
+            {service.service_category_names?.join(", ") || service.service_types?.name || service.service_type_name}
           </p>
         )}
       </div>

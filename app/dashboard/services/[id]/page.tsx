@@ -330,7 +330,17 @@ export default function ServiceDetailPage() {
                 <FileText className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
                 <div>
                   <p className="text-xs text-muted-foreground">Tipo de Servicio</p>
-                  <p className="font-medium">{service.service_type_name || "—"}</p>
+                  {service.service_category_names?.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5 mt-1">
+                      {service.service_category_names.map((name: string, i: number) => (
+                        <Badge key={i} variant="secondary" className="text-xs font-normal">
+                          {name}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="font-medium">{service.service_type_name || "—"}</p>
+                  )}
                 </div>
               </div>
             </div>

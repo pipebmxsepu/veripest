@@ -82,9 +82,11 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
               </div>
             </div>
             {/* Service type subtitle */}
-            <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1">
-              <Wrench className="h-3.5 w-3.5" />
-              {service.service_type_name || "Servicio"}
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1 flex-wrap">
+              <Wrench className="h-3.5 w-3.5 shrink-0" />
+              {service.service_category_names?.length > 0
+                ? service.service_category_names.join(" + ")
+                : service.service_type_name || "Servicio"}
               {service.is_recurring && (
                 <>
                   <span className="text-muted-foreground/40 mx-0.5">·</span>

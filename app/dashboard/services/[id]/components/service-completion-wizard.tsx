@@ -257,7 +257,11 @@ export function ServiceCompletionWizard({
               <InfoRow icon={Building2} label="Cliente"      value={service.client_name || service.clients?.client_name} />
               <InfoRow icon={MapPin}    label="Sede"         value={service.location_name} />
               <InfoRow icon={Calendar}  label="Fecha"        value={service.scheduled_date ? format(new Date(service.scheduled_date), "EEEE d 'de' MMMM yyyy", { locale: es }) : undefined} />
-              <InfoRow icon={Wrench}    label="Tipo"         value={service.service_type_name} />
+              <InfoRow icon={Wrench}    label="Tipo"         value={
+                service.service_category_names?.length > 0
+                  ? service.service_category_names.join(" + ")
+                  : service.service_type_name
+              } />
               <InfoRow icon={User}      label="Técnico"      value={service.technician_name} />
             </Card>
 

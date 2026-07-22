@@ -388,7 +388,7 @@ export function ServicesTable() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <p>{service.service_types?.name || "N/A"}</p>
+                      <p>{service.service_category_names?.join(", ") || service.service_types?.name || "N/A"}</p>
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2">

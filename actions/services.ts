@@ -133,7 +133,39 @@ export async function getAllServices() {
     return { success: false, error: error.message }
   }
 
-  return { success: true, data }
+  // Resolve names for all service_category_ids
+  const allCategoryIds = new Set<string>()
+  for (const service of data) {
+    const catIds = (service as any).service_categories
+    if (Array.isArray(catIds)) {
+      catIds.forEach((id: string) => allCategoryIds.add(id))
+    }
+  }
+  let categoryNameMap: Record<string, string> = {}
+  let categoryCatMap: Record<string, string> = {}
+  if (allCategoryIds.size > 0) {
+    const { data: catTypes } = await supabase
+      .from("service_types")
+      .select("id, name, category")
+      .in("id", Array.from(allCategoryIds))
+    if (catTypes) {
+      catTypes.forEach((ct: any) => {
+        categoryNameMap[ct.id] = ct.name
+        categoryCatMap[ct.id] = ct.category
+      })
+    }
+  }
+
+  const enriched = data.map((service: any) => {
+    const catIds: string[] = service.service_categories || []
+    return {
+      ...service,
+      service_category_names: catIds.map((id: string) => categoryNameMap[id]).filter(Boolean),
+      service_category_categories: catIds.map((id: string) => categoryCatMap[id]).filter(Boolean),
+    }
+  })
+
+  return { success: true, data: enriched }
 }
 
 export async function createService(serviceData: any) {
@@ -301,18 +333,48 @@ export async function getScheduledServices() {
     return { success: false, error: error.message }
   }
 
+  // Gather all unique service_category UUIDs to resolve names
+  const allCategoryIds = new Set<string>()
+  for (const service of data) {
+    const catIds = (service as any).service_categories
+    if (Array.isArray(catIds)) {
+      catIds.forEach((id: string) => allCategoryIds.add(id))
+    }
+  }
+  let categoryNameMap: Record<string, string> = {}
+  let categoryCatMap: Record<string, string> = {}
+  if (allCategoryIds.size > 0) {
+    const { data: catTypes } = await supabase
+      .from("service_types")
+      .select("id, name, category")
+      .in("id", Array.from(allCategoryIds))
+    if (catTypes) {
+      catTypes.forEach((ct: any) => {
+        categoryNameMap[ct.id] = ct.name
+        categoryCatMap[ct.id] = ct.category
+      })
+    }
+  }
+
   // Transform data to include flattened fields
-  const transformedData = data.map((service: any) => ({
-    ...service,
-    client_name: service.clients?.client_name,
-    location_name: service.client_locations?.location_name,
-    service_type_name: service.service_types?.name,
-    service_type_category: service.service_types?.category,
-    technician_name: service.technician?.full_name,
-    created_by_name: service.created_by_profile?.full_name,
-    recurrence_type: service.service_recurrence_config?.[0]?.recurrence_type,
-    payment_status: service.service_executions?.[0]?.payment_status || "pending",
-  }))
+  const transformedData = data.map((service: any) => {
+    const catIds: string[] = service.service_categories || []
+    const categoryNames = catIds.map((id: string) => categoryNameMap[id]).filter(Boolean)
+    const categoryCats = catIds.map((id: string) => categoryCatMap[id]).filter(Boolean)
+    return {
+      ...service,
+      client_name: service.clients?.client_name,
+      location_name: service.client_locations?.location_name,
+      service_type_name: service.service_types?.name,
+      service_type_category: service.service_types?.category,
+      service_category_names: categoryNames,
+      service_category_categories: categoryCats,
+      technician_name: service.technician?.full_name,
+      created_by_name: service.created_by_profile?.full_name,
+      recurrence_type: service.service_recurrence_config?.[0]?.recurrence_type,
+      payment_status: service.service_executions?.[0]?.payment_status || "pending",
+    }
+  })
 
   return { success: true, data: transformedData }
 }
@@ -562,6 +624,27 @@ export async function getServiceById(serviceId: string) {
     return { success: false, error: error.message }
   }
 
+  // Resolve names for all service_category_ids
+  const catIds: string[] = (data as any).service_categories || []
+  let categoryNames: string[] = []
+  let categoryCats: string[] = []
+  if (catIds.length > 0) {
+    const { data: catTypes } = await supabase
+      .from("service_types")
+      .select("id, name, category")
+      .in("id", catIds)
+    if (catTypes) {
+      const nameMap: Record<string, string> = {}
+      const catMap: Record<string, string> = {}
+      catTypes.forEach((ct: any) => {
+        nameMap[ct.id] = ct.name
+        catMap[ct.id] = ct.category
+      })
+      categoryNames = catIds.map((id) => nameMap[id]).filter(Boolean)
+      categoryCats = catIds.map((id) => catMap[id]).filter(Boolean)
+    }
+  }
+
   // Transform data to include flattened fields
   const transformedData = {
     ...data,
@@ -571,7 +654,9 @@ export async function getServiceById(serviceId: string) {
     location_address: data.client_locations?.address,
     service_type_name: data.service_types?.name,
     service_type_category: data.service_types?.category,
-    service_category_ids: (data as any).service_categories || [],
+    service_category_ids: catIds,
+    service_category_names: categoryNames,
+    service_category_categories: categoryCats,
     technician_name: data.technician?.full_name,
     recurrence_type: data.service_recurrence_config?.[0]?.recurrence_type,
     execution_id: data.service_executions?.[0]?.id,

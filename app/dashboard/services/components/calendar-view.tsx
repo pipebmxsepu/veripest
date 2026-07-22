@@ -111,7 +111,7 @@ export function CalendarView() {
 
   const filteredServices = optimisticServices.filter((service) => {
     if (selectedTechnician !== "all" && service.technician_id !== selectedTechnician) return false
-    if (selectedServiceType !== "all" && service.service_type_id !== selectedServiceType) return false
+    if (selectedServiceType !== "all" && !(service.service_category_categories?.includes(selectedServiceType) || service.service_type_category === selectedServiceType)) return false
     if (selectedClient !== "all" && service.client_id !== selectedClient) return false
     return true
   })
