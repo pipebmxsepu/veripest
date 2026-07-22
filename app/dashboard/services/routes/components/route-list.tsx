@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toast } from "sonner"
 import { Plus, Route, MapPin, User, Calendar, Clock, RefreshCw, Trash2, Loader2, Map } from "lucide-react"
-import { getRoutes, createRoute, deleteRoute, optimizeRoute, getRoute } from "@/actions/routes"
+import { getRoutes, createRoute, deleteRoute, optimizeRoute, getRoute, getUnassignedLocations } from "@/actions/routes"
 import { getTechnicians } from "@/actions/users"
 
 const DAY_LABELS: Record<number, string> = {
@@ -24,6 +24,7 @@ export function RouteList() {
   const router = useRouter()
   const [routes, setRoutes] = useState<any[]>([])
   const [technicians, setTechnicians] = useState<any[]>([])
+  const [unassignedCount, setUnassignedCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [createOpen, setCreateOpen] = useState(false)
   const [optimizing, setOptimizing] = useState<string | null>(null)
@@ -33,9 +34,10 @@ export function RouteList() {
 
   async function loadData() {
     setLoading(true)
-    const [rRes, tRes] = await Promise.all([getRoutes(), getTechnicians()])
+    const [rRes, tRes, uRes] = await Promise.all([getRoutes(), getTechnicians(), getUnassignedLocations()])
     if (rRes.success && rRes.data) setRoutes(rRes.data)
     if (tRes.success && tRes.data) setTechnicians(tRes.data)
+    if (uRes.success && uRes.data) setUnassignedCount(uRes.data.length)
     setLoading(false)
   }
 
@@ -93,7 +95,14 @@ export function RouteList() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">{routes.length} ruta{routes.length !== 1 ? "s" : ""}</p>
-        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <div className="flex items-center gap-2">
+          {unassignedCount > 0 && (
+            <Badge variant="outline" className="gap-1 text-amber-700 border-amber-300 bg-amber-50">
+              <MapPin className="h-3 w-3" />
+              {unassignedCount} sede{unassignedCount !== 1 ? "s" : ""} sin ruta
+            </Badge>
+          )}
+          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild>
             <Button size="sm">
               <Plus className="h-4 w-4 mr-2" />

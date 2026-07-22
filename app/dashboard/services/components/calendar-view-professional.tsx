@@ -3,7 +3,9 @@
 import { useState, useEffect, useRef, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -71,7 +73,7 @@ import { ServiceDetailDialog } from "./service-detail-dialog"
 import { getScheduledServices, updateServiceSchedule } from "@/actions/services"
 import { getTechnicians } from "@/actions/users"
 import { getServiceFrequencies } from "@/actions/system-config"
-import { getRoutes } from "@/actions/routes"
+import { getRoutes, createRoute, addLocationsToRoute } from "@/actions/routes"
 import { useToast } from "@/hooks/use-toast"
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -157,6 +159,9 @@ export function CalendarViewProfessional() {
   const [showFilters, setShowFilters] = useState(false)
   const [loading, setLoading] = useState(true)
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [routeDialogOpen, setRouteDialogOpen] = useState(false)
+  const [routeName, setRouteName] = useState("")
+  const [creatingRoute, setCreatingRoute] = useState(false)
   const { toast } = useToast()
 
   const sensors = useSensors(
@@ -500,6 +505,40 @@ export function CalendarViewProfessional() {
                   </div>
                 ))}
               </div>
+
+              {/* Create route from current view */}
+              {selectedTechnician !== "all" && filteredServices.length > 0 && (
+                <Dialog open={routeDialogOpen} onOpenChange={setRouteDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" size="sm" className="h-7 text-xs gap-1">
+                      <MapPin className="h-3 w-3" />
+                      Ruta desde jornada
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Crear Ruta desde Jornada</DialogTitle>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <p className="text-sm text-muted-foreground">
+                        Se agruparán las {filteredServices.length} sede{filteredServices.length !== 1 ? "s" : ""} del técnico en esta vista.
+                      </p>
+                      <div className="space-y-2">
+                        <Label>Nombre de la ruta</Label>
+                        <Input
+                          value={routeName}
+                          onChange={(e) => setRouteName(e.target.value)}
+                          placeholder="Ej: Ruta Rancagua - Mañana"
+                        />
+                      </div>
+                      <Button onClick={handleCreateRouteFromView} disabled={!routeName.trim() || creatingRoute} className="w-full">
+                        {creatingRoute ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <MapPin className="h-4 w-4 mr-2" />}
+                        Crear Ruta
+                      </Button>
+                    </div>
+                  </DialogContent>
+                </Dialog>
+              )}
             </div>
           )}
 
@@ -628,6 +667,35 @@ function TimelineView({
     const top = (h + m / 60) * HOUR_HEIGHT
     const height = Math.max(((service.estimated_duration_minutes || 60) / 60) * HOUR_HEIGHT - 2, 20)
     return { top, height }
+  }
+
+  async function handleCreateRouteFromView() {
+    if (!routeName.trim()) return
+    setCreatingRoute(true)
+    try {
+      const locationIds = [...new Set(filteredServices.map((s: any) => s.location_id).filter(Boolean))]
+      if (locationIds.length === 0) { toast.error("No hay sedes con ubicación en esta vista"); return }
+
+      const technician = technicians.find((t: any) => t.id === selectedTechnician)
+      const res = await createRoute({
+        name: routeName.trim(),
+        technician_id: selectedTechnician !== "all" ? selectedTechnician : null,
+        location_ids: locationIds,
+      })
+
+      if (res.success) {
+        toast.success(`Ruta "${routeName.trim()}" creada con ${locationIds.length} sedes`)
+        setRouteDialogOpen(false)
+        setRouteName("")
+        loadData()
+      } else {
+        toast.error(res.error || "Error al crear ruta")
+      }
+    } catch (err) {
+      toast.error("Error inesperado")
+    } finally {
+      setCreatingRoute(false)
+    }
   }
 
   const showNowLine = days.some((d) => isToday(d))
