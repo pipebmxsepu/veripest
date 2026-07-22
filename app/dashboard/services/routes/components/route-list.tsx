@@ -160,6 +160,7 @@ export function RouteList() {
           </DialogContent>
         </Dialog>
       </div>
+      </div>
 
       <RouteSuggestions suggestions={suggestions} onRefresh={loadData} />
 
