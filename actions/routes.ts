@@ -307,14 +307,25 @@ export async function reorderRouteLocations(routeId: string, locationIds: string
 export async function optimizeRoute(routeId: string) {
   const supabase = await createClient()
 
-  // Get route with locations that have coordinates
+  // Get route with technician
   const { data: route } = await supabase
     .from("routes")
-    .select("id")
+    .select("id, technician_id")
     .eq("id", routeId)
     .single()
 
   if (!route) return { success: false, error: "Route not found" }
+
+  // Get technician's max daily minutes
+  let maxDailyMinutes = 420
+  if (route.technician_id) {
+    const { data: tech } = await supabase
+      .from("user_profiles")
+      .select("max_daily_minutes")
+      .eq("id", route.technician_id)
+      .single()
+    if (tech?.max_daily_minutes) maxDailyMinutes = tech.max_daily_minutes
+  }
 
   const { data: locs } = await supabase
     .from("route_locations")
@@ -413,7 +424,126 @@ export async function optimizeRoute(routeId: string) {
   }
 
   revalidatePath("/dashboard/services/routes")
-  return { success: true, data: { optimizedOrder, totalMinutes, totalDist } }
+  return {
+    success: true,
+    data: {
+      optimizedOrder,
+      totalMinutes,
+      totalDist,
+      maxDailyMinutes,
+      exceedsDaily: totalMinutes > maxDailyMinutes,
+      overflowMinutes: Math.max(0, totalMinutes - maxDailyMinutes),
+    }
+  }
+}
+
+// ─── Split route when it exceeds daily capacity ─────────────────────────────
+
+export async function splitRoute(routeId: string) {
+  const supabase = await createClient()
+
+  const { data: route } = await supabase
+    .from("routes")
+    .select("id, name, color, day_of_week, technician_id, company_id, optimized_order, total_estimated_minutes")
+    .eq("id", routeId)
+    .single()
+
+  if (!route) return { success: false, error: "Route not found" }
+  if (!route.optimized_order?.length) return { success: false, error: "Optimiza la ruta primero" }
+
+  // Get technician's max daily minutes
+  let maxDailyMinutes = 420
+  if (route.technician_id) {
+    const { data: tech } = await supabase
+      .from("user_profiles")
+      .select("max_daily_minutes")
+      .eq("id", route.technician_id)
+      .single()
+    if (tech?.max_daily_minutes) maxDailyMinutes = tech.max_daily_minutes
+  }
+
+  const order: any[] = route.optimized_order
+
+  // Find split point: where cumulative time exceeds maxDailyMinutes
+  let cumulative = 0
+  let splitIndex = order.length
+  for (let i = 0; i < order.length; i++) {
+    cumulative += (order[i].estimated_travel_minutes || 0) + (order[i].estimated_service_minutes || 0)
+    if (cumulative > maxDailyMinutes) {
+      splitIndex = i
+      break
+    }
+  }
+
+  // If all fit, no need to split
+  if (splitIndex >= order.length) {
+    return { success: false, error: "La ruta no excede la jornada máxima" }
+  }
+
+  const firstPart = order.slice(0, splitIndex)
+  const secondPart = order.slice(splitIndex)
+
+  const firstTotal = firstPart.reduce((s: number, o: any) => s + (o.estimated_travel_minutes || 0) + (o.estimated_service_minutes || 0), 0)
+  const secondTotal = secondPart.reduce((s: number, o: any) => s + (o.estimated_travel_minutes || 0) + (o.estimated_service_minutes || 0), 0)
+  const firstDist = firstPart.reduce((s: number, o: any) => s + (o.distance_km || 0), 0)
+  const secondDist = secondPart.reduce((s: number, o: any) => s + (o.distance_km || 0), 0)
+
+  // Create new route for the overflow
+  const newName = `${route.name} B`
+  const { data: newRoute, error: createErr } = await supabase
+    .from("routes")
+    .insert({
+      name: newName,
+      color: route.color,
+      day_of_week: route.day_of_week,
+      technician_id: route.technician_id,
+      company_id: route.company_id,
+      total_estimated_minutes: secondTotal,
+      total_distance_km: Math.round(secondDist * 100) / 100,
+      optimized_order: secondPart.map((o: any, i: number) => ({ ...o, visit_order: i + 1 })),
+    })
+    .select()
+    .single()
+
+  if (createErr) return { success: false, error: "Error al crear ruta B: " + createErr.message }
+
+  // Update original route name to A
+  await supabase
+    .from("routes")
+    .update({
+      name: `${route.name} A`,
+      total_estimated_minutes: firstTotal,
+      total_distance_km: Math.round(firstDist * 100) / 100,
+      optimized_order: firstPart.map((o: any, i: number) => ({ ...o, visit_order: i + 1 })),
+    })
+    .eq("id", routeId)
+
+  // Move second part locations to new route
+  const secondIds = secondPart.map((o: any) => o.location_id)
+  await supabase
+    .from("route_locations")
+    .update({ route_id: newRoute.id, visit_order: null })
+    .eq("route_id", routeId)
+    .in("location_id", secondIds)
+
+  // Recalculate visit_order for both routes
+  for (let i = 0; i < firstPart.length; i++) {
+    await supabase
+      .from("route_locations")
+      .update({ visit_order: i + 1 })
+      .eq("route_id", routeId)
+      .eq("location_id", firstPart[i].location_id)
+  }
+  for (let i = 0; i < secondPart.length; i++) {
+    await supabase
+      .from("route_locations")
+      .update({ visit_order: i + 1 })
+      .eq("route_id", newRoute.id)
+      .eq("location_id", secondPart[i].location_id)
+  }
+
+  revalidatePath("/dashboard/services/routes")
+  return { success: true, data: { originalId: routeId, newRouteId: newRoute.id } }
 }
 
 // ─── Suggest route for a location ────────────────────────────────────────────

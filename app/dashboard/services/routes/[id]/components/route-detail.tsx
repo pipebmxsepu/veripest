@@ -12,7 +12,7 @@ import {
   ArrowLeft, RefreshCw, Loader2, MapPin, Clock, Map, User, Calendar,
   GripVertical, Plus, Trash2, ArrowUpDown,
 } from "lucide-react"
-import { getRoute, optimizeRoute, addLocationsToRoute, removeLocationFromRoute, reorderRouteLocations, getUnassignedLocations } from "@/actions/routes"
+import { getRoute, optimizeRoute, splitRoute, addLocationsToRoute, removeLocationFromRoute, reorderRouteLocations, getUnassignedLocations } from "@/actions/routes"
 
 const RouteMap = dynamic(() => import("./route-map").then((m) => m.RouteMap), { ssr: false })
 
@@ -27,12 +27,15 @@ export function RouteDetail({ id }: { id: string }) {
   const [unassigned, setUnassigned] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [optimizing, setOptimizing] = useState(false)
+  const [splitting, setSplitting] = useState(false)
+  const [exceedsDaily, setExceedsDaily] = useState<{ total: number; max: number; overflow: number } | null>(null)
   const [adding, setAdding] = useState(false)
 
   useEffect(() => { loadRoute() }, [id])
 
   async function loadRoute() {
     setLoading(true)
+    setExceedsDaily(null)
     const [rRes, uRes] = await Promise.all([getRoute(id), getUnassignedLocations()])
     if (rRes.success && rRes.data) setRoute(rRes.data)
     else toast.error("Error al cargar ruta")
@@ -45,10 +48,32 @@ export function RouteDetail({ id }: { id: string }) {
     const res = await optimizeRoute(id)
     setOptimizing(false)
     if (res.success) {
-      toast.success(`Ruta optimizada: ~${Math.round(res.data!.totalMinutes / 60)}h${res.data!.totalMinutes % 60}m`)
+      const d = res.data!
+      const h = Math.round(d.totalMinutes / 60)
+      const m = d.totalMinutes % 60
+      toast.success(`Ruta optimizada: ~${h}h${m}m`)
+      if (d.exceedsDaily) {
+        setExceedsDaily({ total: d.totalMinutes, max: d.maxDailyMinutes, overflow: d.overflowMinutes })
+      } else {
+        setExceedsDaily(null)
+      }
       loadRoute()
     } else {
       toast.error(res.error || "Error")
+    }
+  }
+
+  async function handleSplit() {
+    if (!confirm("¿Dividir ruta? Las sedes que exceden la jornada pasarán a una nueva ruta.")) return
+    setSplitting(true)
+    const res = await splitRoute(id)
+    setSplitting(false)
+    if (res.success) {
+      toast.success("Ruta dividida en A y B")
+      setExceedsDaily(null)
+      router.push("/dashboard/services/routes")
+    } else {
+      toast.error(res.error || "Error al dividir")
     }
   }
 
@@ -125,6 +150,32 @@ export function RouteDetail({ id }: { id: string }) {
         )}
         <Badge variant="secondary" className="gap-1"><MapPin className="h-3 w-3" />{route.locations?.length || 0} sedes</Badge>
       </div>
+
+      {/* Daily capacity warning */}
+      {exceedsDaily && (
+        <div className="rounded-lg border border-amber-300 bg-amber-50 dark:bg-amber-950/20 p-3 flex items-start gap-3">
+          <div className="flex-1">
+            <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
+              Esta ruta excede la jornada del técnico
+            </p>
+            <p className="text-xs text-amber-700 dark:text-amber-400 mt-1">
+              Tiempo estimado: {Math.floor(exceedsDaily.total / 60)}h {exceedsDaily.total % 60}m
+              · Jornada máxima: {Math.floor(exceedsDaily.max / 60)}h {exceedsDaily.max % 60}m
+              · Excede por: {Math.floor(exceedsDaily.overflow / 60)}h {exceedsDaily.overflow % 60}m
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="shrink-0 border-amber-300 text-amber-800 hover:bg-amber-100"
+            onClick={handleSplit}
+            disabled={splitting}
+          >
+            {splitting ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : null}
+            Dividir ruta
+          </Button>
+        </div>
+      )}
 
       {/* Map */}
       {route.locations?.length > 0 && (

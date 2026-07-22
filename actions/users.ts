@@ -625,7 +625,7 @@ export async function getTechnicians() {
 
     let query = supabase
       .from("user_profiles")
-      .select("id, full_name, phone, is_active, role, rut, signature_url")
+      .select("id, full_name, phone, is_active, role, rut, signature_url, max_daily_minutes")
       .eq("role", "technician")
       .eq("is_active", true)
       .order("full_name", { ascending: true })
@@ -760,6 +760,7 @@ export async function updateTechnician(
     phone?: string
     is_active: boolean
     signature?: File
+    max_daily_minutes?: number
   },
 ): Promise<UserActionResult> {
   try {
@@ -854,6 +855,7 @@ export async function updateTechnician(
       rut: data.rut,
       phone: data.phone || null,
       is_active: data.is_active,
+      max_daily_minutes: data.max_daily_minutes ?? 420,
     }
 
     if (signatureUrl) {
@@ -1066,6 +1068,7 @@ export async function createTechnicianWithValidation(data: {
         company_id: profile.company_id,
         is_active: data.is_active,
         signature_url: signatureUrl,
+        max_daily_minutes: 420,
       })
       .select()
       .single()

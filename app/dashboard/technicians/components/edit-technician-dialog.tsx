@@ -32,6 +32,7 @@ export function EditTechnicianDialog({ technician, open, onOpenChange }: EditTec
     phone: "",
     signature: null as File | null,
     is_active: true,
+    max_daily_minutes: 420,
   })
 
   useEffect(() => {
@@ -49,6 +50,7 @@ export function EditTechnicianDialog({ technician, open, onOpenChange }: EditTec
         phone: technician.phone || "",
         signature: null,
         is_active: technician.is_active ?? true,
+        max_daily_minutes: technician.max_daily_minutes ?? 420,
       })
     }
   }, [technician])
@@ -65,6 +67,7 @@ export function EditTechnicianDialog({ technician, open, onOpenChange }: EditTec
       email: formData.email,
       phone: formData.phone,
       is_active: formData.is_active,
+      max_daily_minutes: formData.max_daily_minutes,
     }
 
     // Only include password if provided
@@ -163,6 +166,21 @@ export function EditTechnicianDialog({ technician, open, onOpenChange }: EditTec
               onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
               placeholder="+56 9 1234 5678"
             />
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="edit_max_daily">Jornada Máxima (minutos)</Label>
+            <Input
+              id="edit_max_daily"
+              type="number"
+              min={60}
+              max={600}
+              value={formData.max_daily_minutes}
+              onChange={(e) => setFormData({ ...formData, max_daily_minutes: parseInt(e.target.value) || 420 })}
+            />
+            <p className="text-xs text-muted-foreground">
+              Tiempo máximo de trabajo en terreno por día (ej: 420 = 7 horas)
+            </p>
           </div>
 
           <div className="space-y-2">

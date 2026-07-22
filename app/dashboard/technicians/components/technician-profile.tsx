@@ -4,7 +4,7 @@ import { Card } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { ArrowLeft, Mail, Phone, Award, Calendar, TrendingUp, BarChart3, Pencil } from "lucide-react"
+import { ArrowLeft, Mail, Phone, Award, Calendar, TrendingUp, BarChart3, Pencil, Clock } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { SpecialtiesSection } from "./specialties-section"
@@ -79,6 +79,17 @@ export function TechnicianProfile({
               <p className="font-medium">{specialties.length}</p>
             </div>
           </div>
+          {technician.max_daily_minutes && (
+            <div className="flex items-center gap-3">
+              <Clock className="h-5 w-5 text-muted-foreground" />
+              <div>
+                <p className="text-sm text-muted-foreground">Jornada Máxima</p>
+                <p className="font-medium">
+                  {Math.floor(technician.max_daily_minutes / 60)}h {technician.max_daily_minutes % 60}m
+                </p>
+              </div>
+            </div>
+          )}
         </div>
       </Card>
 
