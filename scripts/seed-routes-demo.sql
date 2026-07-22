@@ -27,7 +27,8 @@ DECLARE
   v_tech2_id UUID;
   v_route1_id UUID;
   v_route2_id UUID;
-  v_loc RECORD;
+  v_r RECORD;
+  v_loc_id UUID;
   v_loc_ids UUID[] := '{}';
   v_idx INT;
   v_total_min INT;
@@ -59,13 +60,13 @@ BEGIN
   -- RUTA 1: "Ruta Rancagua Centro" (5 sedes, técnico 1, lunes)
   -- ───────────────────────────────────────────────────────────────────────────
   v_loc_ids := '{}';
-  FOR v_loc IN
+  FOR v_r IN
     SELECT cl.id, cl.location_name FROM client_locations cl
     JOIN clients c ON c.id = cl.client_id
     WHERE c.company_id = v_company_id AND cl.city = 'Rancagua' AND cl.latitude IS NOT NULL
     ORDER BY cl.location_name LIMIT 5
   LOOP
-    v_loc_ids := array_append(v_loc_ids, v_loc.id);
+    v_loc_ids := array_append(v_loc_ids, v_r.id);
   END LOOP;
 
   IF array_length(v_loc_ids, 1) >= 3 THEN
@@ -74,9 +75,9 @@ BEGIN
     VALUES (v_route1_id, v_company_id, 'Ruta Rancagua Centro', 'Sedes del centro de Rancagua — visita semanal lunes', '#3b82f6', 1, v_tech1_id);
 
     v_idx := 1;
-    FOREACH v_loc IN ARRAY v_loc_ids LOOP
+    FOREACH v_loc_id IN ARRAY v_loc_ids LOOP
       INSERT INTO route_locations (route_id, location_id, visit_order, estimated_service_minutes)
-      VALUES (v_route1_id, v_loc, v_idx, 45 + (v_idx * 5));
+      VALUES (v_route1_id, v_loc_id, v_idx, 45 + (v_idx * 5));
       v_idx := v_idx + 1;
     END LOOP;
     RAISE NOTICE '✅ Ruta 1: "Ruta Rancagua Centro" — % sedes, técnico asignado, ~% min total',
@@ -85,22 +86,22 @@ BEGIN
   ELSE
     -- Fallback: usar cualquier sede con coordenadas
     v_loc_ids := '{}';
-    FOR v_loc IN
+    FOR v_r IN
       SELECT cl.id, cl.location_name FROM client_locations cl
       JOIN clients c ON c.id = cl.client_id
       WHERE c.company_id = v_company_id AND cl.latitude IS NOT NULL
       ORDER BY cl.location_name LIMIT 5
     LOOP
-      v_loc_ids := array_append(v_loc_ids, v_loc.id);
+      v_loc_ids := array_append(v_loc_ids, v_r.id);
     END LOOP;
     IF array_length(v_loc_ids, 1) >= 3 THEN
       v_route1_id := gen_random_uuid();
       INSERT INTO routes (id, company_id, name, description, color, day_of_week, technician_id)
       VALUES (v_route1_id, v_company_id, 'Ruta Principal', 'Sedes principales — visita semanal', '#3b82f6', 1, v_tech1_id);
       v_idx := 1;
-      FOREACH v_loc IN ARRAY v_loc_ids LOOP
+      FOREACH v_loc_id IN ARRAY v_loc_ids LOOP
         INSERT INTO route_locations (route_id, location_id, visit_order, estimated_service_minutes)
-        VALUES (v_route1_id, v_loc, v_idx, 60);
+        VALUES (v_route1_id, v_loc_id, v_idx, 60);
         v_idx := v_idx + 1;
       END LOOP;
       RAISE NOTICE '✅ Ruta 1: "Ruta Principal" — % sedes, técnico asignado', array_length(v_loc_ids, 1);
@@ -111,14 +112,14 @@ BEGIN
   -- RUTA 2: "Ruta Zona Sur" (resto de sedes, técnico 2, martes)
   -- ───────────────────────────────────────────────────────────────────────────
   v_loc_ids := '{}';
-  FOR v_loc IN
+  FOR v_r IN
     SELECT cl.id, cl.location_name FROM client_locations cl
     JOIN clients c ON c.id = cl.client_id
     WHERE c.company_id = v_company_id AND cl.latitude IS NOT NULL
       AND cl.id NOT IN (SELECT location_id FROM route_locations WHERE is_active = true)
     ORDER BY cl.location_name LIMIT 5
   LOOP
-    v_loc_ids := array_append(v_loc_ids, v_loc.id);
+    v_loc_ids := array_append(v_loc_ids, v_r.id);
   END LOOP;
 
   IF array_length(v_loc_ids, 1) >= 3 THEN
@@ -127,9 +128,9 @@ BEGIN
     VALUES (v_route2_id, v_company_id, 'Ruta Zona Sur', 'Sedes restantes — visita martes', '#10b981', 2, COALESCE(v_tech2_id, v_tech1_id));
 
     v_idx := 1;
-    FOREACH v_loc IN ARRAY v_loc_ids LOOP
+    FOREACH v_loc_id IN ARRAY v_loc_ids LOOP
       INSERT INTO route_locations (route_id, location_id, visit_order, estimated_service_minutes)
-      VALUES (v_route2_id, v_loc, v_idx, 60 + (v_idx * 10));
+      VALUES (v_route2_id, v_loc_id, v_idx, 60 + (v_idx * 10));
       v_idx := v_idx + 1;
     END LOOP;
     RAISE NOTICE '✅ Ruta 2: "Ruta Zona Sur" — % sedes, técnico asignado, ~% min total',
