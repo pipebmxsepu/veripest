@@ -222,10 +222,13 @@ export function RouteList() {
                       {route.technician_name}
                     </Badge>
                   )}
-                  {route.next_service_date ? (
+                  {route.service_date_min ? (
                     <Badge variant="secondary" className="text-[10px] gap-1">
                       <CalendarDays className="h-3 w-3" />
-                      {new Date(route.next_service_date).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "short" })}
+                      {route.service_date_min === route.service_date_max
+                        ? new Date(route.service_date_min).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "short" })
+                        : `${new Date(route.service_date_min).toLocaleDateString("es-CL", { day: "numeric", month: "short" })} – ${new Date(route.service_date_max).toLocaleDateString("es-CL", { day: "numeric", month: "short" })}`
+                      }
                     </Badge>
                   ) : route.day_of_week !== null && route.day_of_week !== undefined ? (
                     <Badge variant="secondary" className="text-[10px] gap-1">

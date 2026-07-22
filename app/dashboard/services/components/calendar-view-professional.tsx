@@ -83,6 +83,18 @@ const HOUR_HEIGHT = 60 // px per hour — matches Google Calendar density
 const START_HOUR = 0
 const END_HOUR = 24
 
+function getServiceColor(svc: any, routes: any[], selectedRoute: string, technicians: any[]) {
+  if (selectedRoute !== "all" && svc.route_id === selectedRoute) {
+    const route = routes.find((r: any) => r.id === svc.route_id)
+    if (route?.color) return route.color
+  }
+  if (selectedRoute === "all" && svc.route_id) {
+    const route = routes.find((r: any) => r.id === svc.route_id)
+    if (route?.color) return route.color
+  }
+  return getTechColor(technicians, svc.technician_id)
+}
+
 const TECH_COLORS = [
   "#06b6d4", // cyan  (evita confusión con #3b82f6 = Planificado)
   "#e11d48", // rose  (evita confusión con #f97316 = En Progreso)
@@ -636,6 +648,8 @@ export function CalendarViewProfessional({ fullHeight, highlightDate }: { fullHe
               currentDate={currentDate}
               services={filteredServices}
               technicians={technicians}
+              routes={routes}
+              selectedRoute={selectedRoute}
               onServiceClick={setSelectedService}
             />
           ) : (
@@ -644,6 +658,8 @@ export function CalendarViewProfessional({ fullHeight, highlightDate }: { fullHe
               currentDate={currentDate}
               services={filteredServices}
               technicians={technicians}
+              routes={routes}
+              selectedRoute={selectedRoute}
               onServiceClick={setSelectedService}
               isMobile={isMobile}
               highlightDate={highlightDate}
@@ -749,6 +765,8 @@ function TimelineView({
   currentDate,
   services,
   technicians,
+  routes,
+  selectedRoute,
   onServiceClick,
   isMobile,
   highlightDate,
@@ -757,6 +775,8 @@ function TimelineView({
   currentDate: Date
   services: any[]
   technicians: any[]
+  routes: any[]
+  selectedRoute: string
   onServiceClick: (s: any) => void
   isMobile?: boolean
   highlightDate?: string
@@ -886,7 +906,7 @@ function TimelineView({
                 {daySvcs.map((svc) => {
                   const style = getBlockStyle(svc)
                   if (!style) return null
-                  const color = getTechColor(technicians, svc.technician_id)
+                  const color = getServiceColor(svc, routes, selectedRoute, technicians)
                   return (
                     <DraggableServiceBlock
                       key={svc.id}
@@ -1154,11 +1174,15 @@ function AgendaView({
   currentDate,
   services,
   technicians,
+  routes,
+  selectedRoute,
   onServiceClick,
 }: {
   currentDate: Date
   services: any[]
   technicians: any[]
+  routes: any[]
+  selectedRoute: string
   onServiceClick: (s: any) => void
 }) {
   // Show services for next 365 days from currentDate
@@ -1230,7 +1254,7 @@ function AgendaView({
               {/* Events column */}
               <div className="flex-1 py-2 pr-4 space-y-1">
                 {items.map((svc) => {
-                  const color = getTechColor(technicians, svc.technician_id)
+                  const color = getServiceColor(svc, routes, selectedRoute, technicians)
                   const duration = svc.estimated_duration_minutes || 60
                   return (
                     <button

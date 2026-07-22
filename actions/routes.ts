@@ -85,7 +85,7 @@ export async function getRoutes() {
 
   if (error) return { success: false, error: error.message }
 
-  // Get the earliest scheduled_date for each route's services
+  // Get scheduled_date range for each route's services
   const routeIds = data.map((r: any) => r.id)
   const { data: serviceDates } = await supabase
     .from("scheduled_services")
@@ -94,18 +94,21 @@ export async function getRoutes() {
     .gte("scheduled_date", new Date().toISOString().slice(0, 10))
     .order("scheduled_date")
 
-  const earliestDateByRoute = new Map<string, string>()
+  const minDateByRoute = new Map<string, string>()
+  const maxDateByRoute = new Map<string, string>()
   for (const svc of serviceDates || []) {
-    if (!earliestDateByRoute.has(svc.route_id)) {
-      earliestDateByRoute.set(svc.route_id, svc.scheduled_date)
+    if (!minDateByRoute.has(svc.route_id)) {
+      minDateByRoute.set(svc.route_id, svc.scheduled_date)
     }
+    maxDateByRoute.set(svc.route_id, svc.scheduled_date)
   }
 
   const enriched = data.map((r: any) => ({
     ...r,
     technician_name: r.technician?.full_name,
     location_count: r.route_locations?.[0]?.count || 0,
-    next_service_date: earliestDateByRoute.get(r.id) || null,
+    service_date_min: minDateByRoute.get(r.id) || null,
+    service_date_max: maxDateByRoute.get(r.id) || null,
   }))
 
   return { success: true, data: enriched }
@@ -807,6 +810,7 @@ export async function getRouteSuggestions() {
     .select(`
       technician_id,
       scheduled_date,
+      estimated_duration_minutes,
       location_id,
       location:location_id (
         id, location_name, address, latitude, longitude,
@@ -819,6 +823,17 @@ export async function getRouteSuggestions() {
     .order("scheduled_date")
 
   if (!services?.length) return { success: true, data: [] }
+
+  // Get technician daily limits
+  const techIds = [...new Set(services.map((s: any) => s.technician_id).filter(Boolean))]
+  const { data: techProfiles } = await supabase
+    .from("user_profiles")
+    .select("id, max_daily_minutes")
+    .in("id", techIds)
+  const maxMinutesByTech = new Map<string, number>()
+  for (const tp of techProfiles || []) {
+    maxMinutesByTech.set(tp.id, tp.max_daily_minutes ?? 420)
+  }
 
   // Get existing route location IDs to exclude
   const { data: assigned } = await supabase
@@ -840,7 +855,7 @@ export async function getRouteSuggestions() {
     technician_id: string
     technician_name: string
     week_start: string
-    locs: Map<string, { id: string; name: string; address: string; client_name: string; lat: number; lng: number; scheduled_date: string }>
+    locs: Map<string, { id: string; name: string; address: string; client_name: string; lat: number; lng: number; scheduled_date: string; estimated_duration_minutes: number }>
     dates: Set<string>
   }>()
 
@@ -872,6 +887,7 @@ export async function getRouteSuggestions() {
         lat: Number(s.location.latitude),
         lng: Number(s.location.longitude),
         scheduled_date: s.scheduled_date,
+        estimated_duration_minutes: s.estimated_duration_minutes || 60,
       })
     }
   }
@@ -908,35 +924,54 @@ export async function getRouteSuggestions() {
           return da - db
         })
 
-        // Pick most common original day, or Lunes as default
-        const dayCount: Record<number, number> = {}
-        let bestDay = 1
-        for (const l of cluster) {
-          const d = new Date(l.scheduled_date).getDay()
-          if (d >= 1 && d <= 5) {
-            dayCount[d] = (dayCount[d] || 0) + 1
-            if (!dayCount[bestDay] || dayCount[d] > dayCount[bestDay]) bestDay = d
+        // Check technician daily limit and split if needed
+        const maxMin = maxMinutesByTech.get(g.technician_id) ?? 420
+        const totalMin = cluster.reduce((s, l) => s + (l.estimated_duration_minutes || 60), 0)
+        const chunks = Math.ceil(totalMin / maxMin)
+        const daySpan = Math.min(chunks, 5) // max 5 weekdays
+
+        for (let chunkIdx = 0; chunkIdx < daySpan; chunkIdx++) {
+          const start = Math.floor((cluster.length / daySpan) * chunkIdx)
+          const end = Math.floor((cluster.length / daySpan) * (chunkIdx + 1))
+          const subCluster = cluster.slice(start, end)
+          if (subCluster.length < 2) continue
+
+          // Pick most common original day, or Lunes as default
+          const dayCount: Record<number, number> = {}
+          let bestDay = 1
+          for (const l of subCluster) {
+            const d = new Date(l.scheduled_date).getDay()
+            if (d >= 1 && d <= 5) {
+              dayCount[d] = (dayCount[d] || 0) + 1
+              if (!dayCount[bestDay] || dayCount[d] > dayCount[bestDay]) bestDay = d
+            }
           }
+
+          // Shift each chunk to a different weekday
+          const targetDay = ((bestDay - 1 + chunkIdx) % 5) + 1
+
+          // Compute target date within this week
+          const ws = new Date(g.week_start)
+          const dayOffset = targetDay === 0 ? 6 : targetDay - 1
+          ws.setDate(ws.getDate() + dayOffset)
+          const dateStr = ws.toISOString().slice(0, 10)
+
+          const subTotalMin = subCluster.reduce((s, l) => s + (l.estimated_duration_minutes || 60), 0)
+
+          suggestions.push({
+            name: chunks > 1 ? `Ruta ${city} (${chunkIdx + 1}/${daySpan})` : `Ruta ${city}`,
+            technician_id: g.technician_id,
+            technician_name: g.technician_name,
+            day_of_week: targetDay,
+            day_label: dayNames[targetDay],
+            scheduled_date: dateStr,
+            week_start: g.week_start,
+            location_count: subCluster.length,
+            total_minutes: subTotalMin,
+            location_ids: subCluster.map((l) => l.id),
+            locations: subCluster.map((l, i) => ({ ...l, visit_order: i + 1 })),
+          })
         }
-
-        // Compute target date within this week
-        const ws = new Date(g.week_start)
-        const dayOffset = bestDay === 0 ? 6 : bestDay - 1 // Mon=1 → offset 0, Sun=0 → offset 6
-        ws.setDate(ws.getDate() + dayOffset)
-        const dateStr = ws.toISOString().slice(0, 10)
-
-        suggestions.push({
-          name: `Ruta ${city}`,
-          technician_id: g.technician_id,
-          technician_name: g.technician_name,
-          day_of_week: bestDay,
-          day_label: dayNames[bestDay],
-          scheduled_date: dateStr,
-          week_start: g.week_start,
-          location_count: cluster.length,
-          location_ids: cluster.map((l) => l.id),
-          locations: cluster.map((l, i) => ({ ...l, visit_order: i + 1 })),
-        })
       }
     }
   }

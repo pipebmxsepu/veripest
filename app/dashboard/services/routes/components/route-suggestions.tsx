@@ -6,7 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { toast } from "sonner"
-import { Lightbulb, MapPin, User, Calendar, Plus, Loader2, X, Eye } from "lucide-react"
+import { Lightbulb, MapPin, User, Calendar, Clock, Plus, Loader2, X, Eye } from "lucide-react"
 import { createRoute } from "@/actions/routes"
 
 interface Suggestion {
@@ -18,6 +18,7 @@ interface Suggestion {
   scheduled_date: string
   week_start: string
   location_count: number
+  total_minutes?: number
   location_ids: string[]
   locations: { id: string; name: string; address: string; client_name: string; lat: number; lng: number }[]
 }
@@ -93,6 +94,12 @@ export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsPro
                     <MapPin className="h-3 w-3" />
                     {s.location_count} sedes
                   </Badge>
+                  {s.total_minutes && (
+                    <Badge variant="outline" className="text-[10px] gap-1">
+                      <Clock className="h-3 w-3" />
+                      {Math.round(s.total_minutes / 60)}h {s.total_minutes % 60}m
+                    </Badge>
+                  )}
                 </div>
                 <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
                   <span className="flex items-center gap-1">
