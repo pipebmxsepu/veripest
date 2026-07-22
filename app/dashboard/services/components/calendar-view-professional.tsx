@@ -52,6 +52,7 @@ import {
   ChevronDown,
   Check,
   ChevronsUpDown,
+  Mail,
 } from "lucide-react"
 import {
   DropdownMenu,
@@ -71,7 +72,7 @@ import {
   useSensors,
 } from "@dnd-kit/core"
 import { ServiceDetailDialog } from "./service-detail-dialog"
-import { getScheduledServices, updateServiceSchedule } from "@/actions/services"
+import { getScheduledServices, updateServiceSchedule, updateReminderStatus } from "@/actions/services"
 import { getTechnicians } from "@/actions/users"
 import { getServiceFrequencies } from "@/actions/system-config"
 import { getRoutes, createRoute, addLocationsToRoute } from "@/actions/routes"
@@ -163,7 +164,30 @@ export function CalendarViewProfessional({ fullHeight }: { fullHeight?: boolean 
   const [routeDialogOpen, setRouteDialogOpen] = useState(false)
   const [routeName, setRouteName] = useState("")
   const [creatingRoute, setCreatingRoute] = useState(false)
+  const [detailClient, setDetailClient] = useState<any>(null)
   const { toast } = useToast()
+  const [refreshingReminder, setRefreshingReminder] = useState<string | null>(null)
+
+  async function handleClientDetail(clientId: string) {
+    const client = clients.find((c) => c.id === clientId)
+    if (!client) return
+    const svcs = services.filter(
+      (s) => s.client_id === clientId && s.scheduled_date
+    )
+    setDetailClient({ ...client, services: svcs })
+  }
+
+  async function handleUpdateReminder(serviceId: string, status: string) {
+    setRefreshingReminder(serviceId)
+    const res = await updateReminderStatus(serviceId, status as any)
+    setRefreshingReminder(null)
+    if (res.success) {
+      toast({ title: "Actualizado", description: "Estado de recordatorio actualizado" })
+      loadData()
+    } else {
+      toast({ title: "Error", description: res.error || "No se pudo actualizar", variant: "destructive" })
+    }
+  }
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } })
@@ -288,7 +312,16 @@ export function CalendarViewProfessional({ fullHeight }: { fullHeight?: boolean 
   }
 
   return (
-    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+    <>
+      <CoordinationBar
+        services={filteredServices}
+        currentDate={currentDate}
+        viewMode={viewMode}
+        selectedClient={selectedClient}
+        onClientSelect={setSelectedClient}
+        onClientDetail={handleClientDetail}
+      />
+      <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
       <div className={`flex ${fullHeight ? "h-full" : "h-[calc(100vh-8rem)]"} overflow-hidden rounded-xl border bg-background`}>
 
         {/* ── Main ── */}
@@ -544,14 +577,6 @@ export function CalendarViewProfessional({ fullHeight }: { fullHeight?: boolean 
             </div>
           )}
 
-          <CoordinationBar
-            services={filteredServices}
-            currentDate={currentDate}
-            viewMode={viewMode}
-            selectedClient={selectedClient}
-            onClientSelect={setSelectedClient}
-          />
-
           {/* Content */}
           {loading ? (
             <div className="flex-1 flex items-center justify-center">
@@ -612,7 +637,104 @@ export function CalendarViewProfessional({ fullHeight }: { fullHeight?: boolean 
           onUpdate={loadData}
         />
       )}
-    </DndContext>
+
+      {/* Client reminder detail dialog */}
+      <Dialog open={!!detailClient} onOpenChange={(open) => !open && setDetailClient(null)}>
+        <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{detailClient?.name || "Detalle de recordatorio"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            {detailClient?.services?.length === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-4">
+                No hay servicios en este período
+              </p>
+            )}
+            {detailClient?.services?.map((svc: any) => {
+              const status = svc.reminder_status || "pending"
+              const statusLabel: Record<string, string> = {
+                pending: "Pendiente",
+                sent: "Avisado",
+                confirmed: "Coordinado",
+                not_needed: "No requiere",
+              }
+              return (
+                <div key={svc.id} className="rounded-lg border p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-medium text-sm">{svc.client_name}</p>
+                      <p className="text-xs text-muted-foreground">{svc.location_name}</p>
+                    </div>
+                    <Badge variant={status === "pending" ? "outline" : "secondary"} className="shrink-0 text-[10px]">
+                      {statusLabel[status] || status}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {svc.scheduled_date && format(parseISO(svc.scheduled_date), "EEE d 'de' MMM", { locale: es })}
+                    {svc.scheduled_time && ` — ${svc.scheduled_time}`}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Técnico: {svc.technician?.full_name || svc.technician_name || "—"}
+                  </p>
+                  {status === "pending" && (
+                    <div className="flex gap-2 pt-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex-1 h-7 text-xs"
+                        onClick={() => handleUpdateReminder(svc.id, "sent")}
+                        disabled={refreshingReminder === svc.id}
+                      >
+                        {refreshingReminder === svc.id ? (
+                          <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                        ) : (
+                          <Mail className="h-3 w-3 mr-1" />
+                        )}
+                        Ya avisé
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="flex-1 h-7 text-xs"
+                        onClick={() => handleUpdateReminder(svc.id, "confirmed")}
+                        disabled={refreshingReminder === svc.id}
+                      >
+                        {refreshingReminder === svc.id ? (
+                          <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                        ) : (
+                          <Check className="h-3 w-3 mr-1" />
+                        )}
+                        Coordinado
+                      </Button>
+                    </div>
+                  )}
+                  {status === "sent" && (
+                    <Button
+                      size="sm"
+                      className="h-7 text-xs"
+                      onClick={() => handleUpdateReminder(svc.id, "confirmed")}
+                      disabled={refreshingReminder === svc.id}
+                    >
+                      {refreshingReminder === svc.id ? (
+                        <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                      ) : (
+                        <Check className="h-3 w-3 mr-1" />
+                      )}
+                      Confirmar coordinación
+                    </Button>
+                  )}
+                  {status === "confirmed" && (
+                    <p className="text-xs text-green-600 flex items-center gap-1">
+                      <Check className="h-3 w-3" />
+                      Cliente coordinado
+                    </p>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 

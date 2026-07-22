@@ -16,6 +16,7 @@ interface CoordinationBarProps {
   viewMode: ViewMode
   selectedClient: string
   onClientSelect: (clientId: string) => void
+  onClientDetail: (clientId: string) => void
 }
 
 const STATUS_ORDER: Record<string, number> = {
@@ -46,7 +47,7 @@ function getDateRange(date: Date, viewMode: ViewMode): { start: Date; end: Date 
   }
 }
 
-export function CoordinationBar({ services, currentDate, viewMode, selectedClient, onClientSelect }: CoordinationBarProps) {
+export function CoordinationBar({ services, currentDate, viewMode, selectedClient, onClientSelect, onClientDetail }: CoordinationBarProps) {
   const scrollRef = useRef<HTMLDivElement>(null)
 
   const clientGroups = useMemo(() => {
@@ -127,7 +128,7 @@ export function CoordinationBar({ services, currentDate, viewMode, selectedClien
           return (
             <button
               key={client.id}
-              onClick={() => onClientSelect(isActive ? "all" : client.id)}
+              onClick={() => onClientDetail(client.id)}
               className={cn(
                 "shrink-0 flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors border cursor-pointer",
                 isActive
