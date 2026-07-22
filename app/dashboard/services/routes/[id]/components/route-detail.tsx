@@ -99,18 +99,20 @@ export function RouteDetail({ id }: { id: string }) {
     if (!route?.locations || index === 0) return
     const locs = [...route.locations]
     ;[locs[index - 1], locs[index]] = [locs[index], locs[index - 1]]
-    const order = locs.map((l: any) => l.location_id)
-    const res = await reorderRouteLocations(id, order)
-    if (res.success) loadRoute()
+    const newLocs = locs.map((l: any, i: number) => ({ ...l, visit_order: i + 1 }))
+    setRoute({ ...route, locations: newLocs })
+    const order = newLocs.map((l: any) => l.location_id)
+    await reorderRouteLocations(id, order)
   }
 
   async function handleMoveDown(index: number) {
     if (!route?.locations || index === route.locations.length - 1) return
     const locs = [...route.locations]
     ;[locs[index], locs[index + 1]] = [locs[index + 1], locs[index]]
-    const order = locs.map((l: any) => l.location_id)
-    const res = await reorderRouteLocations(id, order)
-    if (res.success) loadRoute()
+    const newLocs = locs.map((l: any, i: number) => ({ ...l, visit_order: i + 1 }))
+    setRoute({ ...route, locations: newLocs })
+    const order = newLocs.map((l: any) => l.location_id)
+    await reorderRouteLocations(id, order)
   }
 
   async function handleApplyToCalendar() {

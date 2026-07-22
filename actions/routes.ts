@@ -303,6 +303,15 @@ export async function applyRouteToCalendar(routeId: string) {
   const dateStr = targetDate.toISOString().slice(0, 10)
 
   const activeLocs = (route.route_locations || []).filter((rl: any) => rl.is_active !== false)
+
+  // Pre-fetch client_id for each location
+  const locIds = activeLocs.map((rl: any) => rl.location_id)
+  const { data: locs } = await supabase
+    .from("client_locations")
+    .select("id, client_id")
+    .in("id", locIds)
+  const clientByLocId = new Map((locs || []).map((l: any) => [l.id, l.client_id]))
+
   let updatedCount = 0
   let errors: string[] = []
 
@@ -311,6 +320,7 @@ export async function applyRouteToCalendar(routeId: string) {
     const visitHour = 8 + Math.floor(visitIdx * 1.5)
     const visitMin = (visitIdx * 90) % 60
     const visitTime = `${String(visitHour).padStart(2, "0")}:${String(visitMin).padStart(2, "0")}:00`
+    const clientId = clientByLocId.get(rl.location_id)
 
     const { data: existing } = await supabase
       .from("scheduled_services")
@@ -326,11 +336,12 @@ export async function applyRouteToCalendar(routeId: string) {
         .update({ route_id: routeId, scheduled_time: visitTime, technician_id: route.technician_id || undefined })
         .eq("id", existing.id)
       err = e
-    } else {
+    } else if (clientId) {
       const { error: e } = await supabase
         .from("scheduled_services")
         .insert({
           company_id: profile.company_id,
+          client_id: clientId,
           location_id: rl.location_id,
           route_id: routeId,
           scheduled_date: dateStr,
@@ -340,6 +351,9 @@ export async function applyRouteToCalendar(routeId: string) {
           reminder_status: "pending",
         })
       err = e
+    } else {
+      errors.push(`Ubicación ${rl.location_id} no tiene client_id`)
+      continue
     }
     if (err) errors.push(err.message)
     else updatedCount++
