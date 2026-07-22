@@ -3,7 +3,6 @@
 import { useState, useEffect, useRef, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Calendar } from "@/components/ui/calendar"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
@@ -41,7 +40,6 @@ import { es } from "date-fns/locale"
 import {
   ChevronLeft,
   ChevronRight,
-  Menu,
   Clock,
   User,
   MapPin,
@@ -137,11 +135,13 @@ export function CalendarViewProfessional() {
   const [isMobile, setIsMobile] = useState<boolean | null>(null)
   const [viewMode, setViewMode] = useState<ViewMode>("week")
   const [currentDate, setCurrentDate] = useState(new Date())
-  const [sidebarOpen, setSidebarOpen] = useState(false)
   const [services, setServices] = useState<any[]>([])
   const [technicians, setTechnicians] = useState<any[]>([])
   const [selectedService, setSelectedService] = useState<any>(null)
   const [selectedTechnician, setSelectedTechnician] = useState<string>("all")
+  const [selectedServiceType, setSelectedServiceType] = useState<string>("all")
+  const [selectedClient, setSelectedClient] = useState<string>("all")
+  const [showFilters, setShowFilters] = useState(false)
   const [loading, setLoading] = useState(true)
   const [activeId, setActiveId] = useState<string | null>(null)
   const { toast } = useToast()
@@ -154,7 +154,6 @@ export function CalendarViewProfessional() {
     // Initialize after mount to avoid SSR mismatch
     const mobile = window.innerWidth < 768
     setIsMobile(mobile)
-    setSidebarOpen(!mobile)
     if (mobile) setViewMode("agenda")
 
     loadData()
@@ -162,7 +161,6 @@ export function CalendarViewProfessional() {
     function handleResize() {
       const m = window.innerWidth < 768
       setIsMobile(m)
-      if (m) setSidebarOpen(false)
     }
     window.addEventListener("resize", handleResize)
     return () => window.removeEventListener("resize", handleResize)
@@ -176,9 +174,12 @@ export function CalendarViewProfessional() {
     setLoading(false)
   }
 
-  const filteredServices = services.filter((s) =>
-    selectedTechnician === "all" ? true : s.technician_id === selectedTechnician
-  )
+  const filteredServices = services.filter((s) => {
+    if (selectedTechnician !== "all" && s.technician_id !== selectedTechnician) return false
+    if (selectedServiceType !== "all" && !(s.service_category_categories?.includes(selectedServiceType) || s.service_type_category === selectedServiceType)) return false
+    if (selectedClient !== "all" && s.client_id !== selectedClient) return false
+    return true
+  })
 
   // ── Navigation ─────────────────────────────────────────────────────────────
 
@@ -256,119 +257,11 @@ export function CalendarViewProfessional() {
     <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
       <div className="flex h-[calc(100vh-8rem)] overflow-hidden rounded-xl border bg-background">
 
-        {/* ── Mobile overlay backdrop ── */}
-        {isMobile && sidebarOpen && (
-          <div
-            className="fixed inset-0 z-20 bg-black/40"
-            onClick={() => setSidebarOpen(false)}
-          />
-        )}
-
-        {/* ── Sidebar ── */}
-        <aside
-          className={cn(
-            "flex-shrink-0 border-r bg-background transition-all duration-200 overflow-hidden flex flex-col",
-            // On mobile: fixed overlay; on desktop: inline push
-            isMobile
-              ? cn(
-                  "fixed top-0 left-0 h-full z-30 shadow-xl",
-                  sidebarOpen ? "w-72 translate-x-0" : "w-72 -translate-x-full"
-                )
-              : sidebarOpen
-              ? "w-52"
-              : "w-0 border-r-0"
-          )}
-        >
-          {sidebarOpen && (
-            <div className="flex flex-col h-full overflow-y-auto">
-              {/* Mini calendar */}
-              <div className="p-1.5">
-                <Calendar
-                  mode="single"
-                  selected={currentDate}
-                  onSelect={(d) => d && setCurrentDate(d)}
-                  locale={es}
-                  className="rounded-md text-xs [&_button]:h-6 [&_button]:w-6 [&_button]:text-[11px] [&_th]:text-[10px] [&_table]:w-full [&_caption]:text-xs"
-                  modifiers={{
-                    hasService: filteredServices.map((s) =>
-                      s.scheduled_date ? parseISO(s.scheduled_date) : null
-                    ).filter(Boolean) as Date[],
-                  }}
-                  modifiersClassNames={{
-                    hasService: "after:absolute after:bottom-0.5 after:left-1/2 after:-translate-x-1/2 after:w-1 after:h-1 after:rounded-full after:bg-primary relative",
-                  }}
-                />
-              </div>
-
-              {/* Technician legend */}
-              {technicians.length > 0 && (
-                <div className="px-3 pb-3 border-t pt-3">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Técnicos</p>
-                  <div className="space-y-1">
-                    <button
-                      className={cn(
-                        "w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-sm transition-colors text-left",
-                        selectedTechnician === "all" ? "bg-accent font-medium" : "hover:bg-accent/50"
-                      )}
-                      onClick={() => setSelectedTechnician("all")}
-                    >
-                      <span
-                        className="w-3 h-3 rounded-sm flex-shrink-0 border"
-                        style={{ backgroundColor: "#e5e7eb" }}
-                      />
-                      Todos
-                    </button>
-                    {technicians.map((tech, i) => (
-                      <button
-                        key={tech.id}
-                        className={cn(
-                          "w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-sm transition-colors text-left",
-                          selectedTechnician === tech.id ? "bg-accent font-medium" : "hover:bg-accent/50"
-                        )}
-                        onClick={() =>
-                          setSelectedTechnician(selectedTechnician === tech.id ? "all" : tech.id)
-                        }
-                      >
-                        <span
-                          className="w-3 h-3 rounded-sm flex-shrink-0"
-                          style={{ backgroundColor: TECH_COLORS[i % TECH_COLORS.length] }}
-                        />
-                        <span className="truncate">{tech.full_name?.split(" ")[0] || tech.full_name}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Status legend */}
-              <div className="px-3 pb-4 border-t pt-3">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Estados</p>
-                <div className="space-y-1">
-                  {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
-                    <div key={key} className="flex items-center gap-2 text-xs text-muted-foreground px-2 py-0.5">
-                      <span className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ backgroundColor: cfg.dot }} />
-                      {cfg.label}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </aside>
-
         {/* ── Main ── */}
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
 
           {/* Header */}
           <div className="flex items-center gap-2 px-3 py-2 border-b flex-shrink-0 bg-background">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 shrink-0"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-            >
-              <Menu className="h-4 w-4" />
-            </Button>
 
             <Button
               variant="outline"
@@ -392,48 +285,15 @@ export function CalendarViewProfessional() {
               {getTitle()}
             </h2>
 
-            {/* Technician quick-filter (visible in header on mobile) */}
-            {technicians.length > 0 && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 relative">
-                    <User className="h-4 w-4" />
-                    {selectedTechnician !== "all" && (
-                      <span
-                        className="absolute top-1 right-1 w-2 h-2 rounded-full border border-background"
-                        style={{
-                          backgroundColor: TECH_COLORS[
-                            technicians.findIndex((t) => t.id === selectedTechnician) % TECH_COLORS.length
-                          ] ?? TECH_COLORS[0],
-                        }}
-                      />
-                    )}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem
-                    className={cn(selectedTechnician === "all" && "font-semibold bg-accent")}
-                    onClick={() => setSelectedTechnician("all")}
-                  >
-                    <span className="w-3 h-3 rounded-sm mr-2 border" style={{ backgroundColor: "#e5e7eb", display: "inline-block" }} />
-                    Todos
-                  </DropdownMenuItem>
-                  {technicians.map((tech, i) => (
-                    <DropdownMenuItem
-                      key={tech.id}
-                      className={cn(selectedTechnician === tech.id && "font-semibold bg-accent")}
-                      onClick={() => setSelectedTechnician(selectedTechnician === tech.id ? "all" : tech.id)}
-                    >
-                      <span
-                        className="w-3 h-3 rounded-sm mr-2 inline-block flex-shrink-0"
-                        style={{ backgroundColor: TECH_COLORS[i % TECH_COLORS.length] }}
-                      />
-                      {tech.full_name?.split(" ")[0] || tech.full_name}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+            {/* Filter toggle */}
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn("h-8 gap-1 text-xs shrink-0", showFilters && "bg-accent")}
+              onClick={() => setShowFilters(!showFilters)}
+            >
+              {showFilters ? "Ocultar filtros" : "Filtros"}
+            </Button>
 
             {/* View selector dropdown */}
             <DropdownMenu>
@@ -456,6 +316,75 @@ export function CalendarViewProfessional() {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+
+          {/* ── Filter bar ── */}
+          {showFilters && (
+            <div className="flex flex-wrap items-center gap-3 px-3 py-2 border-b bg-muted/30">
+              {/* Technician filter */}
+              <div className="flex items-center gap-2">
+                <User className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <select
+                  className="h-8 rounded-md border bg-background px-2 text-xs"
+                  value={selectedTechnician}
+                  onChange={(e) => setSelectedTechnician(e.target.value)}
+                >
+                  <option value="all">Todos los técnicos</option>
+                  {technicians.map((tech, i) => (
+                    <option key={tech.id} value={tech.id}>
+                      {tech.full_name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Service type filter */}
+              <div className="flex items-center gap-2">
+                <select
+                  className="h-8 rounded-md border bg-background px-2 text-xs"
+                  value={selectedServiceType}
+                  onChange={(e) => setSelectedServiceType(e.target.value)}
+                >
+                  <option value="all">Todos los servicios</option>
+                  <option value="desratizacion">Desratización</option>
+                  <option value="desinsectacion">Desinsectación</option>
+                  <option value="higienizado">Higienizado</option>
+                  <option value="sanitizacion">Sanitización</option>
+                </select>
+              </div>
+
+              {/* Client filter */}
+              <div className="flex items-center gap-2">
+                <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                <select
+                  className="h-8 rounded-md border bg-background px-2 text-xs"
+                  value={selectedClient}
+                  onChange={(e) => setSelectedClient(e.target.value)}
+                >
+                  <option value="all">Todos los clientes</option>
+                  {Array.from(new Set(services.map((s) => s.client_id))).map((cid) => {
+                    const client = services.find((s) => s.client_id === cid)
+                    return (
+                      <option key={cid} value={cid}>
+                        {client?.client_name || cid}
+                      </option>
+                    )
+                  })}
+                </select>
+              </div>
+
+              <div className="flex-1" />
+
+              {/* Status legend */}
+              <div className="flex items-center gap-3">
+                {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
+                  <div key={key} className="flex items-center gap-1 text-[11px] text-muted-foreground">
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cfg.dot }} />
+                    {cfg.label}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Content */}
           {loading ? (

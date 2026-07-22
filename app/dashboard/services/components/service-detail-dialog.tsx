@@ -82,19 +82,25 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
               </div>
             </div>
             {/* Service type subtitle */}
-            <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-1 flex-wrap">
-              <Wrench className="h-3.5 w-3.5 shrink-0" />
-              {service.service_category_names?.length > 0
-                ? service.service_category_names.join(" + ")
-                : service.service_type_name || "Servicio"}
+            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+              <Wrench className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+              {service.service_category_names?.length > 0 ? (
+                service.service_category_names.map((name: string, i: number) => (
+                  <Badge key={i} variant="secondary" className="text-xs font-normal">
+                    {name}
+                  </Badge>
+                ))
+              ) : (
+                <span className="text-xs text-muted-foreground">{service.service_type_name || "Servicio"}</span>
+              )}
               {service.is_recurring && (
                 <>
                   <span className="text-muted-foreground/40 mx-0.5">·</span>
-                  <Repeat className="h-3 w-3" />
-                  <span>{service.recurrence_type}</span>
+                  <Repeat className="h-3 w-3 text-muted-foreground" />
+                  <span className="text-xs text-muted-foreground">{service.recurrence_type}</span>
                 </>
               )}
-            </p>
+            </div>
           </DialogHeader>
 
           {/* Main info grid */}
