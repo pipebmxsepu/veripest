@@ -74,8 +74,8 @@ BEGIN
       WHERE array_length(v_client_ids, 1) < 5
       LIMIT (5 - array_length(v_client_ids, 1))
     LOOP
-      INSERT INTO clients (company_id, client_name, client_type, city, address, client_rut, contact_phone, is_active, created_by)
-      VALUES (v_company_id, client_data.name, client_data.ctype, client_data.city, client_data.addr, client_data.rut, '+56 9 1234 5678', true, v_user_id)
+      INSERT INTO clients (company_id, client_name, city, address, client_rut, contact_phone, is_active, created_by)
+      VALUES (v_company_id, client_data.name, client_data.city, client_data.addr, client_data.rut, '+56 9 1234 5678', true, v_user_id)
       RETURNING id INTO v_cid;
       v_client_ids := array_append(v_client_ids, v_cid);
     END LOOP;
