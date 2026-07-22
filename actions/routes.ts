@@ -140,6 +140,7 @@ export async function createRoute(data: {
   day_of_week?: number | null
   technician_id?: string | null
   location_ids?: string[]
+  scheduled_date?: string | null   // fecha destino sugerida
 }) {
   const supabase = await createClient()
   const { data: authUser, error: authErr } = await supabase.auth.getUser()
@@ -193,46 +194,40 @@ export async function createRoute(data: {
     await supabase.from("route_locations").insert(locs)
   }
 
-  // Link services — solo el próximo service futuro por cada location
-  if (data.location_ids?.length && route.id && data.day_of_week !== null && data.day_of_week !== undefined) {
+  // Link services — mueve a scheduled_date si se especifica, sino solo asigna route_id
+  if (data.location_ids?.length && route.id) {
     const today = new Date().toISOString().slice(0, 10)
     const { data: toUpdate } = await supabase
       .from("scheduled_services")
-      .select("id, scheduled_date, location_id")
+      .select("id, location_id, scheduled_date")
       .in("location_id", data.location_ids)
       .eq("company_id", profile.company_id)
       .gte("scheduled_date", today)
-      .or(`route_id.is.null,route_id.neq.${route.id}`)
+      .is("route_id", null)
 
     if (toUpdate?.length) {
-      // Solo el próximo servicio por location_id
-      const latestPerLoc = new Map<string, any>()
+      // Un servicio por locación, priorizando los que ya están en la fecha destino
+      const svcByLoc = new Map<string, any>()
       for (const svc of toUpdate) {
-        const existing = latestPerLoc.get(svc.location_id)
-        if (!existing || svc.scheduled_date < existing.scheduled_date) {
-          latestPerLoc.set(svc.location_id, svc)
+        const existing = svcByLoc.get(svc.location_id)
+        const isTargetDate = data.scheduled_date && svc.scheduled_date === data.scheduled_date
+        const existingIsTarget = existing && data.scheduled_date && existing.scheduled_date === data.scheduled_date
+        if (!existing || (isTargetDate && !existingIsTarget)) {
+          svcByLoc.set(svc.location_id, svc)
         }
       }
 
-      const targetDate = new Date()
-      let diff = (data.day_of_week - targetDate.getDay() + 7) % 7
-      if (diff === 0) diff = 7
-      targetDate.setDate(targetDate.getDate() + diff)
-      const dateStr = targetDate.toISOString().slice(0, 10)
-
-      for (const [locId, svc] of latestPerLoc) {
-        const locIndex = data.location_ids.indexOf(locId)
-        if (locIndex === -1) continue
-        const visitHour = 8 + Math.floor(locIndex * 1.5)
-        const visitMin = (locIndex * 90) % 60
-        const visitTime = `${String(visitHour).padStart(2, "0")}:${String(visitMin).padStart(2, "0")}:00`
-
-        await supabase.from("scheduled_services").update({
-          route_id: route.id,
-          scheduled_date: dateStr,
-          scheduled_time: visitTime,
-          technician_id: data.technician_id || undefined,
-        }).eq("id", svc.id)
+      for (const svc of svcByLoc.values()) {
+        const updateData: any = { route_id: route.id }
+        if (data.scheduled_date && svc.scheduled_date !== data.scheduled_date) {
+          const locIndex = data.location_ids.indexOf(svc.location_id)
+          const visitHour = 8 + Math.floor((locIndex || 0) * 1.5)
+          const visitMin = ((locIndex || 0) * 90) % 60
+          updateData.scheduled_date = data.scheduled_date
+          updateData.scheduled_time = `${String(visitHour).padStart(2, "0")}:${String(visitMin).padStart(2, "0")}:00`
+          if (data.technician_id) updateData.technician_id = data.technician_id
+        }
+        await supabase.from("scheduled_services").update(updateData).eq("id", svc.id)
       }
     }
   }
@@ -272,7 +267,6 @@ export async function deleteRoute(id: string) {
 
 export async function applyRouteToCalendar(routeId: string) {
   const supabase = await createClient()
-
   const { data: authUser } = await supabase.auth.getUser()
   if (!authUser?.user) return { success: false, error: "No autenticado" }
 
@@ -283,79 +277,46 @@ export async function applyRouteToCalendar(routeId: string) {
     .single()
 
   if (!route) return { success: false, error: "Ruta no encontrada" }
-  if (route.day_of_week === null || route.day_of_week === undefined) {
-    return { success: false, error: "La ruta debe tener un día asignado" }
-  }
 
   const { data: profile } = await supabase
     .from("user_profiles")
     .select("company_id")
     .eq("id", authUser.user.id)
     .single()
-
   if (!profile) return { success: false, error: "No profile" }
-
-  const today = new Date()
-  let daysUntil = (route.day_of_week - today.getDay() + 7) % 7
-  if (daysUntil === 0) daysUntil = 7
-  const targetDate = new Date(today)
-  targetDate.setDate(today.getDate() + daysUntil)
-  const dateStr = targetDate.toISOString().slice(0, 10)
 
   const activeLocs = (route.route_locations || []).filter((rl: any) => rl.is_active !== false)
   const locIds = activeLocs.map((rl: any) => rl.location_id)
 
-  // Pre-fetch client_id + service_type_id from existing services for these locations
-  const { data: existingServices } = await supabase
+  // Buscar servicios futuros no asignados a ruta para estas locaciones
+  const { data: services } = await supabase
     .from("scheduled_services")
-    .select("id, location_id, client_id, service_type_id, scheduled_date")
+    .select("id, location_id, scheduled_date")
     .in("location_id", locIds)
     .gte("scheduled_date", new Date().toISOString().slice(0, 10))
-    .order("scheduled_date", { ascending: true })
+    .is("route_id", null)
+    .order("scheduled_date")
 
-  // Group by location_id, pick the earliest future service
-  const bestPerLoc = new Map<string, any>()
-  for (const svc of existingServices || []) {
-    if (!bestPerLoc.has(svc.location_id)) {
-      bestPerLoc.set(svc.location_id, svc)
-    }
+  if (!services?.length) return { success: false, error: "No hay servicios sin ruta para estas locaciones" }
+
+  // Un servicio por locación (el más próximo)
+  const nextByLoc = new Map<string, any>()
+  for (const svc of services) {
+    if (!nextByLoc.has(svc.location_id)) nextByLoc.set(svc.location_id, svc)
   }
 
   let updatedCount = 0
-  let errors: string[] = []
-
-  for (const rl of activeLocs) {
-    const visitIdx = rl.visit_order - 1
-    const visitHour = 8 + Math.floor(visitIdx * 1.5)
-    const visitMin = (visitIdx * 90) % 60
-    const visitTime = `${String(visitHour).padStart(2, "0")}:${String(visitMin).padStart(2, "0")}:00`
-
-    const candidate = bestPerLoc.get(rl.location_id)
-    if (!candidate) {
-      errors.push(`No hay servicio futuro para ubicación ${rl.location_id}`)
-      continue
-    }
-
+  for (const svc of nextByLoc.values()) {
     const { error: e } = await supabase
       .from("scheduled_services")
-      .update({
-        route_id: routeId,
-        scheduled_date: dateStr,
-        scheduled_time: visitTime,
-        technician_id: route.technician_id || undefined,
-      })
-      .eq("id", candidate.id)
-
-    if (e) errors.push(e.message)
-    else updatedCount++
+      .update({ route_id: routeId })
+      .eq("id", svc.id)
+    if (!e) updatedCount++
   }
 
   revalidatePath("/dashboard/services/routes")
   revalidatePath("/dashboard/services")
-  if (errors.length > 0) {
-    return { success: false, error: `Errores (${errors.length}): ${errors[0]}`, data: { updatedCount, errors } }
-  }
-  return { success: true, data: { updatedCount, date: dateStr } }
+  return { success: true, data: { updatedCount } }
 }
 
 // ─── Route Locations ────────────────────────────────────────────────────────
@@ -847,37 +808,44 @@ export async function getRouteSuggestions() {
     .from("route_locations")
     .select("location_id")
     .eq("is_active", true)
-
   const assignedIds = new Set((assigned || []).map((r: any) => r.location_id))
 
-  // Group by (technician_id, day_of_week)
+  function getWeekStart(date: Date): string {
+    const d = new Date(date)
+    const day = d.getDay()
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1) // Monday
+    d.setDate(diff)
+    return d.toISOString().slice(0, 10)
+  }
+
+  // Group by (technician_id, week_start)
   const groups = new Map<string, {
     technician_id: string
     technician_name: string
-    day_of_week: number
-    day_label: string
-    locs: Map<string, { id: string; name: string; address: string; client_name: string; lat: number; lng: number }>
+    week_start: string
+    locs: Map<string, { id: string; name: string; address: string; client_name: string; lat: number; lng: number; scheduled_date: string }>
+    dates: Set<string>
   }>()
 
   const dayNames = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]
 
   for (const s of services) {
     if (!s.location_id || !s.location?.latitude || !s.location?.longitude) continue
-    const d = new Date(s.scheduled_date)
-    const dow = d.getDay()
-    const key = `${s.technician_id}_${dow}`
+    const weekStart = getWeekStart(new Date(s.scheduled_date))
+    const key = `${s.technician_id}_${weekStart}`
 
     if (!groups.has(key)) {
       groups.set(key, {
         technician_id: s.technician_id,
         technician_name: s.technician?.full_name || "Sin técnico",
-        day_of_week: dow,
-        day_label: dayNames[dow],
+        week_start: weekStart,
         locs: new Map(),
+        dates: new Set(),
       })
     }
 
     const g = groups.get(key)!
+    g.dates.add(s.scheduled_date)
     if (!g.locs.has(s.location_id)) {
       g.locs.set(s.location_id, {
         id: s.location_id,
@@ -886,135 +854,76 @@ export async function getRouteSuggestions() {
         client_name: s.location.client?.client_name || "",
         lat: Number(s.location.latitude),
         lng: Number(s.location.longitude),
+        scheduled_date: s.scheduled_date,
       })
     }
   }
 
-  // ── GPS histórico: analizar ejecuciones completadas en los últimos 60 días ──
-  const sixtyDaysAgo = new Date()
-  sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60)
-
-  const { data: pastExecutions } = await supabase
-    .from("service_executions")
-    .select(`
-      technician_id,
-      started_at,
-      scheduled_service_id,
-      scheduled_services!inner(
-        location_id,
-        scheduled_date,
-        location:location_id (
-          id, location_name, address, latitude, longitude,
-          client:client_id (client_name)
-        ),
-        technician:technician_id (full_name)
-      )
-    `)
-    .gte("started_at", sixtyDaysAgo.toISOString())
-    .eq("execution_status", "completed")
-    .order("started_at", { ascending: false })
-
-  if (pastExecutions?.length) {
-    const techMap = new Map<string, string>()
-    for (const ex of pastExecutions) {
-      const ss = (ex as any).scheduled_services
-      if (!ss?.location_id || !ss.location?.latitude || !ss.location?.longitude) continue
-      if (assignedIds.has(ss.location_id)) continue
-      if (!ex.started_at) continue
-
-      const d = new Date(ex.started_at)
-      const dow = d.getDay()
-      const key = `${ex.technician_id}_${dow}`
-      const techName = ss.technician?.full_name || "Técnico"
-
-      if (!groups.has(key)) {
-        groups.set(key, {
-          technician_id: ex.technician_id,
-          technician_name: techName,
-          day_of_week: dow,
-          day_label: dayNames[dow],
-          locs: new Map(),
-        })
-      }
-
-      techMap.set(ex.technician_id, techName)
-      const g = groups.get(key)!
-      if (!g.locs.has(ss.location_id)) {
-        g.locs.set(ss.location_id, {
-          id: ss.location_id,
-          name: ss.location.location_name,
-          address: ss.location.address,
-          client_name: ss.location.client?.client_name || "",
-          lat: Number(ss.location.latitude),
-          lng: Number(ss.location.longitude),
-        })
-      }
-    }
-  }
-
-  // Filter: solo mostrar sugerencias de lunes a viernes
-  const groupsArr = Array.from(groups.entries())
-  const weekdayGroups = groupsArr.filter(([, g]) => g.day_of_week >= 1 && g.day_of_week <= 5)
-  const weekendGroups = groupsArr.filter(([, g]) => g.day_of_week === 0 || g.day_of_week === 6)
-
   const CLUSTER_RADIUS_KM = 25
   const suggestions: any[] = []
 
-  function buildSuggestions(source: Array<[string, any]>, maxResults?: number) {
-    for (const [, g] of source) {
-      const locs = Array.from(g.locs.values())
-      if (locs.length < 2) continue
+  for (const g of groups.values()) {
+    const techLocs = Array.from(g.locs.values())
+    const unrouted = techLocs.filter((l) => !assignedIds.has(l.id))
+    if (unrouted.length < 2) continue
 
-      const unrouted = locs.filter((l) => !assignedIds.has(l.id))
-      if (unrouted.length < 2) continue
+    const remaining = [...unrouted]
+    while (remaining.length > 0) {
+      const cluster = [remaining[0]]
+      remaining.splice(0, 1)
 
-      const remaining = [...unrouted]
-      while (remaining.length > 0) {
-        const cluster: typeof remaining = [remaining[0]]
-        remaining.splice(0, 1)
+      for (let i = remaining.length - 1; i >= 0; i--) {
+        const dist = haversineDistance(cluster[0].lat, cluster[0].lng, remaining[i].lat, remaining[i].lng)
+        if (dist <= CLUSTER_RADIUS_KM) {
+          cluster.push(remaining[i])
+          remaining.splice(i, 1)
+        }
+      }
 
-        for (let i = remaining.length - 1; i >= 0; i--) {
-          const dist = haversineDistance(cluster[0].lat, cluster[0].lng, remaining[i].lat, remaining[i].lng)
-          if (dist <= CLUSTER_RADIUS_KM) {
-            cluster.push(remaining[i])
-            remaining.splice(i, 1)
+      if (cluster.length >= 2) {
+        const avgLat = cluster.reduce((s, l) => s + l.lat, 0) / cluster.length
+        const avgLng = cluster.reduce((s, l) => s + l.lng, 0) / cluster.length
+        const city = cluster[0].address?.split(",").pop()?.trim() || "Zona"
+
+        cluster.sort((a, b) => {
+          const da = haversineDistance(avgLat, avgLng, a.lat, a.lng)
+          const db = haversineDistance(avgLat, avgLng, b.lat, b.lng)
+          return da - db
+        })
+
+        // Pick most common original day, or Lunes as default
+        const dayCount: Record<number, number> = {}
+        let bestDay = 1
+        for (const l of cluster) {
+          const d = new Date(l.scheduled_date).getDay()
+          if (d >= 1 && d <= 5) {
+            dayCount[d] = (dayCount[d] || 0) + 1
+            if (!dayCount[bestDay] || dayCount[d] > dayCount[bestDay]) bestDay = d
           }
         }
 
-        if (cluster.length >= 2) {
-          const avgLat = cluster.reduce((s, l) => s + l.lat, 0) / cluster.length
-          const avgLng = cluster.reduce((s, l) => s + l.lng, 0) / cluster.length
-          const city = cluster[0].address?.split(",").pop()?.trim() || "Zona"
+        // Compute target date within this week
+        const ws = new Date(g.week_start)
+        const dayOffset = bestDay === 0 ? 6 : bestDay - 1 // Mon=1 → offset 0, Sun=0 → offset 6
+        ws.setDate(ws.getDate() + dayOffset)
+        const dateStr = ws.toISOString().slice(0, 10)
 
-          cluster.sort((a, b) => {
-            const da = haversineDistance(avgLat, avgLng, a.lat, a.lng)
-            const db = haversineDistance(avgLat, avgLng, b.lat, b.lng)
-            return da - db
-          })
-
-          suggestions.push({
-            name: `Ruta ${city} (${g.day_label})`,
-            technician_id: g.technician_id,
-            technician_name: g.technician_name,
-            day_of_week: g.day_of_week,
-            day_label: g.day_label,
-            location_count: cluster.length,
-            location_ids: cluster.map((l) => l.id),
-            locations: cluster.map((l, i) => ({ ...l, visit_order: i + 1 })),
-          })
-        }
+        suggestions.push({
+          name: `Ruta ${city}`,
+          technician_id: g.technician_id,
+          technician_name: g.technician_name,
+          day_of_week: bestDay,
+          day_label: dayNames[bestDay],
+          scheduled_date: dateStr,
+          week_start: g.week_start,
+          location_count: cluster.length,
+          location_ids: cluster.map((l) => l.id),
+          locations: cluster.map((l, i) => ({ ...l, visit_order: i + 1 })),
+        })
       }
-      if (maxResults && suggestions.length >= maxResults) break
     }
   }
 
-  // Procesar lunes a viernes primero
-  buildSuggestions(weekdayGroups)
-  // Solo agregar fines de semana si hay pocas sugerencias
-  if (suggestions.length < 5) buildSuggestions(weekendGroups, 5 - suggestions.length)
-
-  // Sort by most locations first
   suggestions.sort((a, b) => b.location_count - a.location_count)
-
   return { success: true, data: suggestions }
 }

@@ -15,6 +15,8 @@ interface Suggestion {
   technician_name: string
   day_of_week: number
   day_label: string
+  scheduled_date: string
+  week_start: string
   location_count: number
   location_ids: string[]
   locations: { id: string; name: string; address: string; client_name: string; lat: number; lng: number }[]
@@ -45,6 +47,7 @@ export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsPro
         technician_id: s.technician_id,
         day_of_week: s.day_of_week,
         location_ids: s.location_ids,
+        scheduled_date: s.scheduled_date,
       })
       console.log("Resultado createRoute:", res)
       if (res.success) {
@@ -96,10 +99,10 @@ export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsPro
                     <User className="h-3 w-3" />
                     {s.technician_name}
                   </span>
-                  <span className="flex items-center gap-1">
-                    <Calendar className="h-3 w-3" />
-                    {s.day_label}
-                  </span>
+                <span className="flex items-center gap-1">
+                  <Calendar className="h-3 w-3" />
+                  {new Date(s.scheduled_date).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "short" })}
+                </span>
                 </div>
               </div>
               <div className="flex items-center gap-1 shrink-0">
@@ -138,7 +141,7 @@ export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsPro
             <div className="space-y-4">
               <div className="flex gap-3 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1"><User className="h-3.5 w-3.5" />{detailSuggestion.technician_name}</span>
-                <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />{detailSuggestion.day_label}</span>
+                <span className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5" />{new Date(detailSuggestion.scheduled_date).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "short" })}</span>
                 <span className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5" />{detailSuggestion.location_count} sedes</span>
               </div>
 
