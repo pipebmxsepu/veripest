@@ -52,7 +52,6 @@ import {
   ChevronDown,
   Check,
   ChevronsUpDown,
-  Mail,
 } from "lucide-react"
 import {
   DropdownMenu,
@@ -677,38 +676,7 @@ export function CalendarViewProfessional({ fullHeight }: { fullHeight?: boolean 
                   <p className="text-xs text-muted-foreground">
                     Técnico: {svc.technician?.full_name || svc.technician_name || "—"}
                   </p>
-                  {status === "pending" && (
-                    <div className="flex gap-2 pt-1">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="flex-1 h-7 text-xs"
-                        onClick={() => handleUpdateReminder(svc.id, "sent")}
-                        disabled={refreshingReminder === svc.id}
-                      >
-                        {refreshingReminder === svc.id ? (
-                          <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                        ) : (
-                          <Mail className="h-3 w-3 mr-1" />
-                        )}
-                        Ya avisé
-                      </Button>
-                      <Button
-                        size="sm"
-                        className="flex-1 h-7 text-xs"
-                        onClick={() => handleUpdateReminder(svc.id, "confirmed")}
-                        disabled={refreshingReminder === svc.id}
-                      >
-                        {refreshingReminder === svc.id ? (
-                          <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                        ) : (
-                          <Check className="h-3 w-3 mr-1" />
-                        )}
-                        Coordinado
-                      </Button>
-                    </div>
-                  )}
-                  {status === "sent" && (
+                  {(status === "pending" || status === "sent") && (
                     <Button
                       size="sm"
                       className="h-7 text-xs"
@@ -720,7 +688,7 @@ export function CalendarViewProfessional({ fullHeight }: { fullHeight?: boolean 
                       ) : (
                         <Check className="h-3 w-3 mr-1" />
                       )}
-                      Confirmar coordinación
+                      Coordinado
                     </Button>
                   )}
                   {status === "confirmed" && (
