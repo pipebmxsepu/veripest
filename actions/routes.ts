@@ -85,10 +85,27 @@ export async function getRoutes() {
 
   if (error) return { success: false, error: error.message }
 
+  // Get the earliest scheduled_date for each route's services
+  const routeIds = data.map((r: any) => r.id)
+  const { data: serviceDates } = await supabase
+    .from("scheduled_services")
+    .select("route_id, scheduled_date")
+    .in("route_id", routeIds)
+    .gte("scheduled_date", new Date().toISOString().slice(0, 10))
+    .order("scheduled_date")
+
+  const earliestDateByRoute = new Map<string, string>()
+  for (const svc of serviceDates || []) {
+    if (!earliestDateByRoute.has(svc.route_id)) {
+      earliestDateByRoute.set(svc.route_id, svc.scheduled_date)
+    }
+  }
+
   const enriched = data.map((r: any) => ({
     ...r,
     technician_name: r.technician?.full_name,
     location_count: r.route_locations?.[0]?.count || 0,
+    next_service_date: earliestDateByRoute.get(r.id) || null,
   }))
 
   return { success: true, data: enriched }

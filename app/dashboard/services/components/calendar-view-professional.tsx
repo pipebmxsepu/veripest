@@ -84,14 +84,14 @@ const START_HOUR = 0
 const END_HOUR = 24
 
 const TECH_COLORS = [
-  "#3b82f6", // blue
-  "#f97316", // orange
-  "#8b5cf6", // violet
+  "#06b6d4", // cyan  (evita confusión con #3b82f6 = Planificado)
+  "#e11d48", // rose  (evita confusión con #f97316 = En Progreso)
+  "#65a30d", // lime  (evita confusión con #8b5cf6 = Por Validar)
   "#ec4899", // pink
-  "#14b8a6", // teal
-  "#eab308", // yellow
-  "#ef4444", // red
-  "#22c55e", // green
+  "#0d9488", // teal
+  "#d97706", // amber
+  "#6366f1", // indigo
+  "#10b981", // emerald
 ]
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string; dot: string }> = {
@@ -224,6 +224,38 @@ export function CalendarViewProfessional({ fullHeight, highlightDate }: { fullHe
     if (freqRes.success && freqRes.data) setFrequencies(freqRes.data)
     if (routesRes.success && routesRes.data) setRoutes(routesRes.data)
     setLoading(false)
+  }
+
+  async function handleCreateRouteFromView() {
+    if (!routeName.trim()) return
+    setCreatingRoute(true)
+    try {
+      const locationIds = [...new Set(filteredServices.map((s: any) => s.location_id).filter(Boolean))]
+      if (locationIds.length === 0) {
+        toast({ title: "Error", description: "No hay sedes con ubicación en esta vista", variant: "destructive" })
+        setCreatingRoute(false)
+        return
+      }
+
+      const res = await createRoute({
+        name: routeName.trim(),
+        technician_id: selectedTechnician !== "all" ? selectedTechnician : null,
+        location_ids: locationIds,
+      })
+
+      if (res.success) {
+        toast({ title: "Ruta creada", description: `"${routeName.trim()}" con ${locationIds.length} sedes` })
+        setRouteDialogOpen(false)
+        setRouteName("")
+        loadData()
+      } else {
+        toast({ title: "Error", description: res.error || "No se pudo crear la ruta", variant: "destructive" })
+      }
+    } catch {
+      toast({ title: "Error", description: "Error inesperado", variant: "destructive" })
+    } finally {
+      setCreatingRoute(false)
+    }
   }
 
   const filteredServices = services.filter((s) => {
@@ -773,35 +805,6 @@ function TimelineView({
     const top = (h + m / 60) * HOUR_HEIGHT
     const height = Math.max(((service.estimated_duration_minutes || 60) / 60) * HOUR_HEIGHT - 2, 20)
     return { top, height }
-  }
-
-  async function handleCreateRouteFromView() {
-    if (!routeName.trim()) return
-    setCreatingRoute(true)
-    try {
-      const locationIds = [...new Set(filteredServices.map((s: any) => s.location_id).filter(Boolean))]
-      if (locationIds.length === 0) { toast.error("No hay sedes con ubicación en esta vista"); return }
-
-      const technician = technicians.find((t: any) => t.id === selectedTechnician)
-      const res = await createRoute({
-        name: routeName.trim(),
-        technician_id: selectedTechnician !== "all" ? selectedTechnician : null,
-        location_ids: locationIds,
-      })
-
-      if (res.success) {
-        toast.success(`Ruta "${routeName.trim()}" creada con ${locationIds.length} sedes`)
-        setRouteDialogOpen(false)
-        setRouteName("")
-        loadData()
-      } else {
-        toast.error(res.error || "Error al crear ruta")
-      }
-    } catch (err) {
-      toast.error("Error inesperado")
-    } finally {
-      setCreatingRoute(false)
-    }
   }
 
   const showNowLine = days.some((d) => isToday(d))

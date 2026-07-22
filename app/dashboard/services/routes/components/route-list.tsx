@@ -222,12 +222,17 @@ export function RouteList() {
                       {route.technician_name}
                     </Badge>
                   )}
-                  {route.day_of_week !== null && route.day_of_week !== undefined && (
+                  {route.next_service_date ? (
+                    <Badge variant="secondary" className="text-[10px] gap-1">
+                      <CalendarDays className="h-3 w-3" />
+                      {new Date(route.next_service_date).toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "short" })}
+                    </Badge>
+                  ) : route.day_of_week !== null && route.day_of_week !== undefined ? (
                     <Badge variant="secondary" className="text-[10px] gap-1">
                       <Calendar className="h-3 w-3" />
                       {DAY_LABELS[route.day_of_week]}
                     </Badge>
-                  )}
+                  ) : null}
                   <Badge variant="secondary" className="text-[10px] gap-1">
                     <MapPin className="h-3 w-3" />
                     {route.location_count} sede{route.location_count !== 1 ? "s" : ""}
