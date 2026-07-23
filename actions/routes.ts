@@ -104,13 +104,26 @@ export async function getRoutes() {
     maxDateByRoute.set(svc.route_id, svc.scheduled_date)
   }
 
-  const enriched = data.map((r: any) => ({
-    ...r,
-    technician_name: r.technician?.full_name,
-    location_count: r.route_locations?.[0]?.count || 0,
-    service_date_min: minDateByRoute.get(r.id) || null,
-    service_date_max: maxDateByRoute.get(r.id) || null,
-  }))
+  const enriched = data.map((r: any) => {
+    // Efficiency: avg km between consecutive stops
+    const locCount = r.route_locations?.[0]?.count || 0
+    let efficiency: "high" | "medium" | "low" = "medium"
+    if (locCount > 1 && r.total_distance_km) {
+      const avgKmBetweenStops = r.total_distance_km / (locCount - 1)
+      if (avgKmBetweenStops < 5) efficiency = "high"
+      else if (avgKmBetweenStops > 15) efficiency = "low"
+    } else if (locCount <= 1) {
+      efficiency = "high" // single stop is trivially efficient
+    }
+    return {
+      ...r,
+      technician_name: r.technician?.full_name,
+      location_count: locCount,
+      service_date_min: minDateByRoute.get(r.id) || null,
+      service_date_max: maxDateByRoute.get(r.id) || null,
+      efficiency,
+    }
+  })
 
   return { success: true, data: enriched }
 }
@@ -1022,6 +1035,12 @@ export async function getRouteSuggestions() {
             ? twServices.reduce((latest, l) => l.time_window_end > latest ? l.time_window_end : latest, twServices[0].time_window_end!)
             : null
 
+          // Compute efficiency: average km from centroid
+          const subAvgLat = subCluster.reduce((s, l) => s + l.lat, 0) / subCluster.length
+          const subAvgLng = subCluster.reduce((s, l) => s + l.lng, 0) / subCluster.length
+          const avgDistFromCenter = subCluster.reduce((s, l) => s + haversineDistance(subAvgLat, subAvgLng, l.lat, l.lng), 0) / subCluster.length
+          const efficiency = avgDistFromCenter < 5 ? "high" : avgDistFromCenter > 15 ? "low" : "medium"
+
           suggestions.push({
             name: chunks > 1 ? `Ruta ${city} (${chunkIdx + 1}/${daySpan})` : `Ruta ${city}`,
             technician_id: g.technician_id,
@@ -1035,6 +1054,7 @@ export async function getRouteSuggestions() {
             is_date_locked: false,
             time_window_start: twStart,
             time_window_end: twEnd,
+            efficiency,
             location_ids: subCluster.map((l) => l.id),
             locations: subCluster.map((l, i) => ({ ...l, visit_order: i + 1 })),
           })
@@ -1045,4 +1065,180 @@ export async function getRouteSuggestions() {
 
   suggestions.sort((a, b) => b.location_count - a.location_count)
   return { success: true, data: suggestions }
+}
+
+// ─── Monthly Optimization ────────────────────────────────────────────────────
+
+export async function getMonthlyOptimization() {
+  const supabase = await createClient()
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .single()
+
+  if (!profile) return { success: false, error: "No profile" }
+
+  const eightWeeksOut = new Date()
+  eightWeeksOut.setDate(eightWeeksOut.getDate() + 56)
+
+  const { data: services } = await supabase
+    .from("scheduled_services")
+    .select(`
+      id, technician_id, scheduled_date, estimated_duration_minutes,
+      is_date_locked, location_id,
+      location:location_id (
+        id, location_name, address, latitude, longitude,
+        client:client_id (client_name)
+      ),
+      technician:technician_id (full_name)
+    `)
+    .eq("company_id", profile.company_id)
+    .gte("scheduled_date", new Date().toISOString().slice(0, 10))
+    .lte("scheduled_date", eightWeeksOut.toISOString().slice(0, 10))
+    .is("route_id", null)
+    .order("scheduled_date")
+
+  if (!services?.length) return { success: true, data: [] }
+
+  // Group by technician
+  const byTech = new Map<string, {
+    technician_name: string
+    services: typeof services
+  }>()
+  for (const s of services) {
+    const tid = s.technician_id || "unassigned"
+    if (!byTech.has(tid)) {
+      byTech.set(tid, {
+        technician_name: s.technician?.full_name || "Sin técnico",
+        services: [],
+      })
+    }
+    byTech.get(tid)!.services.push(s)
+  }
+
+  function getWeekStart(date: Date): string {
+    const d = new Date(date)
+    const day = d.getDay()
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1)
+    d.setDate(diff)
+    return d.toISOString().slice(0, 10)
+  }
+
+  const CLUSTER_RADIUS_KM = 25
+  const dayNames = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]
+
+  const monthlyPlan: any[] = []
+
+  for (const [techId, group] of byTech) {
+    // Group services by their original week
+    const weekGroups = new Map<string, any[]>()
+    for (const s of group.services) {
+      if (!s.location_id || !s.location?.latitude || !s.location?.longitude) continue
+      const ws = getWeekStart(new Date(s.scheduled_date))
+      if (!weekGroups.has(ws)) weekGroups.set(ws, [])
+      weekGroups.get(ws)!.push(s)
+    }
+
+    // For each week, create optimal clusters
+    for (const [weekStart, weekSvcs] of weekGroups) {
+      if (weekSvcs.length < 2) continue
+
+      // Build points array
+      const points = weekSvcs.map((s: any) => ({
+        id: s.id,
+        location_id: s.location_id,
+        name: s.location.location_name,
+        address: s.location.address,
+        client_name: s.location.client?.client_name || "",
+        lat: Number(s.location.latitude),
+        lng: Number(s.location.longitude),
+        scheduled_date: s.scheduled_date,
+        estimated_duration_minutes: s.estimated_duration_minutes || 60,
+        is_date_locked: s.is_date_locked || false,
+      }))
+
+      // Cluster by proximity
+      const remaining = [...points]
+      while (remaining.length > 0) {
+        const cluster = [remaining[0]]
+        remaining.splice(0, 1)
+
+        for (let i = remaining.length - 1; i >= 0; i--) {
+          const dist = haversineDistance(cluster[0].lat, cluster[0].lng, remaining[i].lat, remaining[i].lng)
+          if (dist <= CLUSTER_RADIUS_KM) {
+            cluster.push(remaining[i])
+            remaining.splice(i, 1)
+          }
+        }
+
+        if (cluster.length < 2) {
+          // Single isolated service — suggest as individual
+          const s = cluster[0]
+          monthlyPlan.push({
+            week_start: weekStart,
+            technician_id: techId,
+            technician_name: group.technician_name,
+            suggestion_name: s.name,
+            location_count: 1,
+            total_minutes: s.estimated_duration_minutes || 60,
+            efficiency: "high" as const,
+            service_count: 1,
+            days_used: 1,
+            locations: [{ ...s, visit_order: 1 }],
+          })
+          continue
+        }
+
+        // Sort by distance from centroid
+        const cLat = cluster.reduce((s, l) => s + l.lat, 0) / cluster.length
+        const cLng = cluster.reduce((s, l) => s + l.lng, 0) / cluster.length
+        cluster.sort((a, b) => {
+          const da = haversineDistance(cLat, cLng, a.lat, a.lng)
+          const db = haversineDistance(cLat, cLng, b.lat, b.lng)
+          return da - db
+        })
+
+        // Compute efficiency
+        const avgDistFromCenter = cluster.reduce((s, l) => s + haversineDistance(cLat, cLng, l.lat, l.lng), 0) / cluster.length
+        const efficiency: "high" | "medium" | "low" = avgDistFromCenter < 5 ? "high" : avgDistFromCenter > 15 ? "low" : "medium"
+
+        // Pick best day (most common original day)
+        const dayCount: Record<number, number> = {}
+        let bestDay = 1
+        for (const l of cluster) {
+          const d = new Date(l.scheduled_date).getDay()
+          if (d >= 1 && d <= 5) {
+            dayCount[d] = (dayCount[d] || 0) + 1
+            if (!dayCount[bestDay] || dayCount[d] > dayCount[bestDay]) bestDay = d
+          }
+        }
+
+        const ws = new Date(weekStart)
+        const dayOffset = bestDay === 0 ? 6 : bestDay - 1
+        ws.setDate(ws.getDate() + dayOffset)
+
+        monthlyPlan.push({
+          week_start: weekStart,
+          scheduled_date: ws.toISOString().slice(0, 10),
+          technician_id: techId,
+          technician_name: group.technician_name,
+          suggestion_name: `Ruta ${cluster[0].address?.split(",").pop()?.trim() || "Zona"}`,
+          location_count: cluster.length,
+          total_minutes: cluster.reduce((s, l) => s + (l.estimated_duration_minutes || 60), 0),
+          efficiency,
+          day_label: dayNames[bestDay],
+          service_count: cluster.length,
+          days_used: 1,
+          location_ids: cluster.map((l) => l.location_id),
+          locations: cluster.map((l, i) => ({ ...l, visit_order: i + 1 })),
+        })
+      }
+    }
+  }
+
+  // Sort by week_start
+  monthlyPlan.sort((a, b) => a.week_start.localeCompare(b.week_start))
+
+  return { success: true, data: monthlyPlan }
 }

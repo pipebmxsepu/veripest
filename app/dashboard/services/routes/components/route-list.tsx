@@ -14,6 +14,7 @@ import { toast } from "sonner"
 import { Plus, Route, MapPin, User, Calendar, Clock, RefreshCw, Trash2, Loader2, Map, CalendarDays } from "lucide-react"
 import { getRoutes, createRoute, deleteRoute, optimizeRoute, getRoute, getUnassignedLocations, getRouteSuggestions, applyRouteToCalendar } from "@/actions/routes"
 import { RouteSuggestions } from "./route-suggestions"
+import { MonthlyOptimization } from "./monthly-optimization"
 import { getTechnicians } from "@/actions/users"
 
 const DAY_LABELS: Record<number, string> = {
@@ -177,6 +178,8 @@ export function RouteList() {
 
       <RouteSuggestions suggestions={suggestions} onRefresh={loadData} />
 
+      <MonthlyOptimization onRefresh={loadData} />
+
       {routes.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
@@ -240,6 +243,24 @@ export function RouteList() {
                     <MapPin className="h-3 w-3" />
                     {route.location_count} sede{route.location_count !== 1 ? "s" : ""}
                   </Badge>
+                  {route.efficiency === "high" && (
+                    <Badge className="text-[10px] gap-1 bg-green-100 text-green-800 border-green-200 hover:bg-green-100">
+                      <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                      Compacta
+                    </Badge>
+                  )}
+                  {route.efficiency === "medium" && (
+                    <Badge variant="secondary" className="text-[10px] gap-1 bg-yellow-100 text-yellow-800 border-yellow-200">
+                      <span className="w-1.5 h-1.5 rounded-full bg-yellow-500" />
+                      Normal
+                    </Badge>
+                  )}
+                  {route.efficiency === "low" && (
+                    <Badge variant="secondary" className="text-[10px] gap-1 bg-red-100 text-red-800 border-red-200">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                      Dispersa
+                    </Badge>
+                  )}
                   {route.total_estimated_minutes && (
                     <Badge variant="secondary" className="text-[10px] gap-1">
                       <Clock className="h-3 w-3" />

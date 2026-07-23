@@ -22,6 +22,7 @@ interface Suggestion {
   is_date_locked?: boolean
   time_window_start?: string | null
   time_window_end?: string | null
+  efficiency?: "high" | "medium" | "low"
   location_ids: string[]
   locations: { id: string; name: string; address: string; client_name: string; lat: number; lng: number }[]
 }
@@ -97,6 +98,18 @@ export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsPro
                     <MapPin className="h-3 w-3" />
                     {s.location_count} sedes
                   </Badge>
+                  {s.efficiency === "high" && (
+                    <Badge className="text-[10px] gap-1 bg-green-100 text-green-800 border-green-200 hover:bg-green-100">
+                      <span className="w-1.5 h-1.5 rounded-full bg-green-500" />
+                      Compacta
+                    </Badge>
+                  )}
+                  {s.efficiency === "low" && (
+                    <Badge variant="secondary" className="text-[10px] gap-1 bg-red-100 text-red-800 border-red-200">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-500" />
+                      Dispersa
+                    </Badge>
+                  )}
                   {s.total_minutes && (
                     <Badge variant="outline" className="text-[10px] gap-1">
                       <Clock className="h-3 w-3" />
