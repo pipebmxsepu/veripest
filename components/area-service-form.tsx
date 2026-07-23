@@ -31,7 +31,7 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
 
   const loadFields = async () => {
     setLoading(true)
-    const result = await getDeviceFormFields("", `${serviceTypeName || ""} ${serviceTypeCategory || ""}`, true)
+    const result = await getDeviceFormFields("", `${serviceTypeName || ""} ${serviceTypeCategory || ""}`, true, serviceTypeCategory)
     if (result.success && result.data) {
       setFormFields(result.data)
       const initial: Record<string, any> = {}

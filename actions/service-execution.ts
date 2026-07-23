@@ -317,7 +317,8 @@ export async function updateDeviceInspection(
 export async function getDeviceFormFields(
   deviceTypeId: string,
   deviceName = "",
-  requiresBaitHint?: boolean, // passed from client — avoids re-querying device_types
+  requiresBaitHint?: boolean, // passed from client - avoids re-querying device_types
+  categoryOverride?: string,  // explicit category when deviceTypeId is empty (e.g. area services)
 ): Promise<{
   success: boolean
   data?: DeviceFormField[]
@@ -360,7 +361,7 @@ export async function getDeviceFormFields(
   // Only fall back to hardcoded defaults when no custom fields exist in the DB.
   // Otherwise always return the DB fields so seed data takes effect.
   if (fields.length === 0) {
-    const defaults = getDefaultFormFields(deviceTypeId, `${dt?.name || ""} ${deviceName}`, dt?.service_category || "")
+    const defaults = getDefaultFormFields(deviceTypeId, `${dt?.name || ""} ${deviceName}`, categoryOverride || dt?.service_category || "")
     return { success: true, data: defaults }
   }
 
