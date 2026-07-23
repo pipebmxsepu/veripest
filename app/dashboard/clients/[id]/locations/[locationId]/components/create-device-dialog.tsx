@@ -116,16 +116,19 @@ export function CreateDeviceDialog({
 
       // Auto-advance wizard based on preselected category
       if (preSelectedServiceCategory) {
-        console.log("[v0] Preselecting service category:", preSelectedServiceCategory)
         setSelectedServiceCategory(preSelectedServiceCategory)
         if (SERVICE_ONLY_CATEGORIES.includes(preSelectedServiceCategory)) {
+          setWizardMode("area")
+          setWizardStep("configure")
+        } else if (preSelectedZoneId) {
+          // Has a zone → editing existing area service
           setWizardMode("area")
           setWizardStep("configure")
         } else if (!FLEXIBLE_CATEGORIES.includes(preSelectedServiceCategory)) {
           setWizardMode("devices")
           setWizardStep("configure")
         }
-        // FLEXIBLE_CATEGORIES stays on "choose" so user decides
+        // FLEXIBLE_CATEGORIES without zone stays on "choose" so user decides
       }
       if (preSelectedZoneId) {
         console.log("[v0] Preselecting zone:", preSelectedZoneId)
