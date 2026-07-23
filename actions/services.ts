@@ -906,7 +906,7 @@ export async function getOrdersForAdmin(): Promise<{ success: boolean; data?: an
     client_name: row.clients?.client_name ?? "-",
     location_name: row.client_locations?.location_name ?? "-",
     location_address: row.client_locations?.address ?? "",
-    service_type_name: SERVICE_CATEGORY_LABELS[row.service_types?.category?.toLowerCase()] || row.service_types?.name ?? "-",
+    service_type_name: SERVICE_CATEGORY_LABELS[row.service_types?.category?.toLowerCase()] ?? row.service_types?.name ?? "-",
     technician_name: row.technician?.full_name ?? "Sin asignar",
     certificate_number: row.service_executions?.[0]?.certificate_number ?? null,
     certificate_generated: row.service_executions?.[0]?.certificate_generated ?? false,
