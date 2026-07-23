@@ -96,6 +96,10 @@ export function CreateDeviceDialog({
   const [correlatedDeviceId, setCorrelatedDeviceId] = useState("") // changed to store device ID instead of number
   const [correlatedDeviceNumber, setCorrelatedDeviceNumber] = useState("")
 
+  // Wizard step: "choose" → select mode (devices vs area), "configure" → fill form
+  const [wizardStep, setWizardStep] = useState<"choose" | "configure">("choose")
+  const [wizardMode, setWizardMode] = useState<"devices" | "area" | null>(null)
+
   const router = useRouter()
 
   const isFlexibleServiceOnly = FLEXIBLE_CATEGORIES.includes(selectedServiceCategory) && !deviceTypeId
@@ -104,14 +108,24 @@ export function CreateDeviceDialog({
   useEffect(() => {
     if (open) {
       resetForm()
+      setWizardStep("choose")
+      setWizardMode(null)
       loadDeviceTypes()
       loadZones()
       loadExistingDevices()
 
-      // Apply preselected values AFTER reset to ensure they stick
+      // Auto-advance wizard based on preselected category
       if (preSelectedServiceCategory) {
         console.log("[v0] Preselecting service category:", preSelectedServiceCategory)
         setSelectedServiceCategory(preSelectedServiceCategory)
+        if (SERVICE_ONLY_CATEGORIES.includes(preSelectedServiceCategory)) {
+          setWizardMode("area")
+          setWizardStep("configure")
+        } else if (!FLEXIBLE_CATEGORIES.includes(preSelectedServiceCategory)) {
+          setWizardMode("devices")
+          setWizardStep("configure")
+        }
+        // FLEXIBLE_CATEGORIES stays on "choose" so user decides
       }
       if (preSelectedZoneId) {
         console.log("[v0] Preselecting zone:", preSelectedZoneId)
@@ -380,33 +394,71 @@ export function CreateDeviceDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className={`max-h-[90vh] overflow-y-auto ${wizardStep === "choose" ? "max-w-lg" : "max-w-2xl"}`}>
         <DialogHeader>
           <DialogTitle>
-            {selectedServiceCategory && effectiveServiceOnly ? "Registrar Servicio de Área" : "Agregar Unidades"}
+            {wizardStep === "choose"
+              ? "¿Qué deseas hacer?"
+              : wizardMode === "area"
+                ? "Registrar Servicio de Área"
+                : "Agregar Dispositivos"}
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
-          {loadingTypes && (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-              <span className="ml-2 text-muted-foreground">Cargando tipos de dispositivos...</span>
+          {/* Step 1: Choose mode */}
+          {wizardStep === "choose" && (
+            <div className="grid gap-4">
+              <p className="text-sm text-muted-foreground">Selecciona el tipo de registro que deseas realizar:</p>
+
+              <button
+                type="button"
+                onClick={() => { setWizardMode("devices"); setWizardStep("configure") }}
+                className="flex flex-col items-start gap-2 rounded-lg border p-4 text-left hover:border-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                  </div>
+                  <div>
+                    <p className="font-semibold">Agregar Dispositivos</p>
+                    <p className="text-sm text-muted-foreground">Desratización, Desinsectación con equipos</p>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground pl-12">
+                  Crea dispositivos numerados con ubicación específica (tubos, cajas cebadoras, estaciones, TUV, etc.)
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { setWizardMode("area"); setWizardStep("configure") }}
+                className="flex flex-col items-start gap-2 rounded-lg border p-4 text-left hover:border-green-500 hover:bg-green-50 dark:hover:bg-green-950/20 transition-colors"
+              >
+                <div className="flex items-center gap-2">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-green-100 text-green-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                  </div>
+                  <div>
+                    <p className="font-semibold">Registrar Servicio de Área</p>
+                    <p className="text-sm text-muted-foreground">Higienizado, Sanitización, Desinsectación (sin equipos)</p>
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground pl-12">
+                  Para servicios que NO requieren dispositivos físicos numerados. Solo registra la zona y notas.
+                </p>
+              </button>
             </div>
           )}
 
-          {!loadingTypes && deviceTypes.length === 0 && (
-            <Alert>
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription>
-                No hay tipos de dispositivos disponibles. Por favor, crea tipos de dispositivos en la configuración
-                antes de agregar dispositivos a esta sede.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {!loadingTypes && deviceTypes.length > 0 && (
+          {/* Step 2: Configure */}
+          {wizardStep === "configure" && (
             <>
+              <Button variant="ghost" size="sm" onClick={() => { setWizardStep("choose"); setWizardMode(null) }}>
+                ← Volver
+              </Button>
+
+              {/* Service category selector */}
               <div className="space-y-2">
                 <Label htmlFor="serviceCategory">Tipo de Servicio *</Label>
                 <Select value={selectedServiceCategory} onValueChange={setSelectedServiceCategory} required>
@@ -414,7 +466,7 @@ export function CreateDeviceDialog({
                     <SelectValue placeholder="Seleccionar servicio" />
                   </SelectTrigger>
                   <SelectContent>
-                    {SERVICE_CATEGORIES.map((category) => (
+                    {(wizardMode === "area" ? SERVICE_CATEGORIES.filter(c => SERVICE_ONLY_CATEGORIES.includes(c.value) || FLEXIBLE_CATEGORIES.includes(c.value)) : SERVICE_CATEGORIES).map((category) => (
                       <SelectItem key={category.value} value={category.value}>
                         {category.label}
                       </SelectItem>
@@ -423,24 +475,18 @@ export function CreateDeviceDialog({
                 </Select>
               </div>
 
-              {/* Show rest of form only after service is selected */}
               {selectedServiceCategory && (
                 <>
-                  {!isServiceOnly && (
+                  {wizardMode === "devices" && !isServiceOnly && (
                     <div className="space-y-2">
-                      <Label htmlFor="deviceType">
-                        Tipo de Dispositivo {FLEXIBLE_CATEGORIES.includes(selectedServiceCategory) ? "(opcional)" : "*"}
-                      </Label>
-                      <div className="text-xs text-muted-foreground mb-2">
-                        Tipos disponibles: {filteredDeviceTypes.length}
-                      </div>
+                      <Label htmlFor="deviceType">Tipo de Dispositivo *</Label>
                       <Select
                         value={deviceTypeId}
                         onValueChange={(value) => {
                           console.log("[v0] Device type selected:", value)
                           setDeviceTypeId(value)
                         }}
-                        required={!FLEXIBLE_CATEGORIES.includes(selectedServiceCategory)}
+                        required
                       >
                         <SelectTrigger>
                           <SelectValue placeholder="Seleccionar tipo de dispositivo" />
@@ -459,15 +505,10 @@ export function CreateDeviceDialog({
                           )}
                         </SelectContent>
                       </Select>
-                      {FLEXIBLE_CATEGORIES.includes(selectedServiceCategory) && !deviceTypeId && (
-                        <p className="text-sm text-muted-foreground">
-                          Si no seleccionas un dispositivo, se registrará solo como servicio
-                        </p>
-                      )}
                     </div>
                   )}
 
-                  {showNumberingFields && deviceTypeId && (
+                  {wizardMode === "devices" && showNumberingFields && deviceTypeId && (
                     <>
                       <div className="space-y-2 p-3 border border-blue-200 bg-blue-50 dark:bg-blue-950/20 dark:border-blue-900 rounded-lg">
                         <p className="text-sm font-semibold text-blue-900 dark:text-blue-100">
@@ -502,13 +543,13 @@ export function CreateDeviceDialog({
                           <div className="flex items-center space-x-2">
                             <RadioGroupItem value="independent" id="independent" />
                             <Label htmlFor="independent" className="font-normal cursor-pointer">
-                              Independiente por sede (ej: Sede 1: 1-10, Sede 2: 1-10)
+                              Independiente por sede
                             </Label>
                           </div>
                           <div className="flex items-center space-x-2">
                             <RadioGroupItem value="correlative" id="correlative" />
                             <Label htmlFor="correlative" className="font-normal cursor-pointer">
-                              Correlativa entre sedes (ej: Sede 1: 1-10, Sede 2: 11-20)
+                              Correlativa entre sedes
                             </Label>
                           </div>
                         </RadioGroup>
@@ -519,7 +560,7 @@ export function CreateDeviceDialog({
                     </>
                   )}
 
-                  {selectedServiceCategory === "desinsectacion" && isTUVDevice && creationMode === "single" && (
+                  {wizardMode === "devices" && selectedServiceCategory === "desinsectacion" && isTUVDevice && creationMode === "single" && (
                     <div className="space-y-2 p-4 border rounded-lg bg-muted/50">
                       <div className="flex items-center space-x-2">
                         <Checkbox
@@ -558,8 +599,8 @@ export function CreateDeviceDialog({
                     </div>
                   )}
 
-                  {/* Formulario individual */}
-                  {creationMode === "single" && !effectiveServiceOnly && deviceTypeId && (
+                  {/* Device form (single) */}
+                  {wizardMode === "devices" && creationMode === "single" && deviceTypeId && (
                     <form onSubmit={handleSubmitSingle} className="space-y-4">
                       <div className="space-y-2">
                         <Label htmlFor="deviceNumber">Código del Dispositivo *</Label>
@@ -571,7 +612,6 @@ export function CreateDeviceDialog({
                           required
                         />
                       </div>
-
                       <div className="space-y-2">
                         <Label htmlFor="deviceName">Nombre del Dispositivo</Label>
                         <Input
@@ -581,7 +621,6 @@ export function CreateDeviceDialog({
                           placeholder="Ej: Unidad Principal"
                         />
                       </div>
-
                       <div className="space-y-2">
                         <Label htmlFor="zone">Zona *</Label>
                         {loadingZones ? (
@@ -627,7 +666,6 @@ export function CreateDeviceDialog({
                           </div>
                         )}
                       </div>
-
                       <div className="space-y-2">
                         <Label htmlFor="locationDetail">Ubicación Detallada (opcional)</Label>
                         <Textarea
@@ -637,11 +675,7 @@ export function CreateDeviceDialog({
                           placeholder="Ej: Esquina noreste del almacén, junto a la puerta de entrada"
                           rows={3}
                         />
-                        <p className="text-sm text-muted-foreground">
-                          Puedes dejar esto vacío si la zona es suficiente para identificar la ubicación
-                        </p>
                       </div>
-
                       <div className="space-y-2">
                         <Label htmlFor="floorLevel">Piso (opcional)</Label>
                         <Input
@@ -651,7 +685,6 @@ export function CreateDeviceDialog({
                           placeholder="Ej: Piso 1, Subterráneo"
                         />
                       </div>
-
                       <div className="flex justify-end gap-2 pt-4">
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                           Cancelar
@@ -664,8 +697,105 @@ export function CreateDeviceDialog({
                     </form>
                   )}
 
-                  {/* Simplified Service-only form */}
-                  {creationMode === "single" && effectiveServiceOnly && (
+                  {/* Bulk form */}
+                  {wizardMode === "devices" && creationMode === "bulk" && showNumberingFields && deviceTypeId && (
+                    <form onSubmit={handleSubmitBulk} className="space-y-4">
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="bulkQuantity">Cantidad *</Label>
+                          <Input
+                            id="bulkQuantity"
+                            type="number"
+                            min="1"
+                            max="100"
+                            value={bulkQuantity}
+                            onChange={(e) => setBulkQuantity(e.target.value)}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="bulkStartNumber">Número Inicial *</Label>
+                          <Input
+                            id="bulkStartNumber"
+                            type="number"
+                            min="1"
+                            value={bulkStartNumber}
+                            onChange={(e) => setBulkStartNumber(e.target.value)}
+                            required
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="bulkZone">Zona (para todos) *</Label>
+                        {loadingZones ? (
+                          <div className="flex items-center justify-center h-9 border rounded-md">
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          </div>
+                        ) : showCustomBulkZone ? (
+                          <div className="flex gap-2">
+                            <Input
+                              id="bulkZone"
+                              value={bulkZone}
+                              onChange={(e) => setBulkZone(e.target.value)}
+                              placeholder="Nombre de la zona personalizada"
+                              required
+                            />
+                            <Button type="button" variant="outline" size="sm" onClick={() => setShowCustomBulkZone(false)}>
+                              Cancelar
+                            </Button>
+                          </div>
+                        ) : (
+                          <div className="flex gap-2">
+                            <Select value={selectedBulkZoneId} onValueChange={setSelectedBulkZoneId} required>
+                              <SelectTrigger>
+                                <SelectValue placeholder="Seleccionar zona" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {zones.map((zone) => (
+                                  <SelectItem key={zone.id} value={zone.id}>
+                                    {zone.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <Button type="button" variant="outline" size="icon" onClick={() => setShowCustomBulkZone(true)}>
+                              <Plus className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="bulkLocationTemplate">Plantilla de Ubicación (opcional)</Label>
+                        <Input
+                          id="bulkLocationTemplate"
+                          value={bulkLocationTemplate}
+                          onChange={(e) => setBulkLocationTemplate(e.target.value)}
+                          placeholder="Ej: Perímetro exterior"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="bulkFloorLevel">Piso (para todos, opcional)</Label>
+                        <Input
+                          id="bulkFloorLevel"
+                          value={bulkFloorLevel}
+                          onChange={(e) => setBulkFloorLevel(e.target.value)}
+                          placeholder="Ej: Piso 1"
+                        />
+                      </div>
+                      <div className="flex justify-end gap-2 pt-4">
+                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                          Cancelar
+                        </Button>
+                        <Button type="submit" disabled={loading}>
+                          {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                          Crear {bulkQuantity} Dispositivos
+                        </Button>
+                      </div>
+                    </form>
+                  )}
+
+                  {/* Area service form */}
+                  {wizardMode === "area" && (
                     <form onSubmit={handleSubmitSingle} className="space-y-4">
                       <div className="space-y-2">
                         <Label htmlFor="singleZone">Zona *</Label>
@@ -716,7 +846,6 @@ export function CreateDeviceDialog({
                           />
                         )}
                       </div>
-
                       <div className="space-y-2">
                         <Label htmlFor="locationDetail">Ubicación Detallada (opcional)</Label>
                         <Textarea
@@ -726,11 +855,7 @@ export function CreateDeviceDialog({
                           placeholder="Ej: Esquina noreste del almacén, junto a la puerta de entrada"
                           rows={3}
                         />
-                        <p className="text-sm text-muted-foreground">
-                          Puedes dejar esto vacío si la zona es suficiente para identificar la ubicación
-                        </p>
                       </div>
-
                       <div className="space-y-2">
                         <Label htmlFor="floorLevel">Piso (opcional)</Label>
                         <Input
@@ -740,7 +865,6 @@ export function CreateDeviceDialog({
                           placeholder="Ej: Piso 1, Subterráneo"
                         />
                       </div>
-
                       <div className="flex justify-end gap-2 pt-4">
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
                           Cancelar
@@ -748,127 +872,6 @@ export function CreateDeviceDialog({
                         <Button type="submit" disabled={loading}>
                           {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                           Registrar Servicio
-                        </Button>
-                      </div>
-                    </form>
-                  )}
-
-                  {/* Formulario masivo - only for device-based services */}
-                  {creationMode === "bulk" && showNumberingFields && deviceTypeId && (
-                    <form onSubmit={handleSubmitBulk} className="space-y-4">
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                          <Label htmlFor="bulkQuantity">Cantidad *</Label>
-                          <Input
-                            id="bulkQuantity"
-                            type="number"
-                            min="1"
-                            max="100"
-                            value={bulkQuantity}
-                            onChange={(e) => setBulkQuantity(e.target.value)}
-                            required
-                          />
-                        </div>
-
-                        <div className="space-y-2">
-                          <Label htmlFor="bulkStartNumber">Número Inicial *</Label>
-                          <Input
-                            id="bulkStartNumber"
-                            type="number"
-                            min="1"
-                            value={bulkStartNumber}
-                            onChange={(e) => setBulkStartNumber(e.target.value)}
-                            required
-                          />
-                        </div>
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="bulkZone">Zona (para todos) *</Label>
-                        {loadingZones ? (
-                          <div className="flex items-center justify-center h-9 border rounded-md">
-                            <Loader2 className="h-4 w-4 animate-spin" />
-                          </div>
-                        ) : showCustomBulkZone ? (
-                          <div className="flex gap-2">
-                            <Input
-                              id="bulkZone"
-                              value={bulkZone}
-                              onChange={(e) => setBulkZone(e.target.value)}
-                              placeholder="Nombre de la zona personalizada"
-                              required
-                            />
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setShowCustomBulkZone(false)}
-                            >
-                              Cancelar
-                            </Button>
-                          </div>
-                        ) : (
-                          <div className="flex gap-2">
-                            <Select
-                              value={selectedBulkZoneId}
-                              onValueChange={(value) => {
-                                setSelectedBulkZoneId(value)
-                                setBulkZone("")
-                              }}
-                              required
-                            >
-                              <SelectTrigger>
-                                <SelectValue placeholder="Seleccionar zona" />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {zones.map((zone) => (
-                                  <SelectItem key={zone.id} value={zone.id}>
-                                    {zone.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="icon"
-                              onClick={() => setShowCustomBulkZone(true)}
-                              title="Agregar zona personalizada"
-                            >
-                              <Plus className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="bulkLocationTemplate">Plantilla de Ubicación (opcional)</Label>
-                        <Input
-                          id="bulkLocationTemplate"
-                          value={bulkLocationTemplate}
-                          onChange={(e) => setBulkLocationTemplate(e.target.value)}
-                          placeholder="Ej: Perímetro exterior"
-                        />
-                        <p className="text-xs text-muted-foreground">Se agregará el número de unidad automáticamente</p>
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor="bulkFloorLevel">Piso (para todos, opcional)</Label>
-                        <Input
-                          id="bulkFloorLevel"
-                          value={bulkFloorLevel}
-                          onChange={(e) => setBulkFloorLevel(e.target.value)}
-                          placeholder="Ej: Piso 1"
-                        />
-                      </div>
-
-                      <div className="flex justify-end gap-2 pt-4">
-                        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                          Cancelar
-                        </Button>
-                        <Button type="submit" disabled={loading}>
-                          {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                          Crear {bulkQuantity} Dispositivos
                         </Button>
                       </div>
                     </form>

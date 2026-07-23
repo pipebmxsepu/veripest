@@ -154,6 +154,7 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
         open={showRegisterDialog}
         onOpenChange={setShowRegisterDialog}
         locationId={locationId}
+        clientId={clientId}
         companyId={companyId}
       />
     </div>
