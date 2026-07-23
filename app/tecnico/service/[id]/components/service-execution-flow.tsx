@@ -170,6 +170,10 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     }
   }
 
+  async function handleDeviceInspected(deviceId: string, materials: Partial<AccumulatedMaterials>) {
+    setInspectedDevices((prev) => new Set(prev).add(deviceId))
+  }
+
   if (currentStep === "completed") {
     return (
       <div className="min-h-screen bg-gray-50 p-6">
