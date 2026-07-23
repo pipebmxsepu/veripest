@@ -140,18 +140,14 @@ export async function getNextDeviceNumber(
     }
     return 1
   } else {
-    // Buscar el número más alto solo en esta sede (solo activos del mismo tipo)
-    let query = supabase
+    // Buscar el número más alto solo en esta sede (todos los tipos, ya que la constraint unique es location_id + device_number)
+    const { data, error } = await supabase
       .from("client_location_devices")
       .select("device_number")
       .eq("location_id", locationId)
       .eq("is_active", true)
-
-    if (deviceTypeId) {
-      query = query.eq("device_type_id", deviceTypeId)
-    }
-
-    const { data, error } = await query.order("device_number", { ascending: false }).limit(1)
+      .order("device_number", { ascending: false })
+      .limit(1)
 
     if (error) throw error
 

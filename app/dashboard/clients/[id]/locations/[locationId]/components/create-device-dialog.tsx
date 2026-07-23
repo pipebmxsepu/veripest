@@ -141,6 +141,8 @@ export function CreateDeviceDialog({
     }
   }, [numberingMode, selectedServiceCategory, isServiceOnly, deviceTypeId])
 
+
+
   useEffect(() => {
     if (open && selectedServiceCategory && !isServiceOnly) {
       loadNextCRBNumber()
@@ -177,7 +179,6 @@ export function CreateDeviceDialog({
         deviceTypeId || undefined,
       )
       setNextNumber(next)
-      setDeviceNumber(next.toString())
       setBulkStartNumber(next.toString())
     } catch (error) {
       console.error("Error loading next number:", error)
