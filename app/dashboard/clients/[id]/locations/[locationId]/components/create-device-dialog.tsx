@@ -136,10 +136,10 @@ export function CreateDeviceDialog({
   }, [selectedServiceCategory, deviceTypes])
 
   useEffect(() => {
-    if (selectedServiceCategory && !isServiceOnly && deviceTypeId) {
+    if (selectedServiceCategory && !isServiceOnly && deviceTypeId && selectedZoneId) {
       loadNextNumber()
     }
-  }, [numberingMode, selectedServiceCategory, isServiceOnly, deviceTypeId])
+  }, [numberingMode, selectedServiceCategory, isServiceOnly, deviceTypeId, selectedZoneId])
 
 
 
@@ -150,10 +150,10 @@ export function CreateDeviceDialog({
   }, [open, selectedServiceCategory, isServiceOnly])
 
   useEffect(() => {
-    if (deviceTypeId) {
+    if (selectedZoneId) {
       loadNextCRBNumber()
     }
-  }, [deviceTypeId])
+  }, [selectedZoneId])
 
   async function loadDeviceTypes() {
     console.log("[v0] Loading device types for company:", companyId)
@@ -182,7 +182,7 @@ export function CreateDeviceDialog({
         locationId,
         isCorrelative,
         isCorrelative ? clientId : undefined,
-        deviceTypeId || undefined,
+        selectedZoneId || undefined,
       )
       setNextNumber(next)
       setDeviceNumber(next.toString())
@@ -194,7 +194,7 @@ export function CreateDeviceDialog({
 
   async function loadNextCRBNumber() {
     try {
-      const nextNum = await getNextCRBNumber(locationId, deviceTypeId || undefined)
+      const nextNum = await getNextCRBNumber(locationId, selectedZoneId || undefined)
       setNextCRBNumber(nextNum)
     } catch (error) {
       console.error("[v0] Error loading next CRB number:", error)

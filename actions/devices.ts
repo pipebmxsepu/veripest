@@ -82,19 +82,19 @@ export async function getDeviceTypes(companyId: string) {
   return data
 }
 
-// Generates next correlative number in CRB format (001, 002, etc.) unique per location + device type
-export async function getNextCRBNumber(locationId: string, deviceTypeId?: string): Promise<string> {
+// Generates next correlative number in CRB format (001, 002, etc.) unique per location + zone
+export async function getNextCRBNumber(locationId: string, zoneId?: string): Promise<string> {
   const supabase = await createClient()
 
-  // Get device numbers from this location (optionally filtered by device type)
+  // Get device numbers from this location (optionally filtered by zone)
   let q = supabase
     .from("client_location_devices")
     .select("device_number")
     .eq("location_id", locationId)
     .eq("is_active", true)
 
-  if (deviceTypeId) {
-    q = q.eq("device_type_id", deviceTypeId)
+  if (zoneId) {
+    q = q.eq("zone_id", zoneId)
   }
 
   const { data, error } = await q
@@ -120,23 +120,18 @@ export async function getNextDeviceNumber(
   locationId: string,
   isCorrelative: boolean,
   clientId?: string,
-  deviceTypeId?: string,
+  zoneId?: string,
 ) {
   const supabase = await createClient()
 
   if (isCorrelative && clientId) {
-    // Buscar el número más alto entre todas las sedes del cliente (solo activos del mismo tipo)
-    let query = supabase
+    // Buscar el número más alto entre todas las sedes del cliente
+    const { data, error } = await supabase
       .from("client_location_devices")
-      .select("device_number, client_locations!inner(client_id)")
-      .eq("client_locations.client_id", clientId)
+      .select("device_number")
       .eq("is_active", true)
-
-    if (deviceTypeId) {
-      query = query.eq("device_type_id", deviceTypeId)
-    }
-
-    const { data, error } = await query.order("device_number", { ascending: false }).limit(1)
+      .order("device_number", { ascending: false })
+      .limit(1)
 
     if (error) throw error
 
@@ -146,15 +141,15 @@ export async function getNextDeviceNumber(
     }
     return 1
   } else {
-    // Buscar el número más alto solo en esta sede (por tipo de dispositivo, ya que la constraint unique es location_id + device_type_id + device_number)
+    // Buscar el número más alto en esta sede + zona (unique constraint: location_id + zone_id + device_number)
     let query = supabase
       .from("client_location_devices")
       .select("device_number")
       .eq("location_id", locationId)
       .eq("is_active", true)
 
-    if (deviceTypeId) {
-      query = query.eq("device_type_id", deviceTypeId)
+    if (zoneId) {
+      query = query.eq("zone_id", zoneId)
     }
 
     const { data, error } = await query.order("device_number", { ascending: false }).limit(1)
@@ -187,11 +182,14 @@ export async function createDevice(deviceData: {
 
   const processedData = { ...deviceData }
 
-  if (!processedData.device_number && deviceData.device_type_id) {
-    const nextNum = await getNextDeviceNumber(deviceData.location_id, false, undefined, deviceData.device_type_id)
+  if (!processedData.device_number) {
+    const nextNum = await getNextDeviceNumber(
+      deviceData.location_id,
+      false,
+      undefined,
+      deviceData.zone_id || undefined,
+    )
     processedData.device_number = nextNum.toString()
-  } else if (!processedData.device_number) {
-    processedData.device_number = await getNextCRBNumber(deviceData.location_id)
   }
 
   if (deviceData.zone && !deviceData.zone_id) {
@@ -310,10 +308,16 @@ export async function createBulkDevices(
     serviceCategoryToRegister = deviceType?.service_category || null
   }
 
-  // Fetch all existing device_numbers for this location once to avoid conflicts
+  // Fetch existing device_numbers for this location + zone to avoid conflicts
   const locationId = devices[0]?.location_id
-  const { data: existingDevices } = locationId
-    ? await supabase.from("client_location_devices").select("device_number").eq("location_id", locationId)
+  const firstZoneId = devices[0]?.zone_id
+
+  const { data: existingDevices } = (locationId && firstZoneId)
+    ? await supabase
+        .from("client_location_devices")
+        .select("device_number")
+        .eq("location_id", locationId)
+        .eq("zone_id", firstZoneId)
     : { data: [] }
 
   const usedNumbers = new Set(
@@ -328,20 +332,9 @@ export async function createBulkDevices(
       const processedDevice = { ...device }
 
       if (!processedDevice.device_number) {
-        const baseNumber = await getNextCRBNumber(device.location_id)
-        const baseNumericValue = Number.parseInt(baseNumber)
-        processedDevice.device_number = (baseNumericValue + index).toString().padStart(3, "0")
-      }
-
-      // If the assigned device_number conflicts with an existing one, reassign to next available
-      const assignedNum = parseInt(processedDevice.device_number, 10)
-      if (usedNumbers.has(assignedNum)) {
-        while (usedNumbers.has(nextAvailable)) nextAvailable++
-        processedDevice.device_number = nextAvailable.toString()
-        usedNumbers.add(nextAvailable)
-        nextAvailable++
-      } else {
-        usedNumbers.add(assignedNum)
+        const zoneId = processedDevice.zone_id || undefined
+        const nextNum = await getNextDeviceNumber(device.location_id, false, undefined, zoneId)
+        processedDevice.device_number = (parseInt(nextNum.toString()) + index).toString().padStart(3, "0")
       }
 
       if (!device.zone_id && device.zone) {
