@@ -136,18 +136,18 @@ export function CreateDeviceDialog({
   }, [selectedServiceCategory, deviceTypes])
 
   useEffect(() => {
-    if (selectedServiceCategory && !isServiceOnly && deviceTypeId && selectedZoneId) {
+    if (selectedServiceCategory && !effectiveServiceOnly && deviceTypeId && selectedZoneId) {
       loadNextNumber()
     }
-  }, [numberingMode, selectedServiceCategory, isServiceOnly, deviceTypeId, selectedZoneId])
+  }, [numberingMode, selectedServiceCategory, effectiveServiceOnly, deviceTypeId, selectedZoneId])
 
 
 
   useEffect(() => {
-    if (open && selectedServiceCategory && !isServiceOnly) {
+    if (open && selectedServiceCategory && !effectiveServiceOnly) {
       loadNextCRBNumber()
     }
-  }, [open, selectedServiceCategory, isServiceOnly])
+  }, [open, selectedServiceCategory, effectiveServiceOnly])
 
   useEffect(() => {
     if (selectedZoneId) {
@@ -228,7 +228,7 @@ export function CreateDeviceDialog({
     setLoading(true)
 
     try {
-      if (isServiceOnly) {
+      if (effectiveServiceOnly) {
         if (!selectedZoneId && !zone) {
           toast.error("Debes seleccionar o crear una zona")
           setLoading(false)
@@ -370,17 +370,19 @@ export function CreateDeviceDialog({
     setCorrelatedDeviceNumber("")
   }
 
-  const requiresDevice = !isServiceOnly && selectedServiceCategory !== ""
-  const showDeviceFields = requiresDevice && (deviceTypeId || isServiceOnly)
+  const isFlexibleServiceOnly = FLEXIBLE_CATEGORIES.includes(selectedServiceCategory) && !deviceTypeId
+  const effectiveServiceOnly = isServiceOnly || isFlexibleServiceOnly
+  const requiresDevice = !effectiveServiceOnly && selectedServiceCategory !== ""
+  const showDeviceFields = requiresDevice && (deviceTypeId || effectiveServiceOnly)
   const isTUVDevice = deviceTypeId && filteredDeviceTypes.find((t) => t.id === deviceTypeId)?.name === "Equipo TUV"
-  const showNumberingFields = requiresDevice && !isServiceOnly
+  const showNumberingFields = requiresDevice && !effectiveServiceOnly
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
-            {selectedServiceCategory && !isServiceOnly ? "Agregar Unidades" : selectedServiceCategory && isServiceOnly ? "Registrar Servicio de Área" : "Agregar Unidades"}
+            {selectedServiceCategory && effectiveServiceOnly ? "Registrar Servicio de Área" : "Agregar Unidades"}
           </DialogTitle>
         </DialogHeader>
 
@@ -556,7 +558,7 @@ export function CreateDeviceDialog({
                   )}
 
                   {/* Formulario individual */}
-                  {creationMode === "single" && !isServiceOnly && deviceTypeId && (
+                  {creationMode === "single" && !effectiveServiceOnly && deviceTypeId && (
                     <form onSubmit={handleSubmitSingle} className="space-y-4">
                       <div className="space-y-2">
                         <Label htmlFor="deviceNumber">Código del Dispositivo *</Label>
@@ -662,7 +664,7 @@ export function CreateDeviceDialog({
                   )}
 
                   {/* Simplified Service-only form */}
-                  {creationMode === "single" && isServiceOnly && (
+                  {creationMode === "single" && effectiveServiceOnly && (
                     <form onSubmit={handleSubmitSingle} className="space-y-4">
                       <div className="space-y-2">
                         <Label htmlFor="singleZone">Zona *</Label>
