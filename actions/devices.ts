@@ -82,16 +82,22 @@ export async function getDeviceTypes(companyId: string) {
   return data
 }
 
-// Generates next correlative number in CRB format (001, 002, etc.) unique per location
-export async function getNextCRBNumber(locationId: string): Promise<string> {
+// Generates next correlative number in CRB format (001, 002, etc.) unique per location + device type
+export async function getNextCRBNumber(locationId: string, deviceTypeId?: string): Promise<string> {
   const supabase = await createClient()
 
-  // Get ALL device numbers from this location, we'll sort in JavaScript
-  const { data, error } = await supabase
+  // Get device numbers from this location (optionally filtered by device type)
+  let q = supabase
     .from("client_location_devices")
     .select("device_number")
     .eq("location_id", locationId)
     .eq("is_active", true)
+
+  if (deviceTypeId) {
+    q = q.eq("device_type_id", deviceTypeId)
+  }
+
+  const { data, error } = await q
 
   if (error) throw error
 
@@ -140,14 +146,18 @@ export async function getNextDeviceNumber(
     }
     return 1
   } else {
-    // Buscar el número más alto solo en esta sede (todos los tipos, ya que la constraint unique es location_id + device_number)
-    const { data, error } = await supabase
+    // Buscar el número más alto solo en esta sede (por tipo de dispositivo, ya que la constraint unique es location_id + device_type_id + device_number)
+    let query = supabase
       .from("client_location_devices")
       .select("device_number")
       .eq("location_id", locationId)
       .eq("is_active", true)
-      .order("device_number", { ascending: false })
-      .limit(1)
+
+    if (deviceTypeId) {
+      query = query.eq("device_type_id", deviceTypeId)
+    }
+
+    const { data, error } = await query.order("device_number", { ascending: false }).limit(1)
 
     if (error) throw error
 
@@ -177,7 +187,10 @@ export async function createDevice(deviceData: {
 
   const processedData = { ...deviceData }
 
-  if (!processedData.device_number) {
+  if (!processedData.device_number && deviceData.device_type_id) {
+    const nextNum = await getNextDeviceNumber(deviceData.location_id, false, undefined, deviceData.device_type_id)
+    processedData.device_number = nextNum.toString()
+  } else if (!processedData.device_number) {
     processedData.device_number = await getNextCRBNumber(deviceData.location_id)
   }
 

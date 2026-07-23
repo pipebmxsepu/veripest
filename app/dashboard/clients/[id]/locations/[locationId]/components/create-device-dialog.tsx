@@ -149,6 +149,12 @@ export function CreateDeviceDialog({
     }
   }, [open, selectedServiceCategory, isServiceOnly])
 
+  useEffect(() => {
+    if (deviceTypeId) {
+      loadNextCRBNumber()
+    }
+  }, [deviceTypeId])
+
   async function loadDeviceTypes() {
     console.log("[v0] Loading device types for company:", companyId)
     setLoadingTypes(true)
@@ -179,6 +185,7 @@ export function CreateDeviceDialog({
         deviceTypeId || undefined,
       )
       setNextNumber(next)
+      setDeviceNumber(next.toString())
       setBulkStartNumber(next.toString())
     } catch (error) {
       console.error("Error loading next number:", error)
@@ -187,10 +194,8 @@ export function CreateDeviceDialog({
 
   async function loadNextCRBNumber() {
     try {
-      const nextNum = await getNextCRBNumber(locationId)
+      const nextNum = await getNextCRBNumber(locationId, deviceTypeId || undefined)
       setNextCRBNumber(nextNum)
-      setDeviceNumber(nextNum)
-      setBulkStartNumber(nextNum)
     } catch (error) {
       console.error("[v0] Error loading next CRB number:", error)
     }
