@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
 import { DevicesSection } from "./devices-section"
-import { NonPointServiceSection } from "./non-point-service-section"
+import { AreaServiceSection } from "./area-service-section"
 import { CreateDeviceDialog } from "./create-device-dialog"
 import { useState } from "react"
 
@@ -52,8 +52,6 @@ const CATEGORY_LABELS: Record<string, string> = {
   otros: "Otros",
 }
 
-const NON_POINT_SERVICES = ["higienizado", "sanitizacion", "desinsectacion"]
-
 export function ServiceTabs({ locationId, locationName = "Sede", clientId, companyId, devices, serviceOnlyRecords }: ServiceTabsProps) {
   const [showRegisterDialog, setShowRegisterDialog] = useState(false)
 
@@ -70,8 +68,9 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
 
     if (categoryData.services.length > 0 && categoryData.devices.length === 0) {
       return (
-        <NonPointServiceSection
+        <AreaServiceSection
           locationId={locationId}
+          clientId={clientId}
           companyId={companyId}
           serviceCategory={category}
           services={categoryData.services}
@@ -90,8 +89,9 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
           serviceCategory={category}
         />
         {categoryData.services.length > 0 && (
-          <NonPointServiceSection
+          <AreaServiceSection
             locationId={locationId}
+            clientId={clientId}
             companyId={companyId}
             serviceCategory={category}
             services={categoryData.services}
@@ -114,17 +114,18 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
         <TabsList className="grid w-full" style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)` }}>
           {categories.map((category) => {
             const categoryData = groupedByCategory.get(category) || { devices: [], services: [] }
-            const hasNoDevices = categoryData.devices.length === 0
+            const showDeviceCount = categoryData.devices.length > 0
+            const showServiceCount = categoryData.services.length > 0
             return (
               <TabsTrigger key={category} value={category} className="flex items-center gap-2">
                 {CATEGORY_LABELS[category] || category}
-                {categoryData.devices.length > 0 && (
+                {showDeviceCount && (
                   <Badge variant="secondary" className="ml-1">
-                    {categoryData.devices.length} disp.
+                    {categoryData.devices.length}
                   </Badge>
                 )}
-                {categoryData.services.length > 0 && (
-                  <Badge variant={hasNoDevices ? "secondary" : "outline"} className="ml-1">
+                {showServiceCount && !showDeviceCount && (
+                  <Badge variant="secondary" className="ml-1">
                     {categoryData.services.length} área
                   </Badge>
                 )}
@@ -151,8 +152,9 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
                 />
               )}
               {hasServices && (
-                <NonPointServiceSection
+                <AreaServiceSection
                   locationId={locationId}
+                  clientId={clientId}
                   companyId={companyId}
                   serviceCategory={category}
                   services={categoryData.services}

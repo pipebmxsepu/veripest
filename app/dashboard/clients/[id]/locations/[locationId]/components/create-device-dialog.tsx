@@ -394,7 +394,10 @@ export function CreateDeviceDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={`max-h-[90vh] overflow-y-auto ${wizardStep === "choose" ? "max-w-lg" : "max-w-2xl"}`}>
+      <DialogContent
+        className={`max-h-[90vh] overflow-y-auto ${wizardStep === "choose" ? "max-w-lg" : "max-w-2xl"}`}
+        aria-describedby={undefined}
+      >
         <DialogHeader>
           <DialogTitle>
             {wizardStep === "choose"

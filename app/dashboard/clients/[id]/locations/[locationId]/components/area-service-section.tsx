@@ -20,8 +20,9 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
-interface NonPointServiceSectionProps {
+interface AreaServiceSectionProps {
   locationId: string
+  clientId: string
   companyId: string
   serviceCategory: string
   services: any[]
@@ -37,12 +38,13 @@ const CATEGORY_LABELS: Record<string, string> = {
   otros: "Otros",
 }
 
-export function NonPointServiceSection({
+export function AreaServiceSection({
   locationId,
+  clientId,
   companyId,
   serviceCategory,
   services,
-}: NonPointServiceSectionProps) {
+}: AreaServiceSectionProps) {
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [serviceToDelete, setServiceToDelete] = useState<any>(null)
@@ -209,7 +211,7 @@ export function NonPointServiceSection({
         open={isCreateDialogOpen}
         onOpenChange={handleDialogChange}
         locationId={locationId}
-        clientId=""
+        clientId={clientId}
         companyId={companyId}
         preSelectedServiceCategory={preSelectedCategory}
         preSelectedZoneId={preSelectedZoneId}
@@ -220,7 +222,8 @@ export function NonPointServiceSection({
           <AlertDialogHeader>
             <AlertDialogTitle>¿Eliminar servicio?</AlertDialogTitle>
             <AlertDialogDescription>
-              ¿Estás seguro de que deseas eliminar el servicio <strong>{serviceToDelete?.device_name}</strong>? Esta
+              ¿Estás seguro de que deseas eliminar el servicio de{' '}
+              <strong>{CATEGORY_LABELS[serviceToDelete?.service_category] || serviceToDelete?.service_category}</strong>? Esta
               acción no se puede deshacer.
             </AlertDialogDescription>
           </AlertDialogHeader>
