@@ -564,23 +564,29 @@ export function CreateDeviceDialog({
                       <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Dispositivo</h4>
                       <div className="space-y-2">
                         <Label htmlFor="deviceType">Tipo de Dispositivo</Label>
-                        <Select value={deviceTypeId} onValueChange={(v) => setDeviceTypeId(v)} required>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Seleccionar tipo" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {filteredDeviceTypes.length === 0 ? (
-                              <div className="p-2 text-sm text-muted-foreground">No hay tipos disponibles para este servicio</div>
-                            ) : (
-                              filteredDeviceTypes.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)
-                            )}
-                          </SelectContent>
-                        </Select>
+                        {editingDevice ? (
+                          <div className="flex h-9 w-full items-center rounded-md border border-input bg-muted/50 px-3 py-2 text-sm">
+                            {filteredDeviceTypes.find((t) => t.id === deviceTypeId)?.name || deviceTypeId}
+                          </div>
+                        ) : (
+                          <Select value={deviceTypeId} onValueChange={(v) => setDeviceTypeId(v)} required>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Seleccionar tipo" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {filteredDeviceTypes.length === 0 ? (
+                                <div className="p-2 text-sm text-muted-foreground">No hay tipos disponibles para este servicio</div>
+                              ) : (
+                                filteredDeviceTypes.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)
+                              )}
+                            </SelectContent>
+                          </Select>
+                        )}
                       </div>
                     </div>
                   )}
 
-                  {wizardMode === "devices" && deviceTypeId && (
+                  {wizardMode === "devices" && deviceTypeId && !editingDevice && (
                     <div className="rounded-lg border bg-card p-4 space-y-4">
                       <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Numeración y Modo</h4>
 
@@ -622,7 +628,7 @@ export function CreateDeviceDialog({
                     </div>
                   )}
 
-                  {wizardMode === "devices" && selectedServiceCategory === "desinsectacion" && isTUVDevice && creationMode === "single" && (
+                  {wizardMode === "devices" && selectedServiceCategory === "desinsectacion" && isTUVDevice && creationMode === "single" && !editingDevice && (
                     <div className="rounded-lg border bg-muted/30 p-4 space-y-3">
                       <div className="flex items-center space-x-2">
                         <Checkbox id="correlateTUV" checked={correlateTUV} onCheckedChange={(c) => setCorrelateTUV(c as boolean)} />
