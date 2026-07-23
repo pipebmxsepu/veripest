@@ -20,6 +20,7 @@ import {
   getLocationDevices,
   getNextCRBNumber,
   createServiceOnly,
+  updateDevice,
 } from "@/actions/devices"
 import { toast } from "sonner"
 import { Loader2, AlertCircle, Plus } from "lucide-react"
@@ -40,7 +41,10 @@ interface CreateDeviceDialogProps {
   clientId: string
   companyId: string
   preSelectedServiceCategory?: string
-  preSelectedZoneId?: string // Added preSelectedZoneId to restore zone when editing higienizado
+  preSelectedZoneId?: string
+  editingDevice?: any  // device object to edit (skips wizard)
+  editingDeviceTypes?: any[] // device types for editing
+  editingService?: any // area service object to edit (skips wizard)
 }
 
 // Services that don't require physical devices with numbering
@@ -57,6 +61,9 @@ export function CreateDeviceDialog({
   companyId,
   preSelectedServiceCategory,
   preSelectedZoneId,
+  editingDevice,
+  editingDeviceTypes,
+  editingService,
 }: CreateDeviceDialogProps) {
   const [loading, setLoading] = useState(false)
   const [loadingTypes, setLoadingTypes] = useState(false)
@@ -114,28 +121,41 @@ export function CreateDeviceDialog({
       loadZones()
       loadExistingDevices()
 
-      // Auto-advance wizard based on preselected category
-      if (preSelectedServiceCategory) {
+      if (editingDevice) {
+        setWizardMode("devices")
+        setWizardStep("configure")
+        setSelectedServiceCategory(editingDevice.device_types?.service_category || "")
+        setDeviceTypeId(editingDevice.device_type_id || "")
+        setDeviceNumber(editingDevice.device_number || "")
+        setDeviceName(editingDevice.device_name || "")
+        setLocationDetail(editingDevice.location_detail || "")
+        setFloorLevel(editingDevice.floor_level || "")
+        setSelectedZoneId(editingDevice.zone_id || "")
+        setZone(editingDevice.zone || "")
+      } else if (editingService) {
+        setWizardMode("area")
+        setWizardStep("configure")
+        setSelectedServiceCategory(editingService.service_category || "")
+        setSelectedZoneId(editingService.zone_id || "")
+        setLocationDetail(editingService.notes || "")
+      } else if (preSelectedServiceCategory) {
         setSelectedServiceCategory(preSelectedServiceCategory)
         if (SERVICE_ONLY_CATEGORIES.includes(preSelectedServiceCategory)) {
           setWizardMode("area")
           setWizardStep("configure")
         } else if (preSelectedZoneId) {
-          // Has a zone → editing existing area service
           setWizardMode("area")
           setWizardStep("configure")
         } else if (!FLEXIBLE_CATEGORIES.includes(preSelectedServiceCategory)) {
           setWizardMode("devices")
           setWizardStep("configure")
         }
-        // FLEXIBLE_CATEGORIES without zone stays on "choose" so user decides
       }
       if (preSelectedZoneId) {
-        console.log("[v0] Preselecting zone:", preSelectedZoneId)
         setSelectedZoneId(preSelectedZoneId)
       }
     }
-  }, [open, preSelectedServiceCategory, preSelectedZoneId])
+  }, [open, preSelectedServiceCategory, preSelectedZoneId, editingDevice, editingService])
 
   useEffect(() => {
     if (selectedServiceCategory) {
@@ -265,7 +285,7 @@ export function CreateDeviceDialog({
           notes: locationDetail || undefined,
         })
 
-        toast.success("Servicio registrado correctamente")
+        toast.success(editingService ? "Servicio actualizado correctamente" : "Servicio registrado correctamente")
         onOpenChange(false)
         resetForm()
         router.refresh()
@@ -273,19 +293,32 @@ export function CreateDeviceDialog({
         return
       }
 
-      // TUV correlation case
-      if (correlateTUV && correlatedDeviceId) {
+      // Editing existing device
+      if (editingDevice) {
+        const result = await updateDevice(editingDevice.id, {
+          device_type_id: deviceTypeId,
+          device_number: deviceNumber,
+          device_name: deviceName || undefined,
+          zone_id: selectedZoneId || undefined,
+          location_detail: locationDetail || undefined,
+          floor_level: floorLevel || undefined,
+          zone: zone || undefined,
+        })
+        if (!result.success) {
+          throw new Error(result.error || "Error al actualizar")
+        }
+        toast.success("Dispositivo actualizado correctamente")
+      } else if (correlateTUV && correlatedDeviceId) {
         await createDevice({
           location_id: locationId,
           device_type_id: deviceTypeId,
           device_number: correlatedDeviceNumber,
           device_name: deviceName || "TUV Correlacionado",
-          zone_id: selectedZoneId || undefined, // use zone_id
+          zone_id: selectedZoneId || undefined,
           floor_level: floorLevel || undefined,
-          correlated_device_id: correlatedDeviceId, // store device ID
+          correlated_device_id: correlatedDeviceId,
           installation_date: new Date().toISOString().split("T")[0],
         })
-
         toast.success("TUV correlacionado creado exitosamente")
       } else {
         // Regular device creation
@@ -294,12 +327,11 @@ export function CreateDeviceDialog({
           device_type_id: deviceTypeId,
           device_number: deviceNumber,
           device_name: deviceName || undefined,
-          zone_id: selectedZoneId || undefined, // use zone_id
+          zone_id: selectedZoneId || undefined,
           location_detail: locationDetail || undefined,
           floor_level: floorLevel || undefined,
           installation_date: new Date().toISOString().split("T")[0],
         })
-
         toast.success("Dispositivo creado exitosamente")
       }
 
@@ -443,11 +475,15 @@ export function CreateDeviceDialog({
       >
         <DialogHeader>
           <DialogTitle>
-            {wizardStep === "choose"
-              ? "¿Qué deseas hacer?"
-              : wizardMode === "area"
-                ? "Registrar Servicio de Área"
-                : "Agregar Dispositivos"}
+            {editingDevice
+              ? "Editar Dispositivo"
+              : editingService
+                ? "Editar Servicio de Área"
+                : wizardStep === "choose"
+                  ? "¿Qué deseas hacer?"
+                  : wizardMode === "area"
+                    ? "Registrar Servicio de Área"
+                    : "Agregar Dispositivos"}
           </DialogTitle>
         </DialogHeader>
 
@@ -643,7 +679,7 @@ export function CreateDeviceDialog({
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
                         <Button type="submit" disabled={loading}>
                           {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                          Crear Dispositivo
+                          {editingDevice ? "Guardar Cambios" : "Crear Dispositivo"}
                         </Button>
                       </div>
                     </form>
@@ -715,7 +751,7 @@ export function CreateDeviceDialog({
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancelar</Button>
                         <Button type="submit" disabled={loading}>
                           {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                          Registrar Servicio
+                          {editingService ? "Guardar Cambios" : "Registrar Servicio"}
                         </Button>
                       </div>
                     </form>

@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import { Plus, Trash2, Edit, Settings, MapPin, Calendar } from "lucide-react"
 import { DevicesTable } from "./devices-table"
 import { CreateDeviceDialog } from "./create-device-dialog"
-import { EditDeviceDialog } from "./edit-device-dialog"
 import { BulkEditDeviceDialog } from "./bulk-edit-device-dialog"
 import { getDeviceTypes, deleteDevice, deleteMultipleDevices } from "@/actions/devices"
 import { useRouter } from "next/navigation"
@@ -79,8 +78,8 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
 
   // Device selection & operations
   const [selectedDevices, setSelectedDevices] = useState<string[]>([])
-  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
-  const [selectedDevice, setSelectedDevice] = useState<any>(null)
+  const [editingDevice, setEditingDevice] = useState<any>(null)
+  const [editingService, setEditingService] = useState<any>(null)
   const [isBulkEditOpen, setIsBulkEditOpen] = useState(false)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [deviceToDelete, setDeviceToDelete] = useState<any>(null)
@@ -96,8 +95,9 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
   }, [companyId])
 
   function handleEdit(device: any) {
-    setSelectedDevice(device)
-    setIsEditDialogOpen(true)
+    setEditingDevice(device)
+    setEditingService(null)
+    setIsConfigureDialogOpen(true)
   }
 
   function handleDeleteClick(device: any) {
@@ -138,8 +138,8 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
   }
 
   function handleConfigureService(service: any) {
-    setPreSelectedCategory(service.service_category)
-    setPreSelectedZoneId(service.zone_id)
+    setEditingService(service)
+    setEditingDevice(null)
     setIsConfigureDialogOpen(true)
   }
 
@@ -301,26 +301,17 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
         onOpenChange={(open) => {
           setIsConfigureDialogOpen(open)
           if (!open) {
-            setPreSelectedCategory(undefined)
-            setPreSelectedZoneId(undefined)
+            setEditingDevice(null)
+            setEditingService(null)
           }
         }}
         locationId={locationId}
         clientId={clientId}
         companyId={companyId}
-        preSelectedServiceCategory={preSelectedCategory}
-        preSelectedZoneId={preSelectedZoneId}
+        editingDevice={editingDevice}
+        editingDeviceTypes={editingDevice ? deviceTypes : undefined}
+        editingService={editingService}
       />
-
-      {selectedDevice && (
-        <EditDeviceDialog
-          open={isEditDialogOpen}
-          onOpenChange={setIsEditDialogOpen}
-          device={selectedDevice}
-          deviceTypes={deviceTypes}
-          locationId={locationId}
-        />
-      )}
 
       <BulkEditDeviceDialog
         open={isBulkEditOpen}
