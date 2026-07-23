@@ -9,6 +9,7 @@ import { MapPin, AlertCircle, CheckCircle2, Clock, Navigation, PlayCircle, Arrow
 import { getCurrentPosition, validateLocationProximity, type GPSCoordinates } from "@/lib/gps-validation"
 import { useRouter } from "next/navigation"
 import { DeviceInspectionStep } from "./device-inspection-step"
+import { AreaServiceForm } from "@/components/area-service-form"
 import { ServiceSummaryStep } from "./service-summary-step"
 import type { AccumulatedMaterials } from "@/types/service-execution"
 
@@ -223,6 +224,38 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   }
 
   if (currentStep === "inspecting") {
+    const isArea = () => {
+      const cat = service.service_type?.category || ""
+      const c = (cat || "").toLowerCase()
+      return c.includes("higieniz") || c.includes("sanitiz")
+    }
+
+    if (isArea()) {
+      return (
+        <div className="min-h-screen bg-gray-50 pb-6">
+          <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 mb-6">
+            <div className="max-w-4xl mx-auto">
+              <h1 className="text-xl font-bold mb-1">{service.client?.client_name}</h1>
+              <p className="text-blue-100">{service.location?.location_name}</p>
+              <div className="flex items-center gap-2 mt-2">
+                <span className="bg-white/20 text-white text-xs px-2 py-0.5 rounded-full">
+                  {service.service_type?.name}
+                </span>
+              </div>
+            </div>
+          </div>
+          <div className="max-w-4xl mx-auto px-4">
+            <AreaServiceForm
+              executionId={executionId!}
+              serviceTypeCategory={service.service_type?.category || ""}
+              serviceTypeName={service.service_type?.name || ""}
+              onComplete={() => setCurrentStep("summary")}
+            />
+          </div>
+        </div>
+      )
+    }
+
     return (
       <DeviceInspectionStep
         executionId={executionId!}

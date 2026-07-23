@@ -23,6 +23,7 @@ import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import type { ServiceWithDetails } from "@/types/service-execution"
 import { DeviceInspectionStep } from "./device-inspection-step"
+import { AreaServiceForm } from "@/components/area-service-form"
 import { ProductApplicationStep } from "./product-application-step"
 import { PhotoCaptureStep } from "./photo-capture-step"
 import { SummaryStep } from "./summary-step"
@@ -31,6 +32,11 @@ import { SignatureStep } from "./signature-step"
 interface ServiceExecutionClientProps {
   service: ServiceWithDetails
   executionId: string
+}
+
+const isAreaService = (cat: string | undefined | null) => {
+  const c = (cat || "").toLowerCase()
+  return c.includes("higieniz") || c.includes("sanitiz")
 }
 
 const STEPS = [
@@ -166,11 +172,22 @@ export function ServiceExecutionClient({ service, executionId }: ServiceExecutio
           </CardHeader>
           <CardContent>
             {currentStep === 0 && (
-              <DeviceInspectionStep
-                locationId={service.location_id}
-                executionId={executionId}
-                onComplete={handleStepComplete}
-              />
+              isAreaService(service.service_type_category) ? (
+                <AreaServiceForm
+                  executionId={executionId}
+                  serviceTypeCategory={service.service_type_category}
+                  serviceTypeName={service.service_type_name}
+                  onComplete={handleStepComplete}
+                />
+              ) : (
+                <DeviceInspectionStep
+                  locationId={service.location_id}
+                  executionId={executionId}
+                  serviceTypeCategory={service.service_type_category}
+                  serviceTypeName={service.service_type_name}
+                  onComplete={handleStepComplete}
+                />
+              )
             )}
             {currentStep === 1 && <ProductApplicationStep executionId={executionId} onComplete={handleStepComplete} />}
             {currentStep === 2 && <PhotoCaptureStep executionId={executionId} onComplete={handleStepComplete} />}

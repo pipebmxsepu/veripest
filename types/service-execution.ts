@@ -33,9 +33,9 @@ export interface DeviceInspection {
   device_id: string
   device_number: string
   device_type: string
-  device_type_id: string | null   // needed to load form fields from DB
+  device_type_id: string | null
   zone_name: string | null
-  status: "pending" | "inspected" | "skipped"
+  status: "pending" | "inspected" | "skipped" | "ok"
   condition: "good" | "damaged" | "needs_replacement" | "missing" | null
   activity_level: 0 | 1 | 2 | 3 | 4 | 5 | null
   findings: string | null
@@ -44,11 +44,13 @@ export interface DeviceInspection {
   bait_consumed_percentage: number | null
   photo_url: string | null
   inspected_at: string | null
-  // v4: stored in custom_data JSONB (existing column), counters in new columns
   form_data: Record<string, unknown>
   units_consumed: number
   bait_grams_used: number
   photo_urls: string[]
+  qr_scanned?: boolean
+  qr_code?: string
+  is_virtual?: boolean
 }
 
 // A single field definition from device_type_custom_fields

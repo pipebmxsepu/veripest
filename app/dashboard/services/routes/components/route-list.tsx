@@ -178,7 +178,10 @@ export function RouteList() {
 
       <RouteSuggestions suggestions={suggestions} onRefresh={loadData} />
 
+      {/* MonthlyOptimization deshabilitado — se retomará en futura iteración */}
+      {/*
       <MonthlyOptimization onRefresh={loadData} />
+      */}
 
       {routes.length === 0 ? (
         <Card>

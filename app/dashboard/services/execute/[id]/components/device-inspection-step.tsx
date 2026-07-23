@@ -14,20 +14,23 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Checkbox } from "@/components/ui/checkbox"
 import { AlertTriangle, Search, Filter, ChevronRight, X, QrCode, MapPin, Lock, Shield, ShieldCheck } from "lucide-react"
-import { getDevicesForInspection, updateDeviceInspection, skipDeviceInspection } from "@/actions/service-execution"
+import { getDevicesForInspection, updateDeviceInspection, skipDeviceInspection, getDeviceFormFields, saveDeviceInspectionV4 } from "@/actions/service-execution"
 import { validateQRScan } from "@/actions/device-qr"
 import { QRScanner } from "@/components/device-qr/qr-scanner"
-import type { DeviceInspection } from "@/types/service-execution"
+import type { DeviceInspection, DeviceFormField } from "@/types/service-execution"
 import { toast } from "sonner"
 
 interface DeviceInspectionStepProps {
   locationId: string
   executionId: string
+  serviceTypeCategory?: string
+  serviceTypeName?: string
   onComplete: () => void
 }
 
-export function DeviceInspectionStep({ locationId, executionId, onComplete }: DeviceInspectionStepProps) {
+export function DeviceInspectionStep({ locationId, executionId, serviceTypeCategory, serviceTypeName, onComplete }: DeviceInspectionStepProps) {
   const [devices, setDevices] = useState<DeviceInspection[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedDevice, setSelectedDevice] = useState<DeviceInspection | null>(null)
@@ -44,13 +47,18 @@ export function DeviceInspectionStep({ locationId, executionId, onComplete }: De
   const [validationResult, setValidationResult] = useState<any>(null)
   const [currentLocation, setCurrentLocation] = useState<GeolocationPosition | null>(null)
 
-  // Inspection form state
+  // Inspection form state (v3 for physical devices)
   const [condition, setCondition] = useState<string>("")
   const [activityLevel, setActivityLevel] = useState<number[]>([0])
   const [findings, setFindings] = useState("")
   const [actionsTaken, setActionsTaken] = useState("")
   const [baitReplaced, setBaitReplaced] = useState(false)
   const [baitConsumed, setBaitConsumed] = useState<number[]>([0])
+
+  // Dynamic form state (for virtual / area-based devices)
+  const [formFields, setFormFields] = useState<DeviceFormField[]>([])
+  const [formData, setFormData] = useState<Record<string, any>>({})
+  const [formLoading, setFormLoading] = useState(false)
 
   useEffect(() => {
     loadDevices()
@@ -69,7 +77,7 @@ export function DeviceInspectionStep({ locationId, executionId, onComplete }: De
 
   const loadDevices = async () => {
     setLoading(true)
-    const result = await getDevicesForInspection(locationId, executionId)
+    const result = await getDevicesForInspection(locationId, executionId, serviceTypeCategory)
     if (result.success && result.data) {
       setDevices(result.data)
     }
@@ -89,22 +97,46 @@ export function DeviceInspectionStep({ locationId, executionId, onComplete }: De
 
   const stats = {
     total: devices.length,
-    inspected: devices.filter((d) => d.status === "inspected").length,
+    inspected: devices.filter((d) => d.status === "inspected" || d.status === "ok").length,
     skipped: devices.filter((d) => d.status === "skipped").length,
     pending: devices.filter((d) => d.status === "pending").length,
   }
 
-  const handleOpenInspection = (device: DeviceInspection) => {
+  const isVirtual = (device: DeviceInspection) => device.id.startsWith("virtual_")
+
+  const handleOpenInspection = async (device: DeviceInspection) => {
     setSelectedDevice(device)
-    setCondition(device.condition || "")
-    setActivityLevel([device.activity_level || 0])
-    setFindings(device.findings || "")
-    setActionsTaken(device.actions_taken || "")
-    setBaitReplaced(device.bait_replaced || false)
-    setBaitConsumed([device.bait_consumed_percentage || 0])
-    setQrValidated(device.qr_scanned || false)
-    setValidationResult(null)
-    setDialogOpen(true)
+
+    if (isVirtual(device)) {
+      setFormLoading(true)
+      setDialogOpen(true)
+      const result = await getDeviceFormFields(device.device_type_id || "", serviceTypeName || device.device_type, true)
+      if (result.success && result.data) {
+        setFormFields(result.data)
+        const initialData: Record<string, any> = {}
+        for (const f of result.data) {
+          if (f.field_type === "number") initialData[f.field_name] = 0
+          else if (f.field_type === "boolean") initialData[f.field_name] = false
+          else initialData[f.field_name] = ""
+        }
+        initialData.resultado = device.form_data?.resultado || ""
+        setFormData(initialData)
+      } else {
+        setFormFields([])
+        setFormData({})
+      }
+      setFormLoading(false)
+    } else {
+      setCondition(device.condition || "")
+      setActivityLevel([device.activity_level || 0])
+      setFindings(device.findings || "")
+      setActionsTaken(device.actions_taken || "")
+      setBaitReplaced(device.bait_replaced || false)
+      setBaitConsumed([device.bait_consumed_percentage || 0])
+      setQrValidated(device.qr_scanned || false)
+      setValidationResult(null)
+      setDialogOpen(true)
+    }
   }
 
   const handleQRScan = useCallback(
@@ -143,6 +175,22 @@ export function DeviceInspectionStep({ locationId, executionId, onComplete }: De
   const handleSaveInspection = async () => {
     if (!selectedDevice) return
 
+    if (isVirtual(selectedDevice)) {
+      setSaving(true)
+      const result = await saveDeviceInspectionV4(executionId, selectedDevice.id, selectedDevice.device_type, formData)
+      if (result.success) {
+        toast.success("Inspección guardada")
+        setDialogOpen(false)
+        setDevices((prev) =>
+          prev.map((d) => (d.id === selectedDevice.id ? { ...d, status: "ok" as DeviceInspection["status"] } : d)),
+        )
+      } else {
+        toast.error(result.error || "Error al guardar")
+      }
+      setSaving(false)
+      return
+    }
+
     if (!qrValidated) {
       toast.error("Debes escanear el código QR del dispositivo")
       return
@@ -171,6 +219,10 @@ export function DeviceInspectionStep({ locationId, executionId, onComplete }: De
 
   const handleSkipDevice = async () => {
     if (!selectedDevice) return
+    if (isVirtual(selectedDevice)) {
+      toast.error("No se puede omitir el dispositivo virtual")
+      return
+    }
     setSaving(true)
 
     const result = await skipDeviceInspection(selectedDevice.id, "Dispositivo omitido")
@@ -191,6 +243,10 @@ export function DeviceInspectionStep({ locationId, executionId, onComplete }: De
     }
   }
 
+  const updateFormField = (name: string, value: any) => {
+    setFormData((prev) => ({ ...prev, [name]: value }))
+  }
+
   if (loading) {
     return (
       <div className="space-y-4">
@@ -201,6 +257,8 @@ export function DeviceInspectionStep({ locationId, executionId, onComplete }: De
       </div>
     )
   }
+
+  const hasVirtualDevice = devices.length === 1 && devices[0]?.id.startsWith("virtual_")
 
   if (devices.length === 0) {
     return (
@@ -251,86 +309,93 @@ export function DeviceInspectionStep({ locationId, executionId, onComplete }: De
       </Alert>
 
       {/* Search and Filters */}
-      <div className="flex flex-col sm:flex-row gap-2">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Buscar dispositivo..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
-          />
+      {!hasVirtualDevice && (
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <Input
+              placeholder="Buscar dispositivo..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <Select value={filterZone} onValueChange={setFilterZone}>
+            <SelectTrigger className="w-full sm:w-[180px]">
+              <Filter className="h-4 w-4 mr-2" />
+              <SelectValue placeholder="Zona" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas las zonas</SelectItem>
+              {zones.map((zone) => (
+                <SelectItem key={zone} value={zone || "sin-zona"}>
+                  {zone || "Sin zona"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={filterStatus} onValueChange={setFilterStatus}>
+            <SelectTrigger className="w-full sm:w-[150px]">
+              <SelectValue placeholder="Estado" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos</SelectItem>
+              <SelectItem value="pending">Pendientes</SelectItem>
+              <SelectItem value="inspected">Inspeccionados</SelectItem>
+              <SelectItem value="skipped">Omitidos</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
-        <Select value={filterZone} onValueChange={setFilterZone}>
-          <SelectTrigger className="w-full sm:w-[180px]">
-            <Filter className="h-4 w-4 mr-2" />
-            <SelectValue placeholder="Zona" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas las zonas</SelectItem>
-            {zones.map((zone) => (
-              <SelectItem key={zone} value={zone || "sin-zona"}>
-                {zone || "Sin zona"}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={filterStatus} onValueChange={setFilterStatus}>
-          <SelectTrigger className="w-full sm:w-[150px]">
-            <SelectValue placeholder="Estado" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos</SelectItem>
-            <SelectItem value="pending">Pendientes</SelectItem>
-            <SelectItem value="inspected">Inspeccionados</SelectItem>
-            <SelectItem value="skipped">Omitidos</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+      )}
 
       {/* Devices List */}
       <div className="space-y-2 max-h-[400px] overflow-y-auto">
-        {filteredDevices.map((device) => (
-          <Card
-            key={device.id}
-            className={`cursor-pointer transition-colors hover:bg-muted/50 ${
-              device.status === "inspected"
-                ? "border-emerald-500/50"
-                : device.status === "skipped"
-                  ? "border-gray-500/50 opacity-60"
-                  : ""
-            }`}
-            onClick={() => handleOpenInspection(device)}
-          >
-            <CardContent className="p-3 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                {device.status === "inspected" ? (
-                  <ShieldCheck className="h-5 w-5 text-emerald-500" />
-                ) : device.status === "skipped" ? (
-                  <X className="h-5 w-5 text-gray-500" />
-                ) : (
-                  <Shield className="h-5 w-5 text-muted-foreground" />
-                )}
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium">#{device.device_number}</span>
-                    <Badge variant="outline" className="text-xs">
-                      {device.device_type}
-                    </Badge>
-                    {device.qr_scanned && (
-                      <Badge variant="secondary" className="text-xs bg-emerald-500/10 text-emerald-600">
-                        <QrCode className="h-3 w-3 mr-1" />
-                        Verificado
+        {filteredDevices.map((device) => {
+          const virt = isVirtual(device)
+          return (
+            <Card
+              key={device.id}
+              className={`cursor-pointer transition-colors hover:bg-muted/50 ${
+                device.status === "inspected" || device.status === "ok"
+                  ? "border-emerald-500/50"
+                  : device.status === "skipped"
+                    ? "border-gray-500/50 opacity-60"
+                    : virt
+                      ? "border-primary/30 bg-primary/5"
+                      : ""
+              }`}
+              onClick={() => handleOpenInspection(device)}
+            >
+              <CardContent className="p-3 flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  {device.status === "inspected" || device.status === "ok" ? (
+                    <ShieldCheck className="h-5 w-5 text-emerald-500" />
+                  ) : device.status === "skipped" ? (
+                    <X className="h-5 w-5 text-gray-500" />
+                  ) : (
+                    <Shield className="h-5 w-5 text-muted-foreground" />
+                  )}
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium">{virt ? "Área de servicio" : `#${device.device_number}`}</span>
+                      <Badge variant={virt ? "default" : "outline"} className="text-xs">
+                        {device.device_type}
                       </Badge>
-                    )}
+                      {device.qr_scanned && (
+                        <Badge variant="secondary" className="text-xs bg-emerald-500/10 text-emerald-600">
+                          <QrCode className="h-3 w-3 mr-1" />
+                          Verificado
+                        </Badge>
+                      )}
+                    </div>
+                    {device.zone_name && <p className="text-xs text-muted-foreground">{device.zone_name}</p>}
                   </div>
-                  {device.zone_name && <p className="text-xs text-muted-foreground">{device.zone_name}</p>}
                 </div>
-              </div>
-              <ChevronRight className="h-4 w-4 text-muted-foreground" />
-            </CardContent>
-          </Card>
-        ))}
+                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+              </CardContent>
+            </Card>
+          )
+        })}
       </div>
 
       {/* Complete Button */}
@@ -345,164 +410,261 @@ export function DeviceInspectionStep({ locationId, executionId, onComplete }: De
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              Inspeccionar Dispositivo #{selectedDevice?.device_number}
+              {selectedDevice && isVirtual(selectedDevice)
+                ? `Registrar ${serviceTypeName || selectedDevice?.device_type || "Servicio"}`
+                : `Inspeccionar Dispositivo #${selectedDevice?.device_number}`}
               <Badge variant="outline">{selectedDevice?.device_type}</Badge>
             </DialogTitle>
           </DialogHeader>
 
-          <div className="space-y-6 py-4">
-            <div className="space-y-3">
-              <Label className="flex items-center gap-2">
-                <QrCode className="h-4 w-4" />
-                Verificación de Presencia
-              </Label>
+          {selectedDevice && isVirtual(selectedDevice) ? (
+            <>
+              <div className="space-y-4 py-4">
+                {formLoading ? (
+                  <div className="space-y-3">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                  </div>
+                ) : formFields.length === 0 ? (
+                  <div className="text-center py-8 text-muted-foreground">
+                    <p>No hay campos de formulario configurados para este servicio.</p>
+                  </div>
+                ) : (
+                  formFields.map((field) => {
+                    const value = formData[field.field_name] ?? ""
+                    const conditional = field.conditional_on && field.conditional_value
+                      ? formData[field.conditional_on] === field.conditional_value
+                      : true
+                    if (field.conditional_on && !conditional) return null
 
-              {qrValidated ? (
-                <Alert className="bg-emerald-500/10 border-emerald-500/50">
-                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                  <AlertDescription className="ml-2 text-emerald-600">
-                    Dispositivo verificado con QR
-                    {validationResult?.data?.distanceMeters && (
-                      <span className="block text-xs mt-1">
-                        Distancia: {Math.round(validationResult.data.distanceMeters)}m
-                      </span>
-                    )}
-                  </AlertDescription>
-                </Alert>
-              ) : (
-                <div className="space-y-2">
-                  <Alert className="bg-amber-500/10 border-amber-500/50">
-                    <Lock className="h-4 w-4 text-amber-600" />
-                    <AlertDescription className="ml-2 text-amber-600">
-                      Escanea el código QR del dispositivo para desbloquear la inspección
-                    </AlertDescription>
-                  </Alert>
-                  <Button onClick={() => setShowScanner(true)} className="w-full" variant="outline">
-                    <QrCode className="h-4 w-4 mr-2" />
-                    Escanear QR del Dispositivo
-                  </Button>
-                </div>
-              )}
-            </div>
+                    return (
+                      <div key={field.id || field.field_name} className="space-y-2">
+                        <Label htmlFor={field.field_name}>
+                          {field.field_label}
+                          {field.is_required && <span className="text-destructive ml-1">*</span>}
+                        </Label>
 
-            <div className={!qrValidated ? "opacity-50 pointer-events-none" : ""}>
-              {/* Condition */}
-              <div className="space-y-3">
-                <Label>Condición del dispositivo</Label>
-                <RadioGroup value={condition} onValueChange={setCondition} className="grid grid-cols-2 gap-2">
-                  <Label
-                    htmlFor="good"
-                    className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
-                      condition === "good" ? "border-emerald-500 bg-emerald-500/10" : "hover:bg-muted"
-                    }`}
-                  >
-                    <RadioGroupItem value="good" id="good" />
-                    <span>Bueno</span>
-                  </Label>
-                  <Label
-                    htmlFor="damaged"
-                    className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
-                      condition === "damaged" ? "border-amber-500 bg-amber-500/10" : "hover:bg-muted"
-                    }`}
-                  >
-                    <RadioGroupItem value="damaged" id="damaged" />
-                    <span>Dañado</span>
-                  </Label>
-                  <Label
-                    htmlFor="needs_replacement"
-                    className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
-                      condition === "needs_replacement" ? "border-red-500 bg-red-500/10" : "hover:bg-muted"
-                    }`}
-                  >
-                    <RadioGroupItem value="needs_replacement" id="needs_replacement" />
-                    <span>Reemplazar</span>
-                  </Label>
-                  <Label
-                    htmlFor="missing"
-                    className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
-                      condition === "missing" ? "border-gray-500 bg-gray-500/10" : "hover:bg-muted"
-                    }`}
-                  >
-                    <RadioGroupItem value="missing" id="missing" />
-                    <span>Faltante</span>
-                  </Label>
-                </RadioGroup>
+                        {field.field_type === "text" ? (
+                          <Textarea
+                            id={field.field_name}
+                            value={value as string}
+                            onChange={(e) => updateFormField(field.field_name, e.target.value)}
+                            rows={2}
+                          />
+                        ) : field.field_type === "number" ? (
+                          <Input
+                            id={field.field_name}
+                            type="number"
+                            value={value as number}
+                            onChange={(e) => updateFormField(field.field_name, Number(e.target.value))}
+                          />
+                        ) : field.field_type === "boolean" ? (
+                          <div className="flex items-center gap-2">
+                            <Checkbox
+                              id={field.field_name}
+                              checked={!!value}
+                              onCheckedChange={(checked) => updateFormField(field.field_name, !!checked)}
+                            />
+                            <Label htmlFor={field.field_name}>{field.field_label}</Label>
+                          </div>
+                        ) : field.field_type === "select" && field.field_options ? (
+                          <Select
+                            value={value as string}
+                            onValueChange={(v) => updateFormField(field.field_name, v)}
+                          >
+                            <SelectTrigger id={field.field_name}>
+                              <SelectValue placeholder={`Seleccionar ${field.field_label.toLowerCase()}...`} />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {field.field_options.map((opt) => (
+                                <SelectItem key={opt} value={opt}>
+                                  {opt}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : field.field_type === "multiselect" && field.field_options ? (
+                          <div className="space-y-1">
+                            {field.field_options.map((opt) => (
+                              <label key={opt} className="flex items-center gap-2 p-2 rounded border hover:bg-muted/50 cursor-pointer">
+                                <Checkbox
+                                  checked={Array.isArray(value) && value.includes(opt)}
+                                  onCheckedChange={(checked) => {
+                                    const arr = Array.isArray(value) ? [...value] : []
+                                    if (checked) { arr.push(opt) } else { const idx = arr.indexOf(opt); if (idx >= 0) arr.splice(idx, 1) }
+                                    updateFormField(field.field_name, arr)
+                                  }}
+                                />
+                                <span className="text-sm">{opt}</span>
+                              </label>
+                            ))}
+                          </div>
+                        ) : field.field_type === "info" ? (
+                          <p className="text-sm text-muted-foreground">{field.field_label}</p>
+                        ) : (
+                          <Input
+                            id={field.field_name}
+                            value={value as string}
+                            onChange={(e) => updateFormField(field.field_name, e.target.value)}
+                          />
+                        )}
+                      </div>
+                    )
+                  })
+                )}
               </div>
-
-              {/* Activity Level */}
-              <div className="space-y-3 mt-6">
-                <div className="flex items-center justify-between">
-                  <Label>Nivel de Actividad</Label>
-                  <span className="text-sm font-medium">{activityLevel[0]}/5</span>
-                </div>
-                <Slider value={activityLevel} onValueChange={setActivityLevel} max={5} step={1} className="w-full" />
-                <div className="flex justify-between text-xs text-muted-foreground">
-                  <span>Sin actividad</span>
-                  <span>Alta actividad</span>
-                </div>
+              <div className="flex justify-end pt-4 border-t">
+                <Button onClick={handleSaveInspection} disabled={saving || formLoading}>
+                  {saving ? "Guardando..." : "Guardar"}
+                </Button>
               </div>
+            </>
+          ) : (
+            <>
+              <div className="space-y-6 py-4">
+                <div className="space-y-3">
+                  <Label className="flex items-center gap-2">
+                    <QrCode className="h-4 w-4" />
+                    Verificación de Presencia
+                  </Label>
 
-              {/* Bait Station Fields */}
-              {selectedDevice?.device_type.toLowerCase().includes("cebo") && (
-                <>
-                  <div className="flex items-center justify-between p-3 rounded-lg border mt-6">
-                    <div>
-                      <Label>Cebo Reemplazado</Label>
-                      <p className="text-xs text-muted-foreground">¿Se reemplazó el cebo?</p>
+                  {qrValidated ? (
+                    <Alert className="bg-emerald-500/10 border-emerald-500/50">
+                      <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                      <AlertDescription className="ml-2 text-emerald-600">
+                        Dispositivo verificado con QR
+                        {validationResult?.data?.distanceMeters && (
+                          <span className="block text-xs mt-1">
+                            Distancia: {Math.round(validationResult.data.distanceMeters)}m
+                          </span>
+                        )}
+                      </AlertDescription>
+                    </Alert>
+                  ) : (
+                    <div className="space-y-2">
+                      <Alert className="bg-amber-500/10 border-amber-500/50">
+                        <Lock className="h-4 w-4 text-amber-600" />
+                        <AlertDescription className="ml-2 text-amber-600">
+                          Escanea el código QR del dispositivo para desbloquear la inspección
+                        </AlertDescription>
+                      </Alert>
+                      <Button onClick={() => setShowScanner(true)} className="w-full" variant="outline">
+                        <QrCode className="h-4 w-4 mr-2" />
+                        Escanear QR del Dispositivo
+                      </Button>
                     </div>
-                    <Switch checked={baitReplaced} onCheckedChange={setBaitReplaced} />
+                  )}
+                </div>
+
+                <div className={!qrValidated ? "opacity-50 pointer-events-none" : ""}>
+                  <div className="space-y-3">
+                    <Label>Condición del dispositivo</Label>
+                    <RadioGroup value={condition} onValueChange={setCondition} className="grid grid-cols-2 gap-2">
+                      <Label
+                        htmlFor="good"
+                        className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
+                          condition === "good" ? "border-emerald-500 bg-emerald-500/10" : "hover:bg-muted"
+                        }`}
+                      >
+                        <RadioGroupItem value="good" id="good" />
+                        <span>Bueno</span>
+                      </Label>
+                      <Label
+                        htmlFor="damaged"
+                        className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
+                          condition === "damaged" ? "border-amber-500 bg-amber-500/10" : "hover:bg-muted"
+                        }`}
+                      >
+                        <RadioGroupItem value="damaged" id="damaged" />
+                        <span>Dañado</span>
+                      </Label>
+                      <Label
+                        htmlFor="needs_replacement"
+                        className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
+                          condition === "needs_replacement" ? "border-red-500 bg-red-500/10" : "hover:bg-muted"
+                        }`}
+                      >
+                        <RadioGroupItem value="needs_replacement" id="needs_replacement" />
+                        <span>Reemplazar</span>
+                      </Label>
+                      <Label
+                        htmlFor="missing"
+                        className={`flex items-center gap-2 p-3 rounded-lg border cursor-pointer transition-colors ${
+                          condition === "missing" ? "border-gray-500 bg-gray-500/10" : "hover:bg-muted"
+                        }`}
+                      >
+                        <RadioGroupItem value="missing" id="missing" />
+                        <span>Faltante</span>
+                      </Label>
+                    </RadioGroup>
                   </div>
 
                   <div className="space-y-3 mt-6">
                     <div className="flex items-center justify-between">
-                      <Label>Consumo del Cebo</Label>
-                      <span className="text-sm font-medium">{baitConsumed[0]}%</span>
+                      <Label>Nivel de Actividad</Label>
+                      <span className="text-sm font-medium">{activityLevel[0]}/5</span>
                     </div>
-                    <Slider
-                      value={baitConsumed}
-                      onValueChange={setBaitConsumed}
-                      max={100}
-                      step={5}
-                      className="w-full"
+                    <Slider value={activityLevel} onValueChange={setActivityLevel} max={5} step={1} className="w-full" />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>Sin actividad</span>
+                      <span>Alta actividad</span>
+                    </div>
+                  </div>
+
+                  {selectedDevice?.device_type.toLowerCase().includes("cebo") && (
+                    <>
+                      <div className="flex items-center justify-between p-3 rounded-lg border mt-6">
+                        <div>
+                          <Label>Cebo Reemplazado</Label>
+                          <p className="text-xs text-muted-foreground">¿Se reemplazó el cebo?</p>
+                        </div>
+                        <Switch checked={baitReplaced} onCheckedChange={setBaitReplaced} />
+                      </div>
+                      <div className="space-y-3 mt-6">
+                        <div className="flex items-center justify-between">
+                          <Label>Consumo del Cebo</Label>
+                          <span className="text-sm font-medium">{baitConsumed[0]}%</span>
+                        </div>
+                        <Slider value={baitConsumed} onValueChange={setBaitConsumed} max={100} step={5} className="w-full" />
+                      </div>
+                    </>
+                  )}
+
+                  <div className="space-y-2 mt-6">
+                    <Label htmlFor="findings">Hallazgos</Label>
+                    <Textarea
+                      id="findings"
+                      placeholder="Describa lo encontrado..."
+                      value={findings}
+                      onChange={(e) => setFindings(e.target.value)}
+                      rows={2}
                     />
                   </div>
-                </>
-              )}
 
-              {/* Findings */}
-              <div className="space-y-2 mt-6">
-                <Label htmlFor="findings">Hallazgos</Label>
-                <Textarea
-                  id="findings"
-                  placeholder="Describa lo encontrado..."
-                  value={findings}
-                  onChange={(e) => setFindings(e.target.value)}
-                  rows={2}
-                />
+                  <div className="space-y-2 mt-6">
+                    <Label htmlFor="actions">Acciones Realizadas</Label>
+                    <Textarea
+                      id="actions"
+                      placeholder="Describa las acciones tomadas..."
+                      value={actionsTaken}
+                      onChange={(e) => setActionsTaken(e.target.value)}
+                      rows={2}
+                    />
+                  </div>
+                </div>
               </div>
 
-              {/* Actions Taken */}
-              <div className="space-y-2 mt-6">
-                <Label htmlFor="actions">Acciones Realizadas</Label>
-                <Textarea
-                  id="actions"
-                  placeholder="Describa las acciones tomadas..."
-                  value={actionsTaken}
-                  onChange={(e) => setActionsTaken(e.target.value)}
-                  rows={2}
-                />
+              <div className="flex justify-between pt-4 border-t">
+                <Button variant="outline" onClick={handleSkipDevice} disabled={saving}>
+                  Omitir
+                </Button>
+                <Button onClick={handleSaveInspection} disabled={saving || !condition || !qrValidated}>
+                  {saving ? "Guardando..." : "Guardar Inspección"}
+                </Button>
               </div>
-            </div>
-          </div>
-
-          <div className="flex justify-between pt-4 border-t">
-            <Button variant="outline" onClick={handleSkipDevice} disabled={saving}>
-              Omitir
-            </Button>
-            <Button onClick={handleSaveInspection} disabled={saving || !condition || !qrValidated}>
-              {saving ? "Guardando..." : "Guardar Inspección"}
-            </Button>
-          </div>
+            </>
+          )}
         </DialogContent>
       </Dialog>
 

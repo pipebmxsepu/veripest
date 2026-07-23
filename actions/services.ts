@@ -836,7 +836,15 @@ export async function getOrdersForAdmin(): Promise<{ success: boolean; data?: an
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, error: "No autenticado" }
 
-  const { data, error } = await supabase
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", user.id)
+    .single()
+
+  if (!profile) return { success: false, error: "No se pudo obtener el perfil del usuario" }
+
+  let query = supabase
     .from("scheduled_services")
     .select(`
       id,
@@ -863,6 +871,14 @@ export async function getOrdersForAdmin(): Promise<{ success: boolean; data?: an
     `)
     .order("scheduled_date", { ascending: false })
     .order("scheduled_time", { ascending: false })
+
+  if (profile.role === "company_admin") {
+    query = query.eq("company_id", profile.company_id)
+  } else if (profile.role === "technician") {
+    query = query.eq("technician_id", user.id)
+  }
+
+  const { data, error } = await query
 
   if (error) return { success: false, error: error.message }
 
