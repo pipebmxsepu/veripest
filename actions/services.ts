@@ -869,11 +869,11 @@ export async function getOrdersForAdmin(): Promise<{ success: boolean; data?: an
       client_locations!inner (id, location_name, address),
       service_types (id, name, category),
       technician:user_profiles!scheduled_services_technician_id_fkey (id, full_name),
-      service_executions (
+      service_executions!service_executions_scheduled_service_id_fkey (
         id,
         execution_status,
-        actual_start_time,
-        actual_end_time,
+        started_at,
+        completed_at,
         certificate_number,
         certificate_generated
       )
