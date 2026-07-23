@@ -98,6 +98,9 @@ export function CreateDeviceDialog({
 
   const router = useRouter()
 
+  const isFlexibleServiceOnly = FLEXIBLE_CATEGORIES.includes(selectedServiceCategory) && !deviceTypeId
+  const effectiveServiceOnly = isServiceOnly || isFlexibleServiceOnly
+
   useEffect(() => {
     if (open) {
       resetForm()
@@ -370,8 +373,6 @@ export function CreateDeviceDialog({
     setCorrelatedDeviceNumber("")
   }
 
-  const isFlexibleServiceOnly = FLEXIBLE_CATEGORIES.includes(selectedServiceCategory) && !deviceTypeId
-  const effectiveServiceOnly = isServiceOnly || isFlexibleServiceOnly
   const requiresDevice = !effectiveServiceOnly && selectedServiceCategory !== ""
   const showDeviceFields = requiresDevice && (deviceTypeId || effectiveServiceOnly)
   const isTUVDevice = deviceTypeId && filteredDeviceTypes.find((t) => t.id === deviceTypeId)?.name === "Equipo TUV"
