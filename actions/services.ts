@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { SERVICE_CATEGORY_LABELS } from "@/lib/service-categories"
 
 export interface ScheduledService {
   id: string
@@ -351,7 +352,7 @@ export async function getScheduledServices() {
       .in("id", Array.from(allCategoryIds))
     if (catTypes) {
       catTypes.forEach((ct: any) => {
-        categoryNameMap[ct.id] = ct.name
+        categoryNameMap[ct.id] = SERVICE_CATEGORY_LABELS[ct.category?.toLowerCase()] || ct.name
         categoryCatMap[ct.id] = ct.category
       })
     }
@@ -366,7 +367,7 @@ export async function getScheduledServices() {
       ...service,
       client_name: service.clients?.client_name,
       location_name: service.client_locations?.location_name,
-      service_type_name: service.service_types?.name,
+      service_type_name: SERVICE_CATEGORY_LABELS[service.service_types?.category?.toLowerCase()] || service.service_types?.name,
       service_type_category: service.service_types?.category,
       service_category_names: categoryNames,
       service_category_categories: categoryCats,
@@ -642,7 +643,7 @@ export async function getServiceById(serviceId: string) {
       const nameMap: Record<string, string> = {}
       const catMap: Record<string, string> = {}
       catTypes.forEach((ct: any) => {
-        nameMap[ct.id] = ct.name
+        nameMap[ct.id] = SERVICE_CATEGORY_LABELS[ct.category?.toLowerCase()] || ct.name
         catMap[ct.id] = ct.category
       })
       categoryNames = catIds.map((id) => nameMap[id]).filter(Boolean)
@@ -905,7 +906,7 @@ export async function getOrdersForAdmin(): Promise<{ success: boolean; data?: an
     client_name: row.clients?.client_name ?? "-",
     location_name: row.client_locations?.location_name ?? "-",
     location_address: row.client_locations?.address ?? "",
-    service_type_name: row.service_types?.name ?? "-",
+    service_type_name: SERVICE_CATEGORY_LABELS[row.service_types?.category?.toLowerCase()] || row.service_types?.name ?? "-",
     technician_name: row.technician?.full_name ?? "Sin asignar",
     certificate_number: row.service_executions?.[0]?.certificate_number ?? null,
     certificate_generated: row.service_executions?.[0]?.certificate_generated ?? false,
