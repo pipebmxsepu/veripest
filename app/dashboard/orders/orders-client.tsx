@@ -73,12 +73,13 @@ interface Order {
 
 interface OrdersClientProps {
   initialOrders: Order[]
+  initialError?: string | null
   technicians: { id: string; full_name: string }[]
   canDelete: boolean
   userRole: string
 }
 
-export function OrdersClient({ initialOrders, technicians, canDelete, userRole }: OrdersClientProps) {
+export function OrdersClient({ initialOrders, initialError, technicians, canDelete, userRole }: OrdersClientProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
@@ -354,7 +355,17 @@ export function OrdersClient({ initialOrders, technicians, canDelete, userRole }
         )}
       </div>
 
+      {/* Error state */}
+      {initialError && (
+        <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center">
+          <AlertTriangle className="h-8 w-8 mx-auto text-destructive mb-2" />
+          <p className="text-sm font-medium text-destructive">Error al cargar órdenes</p>
+          <p className="text-xs text-muted-foreground mt-1">{initialError}</p>
+        </div>
+      )}
+
       {/* List */}
+      {!initialError && (
       <div className="rounded-xl border overflow-hidden bg-card">
         {/* List header */}
         <div className="flex items-center gap-3 px-4 py-3 border-b bg-muted/40">
@@ -475,6 +486,7 @@ export function OrdersClient({ initialOrders, technicians, canDelete, userRole }
           </ul>
         )}
       </div>
+      )}
 
       {/* Single delete confirm */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>

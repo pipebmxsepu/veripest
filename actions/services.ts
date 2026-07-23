@@ -836,18 +836,27 @@ export async function getOrdersForAdmin(): Promise<{ success: boolean; data?: an
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return { success: false, error: "No autenticado" }
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("user_profiles")
-    .select("company_id, role")
+    .select("*")
     .eq("id", user.id)
     .single()
 
-  if (!profile) return { success: false, error: "No se pudo obtener el perfil del usuario" }
+  if (profileError || !profile) {
+    console.error("[getOrdersForAdmin] Error fetching profile:", profileError)
+    return { success: false, error: profileError?.message || "No se pudo obtener el perfil del usuario" }
+  }
 
-  let query = supabase
+  if (!profile.company_id) {
+    console.error("[getOrdersForAdmin] Profile has no company_id:", profile)
+    return { success: false, error: "El perfil del usuario no tiene empresa asignada" }
+  }
+
+  const { data, error } = await supabase
     .from("scheduled_services")
     .select(`
       id,
+      company_id,
       scheduled_date,
       scheduled_time,
       estimated_duration_minutes,
@@ -856,8 +865,8 @@ export async function getOrdersForAdmin(): Promise<{ success: boolean; data?: an
       special_instructions,
       cancellation_reason,
       created_at,
-      clients (id, client_name),
-      client_locations (id, location_name, address),
+      clients!inner (id, client_name, client_rut),
+      client_locations!inner (id, location_name, address),
       service_types (id, name, category),
       user_profiles (id, full_name),
       service_executions (
@@ -869,18 +878,19 @@ export async function getOrdersForAdmin(): Promise<{ success: boolean; data?: an
         certificate_generated
       )
     `)
+    .eq("company_id", profile.company_id)
     .order("scheduled_date", { ascending: false })
     .order("scheduled_time", { ascending: false })
 
-  if (profile.role === "company_admin") {
-    query = query.eq("company_id", profile.company_id)
-  } else if (profile.role === "technician") {
-    query = query.eq("technician_id", user.id)
+  if (error) {
+    console.error("[getOrdersForAdmin] Query error:", error)
+    return { success: false, error: error.message }
   }
 
-  const { data, error } = await query
-
-  if (error) return { success: false, error: error.message }
+  if (!data || data.length === 0) {
+    console.log("[getOrdersForAdmin] No data returned for company:", profile.company_id)
+    return { success: true, data: [] }
+  }
 
   const mapped = (data ?? []).map((row: any) => ({
     id: row.id,
@@ -897,10 +907,6 @@ export async function getOrdersForAdmin(): Promise<{ success: boolean; data?: an
     location_address: row.client_locations?.address ?? "",
     service_type_name: row.service_types?.name ?? "-",
     technician_name: row.user_profiles?.full_name ?? "Sin asignar",
-    execution_id: row.service_executions?.[0]?.id ?? null,
-    execution_status: row.service_executions?.[0]?.execution_status ?? null,
-    actual_start_time: row.service_executions?.[0]?.actual_start_time ?? null,
-    actual_end_time: row.service_executions?.[0]?.actual_end_time ?? null,
     certificate_number: row.service_executions?.[0]?.certificate_number ?? null,
     certificate_generated: row.service_executions?.[0]?.certificate_generated ?? false,
   }))

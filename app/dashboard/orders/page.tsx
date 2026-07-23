@@ -25,6 +25,7 @@ export default async function OrdersPage() {
   ])
 
   const orders = ordersResult.data ?? []
+  const errorMsg = !ordersResult.success ? ordersResult.error : null
   const technicians = Array.isArray(techniciansResult)
     ? techniciansResult
     : (techniciansResult as any)?.data ?? []
@@ -35,6 +36,7 @@ export default async function OrdersPage() {
   return (
     <OrdersClient
       initialOrders={orders}
+      initialError={errorMsg}
       technicians={technicians}
       canDelete={canDelete}
       userRole={profile?.role ?? ""}
