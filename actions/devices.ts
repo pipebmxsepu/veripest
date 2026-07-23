@@ -260,7 +260,10 @@ export async function createDevice(deviceData: {
 
   const { data, error } = await supabase.from("client_location_devices").insert(processedData).select().single()
 
-  if (error) throw error
+  if (error) {
+    console.error("[v0] Error inserting device:", { error, code: error.code, details: error.details, hint: error.hint, processedData })
+    throw new Error(`Error al crear dispositivo: ${error.message}${error.details ? ` (${error.details})` : ""}`)
+  }
 
   revalidatePath(`/dashboard/clients/[id]/locations/${deviceData.location_id}`)
   return data
