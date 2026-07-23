@@ -1,13 +1,28 @@
 "use client"
 
+import { useState, useEffect } from "react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Plus } from "lucide-react"
-import { DevicesSection } from "./devices-section"
-import { AreaServiceSection } from "./area-service-section"
+import { Plus, Trash2, Edit, FileText, Settings, MapPin, Calendar } from "lucide-react"
+import { DevicesTable } from "./devices-table"
 import { CreateDeviceDialog } from "./create-device-dialog"
-import { useState } from "react"
+import { EditDeviceDialog } from "./edit-device-dialog"
+import { BulkEditDeviceDialog } from "./bulk-edit-device-dialog"
+import { getDeviceTypes, deleteDevice, deleteMultipleDevices } from "@/actions/devices"
+import { useRouter } from "next/navigation"
+import { toast } from "sonner"
+import { DownloadQRPDF } from "@/components/device-qr/download-qr-pdf"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 interface ServiceTabsProps {
   locationId: string
@@ -16,30 +31,6 @@ interface ServiceTabsProps {
   companyId: string
   devices: any[]
   serviceOnlyRecords: any[]
-}
-
-function groupDevicesByCategory(devices: any[], serviceOnlyRecords: any[]) {
-  const groupedByCategory = new Map<string, { devices: any[]; services: any[] }>()
-
-  // Group devices by category
-  devices.forEach((device) => {
-    const category = device.device_types?.service_category || "otros"
-    if (!groupedByCategory.has(category)) {
-      groupedByCategory.set(category, { devices: [], services: [] })
-    }
-    groupedByCategory.get(category)!.devices.push(device)
-  })
-
-  // Group service-only records by category
-  serviceOnlyRecords.forEach((service) => {
-    const category = service.service_category || "otros"
-    if (!groupedByCategory.has(category)) {
-      groupedByCategory.set(category, { devices: [], services: [] })
-    }
-    groupedByCategory.get(category)!.services.push(service)
-  })
-
-  return groupedByCategory
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -52,113 +43,245 @@ const CATEGORY_LABELS: Record<string, string> = {
   otros: "Otros",
 }
 
-export function ServiceTabs({ locationId, locationName = "Sede", clientId, companyId, devices, serviceOnlyRecords }: ServiceTabsProps) {
-  const [showRegisterDialog, setShowRegisterDialog] = useState(false)
+function groupByCategory(devices: any[], services: any[]) {
+  const map = new Map<string, { devices: any[]; services: any[] }>()
 
-  const groupedByCategory = groupDevicesByCategory(devices, serviceOnlyRecords)
-  const categories = Array.from(groupedByCategory.keys()).sort()
-
-  if (categories.length === 0) {
-    return <DevicesSection locationId={locationId} locationName={locationName} clientId={clientId} companyId={companyId} initialDevices={[]} />
+  for (const device of devices) {
+    const cat = device.device_types?.service_category || "otros"
+    if (!map.has(cat)) map.set(cat, { devices: [], services: [] })
+    map.get(cat)!.devices.push(device)
   }
 
-  if (categories.length === 1) {
-    const category = categories[0]
-    const categoryData = groupedByCategory.get(category) || { devices: [], services: [] }
+  for (const service of services) {
+    const cat = service.service_category || "otros"
+    if (!map.has(cat)) map.set(cat, { devices: [], services: [] })
+    map.get(cat)!.services.push(service)
+  }
 
-    if (categoryData.services.length > 0 && categoryData.devices.length === 0) {
-      return (
-        <AreaServiceSection
-          locationId={locationId}
-          clientId={clientId}
-          companyId={companyId}
-          serviceCategory={category}
-          services={categoryData.services}
-        />
-      )
+  return map
+}
+
+function sortDevices(devices: any[]) {
+  return [...devices].sort((a, b) => {
+    const numA = Number.parseInt(a.device_number) || 0
+    const numB = Number.parseInt(b.device_number) || 0
+    return numA - numB
+  })
+}
+
+export function ServiceTabs({ locationId, locationName = "Sede", clientId, companyId, devices, serviceOnlyRecords }: ServiceTabsProps) {
+  const router = useRouter()
+  const groupedByCategory = groupByCategory(devices, serviceOnlyRecords)
+  const categories = Array.from(groupedByCategory.keys()).sort()
+
+  const [showCreateDialog, setShowCreateDialog] = useState(false)
+  const [deviceTypes, setDeviceTypes] = useState<any[]>([])
+
+  // Device selection & operations
+  const [selectedDevices, setSelectedDevices] = useState<string[]>([])
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
+  const [selectedDevice, setSelectedDevice] = useState<any>(null)
+  const [isBulkEditOpen, setIsBulkEditOpen] = useState(false)
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
+  const [deviceToDelete, setDeviceToDelete] = useState<any>(null)
+  const [isDeleting, setIsDeleting] = useState(false)
+
+  // Area service dialogs
+  const [isConfigureDialogOpen, setIsConfigureDialogOpen] = useState(false)
+  const [preSelectedCategory, setPreSelectedCategory] = useState<string | undefined>(undefined)
+  const [preSelectedZoneId, setPreSelectedZoneId] = useState<string | undefined>(undefined)
+
+  useEffect(() => {
+    getDeviceTypes(companyId).then(setDeviceTypes).catch(() => {})
+  }, [companyId])
+
+  function handleEdit(device: any) {
+    setSelectedDevice(device)
+    setIsEditDialogOpen(true)
+  }
+
+  function handleDeleteClick(device: any) {
+    setDeviceToDelete(device)
+    setIsDeleteDialogOpen(true)
+  }
+
+  async function handleDeleteConfirm() {
+    if (!deviceToDelete) return
+    setIsDeleting(true)
+    try {
+      await deleteDevice(deviceToDelete.id)
+      toast.success("Dispositivo eliminado correctamente")
+      router.refresh()
+      setSelectedDevices([])
+    } catch {
+      toast.error("Error al eliminar el dispositivo")
+    } finally {
+      setIsDeleting(false)
+      setIsDeleteDialogOpen(false)
+      setDeviceToDelete(null)
     }
+  }
 
+  async function handleDeleteSelected() {
+    if (selectedDevices.length === 0) return
+    setIsDeleting(true)
+    try {
+      await deleteMultipleDevices(selectedDevices)
+      toast.success(`${selectedDevices.length} dispositivo(s) eliminado(s)`)
+      router.refresh()
+      setSelectedDevices([])
+    } catch {
+      toast.error("Error al eliminar dispositivos")
+    } finally {
+      setIsDeleting(false)
+    }
+  }
+
+  function handleConfigureService(service: any) {
+    setPreSelectedCategory(service.service_category)
+    setPreSelectedZoneId(service.zone_id)
+    setIsConfigureDialogOpen(true)
+  }
+
+  if (categories.length === 0) {
     return (
-      <div className="space-y-6">
-        <DevicesSection
-          locationId={locationId}
-          locationName={locationName}
+      <div className="space-y-4">
+        <div className="flex justify-end">
+          <Button onClick={() => setShowCreateDialog(true)} size="sm">
+            <Plus className="h-4 w-4 mr-2" />
+            Registrar Servicio
+          </Button>
+        </div>
+        <DevicesTable
+          devices={[]}
+          selectedDevices={selectedDevices}
           clientId={clientId}
-          companyId={companyId}
-          initialDevices={categoryData.devices}
-          serviceCategory={category}
+          locationId={locationId}
+          onSelectionChange={setSelectedDevices}
         />
-        {categoryData.services.length > 0 && (
-          <AreaServiceSection
-            locationId={locationId}
-            clientId={clientId}
-            companyId={companyId}
-            serviceCategory={category}
-            services={categoryData.services}
-          />
-        )}
+        <CreateDeviceDialog open={showCreateDialog} onOpenChange={setShowCreateDialog} locationId={locationId} clientId={clientId} companyId={companyId} />
       </div>
     )
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-end">
-        <Button onClick={() => setShowRegisterDialog(true)} size="sm">
-          <Plus className="h-4 w-4 mr-2" />
-          Registrar Servicio
-        </Button>
+      <div className="flex items-start sm:items-center justify-between gap-2 sm:flex-row flex-col">
+        {selectedDevices.length > 0 ? (
+          <div className="flex items-center gap-2">
+            <span className="text-sm text-muted-foreground whitespace-nowrap">
+              {selectedDevices.length} seleccionado(s)
+            </span>
+            <Button variant="outline" size="sm" onClick={() => setIsBulkEditOpen(true)}>
+              <Edit className="h-4 w-4 mr-1" />
+              Editar
+            </Button>
+            <Button variant="destructive" size="sm" onClick={handleDeleteSelected} disabled={isDeleting}>
+              <Trash2 className="h-4 w-4 mr-1" />
+              Eliminar
+            </Button>
+          </div>
+        ) : (
+          <div />
+        )}
+        <div className="flex items-center gap-2">
+          <DownloadQRPDF locationId={locationId} locationName={locationName} />
+          <Button onClick={() => setShowCreateDialog(true)} size="sm">
+            <Plus className="h-4 w-4 mr-2" />
+            Registrar Servicio
+          </Button>
+        </div>
       </div>
 
       <Tabs defaultValue={categories[0]} className="w-full">
-        <TabsList className="grid w-full" style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)` }}>
-          {categories.map((category) => {
-            const categoryData = groupedByCategory.get(category) || { devices: [], services: [] }
-            const showDeviceCount = categoryData.devices.length > 0
-            const showServiceCount = categoryData.services.length > 0
+        <TabsList
+          className="grid w-full"
+          style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)` }}
+        >
+          {categories.map((cat) => {
+            const data = groupedByCategory.get(cat)!
             return (
-              <TabsTrigger key={category} value={category} className="flex items-center gap-2">
-                {CATEGORY_LABELS[category] || category}
-                {showDeviceCount && (
-                  <Badge variant="secondary" className="ml-1">
-                    {categoryData.devices.length}
-                  </Badge>
+              <TabsTrigger key={cat} value={cat} className="flex items-center gap-2">
+                {CATEGORY_LABELS[cat] || cat}
+                {data.devices.length > 0 && (
+                  <Badge variant="secondary" className="ml-1">{data.devices.length}</Badge>
                 )}
-                {showServiceCount && !showDeviceCount && (
-                  <Badge variant="secondary" className="ml-1">
-                    {categoryData.services.length} área
-                  </Badge>
+                {data.services.length > 0 && data.devices.length === 0 && (
+                  <Badge variant="secondary" className="ml-1">{data.services.length} área</Badge>
                 )}
               </TabsTrigger>
             )
           })}
         </TabsList>
 
-        {categories.map((category) => {
-          const categoryData = groupedByCategory.get(category) || { devices: [], services: [] }
-          const hasDevices = categoryData.devices.length > 0
-          const hasServices = categoryData.services.length > 0
+        {categories.map((cat) => {
+          const data = groupedByCategory.get(cat)!
+          const sorted = sortDevices(data.devices)
 
           return (
-            <TabsContent key={category} value={category} className="mt-6 space-y-6">
-              {hasDevices && (
-                <DevicesSection
-                  locationId={locationId}
-                  locationName={locationName}
-                  clientId={clientId}
-                  companyId={companyId}
-                  initialDevices={categoryData.devices}
-                  serviceCategory={category}
-                />
+            <TabsContent key={cat} value={cat} className="mt-6 space-y-6">
+              {data.devices.length > 0 && (
+                <div className="space-y-2">
+                  <DevicesTable
+                    devices={sorted}
+                    selectedDevices={selectedDevices}
+                    clientId={clientId}
+                    locationId={locationId}
+                    onEdit={handleEdit}
+                    onDelete={handleDeleteClick}
+                    onSelectionChange={setSelectedDevices}
+                  />
+                </div>
               )}
-              {hasServices && (
-                <AreaServiceSection
-                  locationId={locationId}
-                  clientId={clientId}
-                  companyId={companyId}
-                  serviceCategory={category}
-                  services={categoryData.services}
-                />
+
+              {data.services.length > 0 && (
+                <div className="space-y-2">
+                  <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
+                    Servicios de Área
+                  </h4>
+                  <div className="divide-y border rounded-lg">
+                    {data.services.map((svc) => (
+                      <div key={svc.id} className="flex items-center justify-between p-3 hover:bg-muted/50">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2">
+                            <Badge variant={svc.is_active ? "default" : "secondary"}>
+                              {svc.is_active ? "Activo" : "Inactivo"}
+                            </Badge>
+                            {svc.location_zones && (
+                              <span className="text-sm text-muted-foreground truncate">
+                                <MapPin className="inline h-3 w-3 mr-1" />
+                                {svc.location_zones.name}
+                              </span>
+                            )}
+                          </div>
+                          {svc.notes && (
+                            <p className="text-sm text-muted-foreground mt-1 truncate">{svc.notes}</p>
+                          )}
+                          <p className="text-xs text-muted-foreground mt-1">
+                            <Calendar className="inline h-3 w-3 mr-1" />
+                            {new Date(svc.last_service_date || svc.created_at).toLocaleDateString("es-CL")}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Button variant="ghost" size="sm" onClick={() => handleConfigureService(svc)}>
+                            <Settings className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setDeviceToDelete(svc)
+                              setIsDeleteDialogOpen(true)
+                            }}
+                            className="text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </TabsContent>
           )
@@ -166,12 +289,70 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
       </Tabs>
 
       <CreateDeviceDialog
-        open={showRegisterDialog}
-        onOpenChange={setShowRegisterDialog}
+        open={showCreateDialog}
+        onOpenChange={setShowCreateDialog}
         locationId={locationId}
         clientId={clientId}
         companyId={companyId}
       />
+
+      <CreateDeviceDialog
+        open={isConfigureDialogOpen}
+        onOpenChange={(open) => {
+          setIsConfigureDialogOpen(open)
+          if (!open) {
+            setPreSelectedCategory(undefined)
+            setPreSelectedZoneId(undefined)
+          }
+        }}
+        locationId={locationId}
+        clientId={clientId}
+        companyId={companyId}
+        preSelectedServiceCategory={preSelectedCategory}
+        preSelectedZoneId={preSelectedZoneId}
+      />
+
+      {selectedDevice && (
+        <EditDeviceDialog
+          open={isEditDialogOpen}
+          onOpenChange={setIsEditDialogOpen}
+          device={selectedDevice}
+          deviceTypes={deviceTypes}
+          locationId={locationId}
+        />
+      )}
+
+      <BulkEditDeviceDialog
+        open={isBulkEditOpen}
+        onOpenChange={setIsBulkEditOpen}
+        deviceIds={selectedDevices}
+        locationId={locationId}
+        onSuccess={() => {
+          setSelectedDevices([])
+          router.refresh()
+        }}
+      />
+
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Eliminar?</AlertDialogTitle>
+            <AlertDialogDescription>
+              ¿Estás seguro? Esta acción no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>Cancelar</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              disabled={isDeleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isDeleting ? "Eliminando..." : "Eliminar"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
