@@ -406,6 +406,7 @@ export async function updateServiceSchedule(
   }
 
   revalidatePath("/dashboard/services")
+  revalidatePath("/dashboard/services/routes")
   return { success: true, data }
 }
 

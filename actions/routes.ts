@@ -233,45 +233,84 @@ export async function createRoute(data: {
     const today = new Date().toISOString().slice(0, 10)
     const { data: toUpdate } = await supabase
       .from("scheduled_services")
-      .select("id, location_id, scheduled_date, time_window_start, time_window_end")
+      .select("id, location_id, scheduled_date, time_window_start, time_window_end, client_id, service_type_id")
       .in("location_id", data.location_ids)
       .eq("company_id", profile.company_id)
       .gte("scheduled_date", today)
       .is("route_id", null)
 
-    if (toUpdate?.length) {
-      // Un servicio por locación, priorizando los que ya están en la fecha destino
-      const svcByLoc = new Map<string, any>()
-      for (const svc of toUpdate) {
-        const existing = svcByLoc.get(svc.location_id)
-        const isTargetDate = data.scheduled_date && svc.scheduled_date === data.scheduled_date
-        const existingIsTarget = existing && data.scheduled_date && existing.scheduled_date === data.scheduled_date
-        if (!existing || (isTargetDate && !existingIsTarget)) {
-          svcByLoc.set(svc.location_id, svc)
-        }
+    // Un servicio por locación, priorizando los que ya están en la fecha destino
+    const svcByLoc = new Map<string, any>()
+    for (const svc of toUpdate || []) {
+      const existing = svcByLoc.get(svc.location_id)
+      const isTargetDate = data.scheduled_date && svc.scheduled_date === data.scheduled_date
+      const existingIsTarget = existing && data.scheduled_date && existing.scheduled_date === data.scheduled_date
+      if (!existing || (isTargetDate && !existingIsTarget)) {
+        svcByLoc.set(svc.location_id, svc)
       }
+    }
 
-      for (const svc of svcByLoc.values()) {
-        const updateData: any = { route_id: route.id }
-        if (data.scheduled_date && svc.scheduled_date !== data.scheduled_date) {
-          updateData.scheduled_date = data.scheduled_date
-          // Use time window if available, otherwise spread visits across the day
-          if (svc.time_window_start) {
-            updateData.scheduled_time = svc.time_window_start
-          } else {
-            const locIndex = data.location_ids.indexOf(svc.location_id)
-            const visitHour = 8 + Math.floor((locIndex || 0) * 1.5)
-            const visitMin = ((locIndex || 0) * 90) % 60
-            updateData.scheduled_time = `${String(visitHour).padStart(2, "0")}:${String(visitMin).padStart(2, "0")}:00`
-          }
-          if (data.technician_id) updateData.technician_id = data.technician_id
+    const linkedLocIds = new Set<string>()
+    for (const svc of svcByLoc.values()) {
+      const updateData: any = { route_id: route.id }
+      if (data.scheduled_date && svc.scheduled_date !== data.scheduled_date) {
+        updateData.scheduled_date = data.scheduled_date
+        if (svc.time_window_start) {
+          updateData.scheduled_time = svc.time_window_start
+        } else {
+          const locIndex = data.location_ids.indexOf(svc.location_id)
+          const visitHour = 8 + Math.floor((locIndex || 0) * 1.5)
+          const visitMin = ((locIndex || 0) * 90) % 60
+          updateData.scheduled_time = `${String(visitHour).padStart(2, "0")}:${String(visitMin).padStart(2, "0")}:00`
         }
-        await supabase.from("scheduled_services").update(updateData).eq("id", svc.id)
+        if (data.technician_id) updateData.technician_id = data.technician_id
       }
+      await supabase.from("scheduled_services").update(updateData).eq("id", svc.id)
+      linkedLocIds.add(svc.location_id)
+    }
+
+    // For locations without an unassigned service, create one
+    const missingLocIds = data.location_ids.filter((lid) => !linkedLocIds.has(lid))
+    for (const lid of missingLocIds) {
+      // Get the client for this location
+      const { data: loc } = await supabase
+        .from("client_locations")
+        .select("client_id")
+        .eq("id", lid)
+        .single()
+      if (!loc) continue
+      // Get a service type for this company
+      const { data: st } = await supabase
+        .from("service_types")
+        .select("id")
+        .eq("company_id", profile.company_id)
+        .limit(1)
+        .maybeSingle()
+      if (!st) continue
+
+      const locIndex = data.location_ids.indexOf(lid)
+      const visitHour = 8 + Math.floor((locIndex || 0) * 1.5)
+      const visitMin = ((locIndex || 0) * 90) % 60
+
+      await supabase.from("scheduled_services").insert({
+        company_id: profile.company_id,
+        client_id: loc.client_id,
+        location_id: lid,
+        service_type_id: st.id,
+        technician_id: data.technician_id || null,
+        route_id: route.id,
+        scheduled_date: data.scheduled_date || today,
+        scheduled_time: `${String(visitHour).padStart(2, "0")}:${String(visitMin).padStart(2, "0")}:00`,
+        estimated_duration_minutes: 60,
+        status: "scheduled",
+        reminder_status: "pending",
+        created_by: authUser.user.id,
+      })
     }
   }
 
   revalidatePath("/dashboard/services/routes")
+  revalidatePath("/dashboard/services")
   return { success: true, data: route }
 }
 
@@ -1079,8 +1118,9 @@ export async function getMonthlyOptimization() {
 
   if (!profile) return { success: false, error: "No profile" }
 
-  const eightWeeksOut = new Date()
-  eightWeeksOut.setDate(eightWeeksOut.getDate() + 56)
+  const monthEnd = new Date()
+  monthEnd.setMonth(monthEnd.getMonth() + 1)
+  monthEnd.setDate(0)
 
   const { data: services } = await supabase
     .from("scheduled_services")
@@ -1095,7 +1135,7 @@ export async function getMonthlyOptimization() {
     `)
     .eq("company_id", profile.company_id)
     .gte("scheduled_date", new Date().toISOString().slice(0, 10))
-    .lte("scheduled_date", eightWeeksOut.toISOString().slice(0, 10))
+    .lte("scheduled_date", monthEnd.toISOString().slice(0, 10))
     .is("route_id", null)
     .order("scheduled_date")
 
@@ -1185,6 +1225,7 @@ export async function getMonthlyOptimization() {
             efficiency: "high" as const,
             service_count: 1,
             days_used: 1,
+            location_ids: [s.location_id],
             locations: [{ ...s, visit_order: 1 }],
           })
           continue

@@ -110,7 +110,7 @@ export function MonthlyOptimization({ onRefresh }: MonthlyOptimizationProps) {
           </div>
         </div>
         <p className="text-xs text-muted-foreground mt-1">
-          Distribuye los servicios sin ruta en las próximas 8 semanas, agrupados por técnico y cercanía geográfica
+          Distribuye los servicios sin ruta del mes actual, agrupados por técnico y cercanía geográfica
         </p>
       </CardHeader>
       {data && (
