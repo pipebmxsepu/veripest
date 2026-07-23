@@ -22,7 +22,16 @@ interface ServiceExecutionFlowProps {
   allCategoryTypes?: { id: string; name: string; category: string }[]
 }
 
-type ExecutionStep = "start" | "inspecting" | "area_form" | "summary" | "completed"
+type ExecutionStep = "start" | "service_picker" | "inspecting" | "area_form" | "summary" | "completed"
+
+interface CategoryStep {
+  id: string
+  name: string
+  category: string
+  type: "device" | "area"
+  deviceCount: number
+  completed: boolean
+}
 
 export function ServiceExecutionFlow({ service, devices, availableProducts, technicianId, allCategoryTypes }: ServiceExecutionFlowProps) {
   const router = useRouter()
@@ -38,7 +47,8 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     uv_tubes: 0,
   })
   const [inspectionSavedData, setInspectionSavedData] = useState<Record<string, Record<string, unknown>>>({})
-  const [areaFormIndex, setAreaFormIndex] = useState(0)
+  const [completedCategories, setCompletedCategories] = useState<Set<string>>(new Set())
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
 
   useEffect(() => {
     if (service.execution?.[0]) {
@@ -46,7 +56,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       if (execution.execution_status === "completed") {
         setCurrentStep("completed")
       } else if (execution.execution_status === "in_progress") {
-        setCurrentStep("inspecting")
+        setCurrentStep("service_picker")
       }
     }
   }, [service])
@@ -63,7 +73,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       const pos = await getCurrentPosition()
       lat = pos.latitude
       lng = pos.longitude
-      acc = pos.accuracy
+      acc = pos.accuracy ?? null
     } catch {
       // GPS unavailable — proceed without coordinates
     }
@@ -87,7 +97,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
 
       if (data.success) {
         setExecutionId(data.execution_id)
-        setCurrentStep("inspecting")
+        setCurrentStep("service_picker")
 
         await fetch("/api/services/update-status", {
           method: "POST",
@@ -142,13 +152,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           setCurrentStep("completed")
           router.push("/")
         }}
-        onBackToInspection={() => {
-          if (areaFormCategories.length > 0) {
-            setCurrentStep("area_form")
-          } else {
-            setCurrentStep("inspecting")
-          }
-        }}
+        onBackToInspection={() => setCurrentStep("service_picker")}
       />
     )
   }
@@ -159,58 +163,147 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     return c.includes("higieniz") || c.includes("sanitiz")
   }
 
-  // Physical devices (non-virtual, non-area)
-  const physicalDevices = devices.filter((d) => {
-    if (d.is_virtual) return false
-    const cat = d.device_type?.service_category || ""
-    return !isAreaCategory(cat)
-  })
+  // Build category steps from allCategoryTypes
+  const categorySteps: CategoryStep[] = []
+  const seenCategories = new Set<string>()
+  const catTypes = allCategoryTypes && allCategoryTypes.length > 0
+    ? allCategoryTypes
+    : service.service_type?.category
+      ? [{ id: "primary", name: service.service_type.name, category: service.service_type.category }]
+      : []
 
-  // Area categories that need a form (from resolved allCategoryTypes or fallback to primary)
-  const areaFormCategories: { name: string; category: string }[] = []
-  if (allCategoryTypes && allCategoryTypes.length > 0) {
-    for (const st of allCategoryTypes) {
-      const cat = (st.category || st.name || "").toLowerCase()
-      if (cat.includes("higieniz") || cat.includes("sanitiz")) {
-        areaFormCategories.push({ name: st.name, category: st.category })
-      }
-    }
-  }
-  // Fallback: if no area categories resolved but primary type is area, use it
-  if (areaFormCategories.length === 0 && isAreaCategory(service.service_type?.category)) {
-    areaFormCategories.push({
-      name: service.service_type?.name || "",
-      category: service.service_type?.category || "",
+  for (const st of catTypes) {
+    const catKey = (st.category || "").toLowerCase()
+    if (!catKey || seenCategories.has(catKey)) continue
+    seenCategories.add(catKey)
+
+    const isArea = isAreaCategory(catKey)
+    const deviceCount = isArea
+      ? 0
+      : devices.filter((d) => {
+          const dc = (d.device_type?.service_category || "").toLowerCase()
+          return !d.is_virtual && dc === catKey || (catKey.includes("desrat") && dc.includes("desrat")) || (catKey.includes("desinsect") && dc.includes("desinsect"))
+        }).length
+
+    categorySteps.push({
+      id: st.id,
+      name: st.name,
+      category: st.category,
+      type: isArea ? "area" : "device",
+      deviceCount,
+      completed: completedCategories.has(st.id),
     })
   }
 
-  // ── inspecting step ──────────────────────────────────────────
-  if (currentStep === "inspecting") {
-    // If there are no physical devices, skip to area form (or summary)
-    if (physicalDevices.length === 0) {
-      if (areaFormCategories.length > 0) {
-        setCurrentStep("area_form")
-        return null
-      }
+  // Get devices for a specific category
+  function getDevicesForCategory(catKey: string) {
+    return devices.filter((d) => {
+      if (d.is_virtual) return false
+      const dc = (d.device_type?.service_category || "").toLowerCase()
+      return dc === catKey || (catKey.includes("desrat") && dc.includes("desrat")) || (catKey.includes("desinsect") && dc.includes("desinsect"))
+    })
+  }
+
+  // ── service_picker step ──────────────────────────────────────
+  if (currentStep === "service_picker") {
+    const allDone = categorySteps.every((s) => s.completed)
+    if (allDone && categorySteps.length > 0) {
       setCurrentStep("summary")
+      return null
+    }
+
+    return (
+      <div className="min-h-screen bg-gray-50 pb-6">
+        <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 mb-6">
+          <div className="max-w-4xl mx-auto">
+            <h1 className="text-xl font-bold mb-1">{service.client?.client_name}</h1>
+            <p className="text-blue-100">{service.location?.location_name}</p>
+          </div>
+        </div>
+        <div className="max-w-4xl mx-auto px-4 space-y-4">
+          <Card className="border-0 shadow-md">
+            <CardHeader>
+              <CardTitle>Selecciona el servicio a realizar</CardTitle>
+              <CardDescription>
+                {completedCategories.size} de {categorySteps.length} completados
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {categorySteps.map((step) => (
+                <button
+                  key={step.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCategoryId(step.id)
+                    if (step.type === "area") {
+                      setCurrentStep("area_form")
+                    } else {
+                      setCurrentStep("inspecting")
+                    }
+                  }}
+                  className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 text-left transition-all ${
+                    step.completed
+                      ? "border-green-300 bg-green-50/50"
+                      : "border-gray-200 hover:border-blue-300 hover:bg-blue-50/50"
+                  }`}
+                >
+                  <div className={`flex-shrink-0 h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold ${
+                    step.completed ? "bg-green-500 text-white" : "bg-blue-600 text-white"
+                  }`}>
+                    {step.completed ? <CheckCircle2 className="h-5 w-5" /> : (step.deviceCount || "A")}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-sm">
+                      {SERVICE_CATEGORY_LABELS[step.category?.toLowerCase()] || step.name}
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {step.type === "device" ? `${step.deviceCount} dispositivos` : "Formulario de área"}
+                    </p>
+                  </div>
+                  {step.completed && (
+                    <Badge className="bg-green-100 text-green-700 border-green-200">Completado</Badge>
+                  )}
+                </button>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    )
+  }
+
+  // ── inspecting step (for a single selected category) ────────
+  if (currentStep === "inspecting") {
+    const stepCat = categorySteps.find((s) => s.id === selectedCategoryId)
+    const catKey = (stepCat?.category || "").toLowerCase()
+    const catDevices = getDevicesForCategory(catKey)
+
+    if (catDevices.length === 0 || !stepCat) {
+      setCompletedCategories((prev) => {
+        const next = new Set(prev)
+        if (selectedCategoryId) next.add(selectedCategoryId)
+        return next
+      })
+      setCurrentStep("service_picker")
       return null
     }
 
     return (
       <DeviceInspectionStep
         executionId={executionId!}
-        devices={physicalDevices}
+        devices={catDevices}
         availableProducts={availableProducts}
         onDeviceInspected={handleDeviceInspected}
         onComplete={(materials, savedData, inspectedIds) => {
           setAccumulatedMaterials(materials)
           setInspectionSavedData(savedData)
           setInspectedDevices(inspectedIds)
-          if (areaFormCategories.length > 0) {
-            setCurrentStep("area_form")
-          } else {
-            setCurrentStep("summary")
-          }
+          setCompletedCategories((prev) => {
+            const next = new Set(prev)
+            if (selectedCategoryId) next.add(selectedCategoryId)
+            return next
+          })
+          setCurrentStep("service_picker")
         }}
         locationCoords={null}
         initialSavedData={inspectionSavedData}
@@ -220,9 +313,9 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     )
   }
 
-  // ── area form step ───────────────────────────────────────────
+  // ── area form step (for a single selected category) ─────────
   if (currentStep === "area_form") {
-    const currentAreaCat = areaFormCategories[areaFormIndex]
+    const stepCat = categorySteps.find((s) => s.id === selectedCategoryId)
 
     return (
       <div className="min-h-screen bg-gray-50 pb-6">
@@ -232,28 +325,24 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
             <p className="text-blue-100">{service.location?.location_name}</p>
             <div className="flex items-center gap-2 mt-2">
               <span className="bg-white/20 text-white text-xs px-2 py-0.5 rounded-full">
-                {currentAreaCat?.name || service.service_type?.name}
+                {SERVICE_CATEGORY_LABELS[(stepCat?.category || "").toLowerCase()] || stepCat?.name || service.service_type?.name}
               </span>
-              {areaFormCategories.length > 1 && (
-                <span className="bg-white/20 text-white text-xs px-2 py-0.5 rounded-full">
-                  {areaFormIndex + 1} / {areaFormCategories.length}
-                </span>
-              )}
             </div>
           </div>
         </div>
         <div className="max-w-4xl mx-auto px-4">
           <AreaServiceForm
-            key={areaFormIndex}
+            key={stepCat?.id || "area"}
             executionId={executionId!}
-            serviceTypeCategory={currentAreaCat?.category || ""}
-            serviceTypeName={currentAreaCat?.name || ""}
+            serviceTypeCategory={stepCat?.category || ""}
+            serviceTypeName={stepCat?.name || ""}
             onComplete={() => {
-              if (areaFormIndex < areaFormCategories.length - 1) {
-                setAreaFormIndex(areaFormIndex + 1)
-              } else {
-                setCurrentStep("summary")
-              }
+              setCompletedCategories((prev) => {
+                const next = new Set(prev)
+                if (selectedCategoryId) next.add(selectedCategoryId)
+                return next
+              })
+              setCurrentStep("service_picker")
             }}
           />
         </div>
@@ -261,9 +350,9 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     )
   }
 
+  // ── START screen ─────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-gray-50 pb-6">
-      {/* Service Header */}
       <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 mb-6">
         <div className="max-w-4xl mx-auto">
           <button
@@ -277,15 +366,11 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           <h1 className="text-2xl font-bold mb-2">{service.client.client_name}</h1>
           <p className="text-blue-100">{service.location.location_name}</p>
           <div className="flex items-center gap-2 mt-3 flex-wrap">
-            {allCategoryTypes && allCategoryTypes.length > 0 ? allCategoryTypes.map((st) => (
+            {catTypes.map((st) => (
               <Badge key={st.id} className="bg-white/20 text-white border-white/30">
                 {SERVICE_CATEGORY_LABELS[st.category?.toLowerCase()] || st.name}
               </Badge>
-            )) : (
-              <Badge className="bg-white/20 text-white border-white/30">
-                {SERVICE_CATEGORY_LABELS[service.service_type?.category?.toLowerCase()] || service.service_type?.name}
-              </Badge>
-            )}
+            ))}
             <Badge className="bg-white/20 text-white border-white/30">
               <Clock className="h-3 w-3 mr-1" />
               {service.scheduled_time || "No especificada"}
@@ -295,7 +380,6 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       </div>
 
       <div className="max-w-4xl mx-auto px-4 space-y-4">
-        {/* Location Info */}
         <Card className="border-0 shadow-md">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -308,21 +392,18 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
               <p className="text-sm text-gray-600 mb-1">Dirección</p>
               <p className="font-medium">{service.location.address}</p>
             </div>
-
             {service.location.access_instructions && (
               <div>
                 <p className="text-sm text-gray-600 mb-1">Instrucciones de Acceso</p>
                 <p className="text-sm">{service.location.access_instructions}</p>
               </div>
             )}
-
             {service.location.special_instructions && (
               <Alert>
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription className="text-sm">{service.location.special_instructions}</AlertDescription>
               </Alert>
             )}
-
             {service.location.latitude && service.location.longitude && (
               <Button
                 variant="outline"
@@ -339,7 +420,6 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           </CardContent>
         </Card>
 
-        {/* Start Service — one click captures GPS and starts */}
         <Card className="border-0 shadow-md">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">

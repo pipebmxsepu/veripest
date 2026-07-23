@@ -438,68 +438,110 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
   // ═════════════════════════════════════════════════════════════════════
 
   // ── 1. Higienizado / Sanitizado — always area service ──────────────
-  if (c.includes("higieniz") || c.includes("sanitiz")) {
+  if (c.includes("higieniz")) {
     return [
-      mk("zona_tratada",           "Zona Tratada",              "text",    1,  null,                                                                                                    true),
-      mk("metros_cuadrados",       "Superficie Tratada (m²)",   "number",  2,  null,                                                                                                    false),
-      mk("equipo_aplicacion",      "Equipo de Aplicación",      "select",  3,  ["Aspersión", "Aspersión focalizada", "Motopulverización", "Rociador", "Termonebulización", "Vaporizado", "Otro"], true),
-      mk("equipo_otro",            "Especificar equipo",        "text",    4,  null,                                                                                                    false, "equipo_aplicacion", "Otro"),
-      mk("producto_utilizado",     "Producto Utilizado",        "text",    5,  null,                                                                                                    true),
-      mk("concentracion",          "Concentración / Dosis",     "text",    6,  null,                                                                                                    false),
-      mk("objetivo_tratamiento",   "Objetivo del Tratamiento",  "multiselect", 7, ["Virus", "Bacterias", "Esporas bacterianas", "Mohos", "Hongos", "Múltiple"],                         true),
-      mk("resultado",              "Resultado",                 "select",  8,  ["Correcto", "Parcial", "No realizado"],                                                                  true),
-      mk("motivo_parcial",         "Motivo Parcial/No realizado","text",   9,  null,                                                                                                    false, "resultado", "Parcial"),
-      mk("tiempo_contacto_min",    "Tiempo de Contacto (min)",  "number",  10, null,                                                                                                    false),
-      mk("observaciones",          "Observaciones",             "text",    11, null,                                                                                                    false),
+      mk("tipo_higienizacion",     "Tipo de Higienización",       "select",  1,  ["Desinfección superficial", "Higienización profunda", "Limpieza y desinfección de grasa", "Sanitización de superficies de contacto", "Otro"], true),
+      mk("tipo_higienizacion_otro","Especificar tipo",            "text",    2,  null,                                                                                                  false, "tipo_higienizacion", "Otro"),
+      mk("metodo_aplicacion",      "Método de Aplicación",        "select",  3,  ["Aspersión manual", "Nebulización", "Fogging", "Aplicación con paño", "Otro"],                         true),
+      mk("metodo_aplicacion_otro", "Especificar método",          "text",    4,  null,                                                                                                  false, "metodo_aplicacion", "Otro"),
+      mk("area_total_m2",          "Área Total Tratada (m²)",     "number",  5,  null,                                                                                                  true),
+      mk("areas_especificas",      "Áreas Específicas Tratadas",  "multiselect", 6, ["Cocina", "Baño", "Comedor", "Bodega", "Superficies de contacto", "Equipos", "Paredes", "Pisos", "Techos", "Otro"], true),
+      mk("producto_utilizado",     "Producto Utilizado",          "select",  7,  ["— seleccionar de bodega —"],                                                                         true),
+      mk("concentracion",          "Concentración (%)",           "number",  8,  null,                                                                                                  true),
+      mk("tiempo_contacto_min",    "Tiempo de Contacto (min)",    "number",  9,  null,                                                                                                  true),
+      mk("superficies_contaminadas","Superficies con mayor contaminación visual", "text", 10, null,                                                                                    false),
+      mk("ph_verificado",          "¿pH del producto verificado?","select",  11, ["Sí", "No", "No aplica"],                                                                            false),
+      mk("observaciones",          "Observaciones",               "text",    15, null,                                                                                                  false),
+    ]
+  }
+
+  if (c.includes("sanitiz")) {
+    return [
+      mk("tipo_sanitizacion",      "Tipo de Sanitización",        "select",  1,  ["Sanitización ambiental", "Sanitización de superficies", "Sanitización de equipos", "Desinfección profunda", "Otro"], true),
+      mk("tipo_sanitizacion_otro", "Especificar tipo",            "text",    2,  null,                                                                                                  false, "tipo_sanitizacion", "Otro"),
+      mk("metodo_aplicacion",      "Método de Aplicación",        "select",  3,  ["Nebulización en frío ULV", "Fogging térmico", "Aspersión", "Aplicación directa", "Ozono", "Otro"],   true),
+      mk("metodo_aplicacion_otro", "Especificar método",          "text",    4,  null,                                                                                                  false, "metodo_aplicacion", "Otro"),
+      mk("producto_utilizado",     "Producto Utilizado",          "select",  5,  ["— seleccionar de bodega —"],                                                                         true),
+      mk("concentracion",          "Concentración (%)",           "number",  6,  null,                                                                                                  true),
+      mk("dosis_m2",               "Dosis por m² (ml/m²)",        "number",  7,  null,                                                                                                  false),
+      mk("area_total_m2",          "Área Total Tratada (m²)",     "number",  8,  null,                                                                                                  true),
+      mk("tiempo_exposicion",      "Tiempo de Exposición (min)",  "number",  9,  null,                                                                                                  true),
+      mk("area_evacuada",          "¿El área fue evacuada?",      "boolean", 10, null,                                                                                                  false),
+      mk("tiempo_ventilacion",     "Tiempo de ventilación post-aplicación (min)", "number", 11, null,                                                                                 false, "area_evacuada", "true"),
+      mk("areas_especificas",      "Áreas Específicas",           "multiselect", 12, ["Cocina", "Baño", "Comedor", "Bodega", "Sala de espera", "Habitaciones", "HVAC", "Perímetro", "Otro"], true),
+      mk("muestras_validacion",    "¿Se tomaron muestras para validación?", "boolean", 13, null,                                                                                       false),
+      mk("nivel_riesgo_biologico", "Nivel de Riesgo Biológico",   "select",  14, ["Bajo", "Medio", "Alto", "Crítico"],                                                                true),
+      mk("observaciones",          "Observaciones",               "text",    20, null,                                                                                                  false),
     ]
   }
 
   // ── 2. Desinsectación — 3 sub-tipos ────────────────────────────────
   if (c.includes("desinsect")) {
-    // Sub-tipo A: UV / Lámpara / TUV — monitoreo de equipo
+    // Sub-tipo A: UV / Lámpara / TUV — monitoreo de equipo con Unidad Presente
     if (isUVLamp(n)) {
       return [
-        mk("unidad_presente",            "Unidad Presente",           "boolean", 1,  null,                                                                                     true),
-        mk("estado_equipo_tuv",          "Estado del Equipo TUV",    "select",  2,  ["Correcto funcionamiento", "Con fallas", "Tubo quemado", "Enchufe en mal estado", "Desconectado", "Extraviado", "Bloqueado", "Intervenido", "Implementado", "Ausente"], true, "unidad_presente", "true"),
-        mk("estado_lamina_adhesiva",     "Estado Lámina Adhesiva",   "select",  3,  ["Nuevo", "25%", "50%", "75%", "Saturado"],                                               true,  "unidad_presente", "true"),
-        mk("cambio_lamina",              "Se Cambió la Lámina",      "boolean", 4,  null,                                                                                     false, "unidad_presente", "true"),
-        mk("insectos_capturados_aprox",  "Insectos Capturados (aprox)","number",5,  null,                                                                                     false, "unidad_presente", "true"),
-        mk("tipo_insecto_predominante",  "Tipo Insecto Predominante","select",  6,  ["Mosca", "Mosquito", "Polilla", "Cucaracha", "Hormiga", "Otro"],                         false, "unidad_presente", "true"),
-        mk("tipo_insecto_otro",          "Especificar insecto",      "text",    7,  null,                                                                                     false, "tipo_insecto_predominante", "Otro"),
-        mk("observaciones",              "Observaciones",            "text",    8,  null,                                                                                     false, "unidad_presente", "any"),
+        mk("unidad_presente",            "Unidad Presente",           "boolean", 1,  null,                                                                                  true),
+        // ── Presente ──
+        mk("estado_equipo",              "Estado del Equipo",         "select",  2,  ["Bueno", "Sucio", "Dañado", "Sin energía"],                                           true,  "unidad_presente", "true"),
+        mk("estado_tubo_uv",             "Estado del Tubo UV",        "select",  3,  ["Funciona", "Opaco", "Fundido"],                                                         true,  "unidad_presente", "true"),
+        mk("cambio_tubo",                "Se cambió el Tubo UV?",     "boolean", 4,  null,                                                                                   false, "estado_tubo_uv", "Fundido"),
+        mk("estado_lamina_adhesiva",     "Estado Lámina Adhesiva",    "select",  5,  ["Nueva", "25% saturada", "50% saturada", "75% saturada", "100% saturada"],              true,  "unidad_presente", "true"),
+        mk("cambio_lamina",              "Se cambió la Lámina?",      "boolean", 6,  null,                                                                                   false, "unidad_presente", "true"),
+        mk("insectos_capturados",        "Insectos Capturados?",      "boolean", 7,  null,                                                                                   false, "unidad_presente", "true"),
+        mk("tipo_predominante",          "Tipo Predominante",         "select",  8,  ["Mosca", "Mosquito", "Polilla", "Vaquita", "Otro"],                                    false, "insectos_capturados", "true"),
+        mk("tipo_predominante_otro",     "Especificar tipo",          "text",    9,  null,                                                                                   false, "tipo_predominante", "Otro"),
+        mk("cantidad_aproximada",        "Cantidad Aproximada",       "select",  10, ["1-5", "6-20", "21-50", "Más de 50"],                                                  false, "insectos_capturados", "true"),
+        mk("equipo_operativo",           "Equipo Queda Operativo?",   "boolean", 11, null,                                                                                   false, "unidad_presente", "true"),
+        mk("motivo_no_operativo",        "Motivo",                    "select",  12, ["Tubo fundido sin repuesto", "Sin energía", "Dañado físicamente", "En reparación", "Otro"], false, "equipo_operativo", "false"),
+        mk("motivo_no_operativo_otro",   "Especificar motivo",        "text",    13, null,                                                                                   false, "motivo_no_operativo", "Otro"),
+        // ── Ausente ──
+        mk("estado_ausente",             "Estado",                    "select",  14, ["Extraviado", "Retirado", "Sin acceso"],                                                false, "unidad_presente", "false"),
+        mk("repone_unidad",              "Reponer Unidad?",           "boolean", 15, null,                                                                                   false, "unidad_presente", "false"),
+        // ── Siempre visible (any) ──
+        mk("observaciones",              "Observaciones",             "text",    20, null,                                                                                   false, "unidad_presente", "any"),
       ]
     }
 
-    // Sub-tipo B: Trampa adhesiva sin lámpara
+    // Sub-tipo B: Trampa adhesiva sin lámpara (tablero de pegamento)
     if (isAdhesive(n)) {
       return [
-        mk("unidad_presente",          "Unidad Presente",           "boolean", 1,  null,                                                                                  true),
-        mk("estado_lamina_adhesiva",   "Estado Lámina Adhesiva",    "select",  2,  ["Nuevo", "25%", "50%", "75%", "Saturado"],                                            true,  "unidad_presente", "true"),
-        mk("cambio_lamina",            "Se Cambió la Lámina",       "boolean", 3,  null,                                                                                  false, "unidad_presente", "true"),
-        mk("tipo_insecto_predominante","Tipo Insecto Predominante", "select",  4,  ["Mosca", "Mosquito", "Polilla", "Cucaracha", "Hormiga", "Otro"],                      false, "unidad_presente", "true"),
-        mk("tipo_insecto_otro",        "Especificar insecto",       "text",    5,  null,                                                                                  false, "tipo_insecto_predominante", "Otro"),
-        mk("unidad_operativa",         "Unidad Queda Operativa",    "boolean", 6,  null,                                                                                  false, "unidad_presente", "true"),
-        mk("motivo_no_operativa",      "Motivo No Operativa",       "select",  7,  ["Sin acceso", "Dañada", "Saturada sin reposición", "Otro"],                            false, "unidad_operativa", "false"),
-        mk("motivo_no_operativa_otro", "Especificar motivo",        "text",    8,  null,                                                                                  false, "motivo_no_operativa", "Otro"),
-        mk("estado_ausente",           "Estado (Extraviada)",       "info",    9,  ["Extraviada"],                                                                         false, "unidad_presente", "false"),
-        mk("repone_unidad",            "Reponer Unidad",            "boolean", 10, null,                                                                                  false, "unidad_presente", "false"),
-        mk("observaciones",            "Observaciones",             "text",    11, null,                                                                                  false, "unidad_presente", "any"),
+        mk("unidad_presente",          "Unidad Presente",           "boolean", 1,  null,                                                                                   true),
+        // ── Presente ──
+        mk("estado_trampa_adhesiva",   "Estado de la Trampa",       "select",  2,  ["Limpia", "Con capturas", "Saturada", "Dañada"],                                        true,  "unidad_presente", "true"),
+        mk("insectos_capturados",      "Insectos Capturados?",      "boolean", 3,  null,                                                                                   false, "unidad_presente", "true"),
+        mk("tipo_insecto",             "Tipo de Insecto",           "select",  4,  ["Cucaracha", "Mosca", "Mosquito", "Polilla", "Hormiga", "Otro"],                        false, "insectos_capturados", "true"),
+        mk("tipo_insecto_otro",        "Especificar insecto",       "text",    5,  null,                                                                                   false, "tipo_insecto", "Otro"),
+        mk("cantidad_aproximada",      "Cantidad Aproximada",       "select",  6,  ["1-5", "6-20", "21-50", "Más de 50"],                                                   false, "insectos_capturados", "true"),
+        mk("cambio_tablero",           "Cambio de Tablero?",        "boolean", 7,  null,                                                                                   false, "unidad_presente", "true"),
+        mk("unidad_operativa",         "Unidad Queda Operativa?",   "boolean", 8,  null,                                                                                   false, "unidad_presente", "true"),
+        mk("motivo_no_operativa",      "Motivo No Operativa",       "select",  9,  ["Sin acceso", "Dañada", "Saturada sin reposición", "Otro"],                             false, "unidad_operativa", "false"),
+        mk("motivo_no_operativa_otro", "Especificar motivo",        "text",    10, null,                                                                                   false, "motivo_no_operativa", "Otro"),
+        // ── Ausente ──
+        mk("estado_ausente",           "Estado (Extraviada)",       "info",    11, ["Extraviada"],                                                                          false, "unidad_presente", "false"),
+        mk("repone_unidad",            "Reponer Unidad?",           "boolean", 12, null,                                                                                   false, "unidad_presente", "false"),
+        // ── Siempre visible (any) ──
+        mk("observaciones",            "Observaciones",             "text",    15, null,                                                                                   false, "unidad_presente", "any"),
       ]
     }
 
-    // Sub-tipo C: Desinsectación química con equipo — servicio de área
+    // Sub-tipo C: Desinsectación química — servicio de área, SIN dispositivo físico
     return [
-      mk("equipo_utilizado",       "Tipo de Equipo",            "select",  1,  ["Aspersión", "Aspersión focalizada", "Motopulverización", "Nebulización ULV", "Termonebulización", "Aplicación de gel", "Nube de humo", "Feromonas", "Pintura o Parche", "Inyección", "Espolvoreo", "Aspirado", "Gases fumigantes", "Vapor", "Puntual", "Trampa insectos", "Espuma", "Otro"], true),
-      mk("equipo_otro",            "Especificar equipo",        "text",    2,  null,                                                                                        false, "equipo_utilizado", "Otro"),
-      mk("producto_utilizado",     "Producto Utilizado",        "text",    3,  null,                                                                                        true),
-      mk("concentracion",          "Concentración",             "text",    4,  null,                                                                                        true),
-      mk("dosis_por_m2",           "Dosis por m²",              "text",    5,  null,                                                                                        false),
-      mk("area_tratada_m2",        "Área Tratada (m²)",         "number",  6,  null,                                                                                        true),
-      mk("tipo_insecto_objetivo",  "Tipo Insecto Objetivo",     "multiselect", 7, ["Cucarachas", "Hormigas", "Moscas", "Mosquitos", "Pulgas", "Garrapatas", "Chinches", "Arañas", "Otro"], true),
-      mk("tipo_insecto_otro",      "Especificar insecto",       "text",    8,  null,                                                                                        false, "tipo_insecto_objetivo", "Otro"),
-      mk("reingreso_minutos",      "Tiempo de Reingreso (min)", "number",  9,  null,                                                                                        false),
-      mk("resultado",              "Resultado",                 "select",  10, ["Efectivo", "Parcial", "Requiere retratamiento"],                                           true),
-      mk("observaciones",          "Observaciones",             "text",    11, null,                                                                                        false),
+      mk("tipo_equipo",              "Tipo de Equipo Utilizado",      "select",  1,  ["Mochila aspersora", "Termonebulizador", "Nebulizador frío ULV", "Atomizador", "Bomba de presión", "Otro"], true),
+      mk("tipo_equipo_otro",         "Especificar equipo",            "text",    2,  null,                                                                                    false, "tipo_equipo", "Otro"),
+      mk("metodo_aplicacion",        "Método de Aplicación",          "select",  3,  ["Aspersión directa", "Nebulización", "Barrera perimetral", "Aspersión en grietas y fisuras", "Tratamiento en profundidad"], true),
+      mk("area_tratada_m2",          "Área Tratada (m²)",             "number",  4,  null,                                                                                    true),
+      mk("insecto_objetivo",         "Insecto Objetivo",              "select",  5,  ["Cucaracha", "Mosca", "Mosquito", "Hormiga", "Pulga", "Garrapata", "Otro"],             true),
+      mk("insecto_objetivo_otro",    "Especificar insecto",           "text",    6,  null,                                                                                    false, "insecto_objetivo", "Otro"),
+      mk("producto_utilizado",       "Producto Utilizado",            "select",  7,  ["— seleccionar de bodega —"],                                                            true),
+      mk("concentracion",            "Concentración Aplicada (%)",    "number",  8,  null,                                                                                    true),
+      mk("dosis_m2",                 "Dosis por m² (ml/m²)",          "number",  9,  null,                                                                                    false),
+      mk("tiempo_exposicion",        "Tiempo de Exposición (min)",    "number",  10, null,                                                                                    false),
+      mk("areas_especificas",        "Áreas Específicas Tratadas",    "multiselect", 11, ["Cocina", "Baño", "Comedor", "Bodega", "Perímetro exterior", "Canaletas", "Cielo falso", "Sala técnica", "Otro"], true),
+      mk("nivel_infestacion",        "Nivel de Infestación",          "select",  12, ["Sin infestación", "Baja", "Media", "Alta", "Crítica"],                                true),
+      mk("recomienda_seguimiento",   "¿Recomienda visita de seguimiento?", "boolean", 13, null,                                                                             false),
+      mk("razon_seguimiento",        "Razón de seguimiento",          "select",  14, ["Infestación alta", "Área de difícil acceso", "Requiere segunda aplicación", "Otro"],  false, "recomienda_seguimiento", "true"),
+      mk("razon_seguimiento_otro",   "Especificar razón",             "text",    15, null,                                                                                   false, "razon_seguimiento", "Otro"),
+      mk("observaciones",            "Observaciones",                 "text",    20, null,                                                                                   false),
     ]
   }
 
@@ -634,31 +676,41 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
   // ── 6. UV / Lámpara / TUV ───────────────────────────────────────────
   if (isUVLamp(n)) {
     return [
-      mk("unidad_presente",            "Unidad Presente",           "boolean", 1,  null,                                                                                     true),
-      mk("estado_equipo_tuv",          "Estado del Equipo TUV",    "select",  2,  ["Correcto funcionamiento", "Con fallas", "Tubo quemado", "Enchufe en mal estado", "Desconectado", "Extraviado", "Bloqueado", "Intervenido", "Implementado", "Ausente"], true, "unidad_presente", "true"),
-      mk("estado_lamina_adhesiva",     "Estado Lámina Adhesiva",   "select",  3,  ["Nuevo", "25%", "50%", "75%", "Saturado"],                                               true,  "unidad_presente", "true"),
-      mk("cambio_lamina",              "Se Cambió la Lámina",      "boolean", 4,  null,                                                                                     false, "unidad_presente", "true"),
-      mk("insectos_capturados_aprox",  "Insectos Capturados (aprox)","number",5,  null,                                                                                     false, "unidad_presente", "true"),
-      mk("tipo_insecto_predominante",  "Tipo Insecto Predominante","select",  6,  ["Mosca", "Mosquito", "Polilla", "Cucaracha", "Hormiga", "Otro"],                         false, "unidad_presente", "true"),
-      mk("tipo_insecto_otro",          "Especificar insecto",      "text",    7,  null,                                                                                     false, "tipo_insecto_predominante", "Otro"),
-      mk("observaciones",              "Observaciones",            "text",    8,  null,                                                                                     false, "unidad_presente", "any"),
+      mk("unidad_presente",            "Unidad Presente",           "boolean", 1,  null,                                                                                  true),
+      mk("estado_equipo",              "Estado del Equipo",         "select",  2,  ["Bueno", "Sucio", "Dañado", "Sin energía"],                                           true,  "unidad_presente", "true"),
+      mk("estado_tubo_uv",             "Estado del Tubo UV",        "select",  3,  ["Funciona", "Opaco", "Fundido"],                                                         true,  "unidad_presente", "true"),
+      mk("cambio_tubo",                "Se cambió el Tubo UV?",     "boolean", 4,  null,                                                                                   false, "estado_tubo_uv", "Fundido"),
+      mk("estado_lamina_adhesiva",     "Estado Lámina Adhesiva",    "select",  5,  ["Nueva", "25% saturada", "50% saturada", "75% saturada", "100% saturada"],              true,  "unidad_presente", "true"),
+      mk("cambio_lamina",              "Se cambió la Lámina?",      "boolean", 6,  null,                                                                                   false, "unidad_presente", "true"),
+      mk("insectos_capturados",        "Insectos Capturados?",      "boolean", 7,  null,                                                                                   false, "unidad_presente", "true"),
+      mk("tipo_predominante",          "Tipo Predominante",         "select",  8,  ["Mosca", "Mosquito", "Polilla", "Vaquita", "Otro"],                                    false, "insectos_capturados", "true"),
+      mk("tipo_predominante_otro",     "Especificar tipo",          "text",    9,  null,                                                                                   false, "tipo_predominante", "Otro"),
+      mk("cantidad_aproximada",        "Cantidad Aproximada",       "select",  10, ["1-5", "6-20", "21-50", "Más de 50"],                                                  false, "insectos_capturados", "true"),
+      mk("equipo_operativo",           "Equipo Queda Operativo?",   "boolean", 11, null,                                                                                   false, "unidad_presente", "true"),
+      mk("motivo_no_operativo",        "Motivo",                    "select",  12, ["Tubo fundido sin repuesto", "Sin energía", "Dañado físicamente", "En reparación", "Otro"], false, "equipo_operativo", "false"),
+      mk("motivo_no_operativo_otro",   "Especificar motivo",        "text",    13, null,                                                                                   false, "motivo_no_operativo", "Otro"),
+      mk("estado_ausente",             "Estado",                    "select",  14, ["Extraviado", "Retirado", "Sin acceso"],                                                false, "unidad_presente", "false"),
+      mk("repone_unidad",              "Reponer Unidad?",           "boolean", 15, null,                                                                                   false, "unidad_presente", "false"),
+      mk("observaciones",              "Observaciones",             "text",    20, null,                                                                                   false, "unidad_presente", "any"),
     ]
   }
 
   // ── 7. Trampa adhesiva (glue board) ─────────────────────────────────
   if (isAdhesive(n)) {
     return [
-      mk("unidad_presente",          "Unidad Presente",           "boolean", 1,  null,                                                                                  true),
-      mk("estado_lamina_adhesiva",   "Estado Lámina Adhesiva",    "select",  2,  ["Nuevo", "25%", "50%", "75%", "Saturado"],                                            true,  "unidad_presente", "true"),
-      mk("cambio_lamina",            "Se Cambió la Lámina",       "boolean", 3,  null,                                                                                  false, "unidad_presente", "true"),
-      mk("tipo_insecto_predominante","Tipo Insecto Predominante", "select",  4,  ["Mosca", "Mosquito", "Polilla", "Cucaracha", "Hormiga", "Otro"],                      false, "unidad_presente", "true"),
-      mk("tipo_insecto_otro",        "Especificar insecto",       "text",    5,  null,                                                                                  false, "tipo_insecto_predominante", "Otro"),
-      mk("unidad_operativa",         "Unidad Queda Operativa",    "boolean", 6,  null,                                                                                  false, "unidad_presente", "true"),
-      mk("motivo_no_operativa",      "Motivo No Operativa",       "select",  7,  ["Sin acceso", "Dañada", "Saturada sin reposición", "Otro"],                            false, "unidad_operativa", "false"),
-      mk("motivo_no_operativa_otro", "Especificar motivo",        "text",    8,  null,                                                                                  false, "motivo_no_operativa", "Otro"),
-      mk("estado_ausente",           "Estado (Extraviada)",       "info",    9,  ["Extraviada"],                                                                         false, "unidad_presente", "false"),
-      mk("repone_unidad",            "Reponer Unidad",            "boolean", 10, null,                                                                                  false, "unidad_presente", "false"),
-      mk("observaciones",            "Observaciones",             "text",    11, null,                                                                                  false, "unidad_presente", "any"),
+      mk("unidad_presente",          "Unidad Presente",           "boolean", 1,  null,                                                                                   true),
+      mk("estado_trampa_adhesiva",   "Estado de la Trampa",       "select",  2,  ["Limpia", "Con capturas", "Saturada", "Dañada"],                                        true,  "unidad_presente", "true"),
+      mk("insectos_capturados",      "Insectos Capturados?",      "boolean", 3,  null,                                                                                   false, "unidad_presente", "true"),
+      mk("tipo_insecto",             "Tipo de Insecto",           "select",  4,  ["Cucaracha", "Mosca", "Mosquito", "Polilla", "Hormiga", "Otro"],                        false, "insectos_capturados", "true"),
+      mk("tipo_insecto_otro",        "Especificar insecto",       "text",    5,  null,                                                                                   false, "tipo_insecto", "Otro"),
+      mk("cantidad_aproximada",      "Cantidad Aproximada",       "select",  6,  ["1-5", "6-20", "21-50", "Más de 50"],                                                   false, "insectos_capturados", "true"),
+      mk("cambio_tablero",           "Cambio de Tablero?",        "boolean", 7,  null,                                                                                   false, "unidad_presente", "true"),
+      mk("unidad_operativa",         "Unidad Queda Operativa?",   "boolean", 8,  null,                                                                                   false, "unidad_presente", "true"),
+      mk("motivo_no_operativa",      "Motivo No Operativa",       "select",  9,  ["Sin acceso", "Dañada", "Saturada sin reposición", "Otro"],                             false, "unidad_operativa", "false"),
+      mk("motivo_no_operativa_otro", "Especificar motivo",        "text",    10, null,                                                                                   false, "motivo_no_operativa", "Otro"),
+      mk("estado_ausente",           "Estado (Extraviada)",       "info",    11, ["Extraviada"],                                                                          false, "unidad_presente", "false"),
+      mk("repone_unidad",            "Reponer Unidad?",           "boolean", 12, null,                                                                                   false, "unidad_presente", "false"),
+      mk("observaciones",            "Observaciones",             "text",    15, null,                                                                                   false, "unidad_presente", "any"),
     ]
   }
 
