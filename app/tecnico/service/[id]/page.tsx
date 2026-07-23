@@ -66,25 +66,26 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
     .eq("is_active", true)
     .order("device_number")
 
-  // For each service category in the contract that has NO physical devices in this location,
-  // generate a virtual "general application" device so the technician can still fill in the form.
   const allServiceCategoryIds: string[] = (serviceWithExecution as any).service_categories || []
   let augmentedDevices = [...(devices || [])]
 
+  // Resolve service category IDs to actual type objects so the flow knows what it's dealing with
+  let allCategoryTypes: { id: string; name: string; category: string }[] = []
+
   if (allServiceCategoryIds.length > 0) {
-    // Fetch all service_types referenced by the contract categories
-    const { data: contractServiceTypes } = await supabase
+    const { data: resolvedTypes } = await supabase
       .from("service_types")
       .select("id, name, category")
       .in("id", allServiceCategoryIds)
 
-    if (contractServiceTypes) {
+    if (resolvedTypes) {
+      allCategoryTypes = resolvedTypes
+
       const existingCategories = new Set(
         augmentedDevices.map((d) => d.device_type?.service_category).filter(Boolean)
       )
 
-      for (const svcType of contractServiceTypes) {
-        // Normalize the category to match getDefaultFormFields detection patterns
+      for (const svcType of resolvedTypes) {
         const rawCategory = (svcType.category || svcType.name || "").toLowerCase()
         const category = rawCategory.includes("higieniz")
           ? "higienizacion"
@@ -92,7 +93,6 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
           ? "sanitizacion"
           : rawCategory.replace(/\s+/g, "_") || "general"
         if (!existingCategories.has(category)) {
-          // No physical devices for this service type — add a virtual device
           augmentedDevices.push({
             id: `virtual_${svcType.id}`,
             device_number: 1,
@@ -145,6 +145,7 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
       devices={augmentedDevices}
       availableProducts={products || []}
       technicianId={user.id}
+      allCategoryTypes={allCategoryTypes}
     />
   )
 }

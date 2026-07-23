@@ -18,11 +18,12 @@ interface ServiceExecutionFlowProps {
   devices: any[]
   availableProducts: any[]
   technicianId: string
+  allCategoryTypes?: { id: string; name: string; category: string }[]
 }
 
-type ExecutionStep = "start" | "inspecting" | "summary" | "completed"
+type ExecutionStep = "start" | "inspecting" | "area_form" | "summary" | "completed"
 
-export function ServiceExecutionFlow({ service, devices, availableProducts, technicianId }: ServiceExecutionFlowProps) {
+export function ServiceExecutionFlow({ service, devices, availableProducts, technicianId, allCategoryTypes }: ServiceExecutionFlowProps) {
   const router = useRouter()
   const [currentStep, setCurrentStep] = useState<ExecutionStep>("start")
   const [currentLocation, setCurrentLocation] = useState<GPSCoordinates | null>(null)
@@ -40,6 +41,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     uv_tubes: 0,
   })
   const [inspectionSavedData, setInspectionSavedData] = useState<Record<string, Record<string, unknown>>>({})
+  const [areaFormIndex, setAreaFormIndex] = useState(0)
 
   // When GPS was skipped, watch silently in the background.
   // As soon as real coords arrive, patch the execution row and stop watching.
@@ -168,21 +170,6 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     }
   }
 
-  async function handleDeviceInspected(deviceId: string, materials: Partial<AccumulatedMaterials>) {
-    setInspectedDevices((prev) => new Set(prev).add(deviceId))
-  }
-
-  function handleContinueToSummary(
-    finalMaterials: AccumulatedMaterials,
-    savedData: Record<string, Record<string, unknown>>,
-    inspectedIds: Set<string>,
-  ) {
-    setAccumulatedMaterials(finalMaterials)
-    setInspectionSavedData(savedData)
-    setInspectedDevices(new Set(inspectedIds))
-    setCurrentStep("summary")
-  }
-
   if (currentStep === "completed") {
     return (
       <div className="min-h-screen bg-gray-50 p-6">
@@ -218,56 +205,122 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           setCurrentStep("completed")
           router.push("/")
         }}
-        onBackToInspection={() => setCurrentStep("inspecting")}
+        onBackToInspection={() => {
+          if (areaFormCategories.length > 0) {
+            setCurrentStep("area_form")
+          } else {
+            setCurrentStep("inspecting")
+          }
+        }}
       />
     )
   }
 
-  if (currentStep === "inspecting") {
-    const isArea = () => {
-      const cat = service.service_type?.category || ""
-      const c = (cat || "").toLowerCase()
-      return c.includes("higieniz") || c.includes("sanitiz")
-    }
+  // ── helpers ──────────────────────────────────────────────────
+  const isAreaCategory = (cat: string) => {
+    const c = (cat || "").toLowerCase()
+    return c.includes("higieniz") || c.includes("sanitiz")
+  }
 
-    if (isArea()) {
-      return (
-        <div className="min-h-screen bg-gray-50 pb-6">
-          <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 mb-6">
-            <div className="max-w-4xl mx-auto">
-              <h1 className="text-xl font-bold mb-1">{service.client?.client_name}</h1>
-              <p className="text-blue-100">{service.location?.location_name}</p>
-              <div className="flex items-center gap-2 mt-2">
-                <span className="bg-white/20 text-white text-xs px-2 py-0.5 rounded-full">
-                  {service.service_type?.name}
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="max-w-4xl mx-auto px-4">
-            <AreaServiceForm
-              executionId={executionId!}
-              serviceTypeCategory={service.service_type?.category || ""}
-              serviceTypeName={service.service_type?.name || ""}
-              onComplete={() => setCurrentStep("summary")}
-            />
-          </div>
-        </div>
-      )
+  // Physical devices (non-virtual, non-area)
+  const physicalDevices = devices.filter((d) => {
+    if (d.is_virtual) return false
+    const cat = d.device_type?.service_category || ""
+    return !isAreaCategory(cat)
+  })
+
+  // Area categories that need a form (from resolved allCategoryTypes or fallback to primary)
+  const areaFormCategories: { name: string; category: string }[] = []
+  if (allCategoryTypes && allCategoryTypes.length > 0) {
+    for (const st of allCategoryTypes) {
+      const cat = (st.category || st.name || "").toLowerCase()
+      if (cat.includes("higieniz") || cat.includes("sanitiz")) {
+        areaFormCategories.push({ name: st.name, category: st.category })
+      }
+    }
+  }
+  // Fallback: if no area categories resolved but primary type is area, use it
+  if (areaFormCategories.length === 0 && isAreaCategory(service.service_type?.category)) {
+    areaFormCategories.push({
+      name: service.service_type?.name || "",
+      category: service.service_type?.category || "",
+    })
+  }
+
+  // ── inspecting step ──────────────────────────────────────────
+  if (currentStep === "inspecting") {
+    // If there are no physical devices, skip to area form (or summary)
+    if (physicalDevices.length === 0) {
+      if (areaFormCategories.length > 0) {
+        setCurrentStep("area_form")
+        return null
+      }
+      setCurrentStep("summary")
+      return null
     }
 
     return (
       <DeviceInspectionStep
         executionId={executionId!}
-        devices={devices}
+        devices={physicalDevices}
         availableProducts={availableProducts}
         onDeviceInspected={handleDeviceInspected}
-        onComplete={(materials, savedData, inspectedIds) => handleContinueToSummary(materials, savedData, inspectedIds)}
+        onComplete={(materials, savedData, inspectedIds) => {
+          setAccumulatedMaterials(materials)
+          setInspectionSavedData(savedData)
+          setInspectedDevices(inspectedIds)
+          if (areaFormCategories.length > 0) {
+            setCurrentStep("area_form")
+          } else {
+            setCurrentStep("summary")
+          }
+        }}
         locationCoords={locationCoords}
         initialSavedData={inspectionSavedData}
         initialInspectedIds={inspectedDevices}
         initialAccumulated={accumulatedMaterials}
       />
+    )
+  }
+
+  // ── area form step ───────────────────────────────────────────
+  if (currentStep === "area_form") {
+    const currentAreaCat = areaFormCategories[areaFormIndex]
+
+    return (
+      <div className="min-h-screen bg-gray-50 pb-6">
+        <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 mb-6">
+          <div className="max-w-4xl mx-auto">
+            <h1 className="text-xl font-bold mb-1">{service.client?.client_name}</h1>
+            <p className="text-blue-100">{service.location?.location_name}</p>
+            <div className="flex items-center gap-2 mt-2">
+              <span className="bg-white/20 text-white text-xs px-2 py-0.5 rounded-full">
+                {currentAreaCat?.name || service.service_type?.name}
+              </span>
+              {areaFormCategories.length > 1 && (
+                <span className="bg-white/20 text-white text-xs px-2 py-0.5 rounded-full">
+                  {areaFormIndex + 1} / {areaFormCategories.length}
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="max-w-4xl mx-auto px-4">
+          <AreaServiceForm
+            key={areaFormIndex}
+            executionId={executionId!}
+            serviceTypeCategory={currentAreaCat?.category || ""}
+            serviceTypeName={currentAreaCat?.name || ""}
+            onComplete={() => {
+              if (areaFormIndex < areaFormCategories.length - 1) {
+                setAreaFormIndex(areaFormIndex + 1)
+              } else {
+                setCurrentStep("summary")
+              }
+            }}
+          />
+        </div>
+      </div>
     )
   }
 
