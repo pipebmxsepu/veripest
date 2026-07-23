@@ -868,7 +868,7 @@ export async function getOrdersForAdmin(): Promise<{ success: boolean; data?: an
       clients!inner (id, client_name, client_rut),
       client_locations!inner (id, location_name, address),
       service_types (id, name, category),
-      user_profiles (id, full_name),
+      technician:user_profiles!scheduled_services_technician_id_fkey (id, full_name),
       service_executions (
         id,
         execution_status,
@@ -906,7 +906,7 @@ export async function getOrdersForAdmin(): Promise<{ success: boolean; data?: an
     location_name: row.client_locations?.location_name ?? "-",
     location_address: row.client_locations?.address ?? "",
     service_type_name: row.service_types?.name ?? "-",
-    technician_name: row.user_profiles?.full_name ?? "Sin asignar",
+    technician_name: row.technician?.full_name ?? "Sin asignar",
     certificate_number: row.service_executions?.[0]?.certificate_number ?? null,
     certificate_generated: row.service_executions?.[0]?.certificate_generated ?? false,
   }))
