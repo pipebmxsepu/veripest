@@ -45,6 +45,9 @@ const CATEGORY_LABELS: Record<string, string> = {
 const SERVICE_ONLY_CATEGORIES = ["higienizado", "sanitizacion"]
 const FLEXIBLE_CATEGORIES = ["desinsectacion"]
 
+const SERVICE_ONLY_CATEGORIES = ["higienizado", "sanitizacion"]
+const FLEXIBLE_CATEGORIES = ["desinsectacion"]
+
 function groupByCategory(devices: any[], services: any[]) {
   const map = new Map<string, { devices: any[]; services: any[] }>()
 
@@ -240,7 +243,7 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
                 </div>
               )}
 
-              {data.services.length > 0 && (
+              {data.services.length > 0 && (SERVICE_ONLY_CATEGORIES.includes(cat) || FLEXIBLE_CATEGORIES.includes(cat)) && (
                 <div className="space-y-2">
                   <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">
                     Servicios de Área
