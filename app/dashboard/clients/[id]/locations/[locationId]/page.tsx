@@ -34,33 +34,49 @@ export default async function LocationDetailPage({
     notFound()
   }
 
-  // Obtener datos de la sede
-  const { data: location, error: locationError } = await supabase
-    .from("client_locations")
-    .select("*")
-    .eq("id", locationId)
-    .single()
+  // Obtener datos de la sede, cliente, servicios, dispositivos y servicios de área en paralelo
+  const [
+    { data: location, error: locationError },
+    { data: client },
+    { data: services },
+    { data: devices },
+    { data: serviceOnlyRecords },
+  ] = await Promise.all([
+    supabase.from("client_locations").select("*").eq("id", locationId).single(),
+    supabase.from("clients").select("*").eq("id", id).single(),
+    supabase
+      .from("scheduled_services")
+      .select(`
+        *,
+        service_types (name, category),
+        user_profiles (full_name)
+      `)
+      .eq("location_id", locationId)
+      .order("scheduled_date", { ascending: false })
+      .limit(10),
+    supabase
+      .from("client_location_devices")
+      .select(`
+        *,
+        device_types (id, name, service_category, icon_name),
+        location_zones (id, name)
+      `)
+      .eq("location_id", locationId)
+      .eq("is_active", true)
+      .order("device_number", { ascending: true }),
+    supabase
+      .from("client_location_services")
+      .select(`*, location_zones (id, name)`)
+      .eq("location_id", locationId)
+      .eq("is_active", true)
+      .order("created_at", { ascending: false }),
+  ])
 
   if (locationError || !location) {
     notFound()
   }
 
-  // Obtener datos del cliente
-  const { data: client } = await supabase.from("clients").select("*").eq("id", id).single()
-
-  // Obtener servicios de esta sede
-  const { data: services } = await supabase
-    .from("scheduled_services")
-    .select(`
-      *,
-      service_types (name, category),
-      user_profiles (full_name)
-    `)
-    .eq("location_id", locationId)
-    .order("scheduled_date", { ascending: false })
-    .limit(10)
-
-  // Obtener ejecuciones de servicios completados
+  // Obtener ejecuciones completadas (depende de services)
   const { data: completedServices } = await supabase
     .from("service_executions")
     .select(`
@@ -76,43 +92,12 @@ export default async function LocationDetailPage({
     )
     .eq("execution_status", "completed")
     .order("completed_at", { ascending: false })
+    .limit(20)
 
   // Calcular indicadores
   const lastService = completedServices?.[0]
   const nextService = services?.find((s) => s.status === "scheduled" && new Date(s.scheduled_date) > new Date())
   const certificatesCount = completedServices?.filter((s) => s.certificate_generated)?.length || 0
-
-  const { data: devices } = await supabase
-    .from("client_location_devices")
-    .select(`
-      *,
-      device_types (
-        id,
-        name,
-        service_category,
-        icon_name
-      ),
-      location_zones (
-        id,
-        name
-      )
-    `)
-    .eq("location_id", locationId)
-    .eq("is_active", true)
-    .order("device_number", { ascending: true })
-
-  const { data: serviceOnlyRecords } = await supabase
-    .from("client_location_services")
-    .select(`
-      *,
-      location_zones (
-        id,
-        name
-      )
-    `)
-    .eq("location_id", locationId)
-    .eq("is_active", true)
-    .order("created_at", { ascending: false })
 
   return (
     <div className="space-y-6">
@@ -432,9 +417,11 @@ export default async function LocationDetailPage({
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="outline">{execution.execution_status}</Badge>
-                  {execution.certificate_generated && (
-                    <Button variant="ghost" size="sm">
-                      Ver Certificado
+                  {execution.certificate_generated && execution.scheduled_service_id && (
+                    <Button variant="ghost" size="sm" asChild>
+                      <Link href={`/dashboard/services/${execution.scheduled_service_id}`}>
+                        Ver Certificado
+                      </Link>
                     </Button>
                   )}
                 </div>
@@ -477,8 +464,10 @@ export default async function LocationDetailPage({
                       ? new Date(execution.completed_at).toLocaleDateString("es-CL", { timeZone: "America/Santiago" })
                       : "—"}
                   </p>
-                  <Button variant="outline" size="sm" className="w-full bg-transparent">
-                    Descargar
+                  <Button variant="outline" size="sm" className="w-full bg-transparent" asChild>
+                    <Link href={`/dashboard/services/${execution.scheduled_service_id}`}>
+                      Ver Certificado
+                    </Link>
                   </Button>
                 </div>
               ))}
