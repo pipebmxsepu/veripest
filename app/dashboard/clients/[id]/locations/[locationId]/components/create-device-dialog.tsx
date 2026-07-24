@@ -112,46 +112,62 @@ export function CreateDeviceDialog({
   const effectiveServiceOnly = isServiceOnly || isFlexibleServiceOnly
 
   useEffect(() => {
-    if (open) {
-      resetForm()
-      setWizardStep("choose")
-      setWizardMode(null)
-      loadDeviceTypes()
-      loadZones()
-      loadExistingDevices()
+    if (!open) return
 
-      if (editingDevice) {
-        setWizardMode("devices")
-        setWizardStep("configure")
-        setSelectedServiceCategory(editingDevice.device_types?.service_category || "")
-        setDeviceTypeId(editingDevice.device_type_id || "")
-        setDeviceNumber(editingDevice.device_number || "")
-        setLocationDetail(editingDevice.location_detail || "")
-        setFloorLevel(editingDevice.floor_level || "")
-        setSelectedZoneId(editingDevice.zone_id || "")
-        setZone(editingDevice.zone || "")
-      } else if (editingService) {
+    loadDeviceTypes()
+    loadZones()
+    loadExistingDevices()
+
+    // EDIT MODE: initialize directly from the object, skip resetForm completely
+    if (editingDevice) {
+      setWizardMode("devices")
+      setWizardStep("configure")
+      setSelectedServiceCategory(editingDevice.device_types?.service_category || "")
+      setDeviceTypeId(editingDevice.device_type_id || "")
+      setDeviceNumber(editingDevice.device_number || "")
+      setLocationDetail(editingDevice.location_detail || "")
+      setFloorLevel(editingDevice.floor_level || "")
+      setSelectedZoneId(editingDevice.zone_id || "")
+      setZone(editingDevice.zone || "")
+      // clear wizard-only states
+      setCreationMode("single")
+      setNumberingMode("independent")
+      setShowCustomZone(false)
+      setCorrelateTUV(false)
+      setCorrelatedDeviceId("")
+      setCorrelatedDeviceNumber("")
+      return
+    }
+
+    if (editingService) {
+      setWizardMode("area")
+      setWizardStep("configure")
+      setSelectedServiceCategory(editingService.service_category || "")
+      setSelectedZoneId(editingService.zone_id || "")
+      setLocationDetail(editingService.notes || "")
+      return
+    }
+
+    // CREATION MODE
+    resetForm()
+    setWizardStep("choose")
+    setWizardMode(null)
+
+    if (preSelectedServiceCategory) {
+      setSelectedServiceCategory(preSelectedServiceCategory)
+      if (SERVICE_ONLY_CATEGORIES.includes(preSelectedServiceCategory)) {
         setWizardMode("area")
         setWizardStep("configure")
-        setSelectedServiceCategory(editingService.service_category || "")
-        setSelectedZoneId(editingService.zone_id || "")
-        setLocationDetail(editingService.notes || "")
-      } else if (preSelectedServiceCategory) {
-        setSelectedServiceCategory(preSelectedServiceCategory)
-        if (SERVICE_ONLY_CATEGORIES.includes(preSelectedServiceCategory)) {
-          setWizardMode("area")
-          setWizardStep("configure")
-        } else if (preSelectedZoneId) {
-          setWizardMode("area")
-          setWizardStep("configure")
-        } else if (!FLEXIBLE_CATEGORIES.includes(preSelectedServiceCategory)) {
-          setWizardMode("devices")
-          setWizardStep("configure")
-        }
+      } else if (preSelectedZoneId) {
+        setWizardMode("area")
+        setWizardStep("configure")
+      } else if (!FLEXIBLE_CATEGORIES.includes(preSelectedServiceCategory)) {
+        setWizardMode("devices")
+        setWizardStep("configure")
       }
-      if (preSelectedZoneId) {
-        setSelectedZoneId(preSelectedZoneId)
-      }
+    }
+    if (preSelectedZoneId) {
+      setSelectedZoneId(preSelectedZoneId)
     }
   }, [open, preSelectedServiceCategory, preSelectedZoneId, editingDevice, editingService])
 
