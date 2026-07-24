@@ -167,13 +167,13 @@ export function CreateDeviceDialog({
       const isServiceOnlyCategory = SERVICE_ONLY_CATEGORIES.includes(selectedServiceCategory)
       setIsServiceOnly(isServiceOnlyCategory)
 
-      // Reset device type selection when category changes
-      setDeviceTypeId("")
+      // Reset device type selection when category changes (but not when editing)
+      if (!editingDevice) setDeviceTypeId("")
     } else {
       setFilteredDeviceTypes([])
       setIsServiceOnly(false)
     }
-  }, [selectedServiceCategory, deviceTypes])
+  }, [selectedServiceCategory, deviceTypes, editingDevice])
 
   useEffect(() => {
     if (selectedServiceCategory && !effectiveServiceOnly && deviceTypeId && selectedZoneId) {
@@ -396,16 +396,18 @@ export function CreateDeviceDialog({
   }
 
   function resetForm() {
-    if (!preSelectedServiceCategory) {
+    if (!preSelectedServiceCategory && !editingDevice && !editingService) {
       setSelectedServiceCategory("")
     }
-    setDeviceTypeId("")
-    setDeviceNumber("")
-    setDeviceName("")
-    setLocationDetail("")
-    setFloorLevel("")
-    setZone("")
-    if (!preSelectedZoneId) {
+    if (!editingDevice) {
+      setDeviceTypeId("")
+      setDeviceNumber("")
+      setDeviceName("")
+      setLocationDetail("")
+      setFloorLevel("")
+      setZone("")
+    }
+    if (!preSelectedZoneId && !editingDevice && !editingService) {
       setSelectedZoneId("")
     }
     setBulkQuantity("1")
@@ -413,8 +415,10 @@ export function CreateDeviceDialog({
     setBulkFloorLevel("")
     setBulkZone("")
     setSelectedBulkZoneId("")
-    setCreationMode("single")
-    setNumberingMode("independent")
+    if (!editingDevice) {
+      setCreationMode("single")
+      setNumberingMode("independent")
+    }
     setShowCustomZone(false)
     setShowCustomBulkZone(false)
     setCorrelateTUV(false)
