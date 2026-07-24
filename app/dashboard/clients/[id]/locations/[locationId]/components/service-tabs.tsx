@@ -190,11 +190,11 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
               Eliminar
             </Button>
           </div>
-        ) : sorted.length > 0 ? (
+        ) : devices.length > 0 ? (
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setSelectedDevices(sorted.map((d) => d.id))}
+            onClick={() => setSelectedDevices(devices.map((d) => d.id))}
             className="text-muted-foreground"
           >
             Seleccionar todo
