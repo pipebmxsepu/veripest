@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { MapPin, AlertCircle, CheckCircle2, Clock, PlayCircle, ArrowLeft } from "lucide-react"
 import { getCurrentPosition, validateLocationProximity } from "@/lib/gps-validation"
+import { queueOperation, cacheServiceData } from "@/lib/offline-db"
 import { useRouter } from "next/navigation"
 import { DeviceInspectionStep } from "./device-inspection-step"
 import { AreaServiceForm } from "@/components/area-service-form"
@@ -96,6 +97,33 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     }
 
     setIsLoadingGPS(false)
+
+    // Offline mode: generate temp UUID and queue for sync
+    if (!navigator.onLine) {
+      const tempExecId = crypto.randomUUID()
+      setExecutionId(tempExecId)
+      setCurrentStep("service_picker")
+
+      await queueOperation("start-execution", "/api/services/start-execution", {
+        scheduled_service_id: service.id,
+        technician_id: technicianId,
+        start_latitude: lat,
+        start_longitude: lng,
+        gps_accuracy: acc,
+      })
+      await queueOperation("update-status", "/api/services/update-status", {
+        service_id: service.id,
+        status: "in_progress",
+      })
+      // Cache service data for offline use
+      await cacheServiceData(`service:${service.id}`, {
+        id: service.id,
+        location: service.location,
+        client: service.client,
+        service_type: service.service_type,
+      })
+      return
+    }
 
     try {
       const response = await fetch("/api/services/start-execution", {

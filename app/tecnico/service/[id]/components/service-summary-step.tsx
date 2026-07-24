@@ -15,10 +15,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { CheckCircle2, AlertCircle, FileText, Package, ArrowLeft, Pen, Trash2, User } from "lucide-react"
+import { CheckCircle2, AlertCircle, FileText, Package, ArrowLeft, Pen, Trash2, User, WifiOff } from "lucide-react"
 import type { GPSCoordinates } from "@/lib/gps-validation"
 import type { AccumulatedMaterials } from "@/types/service-execution"
 import { generateServiceCertificate } from "@/lib/generate-certificate"
+import { queueOperation, saveDraftCompletion, saveDraftProductUsage } from "@/lib/offline-db"
 
 interface ServiceSummaryStepProps {
   serviceId: string
@@ -277,54 +278,47 @@ export function ServiceSummaryStep({
     if (!allAssigned) return
 
     setIsCompleting(true)
+    const isOffline = !navigator.onLine
+
     try {
       // 1. Save product usage records
+      let productIndex = 0
       for (const a of assignments) {
-        if (a.split && a.product_id_2 && a.quantity_2) {
-          // Split into 2 products
-          const qty1 = a.total_quantity - a.quantity_2
-          if (qty1 > 0 && a.product_id) {
-            await fetch("/api/services/add-product-usage", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                execution_id: executionId,
-                product_id: a.product_id,
-                quantity: qty1,
-                unit: a.unit,
-                material_type: a.material_type,
-                device_type_name: a.device_type_name,
-              }),
-            })
+        const saveProduct = async (productId: string, quantity: number) => {
+          const payload = {
+            execution_id: executionId,
+            product_id: productId,
+            quantity,
+            unit: a.unit,
+            material_type: a.material_type,
+            device_type_name: a.device_type_name,
           }
-          if (a.quantity_2 > 0) {
-            await fetch("/api/services/add-product-usage", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                execution_id: executionId,
-                product_id: a.product_id_2,
-                quantity: a.quantity_2,
-                unit: a.unit,
-                material_type: a.material_type,
-                device_type_name: a.device_type_name,
-              }),
-            })
-          }
-        } else if (a.product_id) {
-          // Single product
-          await fetch("/api/services/add-product-usage", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              execution_id: executionId,
-              product_id: a.product_id,
-              quantity: a.total_quantity,
+          if (isOffline) {
+            await saveDraftProductUsage(executionId, productIndex, {
+              executionId,
+              productId,
+              quantity,
               unit: a.unit,
-              material_type: a.material_type,
-              device_type_name: a.device_type_name,
-            }),
-          })
+              materialType: a.material_type,
+              deviceTypeName: a.device_type_name,
+            })
+            await queueOperation("product-usage", "/api/services/add-product-usage", payload)
+          } else {
+            await fetch("/api/services/add-product-usage", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            })
+          }
+          productIndex++
+        }
+
+        if (a.split && a.product_id_2 && a.quantity_2) {
+          const qty1 = a.total_quantity - a.quantity_2
+          if (qty1 > 0 && a.product_id) await saveProduct(a.product_id, qty1)
+          if (a.quantity_2 > 0) await saveProduct(a.product_id_2, a.quantity_2)
+        } else if (a.product_id) {
+          await saveProduct(a.product_id, a.total_quantity)
         }
       }
 
@@ -337,75 +331,97 @@ export function ServiceSummaryStep({
 
       // 3. Save execution summary
       const signatureDataUrl = getSignatureDataUrl()
+      const completionPayload = {
+        execution_id: executionId,
+        service_id: serviceId,
+        recommendations: combinedRecs || null,
+        observations: observations || null,
+        end_latitude: location?.latitude,
+        end_longitude: location?.longitude,
+        client_name_signed: clientName || null,
+        client_rut: clientRut || null,
+        certificate_number: certNumber,
+        certificate_sent_to: clientEmail || null,
+        client_signature_url: signatureDataUrl,
+      }
 
-      const response = await fetch("/api/services/complete-execution", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          execution_id: executionId,
-          service_id: serviceId,
+      if (isOffline) {
+        await saveDraftCompletion({
+          executionId,
+          serviceId,
           recommendations: combinedRecs || null,
           observations: observations || null,
-          end_latitude: location?.latitude,
-          end_longitude: location?.longitude,
-          client_name_signed: clientName || null,
-          client_rut: clientRut || null,
-          certificate_number: certNumber,
-          // Use dedicated columns for email and signature
-          certificate_sent_to: clientEmail || null,
-          client_signature_url: signatureDataUrl,
-        }),
+          endLatitude: location?.latitude ?? null,
+          endLongitude: location?.longitude ?? null,
+          clientNameSigned: clientName || null,
+          clientRut: clientRut || null,
+          certificateNumber: certNumber,
+          certificateSentTo: clientEmail || null,
+          clientSignatureUrl: signatureDataUrl,
+        })
+        await queueOperation("complete-execution", "/api/services/complete-execution", completionPayload)
+        await queueOperation("update-status", "/api/services/update-status", {
+          service_id: serviceId,
+          status: "pending_validation",
+        })
+      } else {
+        const response = await fetch("/api/services/complete-execution", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(completionPayload),
+        })
+        if (!response.ok) {
+          console.error("Error completing execution:", response.statusText)
+        }
+      }
+
+      // Generate certificate locally (works offline)
+      const deviceRows = devices.map((d, i) => {
+        const saved = inspectionSavedData[d.id] ?? {}
+        const typeName = d.device_type?.name ?? `Dispositivo`
+        return {
+          number: d.device_number ?? i + 1,
+          typeName,
+          inspected: inspectedDevices.has(d.id),
+          conservationState: saved["estado_conservacion"] as string | undefined,
+          hasActivity: saved["presenta_actividad"] != null ? Boolean(saved["presenta_actividad"]) : undefined,
+          baitConsumed: saved["consumo_cebo"] != null ? `${saved["consumo_cebo"]}` : undefined,
+          baitReplenished: saved["repone_cebo"] != null ? Boolean(saved["repone_cebo"]) : undefined,
+          captured: saved["animal_capturado"] != null ? Boolean(saved["animal_capturado"]) : undefined,
+          capturedSpecies: saved["especie_capturada"] as string | undefined,
+          capturedCount: saved["cantidad_capturada"] != null ? Number(saved["cantidad_capturada"]) : undefined,
+          observations: saved["observaciones"] as string | undefined,
+        }
       })
 
-      if (response.ok) {
-        // Build device rows for certificate from saved inspection data
-        const deviceRows = devices.map((d, i) => {
-          const saved = inspectionSavedData[d.id] ?? {}
-          const typeName = d.device_type?.name ?? `Dispositivo`
-          return {
-            number: d.device_number ?? i + 1,
-            typeName,
-            inspected: inspectedDevices.has(d.id),
-            conservationState: saved["estado_conservacion"] as string | undefined,
-            hasActivity: saved["presenta_actividad"] != null ? Boolean(saved["presenta_actividad"]) : undefined,
-            baitConsumed: saved["consumo_cebo"] != null ? `${saved["consumo_cebo"]}` : undefined,
-            baitReplenished: saved["repone_cebo"] != null ? Boolean(saved["repone_cebo"]) : undefined,
-            captured: saved["animal_capturado"] != null ? Boolean(saved["animal_capturado"]) : undefined,
-            capturedSpecies: saved["especie_capturada"] as string | undefined,
-            capturedCount: saved["cantidad_capturada"] != null ? Number(saved["cantidad_capturada"]) : undefined,
-            observations: saved["observaciones"] as string | undefined,
-          }
-        })
+      const materials = assignments
+        .filter((a) => a.total_quantity > 0)
+        .map((a) => ({
+          name: a.device_type_name,
+          quantity: a.total_quantity,
+          unit: a.unit,
+        }))
 
-        const materials = assignments
-          .filter((a) => a.total_quantity > 0)
-          .map((a) => ({
-            name: a.device_type_name,
-            quantity: a.total_quantity,
-            unit: a.unit,
-          }))
+      generateServiceCertificate({
+        serviceNumber: certNumber,
+        serviceDate: dateStr,
+        serviceType: service?.service_type?.name ?? "Servicio de Control de Plagas",
+        clientName: service?.client?.client_name ?? "",
+        locationName: service?.location?.location_name ?? "",
+        locationAddress: service?.location?.address ?? "",
+        technicianName: service?.technician?.full_name ?? service?.technician_name ?? "",
+        devices: deviceRows,
+        materials,
+        observations,
+        recommendations: combinedRecs,
+        clientRepName: clientName,
+        clientRepRut: clientRut,
+        clientRepEmail: clientEmail,
+        signatureDataUrl,
+        completedAt: `${dateStr} ${timeStr}`,
+      })
 
-        generateServiceCertificate({
-          serviceNumber: certNumber,
-          serviceDate: dateStr,
-          serviceType: service?.service_type?.name ?? "Servicio de Control de Plagas",
-          clientName: service?.client?.client_name ?? "",
-          locationName: service?.location?.location_name ?? "",
-          locationAddress: service?.location?.address ?? "",
-          technicianName: service?.technician?.full_name ?? service?.technician_name ?? "",
-          devices: deviceRows,
-          materials,
-          observations,
-          recommendations: combinedRecs,
-          clientRepName: clientName,
-          clientRepRut: clientRut,
-          clientRepEmail: clientEmail,
-          signatureDataUrl,
-          completedAt: `${dateStr} ${timeStr}`,
-        })
-
-        onComplete()
-      }
+      onComplete()
     } catch (error) {
       console.error("[v0] Error completing service:", error)
     } finally {
@@ -432,6 +448,15 @@ export function ServiceSummaryStep({
       </div>
 
       <div className="max-w-xl mx-auto px-4 mt-5 space-y-5">
+        {!navigator.onLine && (
+          <Alert className="border-amber-200 bg-amber-50">
+            <WifiOff className="h-4 w-4 text-amber-600" />
+            <AlertDescription className="text-amber-800 text-sm">
+              Sin conexión — los datos se guardaron localmente y se sincronizarán cuando vuelva la señal.
+            </AlertDescription>
+          </Alert>
+        )}
+
         {/* Devices Summary */}
         <Card className="border shadow-sm">
           <CardHeader className="pb-3">

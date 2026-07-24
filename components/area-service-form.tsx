@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { getDeviceFormFields, saveDeviceInspectionV4 } from "@/actions/service-execution"
 import type { DeviceFormField } from "@/types/service-execution"
 import { toast } from "sonner"
+import { saveDraftInspection, cacheFormFields, getCachedFormFields, queueOperation } from "@/lib/offline-db"
 
 interface AreaServiceFormProps {
   executionId: string
@@ -31,9 +32,32 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
 
   const loadFields = async () => {
     setLoading(true)
+    const cacheKey = `area_${serviceTypeCategory}`
+
+    // Try cache first
+    const cachedFields = await getCachedFormFields(cacheKey).catch(() => null)
+    if (cachedFields) {
+      setFormFields(cachedFields as DeviceFormField[])
+      const initial: Record<string, any> = {}
+      for (const f of cachedFields as DeviceFormField[]) {
+        if (f.field_type === "number") initial[f.field_name] = 0
+        else if (f.field_type === "boolean") initial[f.field_name] = false
+        else if (f.field_type === "multiselect") initial[f.field_name] = []
+        else initial[f.field_name] = ""
+      }
+      setFormData(initial)
+      setLoading(false)
+      // Refresh cache in background
+      getDeviceFormFields("", `${serviceTypeName || ""} ${serviceTypeCategory || ""}`, true, serviceTypeCategory).then((res) => {
+        if (res.success && res.data) cacheFormFields(cacheKey, res.data).catch(() => {})
+      })
+      return
+    }
+
     const result = await getDeviceFormFields("", `${serviceTypeName || ""} ${serviceTypeCategory || ""}`, true, serviceTypeCategory)
     if (result.success && result.data) {
       setFormFields(result.data)
+      cacheFormFields(cacheKey, result.data).catch(() => {})
       const initial: Record<string, any> = {}
       for (const f of result.data) {
         if (f.field_type === "number") initial[f.field_name] = 0
@@ -71,12 +95,35 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
     }
 
     const virtualId = `area_${executionId}_${serviceTypeCategory}`
-    const result = await saveDeviceInspectionV4(executionId, virtualId, serviceTypeName || serviceTypeCategory, formData)
-    if (result.success) {
-      toast.success("Datos del servicio guardados")
+
+    // Try online save, fallback to offline
+    if (!navigator.onLine) {
+      await saveDraftInspection(executionId, virtualId, serviceTypeName || serviceTypeCategory, formData)
+      await queueOperation("area-inspection", "/api/services/record-inspection", {
+        execution_id: executionId,
+        device_id: virtualId,
+        device_type_name: serviceTypeName || serviceTypeCategory,
+        custom_data: formData,
+      })
+      toast.success("Guardado localmente — se sincronizará cuando haya conexión")
       onComplete()
     } else {
-      toast.error(result.error || "Error al guardar")
+      const result = await saveDeviceInspectionV4(executionId, virtualId, serviceTypeName || serviceTypeCategory, formData)
+      if (result.success) {
+        toast.success("Datos del servicio guardados")
+        onComplete()
+      } else {
+        // Server failed — save offline as fallback
+        await saveDraftInspection(executionId, virtualId, serviceTypeName || serviceTypeCategory, formData)
+        await queueOperation("area-inspection", "/api/services/record-inspection", {
+          execution_id: executionId,
+          device_id: virtualId,
+          device_type_name: serviceTypeName || serviceTypeCategory,
+          custom_data: formData,
+        })
+        toast.success("Guardado localmente — se sincronizará cuando haya conexión")
+        onComplete()
+      }
     }
     setSaving(false)
   }

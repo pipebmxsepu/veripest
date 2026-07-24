@@ -32,6 +32,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { getDeviceFormFields, saveDeviceInspectionV4 } from "@/actions/service-execution"
 import type { DeviceFormField, AccumulatedMaterials } from "@/types/service-execution"
 import type { GPSCoordinates } from "@/lib/gps-validation"
+import { saveDraftInspection, cacheFormFields, getCachedFormFields, queueOperation } from "@/lib/offline-db"
 
 interface DeviceInspectionStepProps {
   executionId: string
@@ -243,6 +244,7 @@ export function DeviceInspectionStep({
   const [loadingFields, setLoadingFields] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [offlineSaved, setOfflineSaved] = useState(false)
   const [showSecondBait, setShowSecondBait] = useState(false)
 
   // Restore saved state when navigating back from summary
@@ -291,21 +293,54 @@ export function DeviceInspectionStep({
     setSaveError(null)
 
     const typeName    = getDeviceTypeName(currentDevice)
-    // Pass requires_bait directly from the already-loaded device object so the
-    // server action doesn't need to re-query device_types and can't serve stale cache.
     const requiresBait: boolean | undefined = currentDevice?.device_type?.requires_bait
-    getDeviceFormFields(typeId, typeName, requiresBait).then((res) => {
-      if (res.success && res.data) {
+    const cacheKey = `${typeId || typeName}_${requiresBait ? "bait" : "no-bait"}`
+
+    // Try cache first, then fetch from server
+    getCachedFormFields(cacheKey).catch(() => null).then((cachedFields) => {
+      if (cachedFields) {
         const defaults: Record<string, unknown> = {}
-        res.data.forEach((f) => {
+        ;(cachedFields as DeviceFormField[]).forEach((f) => {
           if (f.field_type === "number") defaults[f.field_name] = 0
         })
-        setFields(res.data)
-        // Pre-fill saved/replicated data if we have it
+        setFields(cachedFields as DeviceFormField[])
         const prefill = savedData[currentDevice?.id]
         setFormData(prefill ? { ...defaults, ...prefill } : defaults)
+        setLoadingFields(false)
+        // Refresh cache in background
+        getDeviceFormFields(typeId, typeName, requiresBait).then((res) => {
+          if (res.success && res.data) cacheFormFields(cacheKey, res.data).catch(() => {})
+        })
+        return
       }
-      setLoadingFields(false)
+
+      getDeviceFormFields(typeId, typeName, requiresBait).then((res) => {
+        if (res.success && res.data) {
+          const defaults: Record<string, unknown> = {}
+          res.data.forEach((f) => {
+            if (f.field_type === "number") defaults[f.field_name] = 0
+          })
+          setFields(res.data)
+          cacheFormFields(cacheKey, res.data).catch(() => {})
+          const prefill = savedData[currentDevice?.id]
+          setFormData(prefill ? { ...defaults, ...prefill } : defaults)
+        }
+        setLoadingFields(false)
+      })
+    }).catch(() => {
+      // If cache fails, just fetch from server
+      getDeviceFormFields(typeId, typeName, requiresBait).then((res) => {
+        if (res.success && res.data) {
+          const defaults: Record<string, unknown> = {}
+          res.data.forEach((f) => {
+            if (f.field_type === "number") defaults[f.field_name] = 0
+          })
+          setFields(res.data)
+          const prefill = savedData[currentDevice?.id]
+          setFormData(prefill ? { ...defaults, ...prefill } : defaults)
+        }
+        setLoadingFields(false)
+      })
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentIndex, currentDevice?.id])
@@ -503,15 +538,30 @@ export function DeviceInspectionStep({
     }
 
     const deviceTypeName = getDeviceTypeName(currentDevice)
-    // executionId is passed from the parent; deviceId is the client_location_devices.id
     const deviceId = currentDevice.id
 
-    const result = await saveDeviceInspectionV4(executionId, deviceId, deviceTypeName, formData)
+    // Try online save first, fallback to offline
+    let savedOffline = false
+    if (!navigator.onLine) {
+      savedOffline = true
+    } else {
+      const result = await saveDeviceInspectionV4(executionId, deviceId, deviceTypeName, formData)
+      if (!result.success) {
+        // Server failed — save offline as fallback
+        savedOffline = true
+      }
+    }
 
-    if (!result.success) {
-      setSaveError(result.error ?? "Error al guardar")
-      setIsSaving(false)
-      return
+    if (savedOffline) {
+      await saveDraftInspection(executionId, deviceId, deviceTypeName, formData)
+      await queueOperation("device-inspection", "/api/services/record-inspection", {
+        execution_id: executionId,
+        device_id: deviceId,
+        device_type_name: deviceTypeName,
+        custom_data: formData,
+      })
+      setOfflineSaved(true)
+      setTimeout(() => setOfflineSaved(false), 4000)
     }
 
     // Store saved data so we can pre-fill if user revisits
@@ -880,6 +930,14 @@ export function DeviceInspectionStep({
               </>
             )}
           </Button>
+
+          {offlineSaved && (
+            <div className="w-full text-center">
+              <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300">
+                Guardado localmente — se sincronizará cuando haya conexión
+              </Badge>
+            </div>
+          )}
 
           {currentIndex < devices.length - 1 && (
             <Button
