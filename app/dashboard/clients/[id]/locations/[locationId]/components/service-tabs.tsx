@@ -89,6 +89,7 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
   const [isConfigureDialogOpen, setIsConfigureDialogOpen] = useState(false)
   const [preSelectedCategory, setPreSelectedCategory] = useState<string | undefined>(undefined)
   const [preSelectedZoneId, setPreSelectedZoneId] = useState<string | undefined>(undefined)
+  const [dialogKey, setDialogKey] = useState(0)
 
   useEffect(() => {
     getDeviceTypes(companyId).then(setDeviceTypes).catch(() => {})
@@ -97,6 +98,7 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
   function handleEdit(device: any) {
     setEditingDevice(device)
     setEditingService(null)
+    setDialogKey((k) => k + 1)
     setIsConfigureDialogOpen(true)
   }
 
@@ -140,6 +142,7 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
   function handleConfigureService(service: any) {
     setEditingService(service)
     setEditingDevice(null)
+    setDialogKey((k) => k + 1)
     setIsConfigureDialogOpen(true)
   }
 
@@ -297,6 +300,7 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
       />
 
       <CreateDeviceDialog
+        key={dialogKey}
         open={isConfigureDialogOpen}
         onOpenChange={(open) => {
           setIsConfigureDialogOpen(open)
