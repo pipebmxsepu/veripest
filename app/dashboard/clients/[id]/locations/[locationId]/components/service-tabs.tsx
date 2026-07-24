@@ -45,9 +45,6 @@ const CATEGORY_LABELS: Record<string, string> = {
 const SERVICE_ONLY_CATEGORIES = ["higienizado", "sanitizacion"]
 const FLEXIBLE_CATEGORIES = ["desinsectacion"]
 
-const SERVICE_ONLY_CATEGORIES = ["higienizado", "sanitizacion"]
-const FLEXIBLE_CATEGORIES = ["desinsectacion"]
-
 function groupByCategory(devices: any[], services: any[]) {
   const map = new Map<string, { devices: any[]; services: any[] }>()
 
@@ -78,6 +75,9 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
   const router = useRouter()
   const groupedByCategory = groupByCategory(devices, serviceOnlyRecords)
   const categories = Array.from(groupedByCategory.keys()).sort()
+
+  // Controlled tabs so the summary pills can switch tabs
+  const [activeTab, setActiveTab] = useState(categories[0] || "")
 
   const [showCreateDialog, setShowCreateDialog] = useState(false)
   const [deviceTypes, setDeviceTypes] = useState<any[]>([])
@@ -211,7 +211,60 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
         </div>
       </div>
 
-      <Tabs defaultValue={categories[0]} className="w-full">
+      {/* Resumen por Categoría - clickable pills */}
+      {(devices.length > 0 || serviceOnlyRecords.length > 0) && (
+        <div className="flex flex-wrap gap-2">
+          {(() => {
+            const summary = new Map<string, { devices: number; services: number }>()
+
+            for (const device of devices) {
+              const cat = device.device_types?.service_category || "otros"
+              if (!summary.has(cat)) summary.set(cat, { devices: 0, services: 0 })
+              summary.get(cat)!.devices++
+            }
+
+            for (const service of serviceOnlyRecords) {
+              const cat = service.service_category || "otros"
+              if (!summary.has(cat)) summary.set(cat, { devices: 0, services: 0 })
+              summary.get(cat)!.services++
+            }
+
+            return Array.from(summary.entries())
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([cat, counts]) => {
+                const isActive = activeTab === cat
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setActiveTab(cat)}
+                    className={`flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-all hover:border-primary/50 ${
+                      isActive
+                        ? "border-primary bg-primary/5 text-primary font-medium"
+                        : "bg-card text-muted-foreground hover:bg-muted"
+                    }`}
+                  >
+                    <span>{CATEGORY_LABELS[cat] || cat}</span>
+                    <div className="flex items-center gap-1.5 text-xs opacity-70">
+                      {counts.devices > 0 && (
+                        <span className="tabular-nums">
+                          {counts.devices} {counts.devices === 1 ? "disp." : "disp."}
+                        </span>
+                      )}
+                      {counts.services > 0 && (
+                        <span className="tabular-nums">
+                          {counts.services} {counts.services === 1 ? "área" : "áreas"}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                )
+              })
+          })()}
+        </div>
+      )}
+
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList
           className="grid w-full"
           style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)` }}
