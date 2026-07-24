@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic"
 
 import { createClient } from "@/lib/supabase/server"
 import { notFound } from "next/navigation"
-import { ArrowLeft, MapPin, Phone, Mail, Building2, Calendar, FileText, TrendingUp, Package, Pencil } from "lucide-react"
+import { ArrowLeft, MapPin, Phone, Mail, Building2, Calendar, FileText, Package, Pencil } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -78,7 +78,6 @@ export default async function LocationDetailPage({
     .order("completed_at", { ascending: false })
 
   // Calcular indicadores
-  const totalServices = completedServices?.length || 0
   const lastService = completedServices?.[0]
   const nextService = services?.find((s) => s.status === "scheduled" && new Date(s.scheduled_date) > new Date())
   const certificatesCount = completedServices?.filter((s) => s.certificate_generated)?.length || 0
@@ -163,11 +162,11 @@ export default async function LocationDetailPage({
         <Card className="p-6">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-blue-100 rounded-lg">
-              <TrendingUp className="h-5 w-5 text-blue-600" />
+              <Package className="h-5 w-5 text-blue-600" />
             </div>
             <div>
-              <p className="text-sm text-muted-foreground">Total Servicios</p>
-              <p className="text-2xl font-bold">{totalServices}</p>
+              <p className="text-sm text-muted-foreground">Dispositivos</p>
+              <p className="text-2xl font-bold">{devices.length}</p>
             </div>
           </div>
         </Card>
@@ -220,7 +219,7 @@ export default async function LocationDetailPage({
       </div>
 
       {/* Información General y Contacto */}
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className={`grid gap-6 ${location.contact_person || location.contact_phone || location.contact_email || location.access_schedule || location.billing_amount ? "md:grid-cols-2" : ""}`}>
         <Card className="p-6">
           <h2 className="text-lg font-semibold mb-4">Información General</h2>
           <div className="space-y-3">
@@ -261,6 +260,7 @@ export default async function LocationDetailPage({
           </div>
         </Card>
 
+        {(location.contact_person || location.contact_phone || location.contact_email || location.access_schedule || location.billing_amount) && (
         <Card className="p-6">
           <h2 className="text-lg font-semibold mb-4">Contacto</h2>
           <div className="space-y-3">
@@ -317,9 +317,8 @@ export default async function LocationDetailPage({
             </div>
           )}
         </Card>
+        )}
       </div>
-
-      {/* Instrucciones Especiales */}
       {(location.access_instructions || location.special_instructions) && (
         <Card className="p-6">
           <h2 className="text-lg font-semibold mb-4">Notas e Instrucciones</h2>
@@ -364,7 +363,6 @@ export default async function LocationDetailPage({
       <Card className="p-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold">Próximos Servicios Programados</h2>
-          <Button size="sm">Programar Servicio</Button>
         </div>
 
         {services &&

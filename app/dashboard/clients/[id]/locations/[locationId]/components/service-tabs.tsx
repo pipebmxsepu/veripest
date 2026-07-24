@@ -175,33 +175,25 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start sm:items-center justify-between gap-2 sm:flex-row flex-col">
-        {selectedDevices.length > 0 ? (
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground whitespace-nowrap">
-              {selectedDevices.length} seleccionado(s)
-            </span>
-            <Button variant="outline" size="sm" onClick={() => setIsBulkEditOpen(true)}>
-              <Edit className="h-4 w-4 mr-1" />
-              Editar
-            </Button>
-            <Button variant="destructive" size="sm" onClick={handleDeleteSelected} disabled={isDeleting}>
-              <Trash2 className="h-4 w-4 mr-1" />
-              Eliminar
-            </Button>
-          </div>
-        ) : devices.length > 0 ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setSelectedDevices(devices.map((d) => d.id))}
-            className="text-muted-foreground"
-          >
-            Seleccionar todo
-          </Button>
-        ) : (
-          <div />
-        )}
+      {/* Action bar */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          {selectedDevices.length > 0 ? (
+            <>
+              <span className="text-sm text-muted-foreground whitespace-nowrap">
+                {selectedDevices.length} seleccionado(s)
+              </span>
+              <Button variant="outline" size="sm" onClick={() => setIsBulkEditOpen(true)}>
+                <Edit className="h-4 w-4 mr-1" />
+                Editar
+              </Button>
+              <Button variant="destructive" size="sm" onClick={handleDeleteSelected} disabled={isDeleting}>
+                <Trash2 className="h-4 w-4 mr-1" />
+                Eliminar
+              </Button>
+            </>
+          ) : null}
+        </div>
         <div className="flex items-center gap-2">
           <DownloadQRPDF locationId={locationId} locationName={locationName} />
           <Button onClick={() => setShowCreateDialog(true)} size="sm">
@@ -210,59 +202,6 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
           </Button>
         </div>
       </div>
-
-      {/* Resumen por Categoría - clickable pills */}
-      {(devices.length > 0 || serviceOnlyRecords.length > 0) && (
-        <div className="flex flex-wrap gap-2">
-          {(() => {
-            const summary = new Map<string, { devices: number; services: number }>()
-
-            for (const device of devices) {
-              const cat = device.device_types?.service_category || "otros"
-              if (!summary.has(cat)) summary.set(cat, { devices: 0, services: 0 })
-              summary.get(cat)!.devices++
-            }
-
-            for (const service of serviceOnlyRecords) {
-              const cat = service.service_category || "otros"
-              if (!summary.has(cat)) summary.set(cat, { devices: 0, services: 0 })
-              summary.get(cat)!.services++
-            }
-
-            return Array.from(summary.entries())
-              .sort(([a], [b]) => a.localeCompare(b))
-              .map(([cat, counts]) => {
-                const isActive = activeTab === cat
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setActiveTab(cat)}
-                    className={`flex items-center gap-2 rounded-full border px-3 py-1 text-sm transition-all hover:border-primary/50 ${
-                      isActive
-                        ? "border-primary bg-primary/5 text-primary font-medium"
-                        : "bg-card text-muted-foreground hover:bg-muted"
-                    }`}
-                  >
-                    <span>{CATEGORY_LABELS[cat] || cat}</span>
-                    <div className="flex items-center gap-1.5 text-xs opacity-70">
-                      {counts.devices > 0 && (
-                        <span className="tabular-nums">
-                          {counts.devices} {counts.devices === 1 ? "disp." : "disp."}
-                        </span>
-                      )}
-                      {counts.services > 0 && (
-                        <span className="tabular-nums">
-                          {counts.services} {counts.services === 1 ? "área" : "áreas"}
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                )
-              })
-          })()}
-        </div>
-      )}
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList
