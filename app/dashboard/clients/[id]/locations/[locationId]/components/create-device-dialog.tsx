@@ -488,7 +488,7 @@ export function CreateDeviceDialog({
         </DialogHeader>
 
         <div className="space-y-6">
-          {wizardStep === "configure" && (
+          {wizardStep === "configure" && !editingDevice && !editingService && (
             <div className="flex items-center justify-center gap-0.5">
               <div className="flex items-center gap-2 px-3 py-1.5 rounded-l-full text-sm bg-primary/10 text-primary font-medium">
                 <div className="flex items-center justify-center w-5 h-5 rounded-full bg-primary text-primary-foreground text-xs font-bold">1</div>
@@ -537,25 +537,29 @@ export function CreateDeviceDialog({
           {/* Step 2 */}
           {wizardStep === "configure" && (
             <div className="space-y-6">
-              <Button variant="ghost" size="sm" onClick={() => { setWizardStep("choose"); setWizardMode(null) }}
-                className="-ml-2 text-muted-foreground"
-              >
-                ← Volver
-              </Button>
+              {!editingDevice && !editingService && (
+                <>
+                  <Button variant="ghost" size="sm" onClick={() => { setWizardStep("choose"); setWizardMode(null) }}
+                    className="-ml-2 text-muted-foreground"
+                  >
+                    ← Volver
+                  </Button>
 
-              <div className="space-y-2">
-                <Label htmlFor="serviceCategory">Tipo de Servicio</Label>
-                <Select value={selectedServiceCategory} onValueChange={setSelectedServiceCategory} required>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Seleccionar servicio" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(wizardMode === "area" ? SERVICE_CATEGORIES.filter(c => SERVICE_ONLY_CATEGORIES.includes(c.value) || FLEXIBLE_CATEGORIES.includes(c.value)) : SERVICE_CATEGORIES).map((c) => (
-                      <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="serviceCategory">Tipo de Servicio</Label>
+                    <Select value={selectedServiceCategory} onValueChange={setSelectedServiceCategory} required>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Seleccionar servicio" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(wizardMode === "area" ? SERVICE_CATEGORIES.filter(c => SERVICE_ONLY_CATEGORIES.includes(c.value) || FLEXIBLE_CATEGORIES.includes(c.value)) : SERVICE_CATEGORIES).map((c) => (
+                          <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </>
+              )}
 
               {selectedServiceCategory && (
                 <div className="space-y-6">
