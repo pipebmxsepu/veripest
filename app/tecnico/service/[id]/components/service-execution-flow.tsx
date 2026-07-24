@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { MapPin, AlertCircle, CheckCircle2, Clock, PlayCircle, ArrowLeft } from "lucide-react"
-import { getCurrentPosition } from "@/lib/gps-validation"
+import { getCurrentPosition, validateLocationProximity } from "@/lib/gps-validation"
 import { useRouter } from "next/navigation"
 import { DeviceInspectionStep } from "./device-inspection-step"
 import { AreaServiceForm } from "@/components/area-service-form"
@@ -38,6 +38,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   const [currentStep, setCurrentStep] = useState<ExecutionStep>("start")
   const [isLoadingGPS, setIsLoadingGPS] = useState(false)
   const [gpsMessage, setGpsMessage] = useState("")
+  const [gpsWarning, setGpsWarning] = useState<string | null>(null)
   const [executionId, setExecutionId] = useState<string | null>(service.execution?.[0]?.id || null)
   const [inspectedDevices, setInspectedDevices] = useState<Set<string>>(new Set())
   const [accumulatedMaterials, setAccumulatedMaterials] = useState<AccumulatedMaterials>({
@@ -64,6 +65,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   async function handleStartService() {
     setIsLoadingGPS(true)
     setGpsMessage("Capturando ubicación...")
+    setGpsWarning(null)
 
     let lat: number | null = null
     let lng: number | null = null
@@ -74,6 +76,21 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       lat = pos.latitude
       lng = pos.longitude
       acc = pos.accuracy ?? null
+
+      // Validate proximity to location
+      const locationCoords = service.location
+      if (locationCoords?.latitude && locationCoords?.longitude) {
+        const validation = validateLocationProximity(
+          { latitude: pos.latitude, longitude: pos.longitude },
+          { latitude: locationCoords.latitude, longitude: locationCoords.longitude },
+        )
+        if (validation.warning) {
+          setGpsWarning(validation.warning)
+        }
+        if (!validation.isValid) {
+          setGpsWarning(validation.error || "Estás demasiado lejos de la sede")
+        }
+      }
     } catch {
       // GPS unavailable — proceed without coordinates
     }
@@ -428,7 +445,13 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
             </CardTitle>
             <CardDescription>Al iniciar se registrará tu ubicación y hora automáticamente</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-3">
+            {gpsWarning && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription className="text-sm">{gpsWarning}</AlertDescription>
+              </Alert>
+            )}
             <Button onClick={handleStartService} disabled={isLoadingGPS} className="w-full bg-green-600 hover:bg-green-700" size="lg">
               {isLoadingGPS ? (
                 <>
