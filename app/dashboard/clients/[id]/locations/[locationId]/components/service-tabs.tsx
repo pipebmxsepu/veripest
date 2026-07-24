@@ -190,6 +190,15 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
               Eliminar
             </Button>
           </div>
+        ) : sorted.length > 0 ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setSelectedDevices(sorted.map((d) => d.id))}
+            className="text-muted-foreground"
+          >
+            Seleccionar todo
+          </Button>
         ) : (
           <div />
         )}
@@ -271,22 +280,23 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
                             {new Date(svc.last_service_date || svc.created_at).toLocaleDateString("es-CL")}
                           </p>
                         </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <Button variant="ghost" size="sm" onClick={() => handleConfigureService(svc)}>
-                            <Settings className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              setDeviceToDelete(svc)
-                              setIsDeleteDialogOpen(true)
-                            }}
-                            className="text-destructive"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
+                         <div className="flex items-center gap-1 shrink-0">
+                           <Button variant="ghost" size="sm" onClick={() => handleConfigureService(svc)} aria-label="Editar servicio de área">
+                             <Settings className="h-4 w-4" />
+                           </Button>
+                           <Button
+                             variant="ghost"
+                             size="sm"
+                             onClick={() => {
+                               setDeviceToDelete(svc)
+                               setIsDeleteDialogOpen(true)
+                             }}
+                             className="text-destructive"
+                             aria-label="Eliminar servicio de área"
+                           >
+                             <Trash2 className="h-4 w-4" />
+                           </Button>
+                         </div>
                       </div>
                     ))}
                   </div>
@@ -337,9 +347,26 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>¿Eliminar?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {deviceToDelete?.device_number
+                ? `¿Eliminar dispositivo ${deviceToDelete.device_number}?`
+                : deviceToDelete?.service_category
+                  ? `¿Eliminar servicio de área?`
+                  : "¿Eliminar?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              ¿Estás seguro? Esta acción no se puede deshacer.
+              {deviceToDelete?.device_number ? (
+                <>
+                  Se eliminará el dispositivo <strong>{deviceToDelete.device_number}</strong>{" "}
+                  ({deviceToDelete.device_types?.name || "sin tipo"}). Esta acción no se puede deshacer.
+                </>
+              ) : deviceToDelete?.service_category ? (
+                <>
+                  Se eliminará el servicio de área de la categoría <strong>{CATEGORY_LABELS[deviceToDelete.service_category] || deviceToDelete.service_category}</strong>. Esta acción no se puede deshacer.
+                </>
+              ) : (
+                "¿Estás seguro? Esta acción no se puede deshacer."
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

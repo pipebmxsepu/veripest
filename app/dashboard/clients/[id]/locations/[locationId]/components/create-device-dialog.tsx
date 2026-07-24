@@ -23,7 +23,7 @@ import {
   updateDevice,
 } from "@/actions/devices"
 import { toast } from "sonner"
-import { Loader2, AlertCircle, Plus } from "lucide-react"
+import { Loader2, AlertCircle, Plus, Lock } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { useRouter } from "next/navigation"
 
