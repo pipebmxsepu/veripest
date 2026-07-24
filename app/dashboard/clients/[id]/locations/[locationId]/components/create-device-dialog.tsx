@@ -85,7 +85,6 @@ export function CreateDeviceDialog({
   // Formulario individual
   const [deviceTypeId, setDeviceTypeId] = useState("")
   const [deviceNumber, setDeviceNumber] = useState("")
-  const [deviceName, setDeviceName] = useState("")
   const [locationDetail, setLocationDetail] = useState("")
   const [floorLevel, setFloorLevel] = useState("")
   const [zone, setZone] = useState("")
@@ -127,7 +126,6 @@ export function CreateDeviceDialog({
         setSelectedServiceCategory(editingDevice.device_types?.service_category || "")
         setDeviceTypeId(editingDevice.device_type_id || "")
         setDeviceNumber(editingDevice.device_number || "")
-        setDeviceName(editingDevice.device_name || "")
         setLocationDetail(editingDevice.location_detail || "")
         setFloorLevel(editingDevice.floor_level || "")
         setSelectedZoneId(editingDevice.zone_id || "")
@@ -298,7 +296,6 @@ export function CreateDeviceDialog({
         const result = await updateDevice(editingDevice.id, {
           device_type_id: deviceTypeId,
           device_number: deviceNumber,
-          device_name: deviceName || undefined,
           zone_id: selectedZoneId || undefined,
           location_detail: locationDetail || undefined,
           floor_level: floorLevel || undefined,
@@ -313,7 +310,7 @@ export function CreateDeviceDialog({
           location_id: locationId,
           device_type_id: deviceTypeId,
           device_number: correlatedDeviceNumber,
-          device_name: deviceName || "TUV Correlacionado",
+          device_name: "TUV Correlacionado",
           zone_id: selectedZoneId || undefined,
           floor_level: floorLevel || undefined,
           correlated_device_id: correlatedDeviceId,
@@ -326,7 +323,6 @@ export function CreateDeviceDialog({
           location_id: locationId,
           device_type_id: deviceTypeId,
           device_number: deviceNumber,
-          device_name: deviceName || undefined,
           zone_id: selectedZoneId || undefined,
           location_detail: locationDetail || undefined,
           floor_level: floorLevel || undefined,
@@ -402,7 +398,6 @@ export function CreateDeviceDialog({
     if (!editingDevice) {
       setDeviceTypeId("")
       setDeviceNumber("")
-      setDeviceName("")
       setLocationDetail("")
       setFloorLevel("")
       setZone("")
@@ -665,12 +660,8 @@ export function CreateDeviceDialog({
                       <h4 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">Datos del Dispositivo</h4>
 
                       <div className="space-y-2">
-                        <Label htmlFor="deviceNumber">Código</Label>
+                        <Label htmlFor="deviceNumber">N° de Unidad</Label>
                         <Input id="deviceNumber" value={deviceNumber} onChange={(e) => setDeviceNumber(e.target.value)} placeholder="001" required />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="deviceName">Nombre</Label>
-                        <Input id="deviceName" value={deviceName} onChange={(e) => setDeviceName(e.target.value)} placeholder="Ej: Unidad Principal" />
                       </div>
                       <div className="space-y-2">
                         <Label>Zona</Label>
