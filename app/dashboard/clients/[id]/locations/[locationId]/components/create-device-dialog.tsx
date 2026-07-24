@@ -392,17 +392,15 @@ export function CreateDeviceDialog({
   }
 
   function resetForm() {
-    if (!preSelectedServiceCategory && !editingDevice && !editingService) {
+    if (!preSelectedServiceCategory) {
       setSelectedServiceCategory("")
     }
-    if (!editingDevice) {
-      setDeviceTypeId("")
-      setDeviceNumber("")
-      setLocationDetail("")
-      setFloorLevel("")
-      setZone("")
-    }
-    if (!preSelectedZoneId && !editingDevice && !editingService) {
+    setDeviceTypeId("")
+    setDeviceNumber("")
+    setLocationDetail("")
+    setFloorLevel("")
+    setZone("")
+    if (!preSelectedZoneId) {
       setSelectedZoneId("")
     }
     setBulkQuantity("1")
@@ -410,10 +408,8 @@ export function CreateDeviceDialog({
     setBulkFloorLevel("")
     setBulkZone("")
     setSelectedBulkZoneId("")
-    if (!editingDevice) {
-      setCreationMode("single")
-      setNumberingMode("independent")
-    }
+    setCreationMode("single")
+    setNumberingMode("independent")
     setShowCustomZone(false)
     setShowCustomBulkZone(false)
     setCorrelateTUV(false)

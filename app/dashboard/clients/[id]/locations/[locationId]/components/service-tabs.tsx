@@ -42,6 +42,9 @@ const CATEGORY_LABELS: Record<string, string> = {
   otros: "Otros",
 }
 
+const SERVICE_ONLY_CATEGORIES = ["higienizado", "sanitizacion"]
+const FLEXIBLE_CATEGORIES = ["desinsectacion"]
+
 function groupByCategory(devices: any[], services: any[]) {
   const map = new Map<string, { devices: any[]; services: any[] }>()
 
