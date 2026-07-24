@@ -52,6 +52,24 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
 
   const handleSave = async () => {
     setSaving(true)
+
+    // Validate required fields
+    const missingRequired = formFields
+      .filter((f) => f.is_required)
+      .filter((f) => {
+        const val = formData[f.field_name]
+        if (val === undefined || val === null || val === "") return true
+        if (typeof val === "string" && val.trim() === "") return true
+        if (Array.isArray(val) && val.length === 0) return true
+        return false
+      })
+
+    if (missingRequired.length > 0) {
+      toast.error(`Completa los campos requeridos: ${missingRequired.map((f) => f.field_label).join(", ")}`)
+      setSaving(false)
+      return
+    }
+
     const virtualId = `area_${executionId}_${serviceTypeCategory}`
     const result = await saveDeviceInspectionV4(executionId, virtualId, serviceTypeName || serviceTypeCategory, formData)
     if (result.success) {

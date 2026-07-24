@@ -486,6 +486,22 @@ export function DeviceInspectionStep({
     setIsSaving(true)
     setSaveError(null)
 
+    // Validate required fields
+    const missingRequired = fields
+      .filter((f) => f.is_required && isFieldVisible(f, formData))
+      .filter((f) => {
+        const val = formData[f.field_name]
+        if (val === undefined || val === null || val === "") return true
+        if (typeof val === "string" && val.trim() === "") return true
+        return false
+      })
+
+    if (missingRequired.length > 0) {
+      setSaveError(`Completa los campos requeridos: ${missingRequired.map((f) => f.field_label).join(", ")}`)
+      setIsSaving(false)
+      return
+    }
+
     const deviceTypeName = getDeviceTypeName(currentDevice)
     // executionId is passed from the parent; deviceId is the client_location_devices.id
     const deviceId = currentDevice.id
