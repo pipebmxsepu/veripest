@@ -569,7 +569,10 @@ export function CreateDeviceDialog({
                         <SelectValue placeholder="Seleccionar servicio" />
                       </SelectTrigger>
                       <SelectContent>
-                        {(wizardMode === "area" ? SERVICE_CATEGORIES.filter(c => SERVICE_ONLY_CATEGORIES.includes(c.value) || FLEXIBLE_CATEGORIES.includes(c.value)) : SERVICE_CATEGORIES).map((c) => (
+                        {(wizardMode === "area"
+                          ? SERVICE_CATEGORIES.filter(c => SERVICE_ONLY_CATEGORIES.includes(c.value) || FLEXIBLE_CATEGORIES.includes(c.value))
+                          : SERVICE_CATEGORIES.filter(c => !SERVICE_ONLY_CATEGORIES.includes(c.value))
+                        ).map((c) => (
                           <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
                         ))}
                       </SelectContent>
