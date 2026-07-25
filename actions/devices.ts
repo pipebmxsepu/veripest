@@ -505,6 +505,16 @@ export async function deleteMultipleDevices(deviceIds: string[]) {
   revalidatePath(`/dashboard/clients/[id]/locations/[locationId]`)
 }
 
+export async function deleteAreaService(serviceId: string) {
+  const supabase = await createClient()
+
+  const { error } = await supabase.from("client_location_services").update({ is_active: false }).eq("id", serviceId)
+
+  if (error) throw error
+
+  revalidatePath(`/dashboard/clients/[id]/locations/[locationId]`)
+}
+
 export async function getLocationZones(locationId: string) {
   console.log("[v0] getLocationZones called with locationId:", locationId)
   const supabase = await createClient()

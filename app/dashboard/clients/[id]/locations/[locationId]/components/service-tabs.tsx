@@ -8,7 +8,7 @@ import { Plus, Trash2, Edit, Settings, MapPin, Calendar } from "lucide-react"
 import { DevicesTable } from "./devices-table"
 import { CreateDeviceDialog } from "./create-device-dialog"
 import { BulkEditDeviceDialog } from "./bulk-edit-device-dialog"
-import { getDeviceTypes, deleteDevice, deleteMultipleDevices } from "@/actions/devices"
+import { getDeviceTypes, deleteDevice, deleteMultipleDevices, deleteAreaService } from "@/actions/devices"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
 import { DownloadQRPDF } from "@/components/device-qr/download-qr-pdf"
@@ -117,12 +117,18 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
     if (!deviceToDelete) return
     setIsDeleting(true)
     try {
-      await deleteDevice(deviceToDelete.id)
-      toast.success("Dispositivo eliminado correctamente")
+      // Detect if it's an area service or a device
+      if (deviceToDelete.service_category && !deviceToDelete.device_number) {
+        await deleteAreaService(deviceToDelete.id)
+        toast.success("Servicio de área eliminado correctamente")
+      } else {
+        await deleteDevice(deviceToDelete.id)
+        toast.success("Dispositivo eliminado correctamente")
+      }
       router.refresh()
       setSelectedDevices([])
     } catch {
-      toast.error("Error al eliminar el dispositivo")
+      toast.error("Error al eliminar")
     } finally {
       setIsDeleting(false)
       setIsDeleteDialogOpen(false)
