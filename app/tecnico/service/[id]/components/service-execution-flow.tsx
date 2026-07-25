@@ -210,7 +210,10 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     if (c.includes("desinsectacion_quimica") || c.includes("desinsectación_química")) return true
     if (c.includes("desinsect")) {
       const n = (serviceName || "").toLowerCase()
-      if (n.includes("quimica") || n.includes("química") || n.includes("área") || n.includes("area")) return true
+      // Area-type desinsectación: chemical treatments, not TUV/lamp devices
+      if (n.includes("quimica") || n.includes("química") || n.includes("control de")
+        || n.includes("fumigación") || n.includes("fumigacion")
+        || n.includes("área") || n.includes("area")) return true
     }
     return false
   }
@@ -256,8 +259,12 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       if (catKey.includes("quimica") || catKey.includes("química") || catKey.includes("higieniz") || catKey.includes("sanitiz")) {
         return dc === catKey
       }
+      // For desinsectación device step, exclude area services (virtual devices)
+      if (catKey.includes("desinsect")) {
+        return dc.includes("desinsect") && !d.is_virtual
+      }
       // Broader match for desratización (all subtypes are device-based)
-      return dc === catKey || (catKey.includes("desrat") && dc.includes("desrat")) || (catKey.includes("desinsect") && dc.includes("desinsect"))
+      return dc === catKey || (catKey.includes("desrat") && dc.includes("desrat"))
     })
   }
 

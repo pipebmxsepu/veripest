@@ -87,14 +87,19 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
 
       for (const svcType of resolvedTypes) {
         const rawCategory = (svcType.category || svcType.name || "").toLowerCase()
+        const rawName = (svcType.name || "").toLowerCase()
+        // Detect area-type desinsectación services (chemical treatments, not physical devices)
+        const isDesinsectArea = rawCategory.includes("desinsect")
+          && !rawName.includes("tuv") && !rawName.includes("lampara") && !rawName.includes("lámpara")
+          && !rawName.includes("ultravioleta") && !rawName.includes("equipo")
         const isAreaType = rawCategory.includes("higieniz")
           || rawCategory.includes("sanitiz")
-          || (rawCategory.includes("desinsect") && (rawCategory.includes("quimica") || rawCategory.includes("química") || rawCategory.includes("área") || rawCategory.includes("area")))
+          || isDesinsectArea
         const category = rawCategory.includes("higieniz")
           ? "higienizacion"
           : rawCategory.includes("sanitiz")
           ? "sanitizacion"
-          : rawCategory.includes("desinsect") && (rawCategory.includes("quimica") || rawCategory.includes("química"))
+          : isDesinsectArea
           ? "desinsectacion_quimica"
           : rawCategory.replace(/\s+/g, "_") || "general"
         // Always create virtual device for area-type services, even if devices with same category exist
