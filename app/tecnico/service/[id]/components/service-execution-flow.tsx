@@ -203,9 +203,16 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   }
 
   // ── helpers ──────────────────────────────────────────────────
-  const isAreaCategory = (cat: string) => {
+  const isAreaCategory = (cat: string, serviceName?: string) => {
     const c = (cat || "").toLowerCase()
-    return c.includes("higieniz") || c.includes("sanitiz")
+    if (c.includes("higieniz") || c.includes("sanitiz")) return true
+    // Desinsectación química is an area service (no physical device)
+    if (c.includes("desinsectacion_quimica") || c.includes("desinsectación_química")) return true
+    if (c.includes("desinsect")) {
+      const n = (serviceName || "").toLowerCase()
+      if (n.includes("quimica") || n.includes("química") || n.includes("área") || n.includes("area")) return true
+    }
+    return false
   }
 
   // Build category steps from allCategoryTypes
@@ -222,7 +229,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     if (!catKey || seenCategories.has(catKey)) continue
     seenCategories.add(catKey)
 
-    const isArea = isAreaCategory(catKey)
+    const isArea = isAreaCategory(catKey, st.name)
     const deviceCount = isArea
       ? 0
       : devices.filter((d) => {
@@ -240,11 +247,16 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     })
   }
 
-  // Get devices for a specific category
+  // Get devices for a specific category (only non-virtual, device-based)
   function getDevicesForCategory(catKey: string) {
     return devices.filter((d) => {
       if (d.is_virtual) return false
       const dc = (d.device_type?.service_category || "").toLowerCase()
+      // Exact match for area-like categories (química, higienizado, sanitización)
+      if (catKey.includes("quimica") || catKey.includes("química") || catKey.includes("higieniz") || catKey.includes("sanitiz")) {
+        return dc === catKey
+      }
+      // Broader match for desratización (all subtypes are device-based)
       return dc === catKey || (catKey.includes("desrat") && dc.includes("desrat")) || (catKey.includes("desinsect") && dc.includes("desinsect"))
     })
   }

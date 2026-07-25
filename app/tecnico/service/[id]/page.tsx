@@ -87,12 +87,18 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
 
       for (const svcType of resolvedTypes) {
         const rawCategory = (svcType.category || svcType.name || "").toLowerCase()
+        const isAreaType = rawCategory.includes("higieniz")
+          || rawCategory.includes("sanitiz")
+          || (rawCategory.includes("desinsect") && (rawCategory.includes("quimica") || rawCategory.includes("química") || rawCategory.includes("área") || rawCategory.includes("area")))
         const category = rawCategory.includes("higieniz")
           ? "higienizacion"
           : rawCategory.includes("sanitiz")
           ? "sanitizacion"
+          : rawCategory.includes("desinsect") && (rawCategory.includes("quimica") || rawCategory.includes("química"))
+          ? "desinsectacion_quimica"
           : rawCategory.replace(/\s+/g, "_") || "general"
-        if (!existingCategories.has(category)) {
+        // Always create virtual device for area-type services, even if devices with same category exist
+        if (isAreaType || !existingCategories.has(category)) {
           augmentedDevices.push({
             id: `virtual_${svcType.id}`,
             device_number: 1,
