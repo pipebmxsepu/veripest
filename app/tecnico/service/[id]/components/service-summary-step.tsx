@@ -84,13 +84,18 @@ export function ServiceSummaryStep({
       fumigación: "fumigación",
       desinsectacion: "desinsectación",
       desinsectación: "desinsectación",
+      sanitizacion: "sanitización",
+      sanitización: "sanitización",
     }
 
     const labels = Array.from(inspectedTypeNames).map(
       (t) => catLabel[t] ?? t
     )
+
+    const locationName = service?.location?.location_name || ""
     if (labels.length > 0) {
-      parts.push(`Se realiza ${labels.join(" y ")}.`)
+      const locText = locationName ? ` en ${locationName}` : ""
+      parts.push(`Se realiza${locText} ${labels.join(" y ")}.`)
     }
 
     // If zero inspections, fall back to service type from contract

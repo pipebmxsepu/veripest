@@ -294,7 +294,8 @@ export function DeviceInspectionStep({
 
     const typeName    = getDeviceTypeName(currentDevice)
     const requiresBait: boolean | undefined = currentDevice?.device_type?.requires_bait
-    const cacheKey = `${typeId || typeName}_${requiresBait ? "bait" : "no-bait"}`
+    const serviceCategory: string = currentDevice?.device_type?.service_category || currentDevice?.device_types?.service_category || ""
+    const cacheKey = `${typeId || typeName}_${serviceCategory}_${requiresBait ? "bait" : "no-bait"}`
 
     // Try cache first, then fetch from server
     getCachedFormFields(cacheKey).catch(() => null).then((cachedFields) => {
@@ -453,10 +454,14 @@ export function DeviceInspectionStep({
   const [isReplicating, setIsReplicating] = useState(false)
 
   const currentTypeId = getDeviceTypeId(currentDevice)
+  const currentCategory = currentDevice?.device_type?.service_category || currentDevice?.device_types?.service_category || ""
   const replicateCandidates = devices.filter((d, i) => {
     if (i === currentIndex) return false
-    if (getDeviceTypeId(d) !== currentTypeId) return false
-    return true
+    // Allow replicate to same type OR same service category (e.g. all desratización bait devices)
+    if (getDeviceTypeId(d) === currentTypeId) return true
+    const dCategory = d?.device_type?.service_category || d?.device_types?.service_category || ""
+    if (currentCategory && dCategory === currentCategory) return true
+    return false
   })
 
   async function handleReplicate() {
@@ -739,6 +744,8 @@ export function DeviceInspectionStep({
   function renderGroupedFields() {
     const groups: Record<string, DeviceFormField[]> = {}
     fields.forEach((f) => {
+      // Skip product-related fields — products are selected in the summary step only
+      if (f.field_name === "producto_utilizado") return
       const g = f.display_group ?? "otros"
       if (!groups[g]) groups[g] = []
       groups[g].push(f)
@@ -895,7 +902,7 @@ export function DeviceInspectionStep({
             }}
           >
             <Copy className="h-4 w-4 mr-2" />
-            Replicar estos datos a otros {deviceTypeName}
+            Replicar estos datos a otros dispositivos
           </Button>
         )}
 

@@ -171,8 +171,8 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
               <CheckCircle2 className="h-16 w-16 text-green-600 mx-auto mb-4" />
               <h2 className="text-2xl font-bold text-gray-900 mb-2">Servicio Completado</h2>
               <p className="text-gray-600 mb-6">Este servicio ya ha sido finalizado</p>
-              <Button onClick={() => router.push("/")} className="w-full">
-                Volver al Dashboard
+                <Button onClick={() => router.push("/tecnico")} className="w-full">
+                  Volver al Dashboard
               </Button>
             </CardContent>
           </Card>
@@ -195,7 +195,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         location={null}
         onComplete={() => {
           setCurrentStep("completed")
-          router.push("/")
+          router.push("/tecnico")
         }}
         onBackToInspection={() => setCurrentStep("service_picker")}
       />
