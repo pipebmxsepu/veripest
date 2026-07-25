@@ -173,7 +173,13 @@ export function CreateDeviceDialog({
 
   useEffect(() => {
     if (selectedServiceCategory) {
-      const filtered = deviceTypes.filter((type) => type.service_category === selectedServiceCategory)
+      const filtered = deviceTypes.filter((type) => {
+        if (type.service_category !== selectedServiceCategory) return false
+        // Exclude device types that represent area services (not physical devices)
+        const name = (type.name || "").toLowerCase()
+        if (name.includes("quimica") || name.includes("química") || name.includes("área") || name.includes("area")) return false
+        return true
+      })
       setFilteredDeviceTypes(filtered)
       console.log("[v0] Filtered device types for category", selectedServiceCategory, ":", filtered)
 
