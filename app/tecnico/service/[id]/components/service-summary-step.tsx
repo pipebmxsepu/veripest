@@ -175,70 +175,27 @@ export function ServiceSummaryStep({
   const [assignments, setAssignments] = useState<ProductAssignment[]>(() => {
     const initial: ProductAssignment[] = []
 
-    // Use pre-selected products from accumulatedMaterials.product_usages
-    const productUsages = accumulatedMaterials.product_usages ?? []
-    if (productUsages.length > 0) {
-      // Group by product_id + material_type to aggregate quantities
-      const grouped: Record<string, ProductAssignment> = {}
-      for (const usage of productUsages) {
-        const key = `${usage.product_id}_${usage.material_type}`
-        if (grouped[key]) {
-          grouped[key].total_quantity += usage.quantity
-        } else {
-          grouped[key] = {
-            material_type: usage.material_type,
-            device_type_name: usage.material_type === "bait" ? "Cebo" :
-                             usage.material_type === "unit" ? "Unidad" :
-                             usage.material_type === "plate" ? "Lámina adhesiva" : "Tubo UV",
-            service_category: usage.material_type === "bait" || usage.material_type === "unit" ? "desratizacion" : "desinsectacion",
-            total_quantity: usage.quantity,
-            unit: usage.unit,
-            product_id: usage.product_id,
-            split: false,
-            product_id_2: null,
-            quantity_2: 0,
-          }
-        }
-      }
-      initial.push(...Object.values(grouped))
-    } else {
-      // Fallback: create assignments from aggregate counts (no product selected yet)
-      if (accumulatedMaterials.total_bait_grams > 0) {
-        initial.push({
-          material_type: "bait",
-          device_type_name: "Cebo",
-          service_category: "desratizacion",
-          total_quantity: accumulatedMaterials.total_bait_grams,
-          unit: "gr",
-          product_id: null,
-          split: false,
-          product_id_2: null,
-          quantity_2: 0,
-        })
-      }
-
-      Object.entries(accumulatedMaterials.units_by_type).forEach(([deviceTypeName, count]) => {
-        if (count > 0) {
-          initial.push({
-            material_type: "unit",
-            device_type_name: deviceTypeName,
-            service_category: "desratizacion",
-            total_quantity: count,
-            unit: "u",
-            product_id: null,
-            split: false,
-            product_id_2: null,
-            quantity_2: 0,
-          })
-        }
+    if (accumulatedMaterials.total_bait_grams > 0) {
+      initial.push({
+        material_type: "bait",
+        device_type_name: "Cebo",
+        service_category: "desratizacion",
+        total_quantity: accumulatedMaterials.total_bait_grams,
+        unit: "gr",
+        product_id: null,
+        split: false,
+        product_id_2: null,
+        quantity_2: 0,
       })
+    }
 
-      if (accumulatedMaterials.adhesive_plates > 0) {
+    Object.entries(accumulatedMaterials.units_by_type).forEach(([deviceTypeName, count]) => {
+      if (count > 0) {
         initial.push({
-          material_type: "plate",
-          device_type_name: "Lámina adhesiva",
-          service_category: "desinsectacion",
-          total_quantity: accumulatedMaterials.adhesive_plates,
+          material_type: "unit",
+          device_type_name: deviceTypeName,
+          service_category: "desratizacion",
+          total_quantity: count,
           unit: "u",
           product_id: null,
           split: false,
@@ -246,20 +203,34 @@ export function ServiceSummaryStep({
           quantity_2: 0,
         })
       }
+    })
 
-      if (accumulatedMaterials.uv_tubes > 0) {
-        initial.push({
-          material_type: "tube",
-          device_type_name: "Tubo UV",
-          service_category: "desinsectacion",
-          total_quantity: accumulatedMaterials.uv_tubes,
-          unit: "u",
-          product_id: null,
-          split: false,
-          product_id_2: null,
-          quantity_2: 0,
-        })
-      }
+    if (accumulatedMaterials.adhesive_plates > 0) {
+      initial.push({
+        material_type: "plate",
+        device_type_name: "Lámina adhesiva",
+        service_category: "desinsectacion",
+        total_quantity: accumulatedMaterials.adhesive_plates,
+        unit: "u",
+        product_id: null,
+        split: false,
+        product_id_2: null,
+        quantity_2: 0,
+      })
+    }
+
+    if (accumulatedMaterials.uv_tubes > 0) {
+      initial.push({
+        material_type: "tube",
+        device_type_name: "Tubo UV",
+        service_category: "desinsectacion",
+        total_quantity: accumulatedMaterials.uv_tubes,
+        unit: "u",
+        product_id: null,
+        split: false,
+        product_id_2: null,
+        quantity_2: 0,
+      })
     }
 
     return initial
@@ -581,18 +552,13 @@ export function ServiceSummaryStep({
                 Productos Utilizados
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {accumulatedMaterials.product_usages?.length > 0
-                  ? "Productos seleccionados durante la inspección"
-                  : `${totalBaitGrams > 0 ? `${totalBaitGrams} gr de cebo calculados. ` : ""}Selecciona el producto de tu bodega`}
+                {totalBaitGrams > 0 ? `${totalBaitGrams} gr de cebo calculados desde inspecciones. ` : ""}
+                Selecciona el producto de tu bodega
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
               {assignments.map((assignment, idx) => {
                 const filteredProducts = getProductsForCategory(assignment.service_category)
-                const hasPreselectedProduct = !!assignment.product_id
-                const preselectedProduct = hasPreselectedProduct
-                  ? availableProducts.find((p) => p.product?.id === assignment.product_id || p.id === assignment.product_id)
-                  : null
 
                 return (
                   <div key={idx} className="border rounded-lg p-3 space-y-3">
@@ -608,23 +574,27 @@ export function ServiceSummaryStep({
                       </Badge>
                     </div>
 
-                    {hasPreselectedProduct ? (
+                    {filteredProducts.length > 0 ? (
                       <>
-                        {/* Show pre-selected product as read-only chip */}
-                        <div className="flex items-center justify-between bg-[#f0fdf4] border border-[#52b788]/30 rounded-lg px-3 py-2">
-                          <div className="flex items-center gap-2">
-                            <CheckCircle2 className="h-4 w-4 text-[#2d6a4f]" />
-                            <span className="text-sm font-medium text-[#1b4332]">
-                              {preselectedProduct?.product?.name ?? preselectedProduct?.name ?? assignment.product_id}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => updateAssignment(idx, { product_id: null })}
-                            className="text-xs text-muted-foreground hover:text-foreground underline"
+                        <div className="space-y-2">
+                          <p className="text-xs font-medium text-muted-foreground">
+                            {assignment.split ? "Producto 1" : "Producto"}
+                          </p>
+                          <Select
+                            value={assignment.product_id ?? ""}
+                            onValueChange={(val) => updateAssignment(idx, { product_id: val })}
                           >
-                            Cambiar
-                          </button>
+                            <SelectTrigger className="text-sm">
+                              <SelectValue placeholder="Seleccionar producto" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {filteredProducts.map((p) => (
+                                <SelectItem key={p.id} value={p.id} className="text-sm">
+                                  {p.product?.name ?? p.name} — {p.current_stock ?? p.technician_stock} {p.product?.application_unit ?? p.application_unit}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         </div>
 
                         {assignment.material_type === "bait" && !assignment.split && (
@@ -681,89 +651,9 @@ export function ServiceSummaryStep({
                         )}
                       </>
                     ) : (
-                      <>
-                        {filteredProducts.length > 0 ? (
-                          <>
-                            <div className="space-y-2">
-                              <p className="text-xs font-medium text-muted-foreground">
-                                {assignment.split ? "Producto 1" : "Producto"}
-                              </p>
-                              <Select
-                                value={assignment.product_id ?? ""}
-                                onValueChange={(val) => updateAssignment(idx, { product_id: val })}
-                              >
-                                <SelectTrigger className="text-sm">
-                                  <SelectValue placeholder="Seleccionar producto" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {filteredProducts.map((p) => (
-                                    <SelectItem key={p.id} value={p.id} className="text-sm">
-                                      {p.product?.name ?? p.name} — {p.current_stock ?? p.technician_stock} {p.product?.application_unit ?? p.application_unit}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
-
-                            {assignment.material_type === "bait" && !assignment.split && (
-                              <button
-                                type="button"
-                                onClick={() => updateAssignment(idx, { split: true })}
-                                className="text-xs text-[#2d6a4f] font-medium underline underline-offset-2"
-                              >
-                                + Dividir en 2 productos
-                              </button>
-                            )}
-
-                            {assignment.split && (
-                              <>
-                                <div className="space-y-2">
-                                  <p className="text-xs font-medium text-muted-foreground">Producto 2</p>
-                                  <Select
-                                    value={assignment.product_id_2 ?? ""}
-                                    onValueChange={(val) => updateAssignment(idx, { product_id_2: val })}
-                                  >
-                                    <SelectTrigger className="text-sm">
-                                      <SelectValue placeholder="Seleccionar segundo producto" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {filteredProducts.map((p) => (
-                                        <SelectItem key={p.id} value={p.id} className="text-sm">
-                                          {p.product?.name ?? p.name} — {p.current_stock ?? p.technician_stock} {p.product?.application_unit ?? p.application_unit}
-                                        </SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                                <div className="space-y-2">
-                                  <p className="text-xs font-medium text-muted-foreground">
-                                    Cantidad Producto 2 (de {assignment.total_quantity} {assignment.unit})
-                                  </p>
-                                  <Input
-                                    type="number"
-                                    min={0}
-                                    max={assignment.total_quantity}
-                                    value={assignment.quantity_2}
-                                    onChange={(e) => updateAssignment(idx, { quantity_2: Number(e.target.value) })}
-                                    className="text-sm"
-                                  />
-                                </div>
-                                <button
-                                  type="button"
-                                  onClick={() => updateAssignment(idx, { split: false, product_id_2: null, quantity_2: 0 })}
-                                  className="text-xs text-red-600 font-medium underline underline-offset-2"
-                                >
-                                  Cancelar división
-                                </button>
-                              </>
-                            )}
-                          </>
-                        ) : (
-                          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
-                            Sin productos disponibles para esta categoría en tu bodega.
-                          </p>
-                        )}
-                      </>
+                      <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
+                        Sin productos disponibles para esta categoría en tu bodega.
+                      </p>
                     )}
                   </div>
                 )

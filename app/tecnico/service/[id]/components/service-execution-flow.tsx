@@ -47,7 +47,6 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     total_bait_grams: 0,
     adhesive_plates: 0,
     uv_tubes: 0,
-    product_usages: [],
   })
   const [inspectionSavedData, setInspectionSavedData] = useState<Record<string, Record<string, unknown>>>({})
   const [completedCategories, setCompletedCategories] = useState<Set<string>>(new Set())

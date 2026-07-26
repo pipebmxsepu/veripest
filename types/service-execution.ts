@@ -88,8 +88,7 @@ export interface AccumulatedMaterials {
   // TUV-specific counters
   adhesive_plates: number
   uv_tubes: number
-  // Per-inspection product selections (the source of truth for stock deduction)
-  product_usages: ProductUsageEntry[]
+  product_usages?: ProductUsageEntry[]
 }
 
 // A product entry in the summary step (before assigning to bodega)
