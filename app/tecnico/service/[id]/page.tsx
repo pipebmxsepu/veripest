@@ -127,6 +127,29 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
     }
   }
 
+  // Ensure every physical device category has a service type entry in allCategoryTypes.
+  // This handles cases like TUV devices that exist in client_location_devices
+  // but may not have a corresponding service_type in service_categories.
+  const categoriesWithSteps = new Set(allCategoryTypes.map((t) => t.category))
+  const physicalDeviceCategories = new Set<string>()
+  for (const d of augmentedDevices) {
+    if (!d.is_virtual && d.device_type?.service_category) {
+      physicalDeviceCategories.add(d.device_type.service_category)
+    }
+  }
+  for (const cat of physicalDeviceCategories) {
+    if (!categoriesWithSteps.has(cat)) {
+      allCategoryTypes.push({
+        id: `device-cat-${cat}`,
+        name: cat === "desratizacion" ? "Desratización"
+          : cat === "desinsectacion" ? "Desinsectación"
+          : cat === "higienizacion" ? "Higienización"
+          : cat,
+        category: cat,
+      })
+    }
+  }
+
   // Fetch technician warehouse first, then stock
   const { data: warehouse } = await supabase
     .from("technician_warehouses")
