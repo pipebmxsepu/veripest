@@ -9,6 +9,7 @@ export async function POST(request: Request) {
     const {
       execution_id,
       service_id,
+      work_description,
       recommendations,
       observations,
       end_latitude,
@@ -18,6 +19,7 @@ export async function POST(request: Request) {
       certificate_number,
       certificate_sent_to,
       client_signature_url,
+      photo_urls,
     } = body
 
     const { error: executionError } = await supabase
@@ -25,6 +27,7 @@ export async function POST(request: Request) {
       .update({
         completed_at: new Date().toISOString(),
         execution_status: "completed",
+        work_description: work_description ?? null,
         recommendations,
         observations,
         end_latitude,
@@ -35,6 +38,7 @@ export async function POST(request: Request) {
         certificate_number: certificate_number ?? null,
         certificate_sent_to: certificate_sent_to ?? null,
         client_signature_url: client_signature_url ?? null,
+        after_photos: photo_urls ?? null,
       })
       .eq("id", execution_id)
 
