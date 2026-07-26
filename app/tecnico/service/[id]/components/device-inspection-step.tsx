@@ -8,6 +8,13 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
@@ -208,6 +215,42 @@ function NumberStepper({
   )
 }
 
+// ─── product selector for per-inspection tracking ────────────────────────────
+
+function ProductSelect({
+  label,
+  products,
+  selectedProductId,
+  onChange,
+}: {
+  label: string
+  products: any[]
+  selectedProductId: string | null
+  onChange: (productId: string | null) => void
+}) {
+  if (products.length === 0) return null
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <Select
+        value={selectedProductId ?? ""}
+        onValueChange={(val) => onChange(val || null)}
+      >
+        <SelectTrigger className="text-sm h-11">
+          <SelectValue placeholder="Seleccionar producto de bodega" />
+        </SelectTrigger>
+        <SelectContent>
+          {products.map((p) => (
+            <SelectItem key={p.id} value={p.id} className="text-sm">
+              {p.product?.name ?? p.name} — {p.current_stock ?? p.technician_stock ?? 0} {p.product?.application_unit ?? p.application_unit ?? "un"}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
 // ─── group label map ──────────────────────────────────────────────────────────
 
 const GROUP_LABELS: Record<string, string> = {
@@ -257,6 +300,7 @@ export function DeviceInspectionStep({
       total_bait_grams: 0,
       adhesive_plates: 0,
       uv_tubes: 0,
+      product_usages: [],
     }
   )
 
@@ -378,6 +422,8 @@ export function DeviceInspectionStep({
               queda_operativo: undefined,
               motivo_no_operativo: undefined,
               motivo_no_operativo_otro: undefined,
+              // product fields for present branch
+              producto_cebo_id: undefined,
               // live trap fields
               animal_capturado: undefined,
               especie_capturada: undefined,
@@ -392,6 +438,9 @@ export function DeviceInspectionStep({
               tipo_insecto: undefined,
               cantidad_insectos: undefined,
               cambia_tablero: undefined,
+              // plate/tube product fields
+              producto_placa_id: undefined,
+              producto_tubo_id: undefined,
               // auto-fill Extraviada
               estado_ausente: "Extraviada",
             }
@@ -403,23 +452,26 @@ export function DeviceInspectionStep({
               repone_unidad: undefined,
               repone_cebo_ausente: undefined,
               cantidad_cebo_ausente: undefined,
+              // product fields for absent branch
+              producto_unidad_id: undefined,
+              producto_cebo_ausente_id: undefined,
             }
           }
         }
 
         // When repone_cebo changes to false, clear its dependent fields
         if (fieldName === "repone_cebo" && value === false) {
-          next = { ...next, motivo_reposicion_cebo: undefined, motivo_reposicion_otro: undefined, cantidad_cebo_gr_1: undefined }
+          next = { ...next, motivo_reposicion_cebo: undefined, motivo_reposicion_otro: undefined, cantidad_cebo_gr_1: undefined, producto_cebo_id: undefined }
         }
 
         // When repone_unidad changes to false, clear bait fields for absent unit
         if (fieldName === "repone_unidad" && value === false) {
-          next = { ...next, repone_cebo_ausente: undefined, cantidad_cebo_ausente: undefined }
+          next = { ...next, repone_cebo_ausente: undefined, cantidad_cebo_ausente: undefined, producto_unidad_id: undefined, producto_cebo_ausente_id: undefined }
         }
 
         // When repone_cebo_ausente changes to false, clear quantity
         if (fieldName === "repone_cebo_ausente" && value === false) {
-          next = { ...next, cantidad_cebo_ausente: undefined }
+          next = { ...next, cantidad_cebo_ausente: undefined, producto_cebo_ausente_id: undefined }
         }
 
         // Live trap: clear capture details when no animal
@@ -435,6 +487,17 @@ export function DeviceInspectionStep({
         // Glue board: clear insect details when no captures
         if (fieldName === "insectos_capturados" && value === false) {
           next = { ...next, tipo_insecto: undefined, cantidad_insectos: undefined }
+        }
+
+        // Clear product IDs when plate/tube change is rejected
+        if (fieldName === "cambio_placa" && value === false) {
+          next = { ...next, producto_placa_id: undefined }
+        }
+        if (fieldName === "cambio_placa_adhesiva" && value === false) {
+          next = { ...next, producto_placa_id: undefined }
+        }
+        if (fieldName === "cambio_tubo" && value === false) {
+          next = { ...next, producto_tubo_id: undefined }
         }
 
         // If 100% consumo, force repone_cebo
@@ -504,6 +567,81 @@ export function DeviceInspectionStep({
     }
 
     // 3. Update accumulated totals for ALL saved/replicated devices
+    // Extract product usage from current formData
+    const replicateProductUsages = [...(accumulated.product_usages ?? [])]
+    const replicateCount = Array.from(replicateTargets).length + 1 // +1 for current device
+
+    // Bait product (present unit)
+    if (formData["repone_cebo"] === true && formData["producto_cebo_id"]) {
+      const product = availableProducts.find((p) => p.id === formData["producto_cebo_id"])
+      if (product) {
+        replicateProductUsages.push({
+          product_id: product.product?.id ?? product.id,
+          product_name: product.product?.name ?? product.name,
+          quantity: grams1Current * replicateCount,
+          unit: "gr",
+          material_type: "bait",
+        })
+      }
+    }
+
+    // Unit replacement product
+    if (unitReplacedCurrent && formData["producto_unidad_id"]) {
+      const product = availableProducts.find((p) => p.id === formData["producto_unidad_id"])
+      if (product) {
+        replicateProductUsages.push({
+          product_id: product.product?.id ?? product.id,
+          product_name: product.product?.name ?? product.name,
+          quantity: replicateCount,
+          unit: "u",
+          material_type: "unit",
+        })
+      }
+    }
+
+    // Bait for absent unit
+    if (formData["repone_cebo_ausente"] === true && formData["producto_cebo_ausente_id"]) {
+      const gramsAbsentCurrent = Number(formData["cantidad_cebo_ausente"] ?? 0)
+      const product = availableProducts.find((p) => p.id === formData["producto_cebo_ausente_id"])
+      if (product && gramsAbsentCurrent > 0) {
+        replicateProductUsages.push({
+          product_id: product.product?.id ?? product.id,
+          product_name: product.product?.name ?? product.name,
+          quantity: gramsAbsentCurrent * replicateCount,
+          unit: "gr",
+          material_type: "bait",
+        })
+      }
+    }
+
+    // Adhesive plate product
+    if (platesCurrent > 0 && formData["producto_placa_id"]) {
+      const product = availableProducts.find((p) => p.id === formData["producto_placa_id"])
+      if (product) {
+        replicateProductUsages.push({
+          product_id: product.product?.id ?? product.id,
+          product_name: product.product?.name ?? product.name,
+          quantity: platesCurrent * replicateCount,
+          unit: "u",
+          material_type: "plate",
+        })
+      }
+    }
+
+    // UV tube product
+    if (tubesCurrent > 0 && formData["producto_tubo_id"]) {
+      const product = availableProducts.find((p) => p.id === formData["producto_tubo_id"])
+      if (product) {
+        replicateProductUsages.push({
+          product_id: product.product?.id ?? product.id,
+          product_name: product.product?.name ?? product.name,
+          quantity: tubesCurrent * replicateCount,
+          unit: "u",
+          material_type: "tube",
+        })
+      }
+    }
+
     setAccumulated((prev) => ({
       units_by_type: {
         ...prev.units_by_type,
@@ -512,6 +650,7 @@ export function DeviceInspectionStep({
       total_bait_grams: prev.total_bait_grams + totalBaitAdded,
       adhesive_plates: prev.adhesive_plates + totalPlatesAdded,
       uv_tubes: prev.uv_tubes + totalTubesAdded,
+      product_usages: replicateProductUsages,
     }))
 
     setSavedData((prev) => ({ ...prev, ...newSaved }))
@@ -580,6 +719,80 @@ export function DeviceInspectionStep({
     const plates = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true ? 1 : 0
     const tubes = formData["cambio_tubo"] === true ? 1 : 0
 
+    // Extract product usage from formData
+    const newProductUsages = [...(accumulated.product_usages ?? [])]
+
+    // Bait product (present unit)
+    if (formData["repone_cebo"] === true && formData["producto_cebo_id"]) {
+      const product = availableProducts.find((p) => p.id === formData["producto_cebo_id"])
+      if (product) {
+        newProductUsages.push({
+          product_id: product.product?.id ?? product.id,
+          product_name: product.product?.name ?? product.name,
+          quantity: grams1,
+          unit: "gr",
+          material_type: "bait",
+        })
+      }
+    }
+
+    // Unit replacement product (absent unit)
+    if (unitReplaced && formData["producto_unidad_id"]) {
+      const product = availableProducts.find((p) => p.id === formData["producto_unidad_id"])
+      if (product) {
+        newProductUsages.push({
+          product_id: product.product?.id ?? product.id,
+          product_name: product.product?.name ?? product.name,
+          quantity: 1,
+          unit: "u",
+          material_type: "unit",
+        })
+      }
+    }
+
+    // Bait product for absent unit
+    if (formData["repone_cebo_ausente"] === true && formData["producto_cebo_ausente_id"]) {
+      const gramsAbsent = Number(formData["cantidad_cebo_ausente"] ?? 0)
+      const product = availableProducts.find((p) => p.id === formData["producto_cebo_ausente_id"])
+      if (product && gramsAbsent > 0) {
+        newProductUsages.push({
+          product_id: product.product?.id ?? product.id,
+          product_name: product.product?.name ?? product.name,
+          quantity: gramsAbsent,
+          unit: "gr",
+          material_type: "bait",
+        })
+      }
+    }
+
+    // Adhesive plate product
+    if (plates > 0 && formData["producto_placa_id"]) {
+      const product = availableProducts.find((p) => p.id === formData["producto_placa_id"])
+      if (product) {
+        newProductUsages.push({
+          product_id: product.product?.id ?? product.id,
+          product_name: product.product?.name ?? product.name,
+          quantity: plates,
+          unit: "u",
+          material_type: "plate",
+        })
+      }
+    }
+
+    // UV tube product
+    if (tubes > 0 && formData["producto_tubo_id"]) {
+      const product = availableProducts.find((p) => p.id === formData["producto_tubo_id"])
+      if (product) {
+        newProductUsages.push({
+          product_id: product.product?.id ?? product.id,
+          product_name: product.product?.name ?? product.name,
+          quantity: tubes,
+          unit: "u",
+          material_type: "tube",
+        })
+      }
+    }
+
     const deviceMaterials: Partial<AccumulatedMaterials> = {
       units_by_type: unitReplaced ? { [deviceTypeName]: 1 } : {},
       total_bait_grams: grams1 + grams2,
@@ -595,6 +808,7 @@ export function DeviceInspectionStep({
       total_bait_grams: accumulated.total_bait_grams + grams1 + grams2,
       adhesive_plates: accumulated.adhesive_plates + plates,
       uv_tubes: accumulated.uv_tubes + tubes,
+      product_usages: newProductUsages,
     }
 
     setAccumulated(nextAccumulated)
@@ -779,6 +993,16 @@ export function DeviceInspectionStep({
           {visibleFields.map(renderField)}
 
           {(group === "CEBO" || group === "cebo") &&
+            formData["repone_cebo"] === true && (
+              <ProductSelect
+                label="Producto de cebo utilizado"
+                products={availableProducts}
+                selectedProductId={formData["producto_cebo_id"] as string | null}
+                onChange={(id) => setField("producto_cebo_id", id)}
+              />
+            )}
+
+          {(group === "CEBO" || group === "cebo") &&
             formData["repone_cebo"] === true &&
             !showSecondBait && (
               <button
@@ -881,6 +1105,75 @@ export function DeviceInspectionStep({
               {renderGroupedFields()}
             </CardContent>
           </Card>
+        )}
+
+        {/* ── Product selectors for non-bait materials (unit, plate, tube) ── */}
+        {!loadingFields && (
+          <>
+            {formData["repone_unidad"] === true && (
+              <Card className="border shadow-sm border-[#2d6a4f]/30">
+                <CardContent className="pt-4 pb-4 space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#2d6a4f]">
+                    Producto — Unidad de reemplazo
+                  </p>
+                  <ProductSelect
+                    label="Producto utilizado"
+                    products={availableProducts}
+                    selectedProductId={formData["producto_unidad_id"] as string | null}
+                    onChange={(id) => setField("producto_unidad_id", id)}
+                  />
+                </CardContent>
+              </Card>
+            )}
+
+            {formData["repone_cebo_ausente"] === true && (
+              <Card className="border shadow-sm border-[#2d6a4f]/30">
+                <CardContent className="pt-4 pb-4 space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#2d6a4f]">
+                    Producto — Cebo para unidad ausente
+                  </p>
+                  <ProductSelect
+                    label="Producto de cebo"
+                    products={availableProducts}
+                    selectedProductId={formData["producto_cebo_ausente_id"] as string | null}
+                    onChange={(id) => setField("producto_cebo_ausente_id", id)}
+                  />
+                </CardContent>
+              </Card>
+            )}
+
+            {(formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true) && (
+              <Card className="border shadow-sm border-[#2d6a4f]/30">
+                <CardContent className="pt-4 pb-4 space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#2d6a4f]">
+                    Producto — Lámina / placa adhesiva
+                  </p>
+                  <ProductSelect
+                    label="Producto utilizado"
+                    products={availableProducts}
+                    selectedProductId={formData["producto_placa_id"] as string | null}
+                    onChange={(id) => setField("producto_placa_id", id)}
+                  />
+                </CardContent>
+              </Card>
+            )}
+
+            {formData["cambio_tubo"] === true && (
+              <Card className="border shadow-sm border-[#2d6a4f]/30">
+                <CardContent className="pt-4 pb-4 space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#2d6a4f]">
+                    Producto — Tubo UV
+                  </p>
+                  <ProductSelect
+                    label="Producto utilizado"
+                    products={availableProducts}
+                    selectedProductId={formData["producto_tubo_id"] as string | null}
+                    onChange={(id) => setField("producto_tubo_id", id)}
+                  />
+                </CardContent>
+              </Card>
+            )}
+          </>
         )}
 
         {saveError && (

@@ -70,6 +70,15 @@ export interface DeviceFormField {
   display_order: number           // real column name in device_type_custom_fields
 }
 
+// A single product usage entry tracked per inspection
+export interface ProductUsageEntry {
+  product_id: string
+  product_name: string
+  quantity: number
+  unit: string
+  material_type: "bait" | "unit" | "plate" | "tube"
+}
+
 // Accumulated materials during an inspection session (client-side state)
 export interface AccumulatedMaterials {
   // key: device type name, value: count of units replaced
@@ -79,6 +88,8 @@ export interface AccumulatedMaterials {
   // TUV-specific counters
   adhesive_plates: number
   uv_tubes: number
+  // Per-inspection product selections (the source of truth for stock deduction)
+  product_usages: ProductUsageEntry[]
 }
 
 // A product entry in the summary step (before assigning to bodega)
