@@ -15,9 +15,41 @@ export async function POST(request: Request) {
       )
     }
 
+    // Look up technician's active warehouse
+    const { data: execution } = await supabase
+      .from("service_executions")
+      .select("executed_by, scheduled_services(assigned_technician_id)")
+      .eq("id", execution_id)
+      .single()
+
+    const technicianId = (execution?.scheduled_services as any)?.assigned_technician_id || execution?.executed_by
+
+    if (!technicianId) {
+      return NextResponse.json(
+        { success: false, error: "No se encontró técnico para esta ejecución" },
+        { status: 400 },
+      )
+    }
+
+    const { data: warehouse } = await supabase
+      .from("technician_warehouses")
+      .select("id")
+      .eq("technician_id", technicianId)
+      .eq("is_active", true)
+      .single()
+
+    if (!warehouse) {
+      return NextResponse.json(
+        { success: false, error: "No se encontró bodega activa para el técnico" },
+        { status: 400 },
+      )
+    }
+
+    // Insert with warehouse_id — the DB trigger handles stock deduction
     const { error } = await supabase.from("service_product_usage").insert({
       service_execution_id: execution_id,
       product_id,
+      warehouse_id: warehouse.id,
       quantity_used: quantity,
       quantity_unit: unit || "unidades",
       application_method: material_type || "manual",
@@ -26,44 +58,6 @@ export async function POST(request: Request) {
 
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 })
-    }
-
-    // Deduct from technician warehouse stock
-    try {
-      const { data: execution } = await supabase
-        .from("service_executions")
-        .select("executed_by, scheduled_services(assigned_technician_id)")
-        .eq("id", execution_id)
-        .single()
-
-      const technicianId = execution?.scheduled_services?.assigned_technician_id || execution?.executed_by
-
-      if (technicianId) {
-        const { data: warehouse } = await supabase
-          .from("technician_warehouses")
-          .select("id")
-          .eq("technician_id", technicianId)
-          .eq("is_active", true)
-          .single()
-
-        if (warehouse) {
-          const { data: stock } = await supabase
-            .from("technician_warehouse_stock")
-            .select("id, current_stock")
-            .eq("warehouse_id", warehouse.id)
-            .eq("product_id", product_id)
-            .single()
-
-          if (stock && stock.current_stock >= quantity) {
-            await supabase
-              .from("technician_warehouse_stock")
-              .update({ current_stock: stock.current_stock - quantity })
-              .eq("id", stock.id)
-          }
-        }
-      }
-    } catch (_) {
-      // Stock deduction is best-effort; don't fail the usage record
     }
 
     return NextResponse.json({ success: true })

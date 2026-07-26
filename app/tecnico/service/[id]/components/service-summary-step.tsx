@@ -275,14 +275,20 @@ export function ServiceSummaryStep({
   function getProductsForCategory(category: string) {
     const cat = category.toLowerCase()
     return availableProducts.filter((p) => {
-      const productCategory = (p.product?.service_category || p.service_category || "").toLowerCase()
+      const productCategory = (p.product?.service_category || "").toLowerCase()
+      // NULL service_category means product applies to all categories
       if (!productCategory) return true
-      if (cat.includes("desrat") && productCategory.includes("desrat")) return true
-      if (cat.includes("desinsect") && productCategory.includes("desinsect")) return true
-      if (cat.includes("higieniz") && productCategory.includes("higieniz")) return true
-      if (cat.includes("sanitiz") && productCategory.includes("sanitiz")) return true
-      if (cat.includes("quimica") && productCategory.includes("desinsect")) return true
-      return productCategory === cat
+      // Normalize aliases
+      const normalizeCat = (c: string) => {
+        if (c.includes("desrat")) return "desratizacion"
+        if (c.includes("desinsect")) return "desinsectacion"
+        if (c.includes("higieniz") || c.includes("higienizado")) return "higienizacion"
+        if (c.includes("sanitiz") || c.includes("sanitizado")) return "sanitizacion"
+        return c
+      }
+      const normalizedProduct = normalizeCat(productCategory)
+      const normalizedRequest = normalizeCat(cat)
+      return normalizedProduct === normalizedRequest
     })
   }
 

@@ -222,13 +222,31 @@ function ProductSelect({
   products,
   selectedProductId,
   onChange,
+  serviceCategory,
 }: {
   label: string
   products: any[]
   selectedProductId: string | null
   onChange: (productId: string | null) => void
+  serviceCategory?: string
 }) {
-  if (products.length === 0) return null
+  // Filter by service_category: NULL = all, otherwise must match
+  const filtered = serviceCategory
+    ? products.filter((p) => {
+        const productCat = (p.product?.service_category || "").toLowerCase()
+        if (!productCat) return true
+        const normalizeCat = (c: string) => {
+          if (c.includes("desrat")) return "desratizacion"
+          if (c.includes("desinsect")) return "desinsectacion"
+          if (c.includes("higieniz") || c.includes("higienizado")) return "higienizacion"
+          if (c.includes("sanitiz") || c.includes("sanitizado")) return "sanitizacion"
+          return c
+        }
+        return normalizeCat(productCat) === normalizeCat(serviceCategory.toLowerCase())
+      })
+    : products
+
+  if (filtered.length === 0 && !selectedProductId) return null
   return (
     <div className="space-y-2">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
@@ -240,7 +258,7 @@ function ProductSelect({
           <SelectValue placeholder="Seleccionar producto de bodega" />
         </SelectTrigger>
         <SelectContent>
-          {products.map((p) => (
+          {filtered.map((p) => (
             <SelectItem key={p.id} value={p.id} className="text-sm">
               {p.product?.name ?? p.name} — {p.current_stock ?? p.technician_stock ?? 0} {p.product?.application_unit ?? p.application_unit ?? "un"}
             </SelectItem>
@@ -999,6 +1017,7 @@ export function DeviceInspectionStep({
                 products={availableProducts}
                 selectedProductId={formData["producto_cebo_id"] as string | null}
                 onChange={(id) => setField("producto_cebo_id", id)}
+                serviceCategory={currentCategory}
               />
             )}
 
@@ -1121,6 +1140,7 @@ export function DeviceInspectionStep({
                     products={availableProducts}
                     selectedProductId={formData["producto_unidad_id"] as string | null}
                     onChange={(id) => setField("producto_unidad_id", id)}
+                    serviceCategory={currentCategory}
                   />
                 </CardContent>
               </Card>
@@ -1137,6 +1157,7 @@ export function DeviceInspectionStep({
                     products={availableProducts}
                     selectedProductId={formData["producto_cebo_ausente_id"] as string | null}
                     onChange={(id) => setField("producto_cebo_ausente_id", id)}
+                    serviceCategory={currentCategory}
                   />
                 </CardContent>
               </Card>
@@ -1153,6 +1174,7 @@ export function DeviceInspectionStep({
                     products={availableProducts}
                     selectedProductId={formData["producto_placa_id"] as string | null}
                     onChange={(id) => setField("producto_placa_id", id)}
+                    serviceCategory="desinsectacion"
                   />
                 </CardContent>
               </Card>
@@ -1169,6 +1191,7 @@ export function DeviceInspectionStep({
                     products={availableProducts}
                     selectedProductId={formData["producto_tubo_id"] as string | null}
                     onChange={(id) => setField("producto_tubo_id", id)}
+                    serviceCategory="desinsectacion"
                   />
                 </CardContent>
               </Card>

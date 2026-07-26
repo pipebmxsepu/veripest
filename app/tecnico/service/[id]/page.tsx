@@ -168,7 +168,8 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
             name,
             storage_unit,
             application_unit,
-            conversion_factor
+            conversion_factor,
+            service_category
           )
         `,
         )
