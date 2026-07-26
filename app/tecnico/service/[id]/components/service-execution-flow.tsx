@@ -236,8 +236,9 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     const deviceCount = isArea
       ? 0
       : devices.filter((d) => {
+          if (d.is_virtual) return false
           const dc = (d.device_type?.service_category || "").toLowerCase()
-          return !d.is_virtual && dc === catKey || (catKey.includes("desrat") && dc.includes("desrat")) || (catKey.includes("desinsect") && dc.includes("desinsect"))
+          return dc === catKey || (catKey.includes("desrat") && dc.includes("desrat")) || (catKey.includes("desinsect") && dc.includes("desinsect"))
         }).length
 
     categorySteps.push({

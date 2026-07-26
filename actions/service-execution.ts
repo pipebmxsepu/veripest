@@ -326,6 +326,12 @@ export async function getDeviceFormFields(
 }> {
   const supabase = await createClient()
 
+  // Area services: deviceTypeId is empty — skip DB queries, go straight to hardcoded defaults
+  if (!deviceTypeId) {
+    const defaults = getDefaultFormFields("", deviceName, categoryOverride || "")
+    return { success: true, data: defaults }
+  }
+
   // Only re-query device_types if the hint wasn't provided
   const [{ data: customFields, error }, dtResult] = await Promise.all([
     supabase

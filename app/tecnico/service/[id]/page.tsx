@@ -79,8 +79,7 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
       .in("id", allServiceCategoryIds)
 
     if (resolvedTypes) {
-      allCategoryTypes = resolvedTypes
-
+      allCategoryTypes = resolvedTypes.map((st) => ({ ...st }))
       const existingCategories = new Set(
         augmentedDevices.map((d) => d.device_type?.service_category).filter(Boolean)
       )
@@ -102,6 +101,10 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
           : isDesinsectArea
           ? "desinsectacion_quimica"
           : rawCategory.replace(/\s+/g, "_") || "general"
+
+        // Also normalize category in allCategoryTypes so the flow creates separate steps
+        const catEntry = allCategoryTypes.find((t) => t.id === svcType.id)
+        if (catEntry) catEntry.category = category
         // Always create virtual device for area-type services, even if devices with same category exist
         if (isAreaType || !existingCategories.has(category)) {
           augmentedDevices.push({
