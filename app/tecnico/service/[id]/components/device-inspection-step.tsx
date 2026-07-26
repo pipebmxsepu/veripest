@@ -745,7 +745,7 @@ export function DeviceInspectionStep({
     const groups: Record<string, DeviceFormField[]> = {}
     fields.forEach((f) => {
       // Skip product-related fields — products are selected in the summary step only
-      if (f.field_name === "producto_utilizado") return
+      if (f.field_name === "producto_utilizado" || f.field_name.toLowerCase().includes("producto")) return
       const g = f.display_group ?? "otros"
       if (!groups[g]) groups[g] = []
       groups[g].push(f)
