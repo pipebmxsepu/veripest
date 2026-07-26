@@ -386,6 +386,14 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       <div className="min-h-screen bg-gray-50 pb-6">
         <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 mb-6">
           <div className="max-w-4xl mx-auto">
+            <button
+              type="button"
+              onClick={() => setCurrentStep("service_picker")}
+              className="flex items-center gap-1.5 text-white/80 hover:text-white text-sm mb-4 -ml-0.5 transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Volver
+            </button>
             <h1 className="text-xl font-bold mb-1">{service.client?.client_name}</h1>
             <p className="text-blue-100">{service.location?.location_name}</p>
             <div className="flex items-center gap-2 mt-2">
@@ -401,6 +409,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
             executionId={executionId!}
             serviceTypeCategory={stepCat?.category || ""}
             serviceTypeName={stepCat?.name || ""}
+            onBack={() => setCurrentStep("service_picker")}
             onComplete={() => {
               setCompletedCategories((prev) => {
                 const next = new Set(prev)
