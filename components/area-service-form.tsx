@@ -4,11 +4,8 @@ import { useState, useEffect, useMemo } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Label } from "@/components/ui/label"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Minus, Plus } from "lucide-react"
 import { getDeviceFormFields, saveDeviceInspectionV4 } from "@/actions/service-execution"
 import type { DeviceFormField } from "@/types/service-execution"
 import { toast } from "sonner"
@@ -17,6 +14,7 @@ import { saveDraftInspection, cacheFormFields, getCachedFormFields, queueOperati
 const SECTION_LABELS: Record<string, string> = {
   tratamiento: "Datos del Tratamiento",
   plagas: "Control de Plagas",
+  datos: "Datos del Servicio",
   observaciones: "Observaciones",
 }
 
@@ -27,6 +25,170 @@ interface AreaServiceFormProps {
   onComplete: () => void
   onBack?: () => void
 }
+
+// ─── boolean big button ───────────────────────────────────────────────────────
+
+function BooleanButtons({
+  value,
+  onChange,
+}: {
+  value: boolean | null
+  onChange: (v: boolean) => void
+}) {
+  return (
+    <div className="flex gap-3">
+      <Button
+        type="button"
+        size="lg"
+        variant={value === true ? "default" : "outline"}
+        className={`flex-1 h-14 text-base font-semibold ${
+          value === true
+            ? "bg-[#2d6a4f] hover:bg-[#1b4332] text-white border-[#2d6a4f]"
+            : "bg-transparent border-2"
+        }`}
+        onClick={() => onChange(true)}
+      >
+        Sí
+      </Button>
+      <Button
+        type="button"
+        size="lg"
+        variant={value === false ? "default" : "outline"}
+        className={`flex-1 h-14 text-base font-semibold ${
+          value === false
+            ? "bg-[#d32f2f] hover:bg-[#b71c1c] text-white border-[#d32f2f]"
+            : "bg-transparent border-2"
+        }`}
+        onClick={() => onChange(false)}
+      >
+        No
+      </Button>
+    </div>
+  )
+}
+
+// ─── select chips ─────────────────────────────────────────────────────────────
+
+function SelectChips({
+  options,
+  value,
+  onChange,
+}: {
+  options: string[]
+  value: string | null
+  onChange: (v: string) => void
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((opt) => (
+        <button
+          key={opt}
+          type="button"
+          onClick={() => onChange(opt)}
+          className={`px-4 py-2 rounded-full text-sm font-medium border-2 transition-all ${
+            value === opt
+              ? "bg-[#1b263b] text-white border-[#1b263b]"
+              : "bg-transparent text-[#1b263b] border-[#1b263b]/30 hover:border-[#1b263b]/60"
+          }`}
+        >
+          {opt}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// ─── number stepper ───────────────────────────────────────────────────────────
+
+function NumberStepper({
+  value,
+  onChange,
+  min = 0,
+  step = 5,
+  suffix,
+}: {
+  value: number
+  onChange: (v: number) => void
+  min?: number
+  step?: number
+  suffix?: string
+}) {
+  return (
+    <div className="flex items-center gap-3">
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="h-12 w-12 rounded-full border-2 bg-transparent"
+        onClick={() => onChange(Math.max(min, value - step))}
+      >
+        <Minus className="h-4 w-4" />
+      </Button>
+      <div className="flex-1 text-center">
+        <Input
+          type="number"
+          value={value}
+          min={min}
+          step={step}
+          onChange={(e) => onChange(Math.max(min, Number(e.target.value)))}
+          className="text-center text-xl font-bold h-12 border-2"
+        />
+        {suffix && <p className="text-xs text-muted-foreground mt-1">{suffix}</p>}
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        className="h-12 w-12 rounded-full border-2 bg-transparent"
+        onClick={() => onChange(value + step)}
+      >
+        <Plus className="h-4 w-4" />
+      </Button>
+    </div>
+  )
+}
+
+// ─── multiselect chips ────────────────────────────────────────────────────────
+
+function MultiselectChips({
+  options,
+  value,
+  onChange,
+}: {
+  options: string[]
+  value: string[]
+  onChange: (v: string[]) => void
+}) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {options.map((opt) => {
+        const selected = value.includes(opt)
+        return (
+          <button
+            key={opt}
+            type="button"
+            onClick={() => {
+              if (selected) {
+                onChange(value.filter((v) => v !== opt))
+              } else {
+                onChange([...value, opt])
+              }
+            }}
+            className={`px-4 py-2 rounded-full text-sm font-medium border-2 transition-all ${
+              selected
+                ? "bg-[#1b263b] text-white border-[#1b263b]"
+                : "bg-transparent text-[#1b263b] border-[#1b263b]/30 hover:border-[#1b263b]/60"
+            }`}
+          >
+            {opt}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+// ─── main component ───────────────────────────────────────────────────────────
 
 export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeName, onComplete, onBack }: AreaServiceFormProps) {
   const [formFields, setFormFields] = useState<DeviceFormField[]>([])
@@ -88,21 +250,20 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
 
   const sections = useMemo(() => {
     const grouped: { key: string; label: string; fields: DeviceFormField[] }[] = []
-    const sectionMap = new Map<string, DeviceFormField[]>()
+    const seen = new Set<string>()
 
     for (const field of formFields) {
       if (!isFieldVisible(field)) continue
       const sectionKey = field.display_group || "__default__"
-      if (!sectionMap.has(sectionKey)) sectionMap.set(sectionKey, [])
-      sectionMap.get(sectionKey)!.push(field)
-    }
+      if (seen.has(`${sectionKey}_${field.field_name}`)) continue
+      seen.add(`${sectionKey}_${field.field_name}`)
 
-    for (const [key, fields] of sectionMap) {
-      grouped.push({
-        key,
-        label: SECTION_LABELS[key] || "",
-        fields,
-      })
+      let section = grouped.find((s) => s.key === sectionKey)
+      if (!section) {
+        section = { key: sectionKey, label: SECTION_LABELS[sectionKey] || "", fields: [] }
+        grouped.push(section)
+      }
+      section.fields.push(field)
     }
 
     return grouped
@@ -175,105 +336,97 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
         <button
           type="button"
           onClick={onBack}
-          className="flex items-center gap-1.5 text-blue-600 hover:text-blue-800 text-sm mb-2 -ml-0.5 transition-colors"
+          className="flex items-center gap-1.5 text-white/80 hover:text-white text-sm mb-2 -ml-0.5 transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
-          Volver al selector
+          Volver
         </button>
       )}
 
       {formFields.length === 0 ? (
         <p className="text-muted-foreground text-center py-8">No hay campos configurados para este servicio.</p>
       ) : (
-        sections.map((section) => (
-          <div key={section.key} className="rounded-xl border bg-white p-4 space-y-4">
-            {section.label && (
-              <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">{section.label}</h3>
-            )}
-            {section.fields.map((field) => {
-              const value = formData[field.field_name] ?? ""
+        sections.map((section) => {
+          if (section.fields.length === 0) return null
 
-              return (
-                <div key={field.id || field.field_name} className="space-y-2">
-                  {field.field_type === "boolean" ? (
-                    <div className="flex items-center gap-3 py-1">
-                      <Checkbox
-                        id={field.field_name}
-                        checked={!!value}
-                        onCheckedChange={(checked) => updateField(field.field_name, !!checked)}
-                      />
-                      <Label htmlFor={field.field_name} className="text-sm font-medium cursor-pointer">
-                        {field.field_label}
-                        {field.is_required && <span className="text-destructive ml-1">*</span>}
-                      </Label>
-                    </div>
-                  ) : (
-                    <>
-                      <Label htmlFor={field.field_name} className="text-sm font-medium">
-                        {field.field_label}
-                        {field.is_required && <span className="text-destructive ml-1">*</span>}
-                      </Label>
-
-                      {field.field_type === "text" ? (
-                        <Textarea
-                          id={field.field_name}
-                          value={value as string}
-                          onChange={(e) => updateField(field.field_name, e.target.value)}
-                          rows={2}
-                        />
-                      ) : field.field_type === "number" ? (
-                        <Input
-                          id={field.field_name}
-                          type="number"
-                          value={value as number}
-                          onChange={(e) => updateField(field.field_name, Number(e.target.value))}
-                        />
-                      ) : field.field_type === "select" && field.field_options ? (
-                        <Select
-                          value={value as string}
-                          onValueChange={(v) => updateField(field.field_name, v)}
-                        >
-                          <SelectTrigger id={field.field_name}>
-                            <SelectValue placeholder={`Seleccionar ${field.field_label.toLowerCase()}...`} />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {field.field_options.map((opt) => (
-                              <SelectItem key={opt} value={opt}>{opt}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      ) : field.field_type === "multiselect" && field.field_options ? (
-                        <div className="space-y-1">
-                          {field.field_options.map((opt) => (
-                            <label key={opt} className="flex items-center gap-2 p-2 rounded border hover:bg-muted/50 cursor-pointer">
-                              <Checkbox
-                                checked={Array.isArray(value) && value.includes(opt)}
-                                onCheckedChange={(checked) => {
-                                  const arr = Array.isArray(value) ? [...value] : []
-                                  if (checked) arr.push(opt); else { const i = arr.indexOf(opt); if (i >= 0) arr.splice(i, 1) }
-                                  updateField(field.field_name, arr)
-                                }}
-                              />
-                              <span className="text-sm">{opt}</span>
-                            </label>
-                          ))}
-                        </div>
-                      ) : field.field_type === "info" ? (
-                        <p className="text-sm text-muted-foreground">{field.field_label}</p>
-                      ) : (
-                        <Input
-                          id={field.field_name}
-                          value={value as string}
-                          onChange={(e) => updateField(field.field_name, e.target.value)}
-                        />
-                      )}
-                    </>
-                  )}
+          return (
+            <div key={section.key} className="space-y-4">
+              {section.label && (
+                <div className="flex items-center gap-2">
+                  <div className="h-px flex-1 bg-border" />
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-2">
+                    {section.label}
+                  </span>
+                  <div className="h-px flex-1 bg-border" />
                 </div>
-              )
-            })}
-          </div>
-        ))
+              )}
+              {section.fields.map((field) => {
+                const value = formData[field.field_name]
+
+                return (
+                  <div key={field.id || field.field_name} className="space-y-2">
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">{field.field_label}</p>
+                      {field.input_hint && (
+                        <p className="text-xs text-muted-foreground mt-0.5">{field.input_hint}</p>
+                      )}
+                    </div>
+
+                    {field.field_type === "boolean" && (
+                      <BooleanButtons
+                        value={value === true ? true : value === false ? false : null}
+                        onChange={(v) => updateField(field.field_name, v)}
+                      />
+                    )}
+
+                    {field.field_type === "select" && field.field_options && (
+                      <SelectChips
+                        options={field.field_options}
+                        value={typeof value === "string" ? value : null}
+                        onChange={(v) => updateField(field.field_name, v)}
+                      />
+                    )}
+
+                    {field.field_type === "multiselect" && field.field_options && (
+                      <MultiselectChips
+                        options={field.field_options}
+                        value={Array.isArray(value) ? value : []}
+                        onChange={(v) => updateField(field.field_name, v)}
+                      />
+                    )}
+
+                    {field.field_type === "number" && (
+                      field.field_name === "tiempo_reingreso_min" ? (
+                        <NumberStepper
+                          value={Number(value ?? 0)}
+                          onChange={(v) => updateField(field.field_name, v)}
+                          step={5}
+                          suffix="minutos"
+                        />
+                      ) : (
+                        <NumberStepper
+                          value={Number(value ?? 0)}
+                          onChange={(v) => updateField(field.field_name, v)}
+                          step={1}
+                        />
+                      )
+                    )}
+
+                    {field.field_type === "text" && (
+                      <Textarea
+                        value={typeof value === "string" ? value : ""}
+                        onChange={(e) => updateField(field.field_name, e.target.value)}
+                        placeholder={field.input_hint ?? ""}
+                        rows={2}
+                        className="text-sm"
+                      />
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          )
+        })
       )}
 
       <div className="flex justify-end pt-4 border-t">

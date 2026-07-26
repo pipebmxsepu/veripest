@@ -448,17 +448,12 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
   // ── 1. Higienizado / Sanitizado — always area service ──────────────
   if (c.includes("higieniz")) {
     return [
-      mk("tipo_higienizacion",     "Tipo de Higienización",       "select",  1,  ["Desinfección superficial", "Higienización profunda", "Limpieza de grasa", "Desinfección de superficies de contacto", "Otro"], true),
-      mk("tipo_higienizacion_otro","Especificar tipo",            "text",    2,  null,                                                                                                  false, "tipo_higienizacion", "Otro"),
-      mk("metodo_aplicacion",      "Método de Aplicación",        "select",  3,  ["Aspersión manual", "Nebulización", "Fogging", "Aplicación con paño", "Otro"],                         true),
-      mk("metodo_aplicacion_otro", "Especificar método",          "text",    4,  null,                                                                                                  false, "metodo_aplicacion", "Otro"),
-      mk("producto_utilizado",     "Producto Utilizado",          "select",  5,  ["— seleccionar de bodega —"],                                                                         true),
-      mk("concentracion",          "Concentración (%)",           "number",  6,  null,                                                                                                  true),
-      mk("tiempo_contacto_min",    "Tiempo de Contacto (min)",    "number",  7,  null,                                                                                                  true),
-      mk("area_total_m2",          "Área Total Tratada (m²)",     "number",  8,  null,                                                                                                  true),
-      mk("areas_especificas",      "Áreas Específicas Tratadas",  "multiselect", 9, ["Cocina", "Baño", "Comedor", "Bodega", "Superficies de contacto", "Equipos", "Paredes y pisos", "Techos", "Otro"], true),
-      mk("superficies_contaminadas","Superficies con mayor contaminación visual", "text", 10, null,                                                                                    false),
-      mk("observaciones",          "Observaciones",               "text",    20, null,                                                                                                  false),
+      mk("tipo_higienizacion",     "Tipo de Higienización",       "select",  1,  ["Desinfección superficial", "Higienización profunda", "Limpieza de grasa", "Desinfección de superficies de contacto", "Otro"], true, null, null, "datos"),
+      mk("tipo_higienizacion_otro","Especificar tipo",            "text",    2,  null,                                                                                                  false, "tipo_higienizacion", "Otro", "datos"),
+      mk("metodo_aplicacion",      "Método de Aplicación",        "select",  3,  ["Aspersión manual", "Nebulización", "Fogging", "Aplicación con paño", "Otro"],                         true, null, null, "datos"),
+      mk("metodo_aplicacion_otro", "Especificar método",          "text",    4,  null,                                                                                                  false, "metodo_aplicacion", "Otro", "datos"),
+      mk("producto_utilizado",     "Producto Utilizado",          "select",  5,  ["— seleccionar de bodega —"],                                                                         true, null, null, "datos"),
+      mk("observaciones",          "Observaciones",               "text",    20, null,                                                                                                  false, null, null, "observaciones"),
     ]
   }
 
