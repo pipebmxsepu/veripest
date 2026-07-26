@@ -533,21 +533,22 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
 
     // Sub-tipo C: Desinsectación química — servicio de área, SIN dispositivo físico
     return [
-      mk("tipo_equipo",              "Tipo de Equipo Utilizado",      "select",  1,  ["Mochila aspersora", "Termonebulizador", "Nebulizador frío ULV", "Atomizador", "Bomba de presión", "Otro"], true),
-      mk("tipo_equipo_otro",         "Especificar equipo",            "text",    2,  null,                                                                                    false, "tipo_equipo", "Otro"),
-      mk("metodo_aplicacion",        "Método de Aplicación",          "select",  3,  ["Aspersión directa", "Barrera perimetral", "Grietas y fisuras", "Nebulización", "Otro"], true),
-      mk("metodo_aplicacion_otro",   "Especificar método",            "text",    4,  null,                                                                                    false, "metodo_aplicacion", "Otro"),
-      mk("area_tratada_m2",          "Área Tratada (m²)",             "number",  5,  null,                                                                                    true),
-      mk("insecto_objetivo",         "Insecto Objetivo",              "select",  6,  ["Cucaracha", "Mosca", "Mosquito", "Hormiga", "Pulga", "Garrapata", "Otro"],             true),
-      mk("insecto_objetivo_otro",    "Especificar insecto",           "text",    7,  null,                                                                                    false, "insecto_objetivo", "Otro"),
-      mk("concentracion",            "Concentración Aplicada (%)",    "number",  8,  null,                                                                                    true),
-      mk("dosis_m2",                 "Dosis por m² (ml)",             "number",  10, null,                                                                                    false),
-      mk("areas_especificas",        "Áreas Específicas Tratadas",    "multiselect", 11, ["Cocina", "Baño", "Comedor", "Bodega", "Perímetro", "Canaletas", "Cielo falso", "Otro"], true),
-      mk("nivel_infestacion",        "Nivel de Infestación",          "select",  12, ["Sin infestación", "Baja", "Media", "Alta", "Crítica"],                                true),
-      mk("recomienda_seguimiento",   "¿Recomienda visita de seguimiento?", "boolean", 13, null,                                                                             false),
-      mk("razon_seguimiento",        "Razón de seguimiento",          "select",  14, ["Segunda aplicación", "Área de difícil acceso", "Infestación persistente", "Otro"],  false, "recomienda_seguimiento", "true"),
-      mk("razon_seguimiento_otro",   "Especificar razón",             "text",    15, null,                                                                                   false, "razon_seguimiento", "Otro"),
-      mk("observaciones",            "Observaciones",                 "text",    20, null,                                                                                   false),
+      mk("metodologia",              "Metodología",                    "select",  1,  ["Aspersión", "Aspersión focalizada", "Motopulverización", "Nebulización (ULV)", "Termonebulización", "Aplicación en gel", "Nube de humo", "Feromonas", "Pintura o parche", "Inyección", "Espolvoreo", "Aspirado", "Trampa insectos", "Vapor", "Espuma", "No aplica"], true),
+      mk("tiempo_reingreso_min",     "Tiempo de Reingreso (minutos)",  "number",  2,  null,                                                                                                   true),
+      mk("tipo_tratamiento",         "Tipo de Tratamiento",            "select",  3,  ["Correctivo", "Preventivo", "Mantención", "No aplica"],                                              true),
+      mk("plaga_controlada",         "Plaga Controlada",               "multiselect", 4, ["Insectos Voladores", "Insectos Rastreros", "Arácnidos"],                                         true),
+      // ── Sub-campos por tipo de plaga (condicionales) ──
+      mk("plaga_voladores",          "Plaga Específica (Voladores)",   "select",  5,  ["Avispas", "Polillas", "Moscas", "Mosquitos", "Mariposas nocturnas", "Abejas", "Chinches voladoras", "Terciopelos", "Otro"], false, "plaga_controlada", "includes:Insectos Voladores"),
+      mk("plaga_voladores_otro",     "Especificar volador",            "text",    6,  null,                                                                                                   false, "plaga_voladores", "Otro"),
+      mk("plaga_rastreros",          "Plaga Específica (Rastreros)",   "select",  7,  ["Cucarachas", "Hormigas", "Chinches de cama", "Pulgas", "Termitas", "Escarabajos", "Triatominos", "Otro"], false, "plaga_controlada", "includes:Insectos Rastreros"),
+      mk("plaga_rastreros_otro",     "Especificar rastrero",           "text",    8,  null,                                                                                                   false, "plaga_rastreros", "Otro"),
+      mk("plaga_aracnidos",          "Plaga Específica (Arácnidos)",   "select",  9,  ["Arañas", "Garrapatas", "Ácaros", "Escorpiones", "Otro"],                                           false, "plaga_controlada", "includes:Arácnidos"),
+      mk("plaga_aracnidos_otro",     "Especificar arácnido",           "text",    10, null,                                                                                                   false, "plaga_aracnidos", "Otro"),
+      // ── Observaciones de plaga ──
+      mk("plaga_en_transito",        "¿Se ha visto la plaga en tránsito?",   "boolean", 11, null,                                                                                      false),
+      mk("plaga_en_reproduccion",    "¿Se ha visto la plaga en reproducción?", "boolean", 12, null,                                                                                    false),
+      // ── Observaciones finales ──
+      mk("observaciones",            "Observaciones",                   "text",    20, null,                                                                                                  false),
     ]
   }
 

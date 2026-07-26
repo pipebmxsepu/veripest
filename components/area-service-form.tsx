@@ -146,7 +146,9 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
         formFields.map((field) => {
           const value = formData[field.field_name] ?? ""
           const conditional = field.conditional_on && field.conditional_value
-            ? formData[field.conditional_on] === field.conditional_value
+            ? field.conditional_value.startsWith("includes:")
+              ? (Array.isArray(formData[field.conditional_on]) && formData[field.conditional_on].includes(field.conditional_value.slice(9)))
+              : formData[field.conditional_on] === field.conditional_value
             : true
           if (field.conditional_on && !conditional) return null
 
