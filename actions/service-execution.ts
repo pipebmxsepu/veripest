@@ -448,11 +448,10 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
   // ── 1. Higienizado / Sanitizado — always area service ──────────────
   if (c.includes("higieniz")) {
     return [
-      mk("tipo_higienizacion",     "Tipo de Higienización",       "select",  1,  ["Desinfección superficial", "Higienización profunda", "Limpieza de grasa", "Desinfección de superficies de contacto", "Otro"], true, null, null, "datos"),
-      mk("tipo_higienizacion_otro","Especificar tipo",            "text",    2,  null,                                                                                                  false, "tipo_higienizacion", "Otro", "datos"),
-      mk("metodo_aplicacion",      "Método de Aplicación",        "select",  3,  ["Aspersión manual", "Nebulización", "Fogging", "Aplicación con paño", "Otro"],                         true, null, null, "datos"),
-      mk("metodo_aplicacion_otro", "Especificar método",          "text",    4,  null,                                                                                                  false, "metodo_aplicacion", "Otro", "datos"),
-      mk("producto_utilizado",     "Producto Utilizado",          "select",  5,  ["— seleccionar de bodega —"],                                                                         true, null, null, "datos"),
+      mk("metodo_aplicacion",      "Método de Aplicación",        "select",  1,  ["Aspersión", "Aspersión focalizada", "Nebulización (ULV)", "Motopulverización", "Rociador", "Termonebulización", "Vaporización"], true, null, null, "datos"),
+      mk("metodo_aplicacion_otro", "Especificar método",          "text",    2,  null,                                                                                                  false, "metodo_aplicacion", "Otro", "datos"),
+      mk("tiempo_reingreso_min",   "Tiempo de Reingreso (minutos)","number",  3,  null,                                                                                                  true, null, null, "datos"),
+      mk("producto_utilizado",     "Producto Utilizado",          "select",  4,  ["— seleccionar de bodega —"],                                                                         true, null, null, "datos"),
       mk("observaciones",          "Observaciones",               "text",    20, null,                                                                                                  false, null, null, "observaciones"),
     ]
   }
