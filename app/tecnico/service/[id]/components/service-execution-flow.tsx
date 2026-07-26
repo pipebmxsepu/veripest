@@ -192,7 +192,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         inspectionSavedData={inspectionSavedData}
         accumulatedMaterials={accumulatedMaterials}
         availableProducts={availableProducts}
-        location={null}
+        completedCategoryIds={completedCategories}
         onComplete={() => {
           setCurrentStep("completed")
           router.push("/tecnico")

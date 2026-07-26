@@ -451,30 +451,29 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       mk("metodo_aplicacion",      "Método de Aplicación",        "select",  1,  ["Aspersión", "Aspersión focalizada", "Nebulización (ULV)", "Motopulverización", "Rociador", "Termonebulización", "Vaporización"], true, null, null, "datos"),
       mk("metodo_aplicacion_otro", "Especificar método",          "text",    2,  null,                                                                                                  false, "metodo_aplicacion", "Otro", "datos"),
       mk("tiempo_reingreso_min",   "Tiempo de Reingreso (minutos)","number",  3,  null,                                                                                                  true, null, null, "datos"),
-      mk("producto_utilizado",     "Producto Utilizado",          "select",  4,  ["— seleccionar de bodega —"],                                                                         true, null, null, "datos"),
       mk("observaciones",          "Observaciones",               "text",    20, null,                                                                                                  false, null, null, "observaciones"),
     ]
   }
 
   if (c.includes("sanitiz")) {
     return [
-      mk("tipo_sanitizacion",      "Tipo de Sanitización",        "select",  1,  ["Sanitización ambiental", "Superficies", "Equipos", "Desinfección profunda", "Otro"], true),
-      mk("tipo_sanitizacion_otro", "Especificar tipo",            "text",    2,  null,                                                                                                  false, "tipo_sanitizacion", "Otro"),
-      mk("metodo_aplicacion",      "Método de Aplicación",        "select",  3,  ["Nebulización ULV", "Fogging térmico", "Aspersión", "Aplicación directa", "Ozono", "Otro"],   true),
-      mk("metodo_aplicacion_otro", "Especificar método",          "text",    4,  null,                                                                                                  false, "metodo_aplicacion", "Otro"),
-      mk("producto_utilizado",     "Producto Utilizado",          "select",  5,  ["— seleccionar de bodega —"],                                                                         true),
-      mk("concentracion",          "Concentración (%)",           "number",  6,  null,                                                                                                  true),
-      mk("dosis_m2",               "Dosis por m² (ml)",           "number",  7,  null,                                                                                                  false),
-      mk("area_total_m2",          "Área Total Tratada (m²)",     "number",  8,  null,                                                                                                  true),
-      mk("area_evacuada",          "¿El área fue evacuada?",      "boolean", 9,  null,                                                                                                  true),
-      mk("razon_no_evacuada",      "Razón",                       "text",    10, null,                                                                                                  false, "area_evacuada", "false"),
-      mk("tiempo_exposicion",      "Tiempo de Exposición (min)",  "number",  11, null,                                                                                                  true),
-      mk("tiempo_ventilacion",     "Tiempo de ventilación post-aplicación (min)", "number", 12, null,                                                                                 false, "area_evacuada", "true"),
-      mk("areas_especificas",      "Áreas Específicas",           "multiselect", 13, ["Cocina", "Baño", "Comedor", "Bodega", "Habitaciones", "HVAC", "Perímetro", "Otro"],              true),
-      mk("nivel_riesgo_biologico", "Nivel de Riesgo Biológico",   "select",  14, ["Bajo", "Medio", "Alto", "Crítico"],                                                                true),
-      mk("seguimiento_riesgo",     "¿Se recomienda seguimiento?", "boolean", 15, null,                                                                                                  false),
-      mk("muestras_validacion",    "¿Se tomaron muestras para validación?", "boolean", 16, null,                                                                                       false),
-      mk("observaciones",          "Observaciones",               "text",    20, null,                                                                                                  false),
+      mk("tipo_sanitizacion",      "Tipo de Sanitización",        "select",  1,  ["Sanitización ambiental", "Superficies", "Equipos", "Desinfección profunda", "Otro"], true, null, null, "datos"),
+      mk("tipo_sanitizacion_otro", "Especificar tipo",            "text",    2,  null,                                                                                                  false, "tipo_sanitizacion", "Otro", "datos"),
+      mk("metodo_aplicacion",      "Método de Aplicación",        "select",  3,  ["Nebulización ULV", "Fogging térmico", "Aspersión", "Aplicación directa", "Ozono", "Otro"],   true, null, null, "datos"),
+      mk("metodo_aplicacion_otro", "Especificar método",          "text",    4,  null,                                                                                                  false, "metodo_aplicacion", "Otro", "datos"),
+      mk("tiempo_reingreso_min",   "Tiempo de Reingreso (minutos)","number",  5,  null,                                                                                                  true, null, null, "datos"),
+      mk("concentracion",          "Concentración (%)",           "number",  6,  null,                                                                                                  true, null, null, "datos"),
+      mk("dosis_m2",               "Dosis por m² (ml)",           "number",  7,  null,                                                                                                  false, null, null, "datos"),
+      mk("area_total_m2",          "Área Total Tratada (m²)",     "number",  8,  null,                                                                                                  true, null, null, "datos"),
+      mk("area_evacuada",          "¿El área fue evacuada?",      "boolean", 9,  null,                                                                                                  true, null, null, "datos"),
+      mk("razon_no_evacuada",      "Razón",                       "text",    10, null,                                                                                                  false, "area_evacuada", "false", "datos"),
+      mk("tiempo_exposicion",      "Tiempo de Exposición (min)",  "number",  11, null,                                                                                                  true, null, null, "datos"),
+      mk("tiempo_ventilacion",     "Tiempo de ventilación post-aplicación (min)", "number", 12, null,                                                                                 false, "area_evacuada", "true", "datos"),
+      mk("areas_especificas",      "Áreas Específicas",           "multiselect", 13, ["Cocina", "Baño", "Comedor", "Bodega", "Habitaciones", "HVAC", "Perímetro", "Otro"],              true, null, null, "datos"),
+      mk("nivel_riesgo_biologico", "Nivel de Riesgo Biológico",   "select",  14, ["Bajo", "Medio", "Alto", "Crítico"],                                                                true, null, null, "datos"),
+      mk("seguimiento_riesgo",     "¿Se recomienda seguimiento?", "boolean", 15, null,                                                                                                  false, null, null, "datos"),
+      mk("muestras_validacion",    "¿Se tomaron muestras para validación?", "boolean", 16, null,                                                                                       false, null, null, "datos"),
+      mk("observaciones",          "Observaciones",               "text",    20, null,                                                                                                  false, null, null, "observaciones"),
     ]
   }
 
@@ -759,17 +758,16 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
   // ── 10. Desinsectación química — fallback if category didn't match ──
   if (isChemical(n)) {
     return [
-      mk("equipo_utilizado",       "Tipo de Equipo",            "select",  1,  ["Aspersión", "Aspersión focalizada", "Motopulverización", "Nebulización ULV", "Termonebulización", "Aplicación de gel", "Nube de humo", "Feromonas", "Pintura o Parche", "Inyección", "Espolvoreo", "Aspirado", "Gases fumigantes", "Vapor", "Puntual", "Trampa insectos", "Espuma", "Otro"], true),
-      mk("equipo_otro",            "Especificar equipo",        "text",    2,  null,                                                                                        false, "equipo_utilizado", "Otro"),
-      mk("producto_utilizado",     "Producto Utilizado",        "text",    3,  null,                                                                                        true),
-      mk("concentracion",          "Concentración",             "text",    4,  null,                                                                                        true),
-      mk("dosis_por_m2",           "Dosis por m²",              "text",    5,  null,                                                                                        false),
-      mk("area_tratada_m2",        "Área Tratada (m²)",         "number",  6,  null,                                                                                        true),
-      mk("tipo_insecto_objetivo",  "Tipo Insecto Objetivo",     "multiselect", 7, ["Cucarachas", "Hormigas", "Moscas", "Mosquitos", "Pulgas", "Garrapatas", "Chinches", "Arañas", "Otro"], true),
-      mk("tipo_insecto_otro",      "Especificar insecto",       "text",    8,  null,                                                                                        false, "tipo_insecto_objetivo", "Otro"),
-      mk("reingreso_minutos",      "Tiempo de Reingreso (min)", "number",  9,  null,                                                                                        false),
-      mk("resultado",              "Resultado",                 "select",  10, ["Efectivo", "Parcial", "Requiere retratamiento"],                                           true),
-      mk("observaciones",          "Observaciones",             "text",    11, null,                                                                                        false),
+      mk("equipo_utilizado",       "Tipo de Equipo",            "select",  1,  ["Aspersión", "Aspersión focalizada", "Motopulverización", "Nebulización ULV", "Termonebulización", "Aplicación de gel", "Nube de humo", "Feromonas", "Pintura o Parche", "Inyección", "Espolvoreo", "Aspirado", "Gases fumigantes", "Vapor", "Puntual", "Trampa insectos", "Espuma", "Otro"], true, null, null, "datos"),
+      mk("equipo_otro",            "Especificar equipo",        "text",    2,  null,                                                                                        false, "equipo_utilizado", "Otro", "datos"),
+      mk("concentracion",          "Concentración",             "text",    3,  null,                                                                                        true, null, null, "datos"),
+      mk("dosis_por_m2",           "Dosis por m²",              "text",    4,  null,                                                                                        false, null, null, "datos"),
+      mk("area_tratada_m2",        "Área Tratada (m²)",         "number",  5,  null,                                                                                        true, null, null, "datos"),
+      mk("tipo_insecto_objetivo",  "Tipo Insecto Objetivo",     "multiselect", 6, ["Cucarachas", "Hormigas", "Moscas", "Mosquitos", "Pulgas", "Garrapatas", "Chinches", "Arañas", "Otro"], true, null, null, "datos"),
+      mk("tipo_insecto_otro",      "Especificar insecto",       "text",    7,  null,                                                                                        false, "tipo_insecto_objetivo", "Otro", "datos"),
+      mk("reingreso_minutos",      "Tiempo de Reingreso (min)", "number",  8,  null,                                                                                        false, null, null, "datos"),
+      mk("resultado",              "Resultado",                 "select",  9, ["Efectivo", "Parcial", "Requiere retratamiento"],                                           true, null, null, "datos"),
+      mk("observaciones",          "Observaciones",             "text",    20, null,                                                                                        false, null, null, "observaciones"),
     ]
   }
 
