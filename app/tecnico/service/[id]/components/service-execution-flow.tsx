@@ -40,7 +40,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   const [isLoadingGPS, setIsLoadingGPS] = useState(false)
   const [gpsMessage, setGpsMessage] = useState("")
   const [gpsWarning, setGpsWarning] = useState<string | null>(null)
-  const [executionId, setExecutionId] = useState<string | null>(service.execution?.[0]?.id || null)
+  const [executionId, setExecutionId] = useState<string | null>(service.execution?.id || null)
   const [inspectedDevices, setInspectedDevices] = useState<Set<string>>(new Set())
   const [accumulatedMaterials, setAccumulatedMaterials] = useState<AccumulatedMaterials>({
     units_by_type: {},
@@ -53,8 +53,8 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
 
   useEffect(() => {
-    if (service.execution?.[0]) {
-      const execution = service.execution[0]
+    const execution = service.execution
+    if (execution) {
       if (execution.execution_status === "completed") {
         setCurrentStep("completed")
       } else if (execution.execution_status === "in_progress") {
