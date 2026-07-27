@@ -1,5 +1,4 @@
--- Agrega campo estado_lamina a "Captura Viva con Lámina"
--- y hace que reemplazo_lamina dependa de estado_lamina
+-- Agrega campo estado_lamina y auto_trigger a "Captura Viva con Lámina"
 
 -- 1. Insertar campo estado_lamina si no existe
 INSERT INTO device_type_custom_fields
@@ -22,10 +21,11 @@ WHERE dt.name = 'Captura Viva con Lámina'
     WHERE dtcf.device_type_id = dt.id AND dtcf.field_name = 'estado_lamina'
   );
 
--- 2. Hacer que reemplazo_lamina dependa de estado_lamina (no de unidad_presente)
+-- 2. Hacer que reemplazo_lamina dependa de estado_lamina y tenga auto_trigger
 UPDATE device_type_custom_fields
 SET conditional_on = 'estado_lamina',
-    conditional_value = 'any'
+    conditional_value = 'any',
+    auto_trigger = 'auto_true_unless:estado_lamina=Buena'
 WHERE field_name = 'reemplazo_lamina'
   AND device_type_id IN (
     SELECT id FROM device_types
@@ -39,10 +39,8 @@ SELECT
   dtcf.field_label AS "Etiqueta",
   dtcf.field_type AS "Tipo",
   dtcf.field_options AS "Opciones",
-  dtcf.is_required AS "Requerido",
-  dtcf.display_order AS "Orden",
   dtcf.conditional_on AS "Depende de",
-  dtcf.conditional_value AS "Valor condición"
+  dtcf.auto_trigger AS "Auto Trigger"
 FROM device_type_custom_fields dtcf
 JOIN device_types dt ON dt.id = dtcf.device_type_id
 WHERE dt.name = 'Captura Viva con Lámina'

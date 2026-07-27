@@ -75,9 +75,10 @@ function applyAutoTriggers(
   newData: Record<string, unknown>,
 ): Record<string, unknown> {
   if (!field.auto_trigger) return newData
-  // Support: force_true_if:field=value  OR  force_true_if:field_in_val1,val2
+  // Support: force_true_if:field=value  |  force_true_if:field_in_val1,val2  |  auto_true_unless:field=value
   const matchExact = field.auto_trigger.match(/^force_true_if:(\w+)=(.+)$/)
   const matchIn = field.auto_trigger.match(/^force_true_if:(\w+)_(?:in|includes)_(.+)$/)
+  const matchUnless = field.auto_trigger.match(/^auto_true_unless:(\w+)=(.+)$/)
   if (matchExact) {
     const [, watchField, watchValue] = matchExact
     if (String(newData[watchField] ?? formData[watchField] ?? "") === watchValue) {
@@ -88,6 +89,12 @@ function applyAutoTriggers(
     const allowedValues = valuesStr.split(",")
     const currentVal = String(newData[watchField] ?? formData[watchField] ?? "")
     if (allowedValues.includes(currentVal)) {
+      return { ...newData, [field.field_name]: true }
+    }
+  } else if (matchUnless) {
+    const [, watchField, unlessValue] = matchUnless
+    const currentVal = String(newData[watchField] ?? formData[watchField] ?? "")
+    if (currentVal !== unlessValue && currentVal !== "") {
       return { ...newData, [field.field_name]: true }
     }
   }

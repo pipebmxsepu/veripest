@@ -388,6 +388,7 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
     conditional_on: string | null = null,
     conditional_value: string | null = null,
     section: string | null = null,
+    auto_trigger?: string,
   ): DeviceFormField =>
     ({
       id: `default-${deviceTypeId}-${field_name}`,
@@ -401,6 +402,7 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       conditional_on,
       conditional_value,
       display_group: section,
+      auto_trigger,
     }) as any
 
   // ── Helper: does the device name look like a UV / lamp / TUV? ──────
@@ -599,7 +601,7 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
         mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
         mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                             true,  "unidad_presente", "true"),
         mk("estado_lamina",             "Estado de la Lámina",       "select",  3,  ["Buena", "Con polvo", "Con suciedad", "Con insectos", "Mojada", "Saturada"],   true,  "unidad_presente", "true"),
-        mk("reemplazo_lamina",          "Reemplazó Lámina Adhesiva", "boolean", 4,  null,                                                                       false, "estado_lamina", "any"),
+        mk("reemplazo_lamina",          "Reemplazó Lámina Adhesiva", "boolean", 4,  null,                                                                       false, "estado_lamina", "any", null, "auto_true_unless:estado_lamina=Buena"),
         mk("producto_usado",            "Producto Utilizado",        "text",    5,  null,                                                                       false, "reemplazo_lamina", "true"),
         mk("cantidad_producto",         "Cantidad de Producto",      "number",  6,  null,                                                                       false, "reemplazo_lamina", "true"),
         mk("animal_capturado",          "Animal Capturado",          "boolean", 7,  null,                                                                       false, "unidad_presente", "true"),
