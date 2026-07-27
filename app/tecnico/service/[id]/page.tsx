@@ -198,7 +198,6 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
         `,
         )
         .eq("warehouse_id", warehouse.id)
-        .gt("current_stock", 0)
     : { data: [] }
 
   return (

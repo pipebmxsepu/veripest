@@ -45,6 +45,17 @@ export async function POST(request: Request) {
       )
     }
 
+    // Check current stock to detect deficit
+    const { data: stockRow } = await supabase
+      .from("technician_warehouse_stock")
+      .select("current_stock")
+      .eq("warehouse_id", warehouse.id)
+      .eq("product_id", product_id)
+      .maybeSingle()
+
+    const currentStock = stockRow?.current_stock ?? 0
+    const hasDeficit = quantity > currentStock
+
     // Insert with warehouse_id — the DB trigger handles stock deduction
     const { error } = await supabase.from("service_product_usage").insert({
       service_execution_id: execution_id,
@@ -54,6 +65,7 @@ export async function POST(request: Request) {
       quantity_unit: unit || "unidades",
       application_method: material_type || "manual",
       target_pest: device_type_name || null,
+      stock_deficit: hasDeficit,
     })
 
     if (error) {

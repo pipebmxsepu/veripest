@@ -690,14 +690,32 @@ export function ServiceSummaryStep({
                               <SelectValue placeholder="Seleccionar producto" />
                             </SelectTrigger>
                             <SelectContent>
-                              {filteredProducts.map((p) => (
-                                <SelectItem key={p.id} value={p.id} className="text-sm">
-                                  {p.product?.name ?? p.name} — {p.current_stock ?? p.technician_stock} {p.product?.application_unit ?? p.application_unit}
-                                </SelectItem>
-                              ))}
+                              {filteredProducts.map((p) => {
+                                const stock = p.current_stock ?? p.technician_stock ?? 0
+                                const isOutOfStock = stock <= 0
+                                return (
+                                  <SelectItem key={p.id} value={p.id} className="text-sm">
+                                    {p.product?.name ?? p.name} — {stock} {p.product?.application_unit ?? p.application_unit}
+                                    {isOutOfStock && <span className="ml-1 text-amber-600 font-medium">(sin stock)</span>}
+                                  </SelectItem>
+                                )
+                              })}
                             </SelectContent>
                           </Select>
                         </div>
+
+                        {(() => {
+                          const selectedProduct = filteredProducts.find((p) => p.id === assignment.product_id)
+                          const stock = selectedProduct?.current_stock ?? selectedProduct?.technician_stock ?? 0
+                          if (selectedProduct && stock <= 0) {
+                            return (
+                              <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
+                                Este producto no tiene stock disponible. Se registrará como uso con déficit y la administración será notificada.
+                              </p>
+                            )
+                          }
+                          return null
+                        })()}
 
                         {assignment.material_type === "bait" && !assignment.split && (
                           <button
@@ -721,11 +739,16 @@ export function ServiceSummaryStep({
                                   <SelectValue placeholder="Seleccionar segundo producto" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {filteredProducts.map((p) => (
-                                    <SelectItem key={p.id} value={p.id} className="text-sm">
-                                      {p.product?.name ?? p.name} — {p.current_stock ?? p.technician_stock} {p.product?.application_unit ?? p.application_unit}
-                                    </SelectItem>
-                                  ))}
+                                  {filteredProducts.map((p) => {
+                                    const stock = p.current_stock ?? p.technician_stock ?? 0
+                                    const isOutOfStock = stock <= 0
+                                    return (
+                                      <SelectItem key={p.id} value={p.id} className="text-sm">
+                                        {p.product?.name ?? p.name} — {stock} {p.product?.application_unit ?? p.application_unit}
+                                        {isOutOfStock && <span className="ml-1 text-amber-600 font-medium">(sin stock)</span>}
+                                      </SelectItem>
+                                    )
+                                  })}
                                 </SelectContent>
                               </Select>
                             </div>
@@ -754,12 +777,17 @@ export function ServiceSummaryStep({
                       </>
                     ) : (
                       <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
-                        Sin productos disponibles para esta categoría en tu bodega.
+                        No hay productos en tu bodega para esta categoría. El servicio se completará sin registro de productos y la administración será notificada.
                       </p>
                     )}
                   </div>
                 )
               })}
+              {assignments.some((a) => a.product_id) && (
+                <p className="text-xs text-muted-foreground">
+                  Si algún producto no tiene stock suficiente, se registrará como déficit y la administración lo ajustará.
+                </p>
+              )}
             </CardContent>
           </Card>
         )}
