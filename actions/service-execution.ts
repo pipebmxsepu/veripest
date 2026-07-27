@@ -578,24 +578,7 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       ]
     }
 
-    // 3B. Trampa adhesiva para desratización (lámina, tubo/caja/triángulo con lámina)
-    if (isAdhesive(n)) {
-      return [
-        mk("unidad_presente",          "Unidad Presente",           "boolean", 1,  null,                                                                                  true),
-        mk("estado_lamina",            "Estado",                    "select",  2,  ["Limpia", "Con capturas", "Saturada", "Dañada", "Húmeda"],                               true,  "unidad_presente", "true"),
-        mk("captura_roedores",         "Captura de Roedores?",      "boolean", 3,  null,                                                                                  false, "unidad_presente", "true"),
-        mk("especie_capturada",        "Especie",                   "select",  4,  ["Rata", "Ratón", "Laucha", "No identificable"],                                             false, "captura_roedores", "true"),
-        mk("cantidad_capturada",       "Cantidad",                  "number",  5,  null,                                                                                  false, "captura_roedores", "true"),
-        mk("cambio_trampa",            "Se Cambia la Trampa?",      "boolean", 6,  null,                                                                                  false, "unidad_presente", "true"),
-        mk("unidad_operativa",         "Unidad Queda Operativa",    "boolean", 7,  null,                                                                                  false, "unidad_presente", "true"),
-        mk("motivo_no_operativa",      "Motivo No Operativa",       "select",  8,  ["Sin acceso", "Dañada", "Saturada sin reposición", "Otro"],                           false, "unidad_operativa", "false"),
-        mk("motivo_no_operativa_otro", "Especificar motivo",        "text",    9,  null,                                                                                  false, "motivo_no_operativa", "Otro"),
-        mk("repone_unidad",            "Reponer Unidad",            "boolean", 10, null,                                                                                  false, "unidad_presente", "false"),
-        mk("observaciones",            "Observaciones",             "text",    12, null,                                                                                  false, "unidad_presente", "any"),
-      ]
-    }
-
-    // 3C. Captura Viva con Lámina — lamina-specific fields
+    // 3B. Captura Viva con Lámina — check BEFORE generic isAdhesive
     if (isLiveTrapWithLamina(n)) {
       return [
         mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
@@ -616,7 +599,24 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       ]
     }
 
-    // 3D. Trampa de captura viva (generic)
+    // 3C. Trampa adhesiva para desratización (lámina, tubo/caja/triángulo con lámina)
+    if (isAdhesive(n)) {
+      return [
+        mk("unidad_presente",          "Unidad Presente",           "boolean", 1,  null,                                                                                  true),
+        mk("estado_lamina",            "Estado",                    "select",  2,  ["Limpia", "Con capturas", "Saturada", "Dañada", "Húmeda"],                               true,  "unidad_presente", "true"),
+        mk("captura_roedores",         "Captura de Roedores?",      "boolean", 3,  null,                                                                                  false, "unidad_presente", "true"),
+        mk("especie_capturada",        "Especie",                   "select",  4,  ["Rata", "Ratón", "Laucha", "No identificable"],                                             false, "captura_roedores", "true"),
+        mk("cantidad_capturada",       "Cantidad",                  "number",  5,  null,                                                                                  false, "captura_roedores", "true"),
+        mk("cambio_trampa",            "Se Cambia la Trampa?",      "boolean", 6,  null,                                                                                  false, "unidad_presente", "true"),
+        mk("unidad_operativa",         "Unidad Queda Operativa",    "boolean", 7,  null,                                                                                  false, "unidad_presente", "true"),
+        mk("motivo_no_operativa",      "Motivo No Operativa",       "select",  8,  ["Sin acceso", "Dañada", "Saturada sin reposición", "Otro"],                           false, "unidad_operativa", "false"),
+        mk("motivo_no_operativa_otro", "Especificar motivo",        "text",    9,  null,                                                                                  false, "motivo_no_operativa", "Otro"),
+        mk("repone_unidad",            "Reponer Unidad",            "boolean", 10, null,                                                                                  false, "unidad_presente", "false"),
+        mk("observaciones",            "Observaciones",             "text",    12, null,                                                                                  false, "unidad_presente", "any"),
+      ]
+    }
+
+    // 3D. Trampa de captura viva (generic — not lamina)
     if (isLiveTrap(n)) {
       return [
         mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
@@ -637,7 +637,7 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       ]
     }
 
-    // 3D. Trampa de golpe
+    // 3E. Trampa de golpe
     if (isSnapTrap(n)) {
       return [
         mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
@@ -653,7 +653,7 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       ]
     }
 
-    // 3E. Otro dispositivo de desratización — formulario genérico de captura
+    // 3F. Otro dispositivo de desratización — formulario genérico de captura
     return [
       mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                                  true),
       mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                                        true,  "unidad_presente", "true"),
