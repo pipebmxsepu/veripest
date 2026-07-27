@@ -34,9 +34,16 @@ interface CategoryStep {
   completed: boolean
 }
 
+function getInitialStep(execution: any): ExecutionStep {
+  if (!execution) return "start"
+  if (execution.execution_status === "completed") return "completed"
+  // "in_progress" or "draft" (created but not yet transitioned) → skip start
+  return "service_picker"
+}
+
 export function ServiceExecutionFlow({ service, devices, availableProducts, technicianId, allCategoryTypes }: ServiceExecutionFlowProps) {
   const router = useRouter()
-  const [currentStep, setCurrentStep] = useState<ExecutionStep>("start")
+  const [currentStep, setCurrentStep] = useState<ExecutionStep>(() => getInitialStep(service.execution))
   const [isLoadingGPS, setIsLoadingGPS] = useState(false)
   const [gpsMessage, setGpsMessage] = useState("")
   const [gpsWarning, setGpsWarning] = useState<string | null>(null)
@@ -57,7 +64,8 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     if (execution) {
       if (execution.execution_status === "completed") {
         setCurrentStep("completed")
-      } else if (execution.execution_status === "in_progress") {
+      } else {
+        // "in_progress", "draft", or any other non-completed → show picker
         setCurrentStep("service_picker")
       }
     }
