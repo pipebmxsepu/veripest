@@ -68,29 +68,37 @@ export function ServiceSummaryStep({
     const parts: string[] = []
     const locationName = service?.location?.location_name || ""
 
-    // Group devices by service category
-    const byCategory: Record<string, { devices: any[]; behaviors: string[] }> = {}
+    // Group devices by service category AND zone
+    const byCatZone: Record<string, { devices: any[]; zoneCounts: Record<string, number>; zoneBehaviors: Record<string, Set<string>> }> = {}
     for (const deviceId of Array.from(inspectedDevices)) {
       const device = devices.find((d) => d.id === deviceId)
       if (!device) continue
       const cat = device.device_type?.service_category || "general"
-      if (!byCategory[cat]) byCategory[cat] = { devices: [], behaviors: [] }
-      byCategory[cat].devices.push(device)
+      const zone = device.location_zones?.name || device.location_detail || device.zone_name || "General"
+      const key = `${cat}::${zone}`
+      if (!byCatZone[key]) {
+        byCatZone[key] = { devices: [], zoneCounts: {}, zoneBehaviors: {} }
+      }
+      byCatZone[key].devices.push(device)
 
+      const typeName = device.device_type?.name || device.device_types?.name || "Unidad"
+      byCatZone[key].zoneCounts[typeName] = (byCatZone[key].zoneCounts[typeName] || 0) + 1
+
+      // Collect unique behaviors per zone
+      if (!byCatZone[key].zoneBehaviors[zone]) byCatZone[key].zoneBehaviors[zone] = new Set()
       const saved = inspectionSavedData[deviceId] || {}
-      // Extract behavior from saved data
       if (saved["presenta_actividad"] === true) {
         const consumption = saved["porcentaje_consumo"] || saved["consumo_cebo"]
-        if (consumption) byCategory[cat].behaviors.push(`consumo de cebo ${consumption}`)
+        if (consumption) byCatZone[key].zoneBehaviors[zone].add(`consumo de cebo ${consumption}`)
       }
-      if (saved["repone_cebo"] === true) byCategory[cat].behaviors.push("reposición de cebo")
+      if (saved["repone_cebo"] === true) byCatZone[key].zoneBehaviors[zone].add("reposición de cebo")
       if (saved["captura_roedores"] === true || saved["animal_capturado"] === true) {
-        byCategory[cat].behaviors.push("captura exitosa")
+        byCatZone[key].zoneBehaviors[zone].add("captura exitosa")
       }
-      if (saved["unidad_presente"] === false) byCategory[cat].behaviors.push("unidad ausente")
+      if (saved["unidad_presente"] === false) byCatZone[key].zoneBehaviors[zone].add("unidad ausente")
     }
 
-    // Build description per category
+    // Build description per category+zone
     const catLabels: Record<string, string> = {
       desratizacion: "desratización",
       desratización: "desratización",
@@ -103,27 +111,36 @@ export function ServiceSummaryStep({
       sanitización: "sanitización",
     }
 
-    for (const [cat, data] of Object.entries(byCategory)) {
+    for (const [key, data] of Object.entries(byCatZone)) {
+      const [cat, zone] = key.split("::")
       const label = catLabels[cat] || cat
       const count = data.devices.length
-      const behaviorText = data.behaviors.length > 0 ? ` por ${data.behaviors.join(", ")}` : ""
-      const locText = locationName ? ` en ${locationName}` : ""
-      parts.push(`Se realiza ${label}${locText} (${count} ${count === 1 ? "unidad" : "unidades"})${behaviorText}.`)
+
+      // Build type summary: "3 Tubo Cebadero, 1 Caja Cebadora"
+      const typeSummary = Object.entries(data.zoneCounts)
+        .map(([typeName, qty]) => `${qty} ${typeName}`)
+        .join(", ")
+
+      // Collect unique behaviors for this zone
+      const allBehaviors = new Set<string>()
+      for (const behaviors of Object.values(data.zoneBehaviors)) {
+        for (const b of behaviors) allBehaviors.add(b)
+      }
+      const behaviorText = allBehaviors.size > 0 ? ` con ${Array.from(allBehaviors).join(", ")}` : ""
+
+      const zoneText = zone && zone !== "General" ? ` en ${zone}` : locationName ? ` en ${locationName}` : ""
+      parts.push(`Se realiza ${label}${zoneText} (${count} ${count === 1 ? "unidad" : "unidades"}: ${typeSummary})${behaviorText}.`)
     }
 
-    // Add area services from completedCategoryIds (virtual devices)
-    // These are detected from the service picker flow
-    const areaCategories = ["desinsectacion_quimica", "higienizacion", "sanitizacion"]
+    // Add area services from completedCategoryIds
     for (const catId of Array.from(completedCategoryIds)) {
       if (catId.startsWith("virtual_")) {
-        const svcTypeId = catId.replace("virtual_", "")
-        const resolvedType = (service as any)?.service_categories?.find?.((_: any) => _ === svcTypeId)
-        // Area services that weren't in device inspections
-        if (!Object.keys(byCategory).some((c) => c.includes(catId.split("_")[1]))) {
-          const areaLabel = catLabels[catId] || catId
-          const locText = locationName ? ` en ${locationName}` : ""
-          parts.push(`Se realiza ${areaLabel}${locText} de inmueble.`)
-        }
+        const areaLabel = catLabels[catId] || catId
+        // Try to get zone from completedAreaData
+        const areaData = completedAreaData[catId] || {}
+        const areaZone = areaData["zona"] || areaData["location_zone"] || ""
+        const zoneText = areaZone ? ` en ${areaZone}` : locationName ? ` en ${locationName}` : ""
+        parts.push(`Se realiza ${areaLabel}${zoneText}.`)
       }
     }
 
@@ -133,7 +150,7 @@ export function ServiceSummaryStep({
     }
 
     return parts.join(" ")
-  }, [inspectedDevices, devices, inspectionSavedData, service, completedCategoryIds])
+  }, [inspectedDevices, devices, inspectionSavedData, service, completedCategoryIds, completedAreaData])
 
   // ── State ──
   const [workDescription, setWorkDescription] = useState(autoWorkDescription)
