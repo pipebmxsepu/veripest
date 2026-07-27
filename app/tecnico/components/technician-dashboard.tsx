@@ -1,6 +1,6 @@
 "use client"
 
-import React from "react"
+import React, { useMemo } from "react"
 import Link from "next/link"
 import {
   Clock,
@@ -30,37 +30,49 @@ export function TechnicianDashboard({
   metrics,
   weekServices = [],
 }: TechnicianDashboardProps) {
-  const pendingServices = todayServices.filter(
+  const pendingServices = useMemo(() => todayServices.filter(
     (s) => s.status === "scheduled" || s.status === "confirmed",
-  )
-  const inProgressServices = todayServices.filter((s) => s.status === "in_progress")
-  const completedServices = todayServices.filter((s) => s.status === "completed")
+  ), [todayServices])
+  const inProgressServices = useMemo(() => todayServices.filter((s) => s.status === "in_progress"), [todayServices])
+  const completedServices = useMemo(() => todayServices.filter((s) => s.status === "completed"), [todayServices])
 
   const firstName = technician?.full_name?.split(" ")[0] || "Técnico"
 
+  // Current date string for highlighting today in week grid
+  const todayStr = useMemo(() => {
+    const t = new Date()
+    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`
+  }, [])
+
   // Week grid: Monday–Sunday of current week
-  const today = new Date()
-  const dayOfWeek = today.getDay() // 0=Sun
-  const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
-  const weekDays = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(today)
-    d.setDate(today.getDate() + mondayOffset + i)
-    return d
-  })
+  const weekDays = useMemo(() => {
+    const today = new Date()
+    const dayOfWeek = today.getDay()
+    const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(today)
+      d.setDate(today.getDate() + mondayOffset + i)
+      return d
+    })
+  }, [])
   const DAY_LABELS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
 
   // All services this week (combine today + upcoming + weekServices prop)
-  const allWeekServices = [...weekServices, ...todayServices, ...upcomingServices]
-  // Count per date string
-  const countByDate: Record<string, number> = {}
-  for (const s of allWeekServices) {
-    const d = s.scheduled_date?.slice(0, 10)
-    if (d) countByDate[d] = (countByDate[d] || 0) + 1
-  }
+  const { allWeekServices, countByDate, totalThisWeek, completedThisWeek } = useMemo(() => {
+    const all = [...weekServices, ...todayServices, ...upcomingServices]
+    const counts: Record<string, number> = {}
+    for (const s of all) {
+      const d = s.scheduled_date?.slice(0, 10)
+      if (d) counts[d] = (counts[d] || 0) + 1
+    }
+    return {
+      allWeekServices: all,
+      countByDate: counts,
+      totalThisWeek: Object.values(counts).reduce((a, b) => a + b, 0),
+      completedThisWeek: all.filter((s) => s.status === "completed").length,
+    }
+  }, [weekServices, todayServices, upcomingServices])
 
-  // Computed metrics from real data
-  const totalThisWeek = Object.values(countByDate).reduce((a, b) => a + b, 0)
-  const completedThisWeek = allWeekServices.filter((s) => s.status === "completed").length
   const onTimeRate =
     metrics?.total_services_completed > 0
       ? Math.round(((metrics?.services_on_time || 0) / metrics.total_services_completed) * 100)
@@ -102,7 +114,7 @@ export function TechnicianDashboard({
               {weekDays.map((d, i) => {
                 const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
                 const count = countByDate[key] || 0
-                const isToday = key === `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+                const isToday = key === todayStr
                 return (
                   <div key={i} className="flex flex-col items-center gap-1">
                     <span className={`text-[10px] ${isToday ? "text-[#52b788] font-bold" : "text-white/40"}`}>

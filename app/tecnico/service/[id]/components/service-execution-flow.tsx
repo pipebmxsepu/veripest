@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, lazy, Suspense } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -10,10 +10,11 @@ import { getCurrentPosition, validateLocationProximity } from "@/lib/gps-validat
 import { queueOperation, cacheServiceData } from "@/lib/offline-db"
 import { useRouter } from "next/navigation"
 import { DeviceInspectionStep } from "./device-inspection-step"
-import { AreaServiceForm } from "@/components/area-service-form"
 import { ServiceSummaryStep } from "./service-summary-step"
 import type { AccumulatedMaterials } from "@/types/service-execution"
 import { SERVICE_CATEGORY_LABELS } from "@/lib/service-categories"
+
+const AreaServiceForm = lazy(() => import("@/components/area-service-form").then(m => ({ default: m.AreaServiceForm })))
 
 interface ServiceExecutionFlowProps {
   service: any
@@ -548,21 +549,23 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           </div>
         </div>
         <div className="max-w-4xl mx-auto px-4">
-          <AreaServiceForm
-            key={stepCat?.id || "area"}
-            executionId={executionId!}
-            serviceTypeCategory={stepCat?.category || ""}
-            serviceTypeName={stepCat?.name || ""}
-            onBack={() => setCurrentStep("service_picker")}
-            onComplete={() => {
-              setCompletedCategories((prev) => {
-                const next = new Set(prev)
-                if (selectedCategoryId) next.add(selectedCategoryId)
-                return next
-              })
-              setCurrentStep("service_picker")
-            }}
-          />
+          <Suspense fallback={<div className="animate-pulse bg-gray-200 h-64 rounded-lg" />}>
+            <AreaServiceForm
+              key={stepCat?.id || "area"}
+              executionId={executionId!}
+              serviceTypeCategory={stepCat?.category || ""}
+              serviceTypeName={stepCat?.name || ""}
+              onBack={() => setCurrentStep("service_picker")}
+              onComplete={() => {
+                setCompletedCategories((prev) => {
+                  const next = new Set(prev)
+                  if (selectedCategoryId) next.add(selectedCategoryId)
+                  return next
+                })
+                setCurrentStep("service_picker")
+              }}
+            />
+          </Suspense>
         </div>
       </div>
     )

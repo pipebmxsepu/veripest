@@ -24,12 +24,17 @@ export function TechnicianDashboardWrapper({ initialData, technicianId }: Props)
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     )
 
-    // Subscribe to realtime changes on scheduled_services
+    // Subscribe to realtime changes scoped to this technician only
     const channel = supabase
       .channel("technician-services")
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "scheduled_services" },
+        {
+          event: "*",
+          schema: "public",
+          table: "scheduled_services",
+          filter: `technician_id=eq.${technicianId}`,
+        },
         async () => {
           // Re-fetch only the data that changes (today + in-progress)
           const now = new Date()

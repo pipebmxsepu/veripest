@@ -4,8 +4,7 @@ import { Button } from "@/components/ui/button"
 import type React from "react"
 import { useEffect, useState } from "react"
 import { createBrowserClient } from "@supabase/ssr"
-import { useRouter, usePathname } from "next/navigation"
-import Script from "next/script"
+import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Package } from "lucide-react"
 import { getMyStockRequestsBadge } from "@/actions/stock-requests"
@@ -35,7 +34,6 @@ function WrenchIcon(props: React.SVGProps<SVGSVGElement>) {
 
 export default function TechnicianLayoutContent({ children }: { children: React.ReactNode }) {
   const router = useRouter()
-  const pathname = usePathname()
   const [isLoading, setIsLoading] = useState(true)
   const [isAuthorized, setIsAuthorized] = useState(false)
   const [stockBadge, setStockBadge] = useState(0)
@@ -80,7 +78,6 @@ export default function TechnicianLayoutContent({ children }: { children: React.
     checkRole()
   }, [])
 
-  // Cargar badge de solicitudes solo una vez al montar (no en cada navegación)
   useEffect(() => {
     if (!isAuthorized) return
     getMyStockRequestsBadge().then(({ pending, rejected }) => {
@@ -94,6 +91,7 @@ export default function TechnicianLayoutContent({ children }: { children: React.
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     )
     await supabase.auth.signOut()
+    localStorage.removeItem("__techRole")
     router.push("/login")
   }
 
@@ -114,31 +112,15 @@ export default function TechnicianLayoutContent({ children }: { children: React.
 
   return (
     <>
-      <Script id="register-sw" strategy="afterInteractive">
-        {`
-          if ('serviceWorker' in navigator) {
-            window.addEventListener('load', function() {
-              navigator.serviceWorker.register('/sw.js')
-                .then(function(registration) {
-                  console.log('[PWA] Service Worker registered:', registration.scope);
-                })
-                .catch(function(err) {
-                  console.log('[PWA] Service Worker registration failed:', err);
-                });
-            });
-          }
-        `}
-      </Script>
-
       <OfflineBanner />
       <div className="flex min-h-screen flex-col">
         <header className="sticky top-0 z-40 w-full border-b bg-background">
           <div className="container flex h-16 items-center justify-between px-4 md:px-6">
-            <a className="flex items-center gap-2 font-semibold" href="/tecnico">
+            <Link className="flex items-center gap-2 font-semibold" href="/tecnico">
               <WrenchIcon className="h-6 w-6" />
               <span className="sr-only">VeriPest Técnico</span>
               <span>VeriPest Técnico</span>
-            </a>
+            </Link>
             <div className="flex items-center gap-1">
               <Link
                 href="/tecnico/stock"
