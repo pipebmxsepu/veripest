@@ -456,18 +456,19 @@ export function DeviceInspectionStep({
   const currentTypeId = getDeviceTypeId(currentDevice)
   const currentCategory = currentDevice?.device_type?.service_category || currentDevice?.device_types?.service_category || ""
   const currentName = (currentDevice?.device_type?.name || currentDevice?.device_types?.name || "").toLowerCase()
-  const currentUsesBait = currentName.includes("cebo") || currentName.includes("caja")
+  const currentIsCapture = currentName.includes("captura") || currentName.includes("trampa")
 
   const replicateCandidates = devices.filter((d, i) => {
     if (i === currentIndex) return false
     const dTypeId = getDeviceTypeId(d)
     // Same device type → always allow
     if (dTypeId === currentTypeId) return true
-    // Same service category AND both use bait → allow (e.g. cebadero ↔ caja cebadera)
+    // Same service category AND neither is a capture device → allow
+    // (e.g. cebadero ↔ caja cebadora, but NOT captura viva)
     const dCategory = d?.device_type?.service_category || d?.device_types?.service_category || ""
     const dName = (d?.device_type?.name || d?.device_types?.name || "").toLowerCase()
-    const dUsesBait = dName.includes("cebo") || dName.includes("caja")
-    if (currentCategory && dCategory === currentCategory && currentUsesBait && dUsesBait) return true
+    const dIsCapture = dName.includes("captura") || dName.includes("trampa")
+    if (currentCategory && dCategory === currentCategory && !currentIsCapture && !dIsCapture) return true
     return false
   })
 
