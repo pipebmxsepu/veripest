@@ -9,7 +9,7 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
-  poweredBy: false,
+  poweredByHeader: false,
   experimental: {
     optimizePackageImports: [
       "lucide-react",
