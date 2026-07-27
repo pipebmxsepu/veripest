@@ -675,7 +675,7 @@ export function DeviceInspectionStep({
 
         {field.field_type === "number" && (
           <>
-            {field.field_name === "cantidad_cebo_gr_1" || field.field_name === "gramos_cebo_1" || field.field_name === "gramos_cebo_2" ? (
+            {field.field_name === "cantidad_cebo_gr_1" || field.field_name === "gramos_cebo_1" || field.field_name === "gramos_cebo_2" || field.field_name === "cantidad_cebo" ? (
               <NumberStepper
                 value={Number(value ?? 0)}
                 onChange={(v) => setField(field.field_name, v)}
