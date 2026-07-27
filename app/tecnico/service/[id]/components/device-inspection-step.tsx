@@ -454,14 +454,10 @@ export function DeviceInspectionStep({
   const [isReplicating, setIsReplicating] = useState(false)
 
   const currentTypeId = getDeviceTypeId(currentDevice)
-  const currentCategory = currentDevice?.device_type?.service_category || currentDevice?.device_types?.service_category || ""
   const replicateCandidates = devices.filter((d, i) => {
     if (i === currentIndex) return false
-    // Allow replicate to same type OR same service category (e.g. all desratización bait devices)
-    if (getDeviceTypeId(d) === currentTypeId) return true
-    const dCategory = d?.device_type?.service_category || d?.device_types?.service_category || ""
-    if (currentCategory && dCategory === currentCategory) return true
-    return false
+    // Only allow replicate to same device type (e.g. cebaderos → cebaderos, not captura viva)
+    return getDeviceTypeId(d) === currentTypeId
   })
 
   async function handleReplicate() {
