@@ -37,9 +37,27 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
     .single()
 
   // Fetch execution separately to avoid ambiguous FK error
-  const { data: execution } = service
+  let { data: execution } = service
     ? await supabase.from("service_executions").select("*").eq("service_id", id).maybeSingle()
     : { data: null }
+
+  // If scheduled_services.status is in_progress but no execution row exists
+  // (e.g. offline start that failed to sync), auto-create the execution
+  if (service && service.status === "in_progress" && !execution) {
+    const { data: newExecution } = await supabase
+      .from("service_executions")
+      .insert({
+        scheduled_service_id: id,
+        technician_id: user.id,
+        started_at: new Date().toISOString(),
+        execution_status: "in_progress",
+      })
+      .select()
+      .single()
+    if (newExecution) {
+      execution = newExecution
+    }
+  }
 
   const serviceWithExecution = service ? { ...service, execution } : null
 

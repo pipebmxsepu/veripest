@@ -34,16 +34,19 @@ interface CategoryStep {
   completed: boolean
 }
 
-function getInitialStep(execution: any): ExecutionStep {
-  if (!execution) return "start"
-  if (execution.execution_status === "completed") return "completed"
-  // "in_progress" or "draft" (created but not yet transitioned) → skip start
-  return "service_picker"
+function getInitialStep(execution: any, serviceStatus?: string): ExecutionStep {
+  if (execution) {
+    if (execution.execution_status === "completed") return "completed"
+    return "service_picker"
+  }
+  // No execution row, but scheduled_services says in_progress → service was started offline or execution failed to create
+  if (serviceStatus === "in_progress") return "service_picker"
+  return "start"
 }
 
 export function ServiceExecutionFlow({ service, devices, availableProducts, technicianId, allCategoryTypes }: ServiceExecutionFlowProps) {
   const router = useRouter()
-  const [currentStep, setCurrentStep] = useState<ExecutionStep>(() => getInitialStep(service.execution))
+  const [currentStep, setCurrentStep] = useState<ExecutionStep>(() => getInitialStep(service.execution, service.status))
   const [isLoadingGPS, setIsLoadingGPS] = useState(false)
   const [gpsMessage, setGpsMessage] = useState("")
   const [gpsWarning, setGpsWarning] = useState<string | null>(null)
@@ -65,9 +68,10 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       if (execution.execution_status === "completed") {
         setCurrentStep("completed")
       } else {
-        // "in_progress", "draft", or any other non-completed → show picker
         setCurrentStep("service_picker")
       }
+    } else if (service.status === "in_progress") {
+      setCurrentStep("service_picker")
     }
   }, [service])
 
