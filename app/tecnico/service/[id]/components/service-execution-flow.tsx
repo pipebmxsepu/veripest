@@ -291,6 +291,90 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     setInspectedDevices((prev) => new Set(prev).add(deviceId))
   }
 
+  // ── helpers ──────────────────────────────────────────────────
+  const isAreaCategory = (cat: string, serviceName?: string) => {
+    const c = (cat || "").toLowerCase()
+    if (c.includes("higieniz") || c.includes("sanitiz")) return true
+    if (c.includes("desinsectacion_quimica") || c.includes("desinsectación_química")) return true
+    if (c.includes("desinsect")) {
+      const n = (serviceName || "").toLowerCase()
+      if (n.includes("quimica") || n.includes("química") || n.includes("control de")
+        || n.includes("fumigación") || n.includes("fumigacion")
+        || n.includes("área") || n.includes("area")) return true
+    }
+    return false
+  }
+
+  const categorySteps: CategoryStep[] = []
+  const seenCategories = new Set<string>()
+  const catTypes = allCategoryTypes && allCategoryTypes.length > 0
+    ? allCategoryTypes
+    : service.service_type?.category
+      ? [{ id: "primary", name: service.service_type.name, category: service.service_type.category }]
+      : []
+
+  for (const st of catTypes) {
+    const catKey = (st.category || "").toLowerCase()
+    if (!catKey || seenCategories.has(catKey)) continue
+    seenCategories.add(catKey)
+
+    const isArea = isAreaCategory(catKey, st.name)
+    const deviceCount = isArea
+      ? 0
+      : devices.filter((d) => {
+          if (d.is_virtual) return false
+          const dc = (d.device_type?.service_category || "").toLowerCase()
+          return dc === catKey || (catKey.includes("desrat") && dc.includes("desrat")) || (catKey.includes("desinsect") && dc.includes("desinsect"))
+        }).length
+
+    categorySteps.push({
+      id: st.id,
+      name: st.name,
+      category: st.category,
+      type: isArea ? "area" : "device",
+      deviceCount,
+      completed: completedCategories.has(st.id),
+    })
+  }
+
+  function getDevicesForCategory(catKey: string) {
+    return devices.filter((d) => {
+      if (d.is_virtual) return false
+      const dc = (d.device_type?.service_category || "").toLowerCase()
+      if (catKey.includes("quimica") || catKey.includes("química") || catKey.includes("higieniz") || catKey.includes("sanitiz")) {
+        return dc === catKey
+      }
+      if (catKey.includes("desinsect")) {
+        return dc.includes("desinsect") && !d.is_virtual
+      }
+      return dc === catKey || (catKey.includes("desrat") && dc.includes("desrat"))
+    })
+  }
+
+  // ── Auto-redirect to summary when all categories are done ────────────────
+  useEffect(() => {
+    if (currentStep !== "service_picker") return
+    const allDone = categorySteps.every((s) => s.completed)
+    if (allDone && categorySteps.length > 0) {
+      setCurrentStep("summary")
+    }
+  }, [currentStep, categorySteps])
+
+  // ── Auto-complete empty categories and return to picker ──────────────────
+  useEffect(() => {
+    if (currentStep !== "inspecting") return
+    const stepCat = categorySteps.find((s) => s.id === selectedCategoryId)
+    const catKey = (stepCat?.category || "").toLowerCase()
+    const catDevices = getDevicesForCategory(catKey)
+    if (catDevices.length === 0 || !stepCat) {
+      if (selectedCategoryId) {
+        setCompletedCategories((prev) => new Set([...prev, selectedCategoryId]))
+      }
+      setCurrentStep("service_picker")
+    }
+  }, [currentStep, selectedCategoryId, categorySteps])
+
+  // ── Early returns (all hooks above — safe to return now) ─────
   if (currentStep === "completed") {
     return (
       <div className="min-h-screen bg-gray-50 p-6">
@@ -330,82 +414,6 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       />
     )
   }
-
-  // ── helpers ──────────────────────────────────────────────────
-  const isAreaCategory = (cat: string, serviceName?: string) => {
-    const c = (cat || "").toLowerCase()
-    if (c.includes("higieniz") || c.includes("sanitiz")) return true
-    // Desinsectación química is an area service (no physical device)
-    if (c.includes("desinsectacion_quimica") || c.includes("desinsectación_química")) return true
-    if (c.includes("desinsect")) {
-      const n = (serviceName || "").toLowerCase()
-      // Area-type desinsectación: chemical treatments, not TUV/lamp devices
-      if (n.includes("quimica") || n.includes("química") || n.includes("control de")
-        || n.includes("fumigación") || n.includes("fumigacion")
-        || n.includes("área") || n.includes("area")) return true
-    }
-    return false
-  }
-
-  // Build category steps from allCategoryTypes
-  const categorySteps: CategoryStep[] = []
-  const seenCategories = new Set<string>()
-  const catTypes = allCategoryTypes && allCategoryTypes.length > 0
-    ? allCategoryTypes
-    : service.service_type?.category
-      ? [{ id: "primary", name: service.service_type.name, category: service.service_type.category }]
-      : []
-
-  for (const st of catTypes) {
-    const catKey = (st.category || "").toLowerCase()
-    if (!catKey || seenCategories.has(catKey)) continue
-    seenCategories.add(catKey)
-
-    const isArea = isAreaCategory(catKey, st.name)
-    const deviceCount = isArea
-      ? 0
-      : devices.filter((d) => {
-          if (d.is_virtual) return false
-          const dc = (d.device_type?.service_category || "").toLowerCase()
-          return dc === catKey || (catKey.includes("desrat") && dc.includes("desrat")) || (catKey.includes("desinsect") && dc.includes("desinsect"))
-        }).length
-
-    categorySteps.push({
-      id: st.id,
-      name: st.name,
-      category: st.category,
-      type: isArea ? "area" : "device",
-      deviceCount,
-      completed: completedCategories.has(st.id),
-    })
-  }
-
-  // Get devices for a specific category (only non-virtual, device-based)
-  function getDevicesForCategory(catKey: string) {
-    return devices.filter((d) => {
-      if (d.is_virtual) return false
-      const dc = (d.device_type?.service_category || "").toLowerCase()
-      // Exact match for area-like categories (química, higienizado, sanitización)
-      if (catKey.includes("quimica") || catKey.includes("química") || catKey.includes("higieniz") || catKey.includes("sanitiz")) {
-        return dc === catKey
-      }
-      // For desinsectación device step, exclude area services (virtual devices)
-      if (catKey.includes("desinsect")) {
-        return dc.includes("desinsect") && !d.is_virtual
-      }
-      // Broader match for desratización (all subtypes are device-based)
-      return dc === catKey || (catKey.includes("desrat") && dc.includes("desrat"))
-    })
-  }
-
-  // ── Auto-redirect to summary when all categories are done ────────────────
-  useEffect(() => {
-    if (currentStep !== "service_picker") return
-    const allDone = categorySteps.every((s) => s.completed)
-    if (allDone && categorySteps.length > 0) {
-      setCurrentStep("summary")
-    }
-  }, [currentStep, categorySteps])
 
   // ── service_picker step ──────────────────────────────────────
   if (currentStep === "service_picker") {
@@ -473,20 +481,6 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       </div>
     )
   }
-
-  // ── Auto-complete empty categories and return to picker ──────────────────
-  useEffect(() => {
-    if (currentStep !== "inspecting") return
-    const stepCat = categorySteps.find((s) => s.id === selectedCategoryId)
-    const catKey = (stepCat?.category || "").toLowerCase()
-    const catDevices = getDevicesForCategory(catKey)
-    if (catDevices.length === 0 || !stepCat) {
-      if (selectedCategoryId) {
-        setCompletedCategories((prev) => new Set([...prev, selectedCategoryId]))
-      }
-      setCurrentStep("service_picker")
-    }
-  }, [currentStep, selectedCategoryId, categorySteps])
 
   // ── inspecting step (for a single selected category) ────────
   if (currentStep === "inspecting") {
