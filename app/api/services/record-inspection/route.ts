@@ -45,17 +45,21 @@ export async function POST(request: Request) {
     }
 
     let inspectionError
-    if (existing?.id) {
+    let inspectionId = existing?.id
+    if (inspectionId) {
       const res = await supabase
         .from("device_inspections")
         .update(payload)
-        .eq("id", existing.id)
+        .eq("id", inspectionId)
       inspectionError = res.error
     } else {
       const res = await supabase
         .from("device_inspections")
         .insert(payload)
+        .select("id")
+        .single()
       inspectionError = res.error
+      inspectionId = res.data?.id
     }
 
     if (inspectionError) {
@@ -65,7 +69,7 @@ export async function POST(request: Request) {
     if (technician_latitude && technician_longitude) {
       try {
         await supabase.from("device_inspection_gps").insert({
-          device_inspection_id: existing?.id || "new",
+          device_inspection_id: inspectionId,
           technician_latitude,
           technician_longitude,
           gps_accuracy_meters: gps_accuracy,
