@@ -14,36 +14,70 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
     redirect("/login")
   }
 
-  const { data: service, error: serviceError } = await supabase
-    .from("scheduled_services")
-    .select(
-      `
-      *,
-      client:clients(id, client_name, contact_phone, contact_person, contact_email, client_rut),
-      location:client_locations(
-        id, 
-        location_name, 
-        address, 
-        latitude, 
-        longitude,
-        access_instructions,
-        special_instructions
-      ),
-      service_type:service_types(id, name, category),
-      service_categories
-    `,
-    )
-    .eq("id", id)
-    .single()
+  // Run service + warehouse in parallel (both only need user.id)
+  const [serviceResult, warehouseResult] = await Promise.all([
+    supabase
+      .from("scheduled_services")
+      .select(
+        `
+        *,
+        client:clients(id, client_name, contact_phone, contact_person, contact_email, client_rut),
+        location:client_locations(
+          id, 
+          location_name, 
+          address, 
+          latitude, 
+          longitude,
+          access_instructions,
+          special_instructions
+        ),
+        service_type:service_types(id, name, category),
+        service_categories
+      `,
+      )
+      .eq("id", id)
+      .single(),
+    supabase
+      .from("technician_warehouses")
+      .select("id")
+      .eq("technician_id", user.id)
+      .single(),
+  ])
 
-  // Fetch execution separately to avoid ambiguous FK error
-  let { data: execution } = service
-    ? await supabase.from("service_executions").select("*").eq("scheduled_service_id", id).maybeSingle()
-    : { data: null }
+  const { data: service } = serviceResult
+  const { data: warehouse } = warehouseResult
+
+  if (!service || service.technician_id !== user.id) {
+    redirect("/tecnico")
+  }
+
+  // Run execution + devices in parallel (both depend on service)
+  const [executionResult, devicesResult] = await Promise.all([
+    supabase.from("service_executions").select("*").eq("scheduled_service_id", id).maybeSingle(),
+    supabase
+      .from("client_location_devices")
+      .select(
+        `
+        *,
+        device_type:device_types(
+          id, 
+          name, 
+          service_category,
+          requires_bait,
+          requires_product_application
+        )
+      `,
+      )
+      .eq("location_id", service.location.id)
+      .eq("is_active", true)
+      .order("device_number"),
+  ])
+
+  let execution = executionResult.data
 
   // If scheduled_services.status is in_progress but no execution row exists
   // (e.g. offline start that failed to sync), auto-create the execution
-  if (service && service.status === "in_progress" && !execution) {
+  if (service.status === "in_progress" && !execution) {
     const { data: newExecution } = await supabase
       .from("service_executions")
       .insert({
@@ -59,30 +93,8 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
     }
   }
 
-  const serviceWithExecution = service ? { ...service, execution } : null
-
-  // Verify the technician owns this service
-  if (!serviceWithExecution || serviceWithExecution.technician_id !== user.id) {
-    redirect("/tecnico")
-  }
-
-  const { data: devices } = await supabase
-    .from("client_location_devices")
-    .select(
-      `
-      *,
-      device_type:device_types(
-        id, 
-        name, 
-        service_category,
-        requires_bait,
-        requires_product_application
-      )
-    `,
-    )
-    .eq("location_id", serviceWithExecution.location.id)
-    .eq("is_active", true)
-    .order("device_number")
+  const serviceWithExecution = { ...service, execution }
+  const devices = devicesResult.data
 
   const allServiceCategoryIds: string[] = (serviceWithExecution as any).service_categories || []
   let augmentedDevices = [...(devices || [])]
@@ -168,13 +180,7 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
     }
   }
 
-  // Fetch technician warehouse first, then stock
-  const { data: warehouse } = await supabase
-    .from("technician_warehouses")
-    .select("id")
-    .eq("technician_id", user.id)
-    .single()
-
+  // Fetch products (depends on warehouse)
   const { data: products } = warehouse
     ? await supabase
         .from("technician_warehouse_stock")
