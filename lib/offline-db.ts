@@ -181,6 +181,28 @@ export async function getCachedServiceData(key: string): Promise<unknown | null>
   })
 }
 
+// ─── Temp Execution ID Mapping (offline ↔ online) ──────────────────────────
+
+export async function saveTempExecutionId(scheduledServiceId: string, tempExecId: string): Promise<void> {
+  await cacheServiceData(`pending-exec:${scheduledServiceId}`, { tempExecutionId: tempExecId })
+}
+
+export async function getTempExecutionId(scheduledServiceId: string): Promise<string | null> {
+  const data = await getCachedServiceData(`pending-exec:${scheduledServiceId}`) as { tempExecutionId: string } | null
+  return data?.tempExecutionId ?? null
+}
+
+export async function removeTempExecutionId(scheduledServiceId: string): Promise<void> {
+  const db = await openOfflineDB()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("service-cache", "readwrite")
+    const store = tx.objectStore("service-cache")
+    store.delete(`pending-exec:${scheduledServiceId}`)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
+  })
+}
+
 // ─── Draft Inspections ───────────────────────────────────────────────────────
 
 export interface DraftInspection {
@@ -387,45 +409,6 @@ export async function markDraftCompletionSynced(executionId: string): Promise<vo
     tx.oncomplete = () => resolve()
     tx.onerror = () => reject(tx.error)
   })
-}
-
-// ─── Sync All Pending ────────────────────────────────────────────────────────
-
-export async function syncAllPending(
-  onProgress?: (current: number, total: number, type: string) => void,
-): Promise<{ synced: number; failed: number }> {
-  const pending = await getPendingOperations()
-  let synced = 0
-  let failed = 0
-
-  for (let i = 0; i < pending.length; i++) {
-    const op = pending[i]
-    onProgress?.(i + 1, pending.length, op.type)
-
-    try {
-      const response = await fetch(op.url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(op.body),
-      })
-
-      if (response.ok) {
-        if (op.id) await removeOperation(op.id)
-        synced++
-      } else {
-        const errorBody = await response.text().catch(() => "unknown")
-        console.warn(`[sync] Failed ${op.type}: ${response.status} — ${errorBody}`)
-        if (op.id) await markOperationFailed(op.id)
-        failed++
-      }
-    } catch (err) {
-      console.warn(`[sync] Network error for ${op.type}:`, err)
-      if (op.id) await markOperationFailed(op.id)
-      failed++
-    }
-  }
-
-  return { synced, failed }
 }
 
 // ─── Pending Count ───────────────────────────────────────────────────────────

@@ -64,12 +64,22 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
 
   // ── Restore inspection state from IndexedDB drafts on mount ───────────────
   useEffect(() => {
-    const execId = service.execution?.id
-    if (!execId) return
     let cancelled = false
     ;(async () => {
       try {
-        const { getDraftInspections } = await import("@/lib/offline-db")
+        const { getDraftInspections, getTempExecutionId } = await import("@/lib/offline-db")
+
+        // Use real execution ID if available, otherwise check for offline temp UUID
+        let execId = service.execution?.id
+        if (!execId) {
+          const tempId = await getTempExecutionId(service.id)
+          if (tempId) {
+            execId = tempId
+            setExecutionId(tempId)
+          }
+        }
+        if (!execId) return
+
         const drafts = await getDraftInspections(execId)
         if (cancelled || !drafts || drafts.length === 0) return
 
@@ -215,6 +225,9 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       setExecutionId(tempExecId)
       setCurrentStep("service_picker")
 
+      const { saveTempExecutionId } = await import("@/lib/offline-db")
+      await saveTempExecutionId(service.id, tempExecId)
+
       await queueOperation("start-execution", "/api/services/start-execution", {
         scheduled_service_id: service.id,
         technician_id: technicianId,
@@ -254,6 +267,10 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       if (data.success) {
         setExecutionId(data.execution_id)
         setCurrentStep("service_picker")
+
+        // Clean up temp UUID mapping if it existed from offline start
+        const { removeTempExecutionId } = await import("@/lib/offline-db")
+        await removeTempExecutionId(service.id)
 
         await fetch("/api/services/update-status", {
           method: "POST",

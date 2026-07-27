@@ -155,14 +155,6 @@ self.addEventListener("fetch", (event) => {
   )
 })
 
-// Background sync
-self.addEventListener("sync", (event) => {
-  console.log("[SW] Background sync:", event.tag)
-  if (event.tag === "sync-pending-data") {
-    event.waitUntil(syncPendingData())
-  }
-})
-
 // Escuchar mensajes desde la página para guardar operaciones offline
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "save-offline") {
