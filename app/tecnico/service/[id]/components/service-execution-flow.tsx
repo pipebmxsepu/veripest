@@ -81,10 +81,14 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           adhesive_plates: 0,
           uv_tubes: 0,
         }
+        const areaDeviceIds = new Set<string>()
 
         for (const draft of drafts) {
-          // Skip virtual/area device drafts (they don't correspond to physical devices)
-          if (draft.deviceId.startsWith("area_") || draft.deviceId.startsWith("virtual_")) continue
+          if (draft.deviceId.startsWith("area_") || draft.deviceId.startsWith("virtual_")) {
+            // Area form draft — track it for completed categories
+            areaDeviceIds.add(draft.deviceId)
+            continue
+          }
 
           newSaved[draft.deviceId] = draft.formData
           newIds.add(draft.deviceId)
@@ -117,13 +121,45 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           uv_tubes: prev.uv_tubes + newAccum.uv_tubes,
         }))
 
-        // Determine completed categories from inspected device categories
-        // (simple heuristic: if all devices of a category are inspected, mark complete)
-        // This is restored when the service_picker step renders
+        // Determine completed categories from drafts
+        const completed = new Set<string>()
+
+        // Area categories: if an area draft exists, the category is completed
+        for (const areaId of areaDeviceIds) {
+          // area_ format: area_{executionId}_{serviceTypeCategory}
+          const catSuffix = areaId.replace(`area_${execId}_`, "")
+          if (catSuffix && catSuffix !== areaId) {
+            // Find the matching category step by category key
+            for (const st of (allCategoryTypes || [])) {
+              if (st.category?.toLowerCase() === catSuffix.toLowerCase()) {
+                completed.add(st.id)
+              }
+            }
+          }
+        }
+
+        // Device categories: if ALL devices of a category have been inspected, mark complete
+        if (allCategoryTypes && allCategoryTypes.length > 0 && devices.length > 0) {
+          for (const st of allCategoryTypes) {
+            const catKey = (st.category || "").toLowerCase()
+            const catDevices = devices.filter((d) => {
+              if (d.is_virtual) return false
+              const dc = (d.device_type?.service_category || "").toLowerCase()
+              return dc === catKey || (catKey.includes("desrat") && dc.includes("desrat")) || (catKey.includes("desinsect") && dc.includes("desinsect"))
+            })
+            if (catDevices.length > 0 && catDevices.every((d) => newIds.has(d.id))) {
+              completed.add(st.id)
+            }
+          }
+        }
+
+        if (completed.size > 0) {
+          setCompletedCategories(completed)
+        }
       } catch { /* ignore */ }
     })()
     return () => { cancelled = true }
-  }, [service.execution?.id, devices])
+  }, [service.execution?.id, devices, allCategoryTypes])
 
   useEffect(() => {
     const execution = service.execution
