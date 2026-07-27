@@ -583,7 +583,7 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       return [
         mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
         mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                             true,  "unidad_presente", "true"),
-        mk("estado_lamina",             "Estado de la Lámina",       "select",  3,  ["Buena", "Con polvo", "Con suciedad", "Con insectos", "Mojada", "Saturada"],   true,  "unidad_presente", "true"),
+        mk("estado_lamina",             "Estado de la Lámina",       "select",  3,  ["Buena", "Con polvo", "Con suciedad", "Con insectos", "Mojada", "Saturada"],   true),
         mk("reemplazo_lamina",          "Reemplazó Lámina Adhesiva", "boolean", 4,  null,                                                                       false, "estado_lamina", "any", null, "auto_true_unless:estado_lamina=Buena"),
         mk("producto_usado",            "Producto Utilizado",        "text",    5,  null,                                                                       false, "reemplazo_lamina", "true"),
         mk("cantidad_producto",         "Cantidad de Producto",      "number",  6,  null,                                                                       false, "reemplazo_lamina", "true"),
