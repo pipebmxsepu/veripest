@@ -41,6 +41,7 @@ interface DeviceInspectionStepProps {
   availableProducts: any[]
   onDeviceInspected: (deviceId: string, materials: Partial<AccumulatedMaterials>) => void
   onComplete: (materials: AccumulatedMaterials, savedData: Record<string, Record<string, unknown>>, inspectedIds: Set<string>) => void
+  onBack?: () => void
   locationCoords: GPSCoordinates | null
   // Persisted state from parent — restores data when navigating back from summary
   initialSavedData?: Record<string, Record<string, unknown>>
@@ -234,6 +235,7 @@ export function DeviceInspectionStep({
   availableProducts,
   onDeviceInspected,
   onComplete,
+  onBack,
   locationCoords,
   initialSavedData,
   initialInspectedIds,
@@ -921,6 +923,16 @@ export function DeviceInspectionStep({
       <div className="bg-[#1b263b] text-white px-4 pt-5 pb-3">
         <div className="max-w-xl mx-auto">
           <div className="flex items-center justify-between mb-2">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="flex items-center gap-1.5 text-white/70 hover:text-white text-xs mb-1 transition-colors"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                Volver
+              </button>
+            )}
             <div>
               <p className="text-xs text-white/60 uppercase tracking-widest mb-0.5">
                 {zoneName}

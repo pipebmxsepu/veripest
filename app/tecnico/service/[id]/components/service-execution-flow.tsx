@@ -509,6 +509,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           })
           setCurrentStep("service_picker")
         }}
+        onBack={() => setCurrentStep("service_picker")}
         locationCoords={null}
         initialSavedData={inspectionSavedData}
         initialInspectedIds={inspectedDevices}
