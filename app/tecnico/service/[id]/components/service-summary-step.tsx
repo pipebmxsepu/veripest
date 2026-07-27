@@ -17,7 +17,6 @@ import {
 } from "@/components/ui/select"
 import { CheckCircle2, AlertCircle, FileText, Package, ArrowLeft, Pen, Trash2, User, WifiOff, Camera, X, MapPin } from "lucide-react"
 import type { AccumulatedMaterials } from "@/types/service-execution"
-import { generateServiceCertificate } from "@/lib/generate-certificate"
 import { queueOperation, saveDraftCompletion, saveDraftProductUsage } from "@/lib/offline-db"
 import { SERVICE_CATEGORY_LABELS } from "@/lib/service-categories"
 
@@ -569,6 +568,7 @@ export function ServiceSummaryStep({
           unit: a.unit,
         }))
 
+      const { generateServiceCertificate } = await import("@/lib/generate-certificate")
       generateServiceCertificate({
         serviceNumber: certNumber,
         serviceDate: dateStr,

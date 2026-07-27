@@ -36,30 +36,26 @@ function WrenchIcon(props: React.SVGProps<SVGSVGElement>) {
 export default function TechnicianLayoutContent({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
-  // Use a ref so auth only runs once per mount, not on every pathname change
   const [isLoading, setIsLoading] = useState(true)
   const [isAuthorized, setIsAuthorized] = useState(false)
   const [stockBadge, setStockBadge] = useState(0)
-  const authChecked = typeof window !== "undefined" && (window as any).__techAuthChecked
 
   useEffect(() => {
-    // If we already verified in this browser session, skip re-checking
-    if ((window as any).__techAuthChecked) {
+    // Middleware already verified auth. Check role (cached in localStorage).
+    const cachedRole = localStorage.getItem("__techRole")
+    if (cachedRole === "technician") {
       setIsAuthorized(true)
       setIsLoading(false)
       return
     }
 
-    const checkAuth = async () => {
+    const checkRole = async () => {
       const supabase = createBrowserClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
       )
 
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-
+      const { data: { user } } = await supabase.auth.getUser()
       if (!user) {
         router.push("/login")
         setIsLoading(false)
@@ -68,41 +64,29 @@ export default function TechnicianLayoutContent({ children }: { children: React.
 
       const { data: profile } = await supabase.from("user_profiles").select("role").eq("id", user.id).single()
 
-      if (!profile) {
-        router.push("/login")
+      if (!profile || profile.role !== "technician") {
+        if (profile?.role === "company_admin") router.push("/dashboard")
+        else if (profile?.role === "global_admin") router.push("/admin")
+        else router.push("/login")
         setIsLoading(false)
         return
       }
 
-      if (profile.role !== "technician") {
-        if (profile.role === "company_admin") {
-          router.push("/dashboard")
-        } else if (profile.role === "global_admin") {
-          router.push("/admin")
-        } else {
-          router.push("/login")
-        }
-        setIsLoading(false)
-        return
-      }
-
-      // Mark as checked so sub-page navigations don't re-trigger the loader
-      ;(window as any).__techAuthChecked = true
+      localStorage.setItem("__techRole", profile.role)
       setIsAuthorized(true)
       setIsLoading(false)
     }
 
-    checkAuth()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    checkRole()
   }, [])
 
-  // Cargar badge de solicitudes (pendientes + rechazadas sin leer)
+  // Cargar badge de solicitudes solo una vez al montar (no en cada navegación)
   useEffect(() => {
     if (!isAuthorized) return
     getMyStockRequestsBadge().then(({ pending, rejected }) => {
       setStockBadge(pending + rejected)
     })
-  }, [isAuthorized, pathname])
+  }, [isAuthorized])
 
   const handleSignOut = async () => {
     const supabase = createBrowserClient(
