@@ -101,12 +101,14 @@ function SelectChips({
 // ─── number stepper ───────────────────────────────────────────────────────────
 
 function NumberStepper({
+  id,
   value,
   onChange,
   min = 0,
   step = 5,
   suffix,
 }: {
+  id?: string
   value: number
   onChange: (v: number) => void
   min?: number
@@ -121,17 +123,20 @@ function NumberStepper({
         size="icon"
         className="h-12 w-12 rounded-full border-2 bg-transparent"
         onClick={() => onChange(Math.max(min, value - step))}
+        aria-label={`Disminuir ${suffix || "valor"}`}
       >
         <Minus className="h-4 w-4" />
       </Button>
       <div className="flex-1 text-center">
         <Input
+          id={id}
           type="number"
           value={value}
           min={min}
           step={step}
           onChange={(e) => onChange(Math.max(min, Number(e.target.value)))}
           className="text-center text-xl font-bold h-12 border-2"
+          aria-label={suffix ? `${suffix}` : "Valor numérico"}
         />
         {suffix && <p className="text-xs text-muted-foreground mt-1">{suffix}</p>}
       </div>
@@ -141,6 +146,7 @@ function NumberStepper({
         size="icon"
         className="h-12 w-12 rounded-full border-2 bg-transparent"
         onClick={() => onChange(value + step)}
+        aria-label={`Aumentar ${suffix || "valor"}`}
       >
         <Plus className="h-4 w-4" />
       </Button>
@@ -438,7 +444,7 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
                 return (
                   <div key={field.id || field.field_name} className="space-y-2">
                     <div>
-                      <p className="text-sm font-semibold text-foreground">{field.field_label}</p>
+                      <label htmlFor={`area-field-${field.field_name}`} className="text-sm font-semibold text-foreground">{field.field_label}</label>
                       {field.input_hint && (
                         <p className="text-xs text-muted-foreground mt-0.5">{field.input_hint}</p>
                       )}
@@ -470,6 +476,7 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
                     {field.field_type === "number" && (
                       field.field_name === "tiempo_reingreso_min" ? (
                         <NumberStepper
+                          id={`area-field-${field.field_name}`}
                           value={Number(value ?? 0)}
                           onChange={(v) => updateField(field.field_name, v)}
                           step={5}
@@ -477,6 +484,7 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
                         />
                       ) : (
                         <NumberStepper
+                          id={`area-field-${field.field_name}`}
                           value={Number(value ?? 0)}
                           onChange={(v) => updateField(field.field_name, v)}
                           step={1}
@@ -486,6 +494,7 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
 
                     {field.field_type === "text" && (
                       <Textarea
+                        id={`area-field-${field.field_name}`}
                         value={typeof value === "string" ? value : ""}
                         onChange={(e) => updateField(field.field_name, e.target.value)}
                         placeholder={field.input_hint ?? ""}

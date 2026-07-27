@@ -628,8 +628,29 @@ export function ServiceSummaryStep({
           </Alert>
         )}
 
+        {/* ── Section Navigation ── */}
+        <nav className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-hide" style={{ scrollbarWidth: "none" }}>
+          {[
+            { id: "sec-work", icon: FileText, label: "Trabajo" },
+            ...(assignments.length > 0 ? [{ id: "sec-products", icon: Package, label: "Productos" }] : []),
+            { id: "sec-client", icon: User, label: "Cliente" },
+            { id: "sec-photos", icon: Camera, label: "Fotos" },
+            { id: "sec-notes", icon: AlertCircle, label: "Notas" },
+          ].map((section) => (
+            <button
+              key={section.id}
+              type="button"
+              onClick={() => document.getElementById(section.id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-gray-200 text-gray-600 hover:border-[#1b263b] hover:text-[#1b263b] transition-colors flex-shrink-0"
+            >
+              <section.icon className="h-3.5 w-3.5" />
+              {section.label}
+            </button>
+          ))}
+        </nav>
+
         {/* ── Trabajo Realizado ── */}
-        <Card className="border shadow-sm">
+        <Card id="sec-work" className="border shadow-sm scroll-mt-4">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <FileText className="h-4 w-4" />
@@ -649,7 +670,7 @@ export function ServiceSummaryStep({
 
         {/* ── Materiales Usados ── */}
         {assignments.length > 0 && (
-          <Card className="border shadow-sm">
+          <Card id="sec-products" className="border shadow-sm scroll-mt-4">
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <Package className="h-4 w-4" />
@@ -795,7 +816,7 @@ export function ServiceSummaryStep({
         )}
 
         {/* ── Datos del Representante ── */}
-        <Card className="border shadow-sm">
+        <Card id="sec-client" className="border shadow-sm scroll-mt-4">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <User className="h-4 w-4" />
@@ -804,8 +825,9 @@ export function ServiceSummaryStep({
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label className="text-xs font-medium">Nombre</Label>
+              <Label htmlFor="client-name" className="text-xs font-medium">Nombre</Label>
               <Input
+                id="client-name"
                 value={clientName}
                 onChange={(e) => setClientName(e.target.value)}
                 placeholder="Nombre completo"
@@ -814,8 +836,9 @@ export function ServiceSummaryStep({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label className="text-xs font-medium">RUT</Label>
+                <Label htmlFor="client-rut" className="text-xs font-medium">RUT</Label>
                 <Input
+                  id="client-rut"
                   value={clientRut}
                   onChange={(e) => setClientRut(e.target.value)}
                   placeholder="12.345.678-9"
@@ -823,8 +846,9 @@ export function ServiceSummaryStep({
                 />
               </div>
               <div className="space-y-2">
-                <Label className="text-xs font-medium">Correo</Label>
+                <Label htmlFor="client-email" className="text-xs font-medium">Correo</Label>
                 <Input
+                  id="client-email"
                   type="email"
                   value={clientEmail}
                   onChange={(e) => setClientEmail(e.target.value)}
@@ -874,7 +898,7 @@ export function ServiceSummaryStep({
         </Card>
 
         {/* ── Fotos ── */}
-        <Card className="border shadow-sm">
+        <Card id="sec-photos" className="border shadow-sm scroll-mt-4">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <Camera className="h-4 w-4" />
@@ -924,14 +948,15 @@ export function ServiceSummaryStep({
         </Card>
 
         {/* ── Observaciones y Recomendaciones ── */}
-        <Card className="border shadow-sm">
+        <Card id="sec-notes" className="border shadow-sm scroll-mt-4">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Observaciones y Recomendaciones</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <label className="text-xs font-medium">Observaciones</label>
+              <label htmlFor="summary-observations" className="text-xs font-medium">Observaciones</label>
               <Textarea
+                id="summary-observations"
                 value={observations}
                 onChange={(e) => setObservations(e.target.value)}
                 placeholder="Observaciones adicionales..."
@@ -941,7 +966,7 @@ export function ServiceSummaryStep({
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-medium">Recomendaciones para el Cliente</label>
+              <label htmlFor="summary-free-rec" className="text-xs font-medium">Recomendaciones para el Cliente</label>
               <div className="flex flex-wrap gap-2">
                 {RECOMMENDATION_PRESETS.map((rec) => (
                   <button
@@ -965,6 +990,7 @@ export function ServiceSummaryStep({
                 ))}
               </div>
               <Textarea
+                id="summary-free-rec"
                 value={freeRec}
                 onChange={(e) => setFreeRec(e.target.value)}
                 placeholder="Recomendaciones adicionales..."
