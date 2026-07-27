@@ -436,6 +436,11 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
   const isLiveTrap = (s: string) =>
     s.includes("captura viva") || s.includes("trampa viva") || s.includes("live trap")
 
+  // ── Helper: live trap with adhesive lamina ─────────────────────────
+  const isLiveTrapWithLamina = (s: string) =>
+    (s.includes("captura viva") || s.includes("trampa viva")) &&
+    (s.includes("lámina") || s.includes("lamina") || s.includes("adhesiv"))
+
   // ── Helper: does the device name look like a snap trap? ────────────
   const isSnapTrap = (s: string) =>
     s.includes("trampa golpe") || s.includes("trampa de golpe") || s.includes("snap") ||
@@ -588,7 +593,28 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       ]
     }
 
-    // 3C. Trampa de captura viva
+    // 3C. Captura Viva con Lámina — lamina-specific fields
+    if (isLiveTrapWithLamina(n)) {
+      return [
+        mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
+        mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                             true,  "unidad_presente", "true"),
+        mk("estado_lamina",             "Estado de la Lámina",       "select",  3,  ["Buena", "Con polvo", "Con suciedad", "Con insectos", "Mojada", "Saturada"],   true,  "unidad_presente", "true"),
+        mk("reemplazo_lamina",          "Reemplazó Lámina Adhesiva", "boolean", 4,  null,                                                                       false, "estado_lamina", "any"),
+        mk("producto_usado",            "Producto Utilizado",        "text",    5,  null,                                                                       false, "reemplazo_lamina", "true"),
+        mk("cantidad_producto",         "Cantidad de Producto",      "number",  6,  null,                                                                       false, "reemplazo_lamina", "true"),
+        mk("animal_capturado",          "Animal Capturado",          "boolean", 7,  null,                                                                       false, "unidad_presente", "true"),
+        mk("especie_capturada",         "Especie",                   "select",  8,  ["Rata café", "Rata negra", "Ratón", "Laucha", "Otro"],                       false, "animal_capturado", "true"),
+        mk("especie_otra",              "Especificar especie",       "text",    9,  null,                                                                       false, "especie_capturada", "Otro"),
+        mk("cantidad_capturada",        "Cantidad Capturada",        "number",  10, null,                                                                       false, "animal_capturado", "true"),
+        mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 11, null,                                                                       false, "unidad_presente", "true"),
+        mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  12, ["Dañada", "Bloqueada", "Mojada", "En reparación", "Otro"],                 false, "unidad_operativa", "false"),
+        mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    13, null,                                                                       false, "motivo_no_operativa", "Otro"),
+        mk("repone_unidad",             "Reponer Unidad",            "boolean", 14, null,                                                                       false, "unidad_presente", "false"),
+        mk("observaciones",             "Observaciones",             "text",    20, null,                                                                       false, "unidad_presente", "any"),
+      ]
+    }
+
+    // 3D. Trampa de captura viva (generic)
     if (isLiveTrap(n)) {
       return [
         mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),

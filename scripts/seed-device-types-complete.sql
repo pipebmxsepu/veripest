@@ -140,12 +140,13 @@ SELECT
   display_order
 FROM captura_lamina_type, (VALUES
   ('estado', 'Estado de la Unidad', 'select', ARRAY['Sin captura', 'Captura', 'Extraviada', 'Bloqueada'], true, 1),
-  ('cantidad_roedores', 'Cantidad de Roedores', 'number', NULL, false, 2),
+  ('estado_lamina', 'Estado de la Lámina', 'select', ARRAY['Buena', 'Con polvo', 'Con suciedad', 'Con insectos', 'Mojada', 'Saturada'], true, 2),
   ('reemplazo_lamina', 'Reemplazó Lámina Adhesiva', 'boolean', NULL, false, 3),
   ('producto_usado', 'Producto Utilizado', 'text', NULL, false, 4),
   ('cantidad_producto', 'Cantidad de Productos', 'number', NULL, false, 5),
-  ('unidad_operativa', 'Unidad Quedó Operativa', 'boolean', NULL, true, 6),
-  ('observaciones', 'Observaciones', 'text', NULL, false, 7)
+  ('cantidad_roedores', 'Cantidad de Roedores', 'number', NULL, false, 6),
+  ('unidad_operativa', 'Unidad Quedó Operativa', 'boolean', NULL, true, 7),
+  ('observaciones', 'Observaciones', 'text', NULL, false, 8)
 ) AS fields(field_name, field_label, field_type, field_options, is_required, display_order);
 
 -- ============================================
