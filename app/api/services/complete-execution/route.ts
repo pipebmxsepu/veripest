@@ -22,6 +22,23 @@ export async function POST(request: Request) {
       photo_urls,
     } = body
 
+    // Verify authenticated user
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) {
+      return NextResponse.json({ success: false, error: "No autenticado" }, { status: 401 })
+    }
+
+    // Verify execution belongs to this user
+    const { data: exec } = await supabase
+      .from("service_executions")
+      .select("technician_id")
+      .eq("id", execution_id)
+      .single()
+
+    if (exec && exec.technician_id !== user.id) {
+      return NextResponse.json({ success: false, error: "No autorizado" }, { status: 403 })
+    }
+
     const { error: executionError } = await supabase
       .from("service_executions")
       .update({

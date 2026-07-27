@@ -7,30 +7,10 @@ const STORE_NAME = "pending-sync"
 
 const STATIC_CACHE_URLS = ["/", "/offline", "/manifest.json", "/tecnico"]
 
-// Abrir IndexedDB
+// Abrir IndexedDB (no upgrade — the app manages schema)
 function openDB() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION)
-    request.onupgradeneeded = (event) => {
-      const db = event.target.result
-      if (!db.objectStoreNames.contains(STORE_NAME)) {
-        const store = db.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true })
-        store.createIndex("type", "type", { unique: false })
-        store.createIndex("status", "status", { unique: false })
-        store.createIndex("createdAt", "createdAt", { unique: false })
-      }
-      if (!db.objectStoreNames.contains("draft-inspections")) {
-        const draftStore = db.createObjectStore("draft-inspections", { keyPath: "key" })
-        draftStore.createIndex("executionId", "executionId", { unique: false })
-      }
-      if (!db.objectStoreNames.contains("draft-product-usage")) {
-        const usageStore = db.createObjectStore("draft-product-usage", { keyPath: "key" })
-        usageStore.createIndex("executionId", "executionId", { unique: false })
-      }
-      if (!db.objectStoreNames.contains("draft-completions")) {
-        db.createObjectStore("draft-completions", { keyPath: "executionId" })
-      }
-    }
     request.onsuccess = () => resolve(request.result)
     request.onerror = () => reject(request.error)
   })
@@ -93,7 +73,7 @@ async function syncPendingData() {
       const options = {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: op.body,
+        body: typeof op.body === "string" ? op.body : JSON.stringify(op.body),
       }
 
       const response = await fetch(op.url, options)

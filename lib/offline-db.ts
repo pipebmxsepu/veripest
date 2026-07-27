@@ -123,12 +123,13 @@ export async function markOperationFailed(id: number): Promise<void> {
     const getReq = store.get(id)
     getReq.onsuccess = () => {
       const op = getReq.result as PendingOperation
+      if (!op) { resolve(); return }
       op.retries += 1
       op.status = op.retries >= 5 ? "failed" : "pending"
       store.put(op)
     }
-    getReq.onsuccess = () => resolve()
-    getReq.onerror = () => reject(getReq.error)
+    tx.oncomplete = () => resolve()
+    tx.onerror = () => reject(tx.error)
   })
 }
 
@@ -412,10 +413,13 @@ export async function syncAllPending(
         if (op.id) await removeOperation(op.id)
         synced++
       } else {
+        const errorBody = await response.text().catch(() => "unknown")
+        console.warn(`[sync] Failed ${op.type}: ${response.status} — ${errorBody}`)
         if (op.id) await markOperationFailed(op.id)
         failed++
       }
-    } catch {
+    } catch (err) {
+      console.warn(`[sync] Network error for ${op.type}:`, err)
       if (op.id) await markOperationFailed(op.id)
       failed++
     }

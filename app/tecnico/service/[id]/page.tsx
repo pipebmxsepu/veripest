@@ -38,7 +38,7 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
 
   // Fetch execution separately to avoid ambiguous FK error
   let { data: execution } = service
-    ? await supabase.from("service_executions").select("*").eq("service_id", id).maybeSingle()
+    ? await supabase.from("service_executions").select("*").eq("scheduled_service_id", id).maybeSingle()
     : { data: null }
 
   // If scheduled_services.status is in_progress but no execution row exists

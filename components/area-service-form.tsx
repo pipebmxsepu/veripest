@@ -196,6 +196,7 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [draftSaved, setDraftSaved] = useState(false)
+  const draftRestoredRef = useRef(false)
 
   // ── Restore draft from IndexedDB on mount ──────────────────────────────────
   useEffect(() => {
@@ -208,7 +209,10 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
         const drafts = await getDraftInspections(executionId)
         if (cancelled || !drafts || drafts.length === 0) return
         const match = drafts.find((d) => d.deviceId === virtualId)
-        if (match) setFormData(match.formData)
+        if (match && match.formData && Object.keys(match.formData).length > 0) {
+          setFormData(match.formData)
+          draftRestoredRef.current = true
+        }
       } catch { /* ignore */ }
     })()
     return () => { cancelled = true }
@@ -264,7 +268,9 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
     const cachedFields = await getCachedFormFields(cacheKey).catch(() => null)
     if (cachedFields) {
       setFormFields(cachedFields as DeviceFormField[])
-      initFormData(cachedFields as DeviceFormField[])
+      if (!draftRestoredRef.current) {
+        initFormData(cachedFields as DeviceFormField[])
+      }
       setLoading(false)
       getDeviceFormFields("", `${serviceTypeName || ""} ${serviceTypeCategory || ""}`, true, serviceTypeCategory).then((res) => {
         if (res.success && res.data) cacheFormFields(cacheKey, res.data).catch(() => {})
@@ -276,7 +282,9 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
     if (result.success && result.data) {
       setFormFields(result.data)
       cacheFormFields(cacheKey, result.data).catch(() => {})
-      initFormData(result.data)
+      if (!draftRestoredRef.current) {
+        initFormData(result.data)
+      }
     }
     setLoading(false)
   }

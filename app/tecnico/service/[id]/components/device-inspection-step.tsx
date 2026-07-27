@@ -263,8 +263,12 @@ export function DeviceInspectionStep({
   )
 
   // ── Load existing inspections from IndexedDB drafts on mount ───────────────
+  // Only restore savedData and inspectedIds — accumulated is managed by the parent
+  // to avoid double-counting when both parent and child restore from drafts.
   useEffect(() => {
     if (!executionId) return
+    // If parent already provided savedData, skip — it's already restored
+    if (initialSavedData && Object.keys(initialSavedData).length > 0) return
     let cancelled = false
     ;(async () => {
       try {
@@ -274,45 +278,17 @@ export function DeviceInspectionStep({
 
         const newSaved: Record<string, Record<string, unknown>> = {}
         const newIds = new Set<string>()
-        const newAccum: AccumulatedMaterials = {
-          units_by_type: {},
-          total_bait_grams: 0,
-          adhesive_plates: 0,
-          uv_tubes: 0,
-        }
 
         for (const draft of drafts) {
+          if (draft.deviceId.startsWith("area_") || draft.deviceId.startsWith("virtual_")) continue
           newSaved[draft.deviceId] = draft.formData
           newIds.add(draft.deviceId)
-
-          // Compute materials from each draft
-          const fd = draft.formData
-          const unitReplaced = fd["repone_unidad"] === true
-          const typeName = draft.deviceTypeName || "Unidad"
-          const grams1 = Number(fd["cantidad_cebo_gr_1"] ?? fd["gramos_cebo_1"] ?? 0)
-          const grams2 = Number(fd["cantidad_cebo_ausente"] ?? fd["gramos_cebo_2"] ?? 0)
-          const plates = fd["cambio_placa"] === true || fd["cambio_placa_adhesiva"] === true ? 1 : 0
-          const tubes = fd["cambio_tubo"] === true ? 1 : 0
-
-          newAccum.units_by_type[typeName] = (newAccum.units_by_type[typeName] ?? 0) + (unitReplaced ? 1 : 0)
-          newAccum.total_bait_grams += grams1 + grams2
-          newAccum.adhesive_plates += plates
-          newAccum.uv_tubes += tubes
         }
 
-        setSavedData((prev) => ({ ...prev, ...newSaved }))
-        setInspectedIds((prev) => new Set([...prev, ...newIds]))
-        setAccumulated((prev) => ({
-          units_by_type: {
-            ...prev.units_by_type,
-            ...Object.fromEntries(
-              Object.entries(newAccum.units_by_type).map(([k, v]) => [k, (prev.units_by_type[k] ?? 0) + v])
-            ),
-          },
-          total_bait_grams: prev.total_bait_grams + newAccum.total_bait_grams,
-          adhesive_plates: prev.adhesive_plates + newAccum.adhesive_plates,
-          uv_tubes: prev.uv_tubes + newAccum.uv_tubes,
-        }))
+        if (Object.keys(newSaved).length > 0) {
+          setSavedData((prev) => ({ ...prev, ...newSaved }))
+          setInspectedIds((prev) => new Set([...prev, ...newIds]))
+        }
       } catch {
         // IndexedDB not available or error — ignore
       }
@@ -442,6 +418,25 @@ export function DeviceInspectionStep({
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentIndex, currentDevice?.id])
+
+  // Auto-fill info fields (read-only display chips) when fields load
+  useEffect(() => {
+    if (fields.length === 0) return
+    let changed = false
+    const updates: Record<string, unknown> = {}
+    for (const f of fields) {
+      if (f.field_type === "info" && f.field_options && f.field_options.length > 0) {
+        const val = f.field_options[0]
+        if (formData[f.field_name] !== val) {
+          updates[f.field_name] = val
+          changed = true
+        }
+      }
+    }
+    if (changed) {
+      setFormData((prev) => ({ ...prev, ...updates }))
+    }
+  }, [fields])
 
   const setField = useCallback(
     (fieldName: string, value: unknown) => {
@@ -576,8 +571,20 @@ export function DeviceInspectionStep({
     const newSaved: Record<string, Record<string, unknown>> = {}
     const newInspected = new Set(inspectedIds)
 
-    // 1. Auto-save the CURRENT device first so it's also persisted
-    await saveDeviceInspectionV4(executionId, currentDevice.id, deviceTypeName, formData)
+    const isOffline = !navigator.onLine
+
+    // 1. Save the CURRENT device (online or offline)
+    if (isOffline) {
+      await saveDraftInspection(executionId, currentDevice.id, deviceTypeName, formData)
+      await queueOperation("device-inspection", "/api/services/record-inspection", {
+        execution_id: executionId,
+        device_id: currentDevice.id,
+        device_type_name: deviceTypeName,
+        custom_data: formData,
+      })
+    } else {
+      await saveDeviceInspectionV4(executionId, currentDevice.id, deviceTypeName, formData)
+    }
     newSaved[currentDevice.id] = { ...formData }
     newInspected.add(currentDevice.id)
 
@@ -588,7 +595,7 @@ export function DeviceInspectionStep({
     const platesCurrent = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true ? 1 : 0
     const tubesCurrent = formData["cambio_tubo"] === true ? 1 : 0
 
-    // 2. Save each replicated device and accumulate
+    // 2. Save each replicated device
     let totalBaitAdded = grams1Current + grams2Current
     let totalUnitsAdded = unitReplacedCurrent ? 1 : 0
     let totalPlatesAdded = platesCurrent
@@ -597,11 +604,20 @@ export function DeviceInspectionStep({
     for (const targetDeviceId of Array.from(replicateTargets)) {
       const target = devices.find((d) => d.id === targetDeviceId)
       if (!target) continue
-      await saveDeviceInspectionV4(executionId, target.id, deviceTypeName, formData)
+      if (isOffline) {
+        await saveDraftInspection(executionId, target.id, deviceTypeName, formData)
+        await queueOperation("device-inspection", "/api/services/record-inspection", {
+          execution_id: executionId,
+          device_id: target.id,
+          device_type_name: deviceTypeName,
+          custom_data: formData,
+        })
+      } else {
+        await saveDeviceInspectionV4(executionId, target.id, deviceTypeName, formData)
+      }
       newSaved[target.id] = { ...formData }
       newInspected.add(target.id)
 
-      // Accumulate the same materials for each replicated device
       totalBaitAdded += grams1Current + grams2Current
       totalUnitsAdded += unitReplacedCurrent ? 1 : 0
       totalPlatesAdded += platesCurrent
@@ -681,7 +697,7 @@ export function DeviceInspectionStep({
     // Accumulate materials
     const unitReplaced = formData["repone_unidad"] === true
     const grams1 = Number(formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
-    const grams2 = Number(formData["gramos_cebo_2"] ?? 0)
+    const grams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["gramos_cebo_2"] ?? 0)
     const plates = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true ? 1 : 0
     const tubes = formData["cambio_tubo"] === true ? 1 : 0
 
@@ -806,22 +822,15 @@ export function DeviceInspectionStep({
         )}
 
         {field.field_type === "info" && field.field_options && (
-          // Read-only display chip — auto-fills the value in formData
           <div className="flex flex-wrap gap-2">
-            {field.field_options.map((opt) => {
-              // Auto-fill on first render
-              if (formData[field.field_name] !== opt) {
-                setTimeout(() => setField(field.field_name, opt), 0)
-              }
-              return (
-                <span
-                  key={opt}
-                  className="px-4 py-2 rounded-full text-sm font-medium border-2 bg-[#1b263b] text-white border-[#1b263b]"
-                >
-                  {opt}
-                </span>
-              )
-            })}
+            {field.field_options.map((opt) => (
+              <span
+                key={opt}
+                className="px-4 py-2 rounded-full text-sm font-medium border-2 bg-[#1b263b] text-white border-[#1b263b]"
+              >
+                {opt}
+              </span>
+            ))}
           </div>
         )}
 
@@ -1043,22 +1052,6 @@ export function DeviceInspectionStep({
             )}
           </Button>
 
-          {offlineSaved && (
-            <div className="w-full text-center">
-              <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300">
-                Guardado localmente — se sincronizará cuando haya conexión
-              </Badge>
-            </div>
-          )}
-
-          {draftSaved && !offlineSaved && (
-            <div className="w-full text-center">
-              <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300 text-xs">
-                Borrador guardado automáticamente
-              </Badge>
-            </div>
-          )}
-
           {currentIndex < devices.length - 1 && (
             <Button
               variant="outline"
@@ -1070,6 +1063,18 @@ export function DeviceInspectionStep({
             </Button>
           )}
         </div>
+
+        {/* Save status badges */}
+        {offlineSaved && (
+          <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300 w-full text-center justify-center">
+            Guardado localmente — se sincronizará cuando haya conexión
+          </Badge>
+        )}
+        {draftSaved && !offlineSaved && (
+          <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300 text-xs w-full text-center justify-center">
+            Borrador guardado automáticamente
+          </Badge>
+        )}
 
         {/* Continue to next step */}
         {hasInspectedAny && (

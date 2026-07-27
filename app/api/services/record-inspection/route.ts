@@ -9,51 +9,68 @@ export async function POST(request: Request) {
     const {
       execution_id,
       device_id,
+      device_type_name,
+      custom_data,
       status,
-      activity_detected,
-      bait_consumed_grams,
       observations,
-      product_id,
-      quantity_applied,
       technician_latitude,
       technician_longitude,
       gps_accuracy,
     } = body
 
-    const { data: inspection, error: inspectionError } = await supabase
+    // Compute summary counters from custom_data (matching saveDeviceInspectionV4 logic)
+    const formData = custom_data || {}
+    const unitsConsumed = formData["repone_unidad"] === true ? 1 : 0
+    const rawGrams1 = Number(formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
+    const rawGrams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["gramos_cebo_2"] ?? 0)
+    const baitGramsUsed = rawGrams1 + rawGrams2
+
+    // Check if a row already exists for this execution + device pair (idempotent upsert)
+    const { data: existing } = await supabase
       .from("device_inspections")
-      .insert({
-        service_execution_id: execution_id,
-        device_id,
-        status,
-        activity_detected,
-        bait_consumed_grams,
-        observations,
-      })
-      .select()
-      .single()
+      .select("id")
+      .eq("service_execution_id", execution_id)
+      .eq("device_id", device_id)
+      .maybeSingle()
+
+    const payload = {
+      service_execution_id: execution_id,
+      device_id,
+      custom_data: formData,
+      units_consumed: unitsConsumed,
+      bait_grams_used: baitGramsUsed,
+      status: status || "ok",
+      observations: (formData["observaciones"] as string) || observations || null,
+      inspection_date: new Date().toISOString(),
+    }
+
+    let inspectionError
+    if (existing?.id) {
+      const res = await supabase
+        .from("device_inspections")
+        .update(payload)
+        .eq("id", existing.id)
+      inspectionError = res.error
+    } else {
+      const res = await supabase
+        .from("device_inspections")
+        .insert(payload)
+      inspectionError = res.error
+    }
 
     if (inspectionError) {
       return NextResponse.json({ success: false, error: inspectionError.message }, { status: 400 })
     }
 
-    try {
-      await supabase.from("device_inspection_gps").insert({
-        device_inspection_id: inspection.id,
-        technician_latitude,
-        technician_longitude,
-        gps_accuracy_meters: gps_accuracy,
-      })
-    } catch (_) { /* table may not exist yet */ }
-
-    if (product_id && quantity_applied > 0) {
-      await supabase.from("service_product_usage").insert({
-        service_execution_id: execution_id,
-        device_id,
-        product_id,
-        quantity_applied,
-        application_method: "manual",
-      })
+    if (technician_latitude && technician_longitude) {
+      try {
+        await supabase.from("device_inspection_gps").insert({
+          device_inspection_id: existing?.id || "new",
+          technician_latitude,
+          technician_longitude,
+          gps_accuracy_meters: gps_accuracy,
+        })
+      } catch (_) { /* table may not exist yet */ }
     }
 
     try {

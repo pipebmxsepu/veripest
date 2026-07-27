@@ -203,8 +203,8 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           setGpsWarning(validation.error || "Estás demasiado lejos de la sede")
         }
       }
-    } catch {
-      // GPS unavailable — proceed without coordinates
+    } catch (gpsError) {
+      setGpsWarning("No se pudo obtener ubicación GPS — el servicio iniciará sin coordenadas")
     }
 
     setIsLoadingGPS(false)
@@ -380,11 +380,19 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     })
   }
 
+  // ── Auto-redirect to summary when all categories are done ────────────────
+  useEffect(() => {
+    if (currentStep !== "service_picker") return
+    const allDone = categorySteps.every((s) => s.completed)
+    if (allDone && categorySteps.length > 0) {
+      setCurrentStep("summary")
+    }
+  }, [currentStep, categorySteps])
+
   // ── service_picker step ──────────────────────────────────────
   if (currentStep === "service_picker") {
     const allDone = categorySteps.every((s) => s.completed)
     if (allDone && categorySteps.length > 0) {
-      setCurrentStep("summary")
       return null
     }
 
@@ -448,6 +456,20 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     )
   }
 
+  // ── Auto-complete empty categories and return to picker ──────────────────
+  useEffect(() => {
+    if (currentStep !== "inspecting") return
+    const stepCat = categorySteps.find((s) => s.id === selectedCategoryId)
+    const catKey = (stepCat?.category || "").toLowerCase()
+    const catDevices = getDevicesForCategory(catKey)
+    if (catDevices.length === 0 || !stepCat) {
+      if (selectedCategoryId) {
+        setCompletedCategories((prev) => new Set([...prev, selectedCategoryId]))
+      }
+      setCurrentStep("service_picker")
+    }
+  }, [currentStep, selectedCategoryId, categorySteps])
+
   // ── inspecting step (for a single selected category) ────────
   if (currentStep === "inspecting") {
     const stepCat = categorySteps.find((s) => s.id === selectedCategoryId)
@@ -455,12 +477,6 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     const catDevices = getDevicesForCategory(catKey)
 
     if (catDevices.length === 0 || !stepCat) {
-      setCompletedCategories((prev) => {
-        const next = new Set(prev)
-        if (selectedCategoryId) next.add(selectedCategoryId)
-        return next
-      })
-      setCurrentStep("service_picker")
       return null
     }
 

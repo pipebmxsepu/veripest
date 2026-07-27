@@ -256,11 +256,16 @@ export function ServiceSummaryStep({
     }
   }, [workDescription, selectedRecs, observations, freeRec, clientName, clientRut, clientEmail])
 
-  // ── Warn before leaving ───────────────────────────────────────────────────
+  // ── Warn before leaving (only if changes were made) ─────────────────────
+  const hasChangesRef = useRef(false)
+  hasChangesRef.current = workDescription !== autoWorkDescription || selectedRecs.size > 0 || observations !== "" || freeRec !== ""
+
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault()
-      e.returnValue = ""
+      if (hasChangesRef.current) {
+        e.preventDefault()
+        e.returnValue = ""
+      }
     }
     window.addEventListener("beforeunload", handler)
     return () => window.removeEventListener("beforeunload", handler)
@@ -868,7 +873,7 @@ export function ServiceSummaryStep({
                     <button
                       type="button"
                       onClick={() => removePhoto(idx)}
-                      className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 opacity-80 hover:opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
                     >
                       <X className="h-3 w-3" />
                     </button>
