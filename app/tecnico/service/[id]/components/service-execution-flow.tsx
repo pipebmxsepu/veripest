@@ -51,6 +51,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   const [isLoadingGPS, setIsLoadingGPS] = useState(false)
   const [gpsMessage, setGpsMessage] = useState("")
   const [gpsWarning, setGpsWarning] = useState<string | null>(null)
+  const [startError, setStartError] = useState<string | null>(null)
   const [executionId, setExecutionId] = useState<string | null>(service.execution?.id || null)
   const [inspectedDevices, setInspectedDevices] = useState<Set<string>>(new Set())
   const [accumulatedMaterials, setAccumulatedMaterials] = useState<AccumulatedMaterials>({
@@ -189,6 +190,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     setIsLoadingGPS(true)
     setGpsMessage("Capturando ubicación...")
     setGpsWarning(null)
+    setStartError(null)
 
     let lat: number | null = null
     let lng: number | null = null
@@ -281,9 +283,12 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
             status: "in_progress",
           }),
         })
+      } else {
+        setStartError(data.error || "Error al iniciar el servicio. Intenta de nuevo.")
       }
     } catch (error) {
       console.error("Error starting service:", error)
+      setStartError("Error de conexión al iniciar el servicio. Verifica tu red e intenta de nuevo.")
     }
   }
 
@@ -351,12 +356,13 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     })
   }
 
-  // ── Auto-redirect to summary when all categories are done ────────────────
+  // ── Auto-redirect to summary when all categories are done (with delay to avoid flash) ──
   useEffect(() => {
     if (currentStep !== "service_picker") return
     const allDone = categorySteps.every((s) => s.completed)
     if (allDone && categorySteps.length > 0) {
-      setCurrentStep("summary")
+      const timer = setTimeout(() => setCurrentStep("summary"), 300)
+      return () => clearTimeout(timer)
     }
   }, [currentStep, categorySteps])
 
@@ -424,10 +430,10 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
 
     return (
       <div className="min-h-screen bg-gray-50 pb-6">
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 mb-6">
+        <div className="bg-[#1b263b] text-white p-6 mb-6">
           <div className="max-w-4xl mx-auto">
             <h1 className="text-xl font-bold mb-1">{service.client?.client_name}</h1>
-            <p className="text-blue-100">{service.location?.location_name}</p>
+            <p className="text-white/70">{service.location?.location_name}</p>
           </div>
         </div>
         <div className="max-w-4xl mx-auto px-4 space-y-4">
@@ -524,20 +530,20 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
 
     return (
       <div className="min-h-screen bg-gray-50 pb-6">
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 mb-6">
+        <div className="bg-[#1b263b] text-white p-6 mb-6">
           <div className="max-w-4xl mx-auto">
             <button
               type="button"
               onClick={() => setCurrentStep("service_picker")}
-              className="flex items-center gap-1.5 text-white/80 hover:text-white text-sm mb-4 -ml-0.5 transition-colors"
+              className="flex items-center gap-1.5 text-white/70 hover:text-white text-sm mb-4 -ml-0.5 transition-colors"
             >
               <ArrowLeft className="h-4 w-4" />
               Volver
             </button>
             <h1 className="text-xl font-bold mb-1">{service.client?.client_name}</h1>
-            <p className="text-blue-100">{service.location?.location_name}</p>
+            <p className="text-white/70">{service.location?.location_name}</p>
             <div className="flex items-center gap-2 mt-2">
-              <span className="bg-white/20 text-white text-xs px-2 py-0.5 rounded-full">
+              <span className="bg-white/15 text-white text-xs px-2 py-0.5 rounded-full">
                 {SERVICE_CATEGORY_LABELS[(stepCat?.category || "").toLowerCase()] || stepCat?.name || service.service_type?.name}
               </span>
             </div>
@@ -569,12 +575,12 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   // ── START screen ─────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-gray-50 pb-6">
-      <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white p-6 mb-6">
+      <div className="bg-[#1b263b] text-white p-6 mb-6">
         <div className="max-w-4xl mx-auto">
           <button
             type="button"
             onClick={() => router.back()}
-            className="flex items-center gap-1.5 text-white/80 hover:text-white text-sm mb-4 -ml-0.5 transition-colors"
+            className="flex items-center gap-1.5 text-white/70 hover:text-white text-sm mb-4 -ml-0.5 transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
             Volver
@@ -583,11 +589,11 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           <p className="text-blue-100">{service.location.location_name}</p>
           <div className="flex items-center gap-2 mt-3 flex-wrap">
             {catTypes.map((st) => (
-              <Badge key={st.id} className="bg-white/20 text-white border-white/30">
+              <Badge key={st.id} className="bg-white/15 text-white border-white/20">
                 {SERVICE_CATEGORY_LABELS[st.category?.toLowerCase()] || st.name}
               </Badge>
             ))}
-            <Badge className="bg-white/20 text-white border-white/30">
+            <Badge className="bg-white/15 text-white border-white/20">
               <Clock className="h-3 w-3 mr-1" />
               {service.scheduled_time || "No especificada"}
             </Badge>
@@ -651,7 +657,13 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
                 <AlertDescription className="text-sm">{gpsWarning}</AlertDescription>
               </Alert>
             )}
-            <Button onClick={handleStartService} disabled={isLoadingGPS} className="w-full bg-green-600 hover:bg-green-700" size="lg">
+            {startError && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription className="text-sm">{startError}</AlertDescription>
+              </Alert>
+            )}
+            <Button onClick={handleStartService} disabled={isLoadingGPS} className="w-full bg-[#1b263b] hover:bg-[#0f172a] text-white" size="lg">
               {isLoadingGPS ? (
                 <>
                   <div className="h-5 w-5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />

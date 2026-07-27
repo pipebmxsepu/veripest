@@ -401,7 +401,7 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
         <button
           type="button"
           onClick={onBack}
-          className="flex items-center gap-1.5 text-white/80 hover:text-white text-sm mb-2 -ml-0.5 transition-colors"
+          className="flex items-center gap-1.5 text-gray-600 hover:text-gray-900 text-sm mb-2 -ml-0.5 transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
           Volver
@@ -409,7 +409,14 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
       )}
 
       {formFields.length === 0 ? (
-        <p className="text-muted-foreground text-center py-8">No hay campos configurados para este servicio.</p>
+        <div className="text-center py-8 space-y-3">
+          <p className="text-muted-foreground">No hay campos configurados para este servicio.</p>
+          {onBack && (
+            <Button variant="outline" onClick={onBack}>
+              Volver al listado
+            </Button>
+          )}
+        </div>
       ) : (
         sections.map((section) => {
           if (section.fields.length === 0) return null

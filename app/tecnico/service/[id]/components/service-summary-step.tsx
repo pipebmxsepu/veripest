@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { CheckCircle2, AlertCircle, FileText, Package, ArrowLeft, Pen, Trash2, User, WifiOff, Camera, X, MapPin } from "lucide-react"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { AccumulatedMaterials } from "@/types/service-execution"
 import { queueOperation, saveDraftCompletion, saveDraftProductUsage } from "@/lib/offline-db"
 import { SERVICE_CATEGORY_LABELS } from "@/lib/service-categories"
@@ -167,6 +168,7 @@ export function ServiceSummaryStep({
   const [freeRec, setFreeRec] = useState("")
   const [isCompleting, setIsCompleting] = useState(false)
   const [draftSaved, setDraftSaved] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
 
   // Client data — auto-filled
   const [clientName, setClientName] = useState(
@@ -599,20 +601,20 @@ export function ServiceSummaryStep({
   const totalBaitGrams = accumulatedMaterials.total_bait_grams
 
   return (
-    <div className="min-h-screen bg-background pb-8">
+    <div className="min-h-screen bg-gray-50 pb-8">
       {/* Header */}
-      <div className="bg-[#2d6a4f] text-white px-4 pt-5 pb-4">
+      <div className="bg-[#1b263b] text-white px-4 pt-5 pb-4">
         <div className="max-w-xl mx-auto">
           <button
             type="button"
             onClick={onBackToInspection}
-            className="flex items-center gap-1.5 text-white/80 hover:text-white text-sm mb-3 -ml-0.5 transition-colors"
+            className="flex items-center gap-1.5 text-white/70 hover:text-white text-sm mb-3 -ml-0.5 transition-colors"
           >
             <ArrowLeft className="h-4 w-4" />
             Volver
           </button>
           <h1 className="text-xl font-bold mb-1">Resumen del Servicio</h1>
-          <p className="text-sm text-white/80">Revisa, agrega productos y finaliza</p>
+          <p className="text-sm text-white/70">Revisa, agrega productos y finaliza</p>
         </div>
       </div>
 
@@ -978,23 +980,42 @@ export function ServiceSummaryStep({
         )}
 
         <Button
-          onClick={handleCompleteService}
+          onClick={() => setShowConfirm(true)}
           disabled={isCompleting}
-          className="w-full bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold"
+          className="w-full bg-[#1b263b] hover:bg-[#0f172a] text-white font-semibold"
           size="lg"
         >
-          {isCompleting ? (
-            <>
-              <div className="h-5 w-5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
-              Finalizando servicio...
-            </>
-          ) : (
-            <>
-              <FileText className="h-5 w-5 mr-2" />
-              Completar Servicio y Generar Certificado
-            </>
-          )}
+          <FileText className="h-5 w-5 mr-2" />
+          Completar Servicio y Generar Certificado
         </Button>
+
+        <Dialog open={showConfirm} onOpenChange={setShowConfirm}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>¿Completar servicio?</DialogTitle>
+              <DialogDescription>
+                Se generará el certificado del servicio y la información quedará registrada.
+                {!hasSignature && " No has capturado la firma del cliente."}
+              </DialogDescription>
+            </DialogHeader>
+            {!hasSignature && (
+              <p className="text-sm text-amber-600 bg-amber-50 border border-amber-200 rounded px-3 py-2">
+                Recuerda capturar la firma del representante antes de finalizar.
+              </p>
+            )}
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowConfirm(false)}>
+                Cancelar
+              </Button>
+              <Button
+                onClick={() => { setShowConfirm(false); handleCompleteService() }}
+                className="bg-[#1b263b] hover:bg-[#0f172a] text-white"
+              >
+                {isCompleting ? "Finalizando..." : "Sí, completar"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </div>
   )
