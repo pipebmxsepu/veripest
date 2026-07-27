@@ -258,7 +258,7 @@ FROM higienizado_type, (VALUES
   ('metodologia', 'Metodología', 'select', ARRAY['Aspersión', 'Vaporizado', 'Rociador', 'Nebulización', 'Termonebulizador'], true, 1),
   ('tiempo_reingreso', 'Tiempo de Reingreso Recomendado', 'select', ARRAY['5 minutos', '15 minutos', '20 minutos', '30 minutos', '50 minutos', '1 hora', '1:30 horas', '2 horas', '4 horas', '24 horas'], true, 2),
   ('senalizacion', 'Señalización del Servicio', 'boolean', NULL, true, 3),
-  ('tipos_control', 'Tipos de Control Realizados', 'multiselect', ARRAY['Virus', 'Bacterias', 'Moho', 'Hongos'], true, 4),
+  ('tipos_control', 'Tipos de Control Realizados', 'multiselect', ARRAY['Virus', 'Bacterias', 'Esporas bacterianas', 'Moho', 'Hongos'], true, 4),
   ('producto_usado', 'Producto Utilizado', 'text', NULL, true, 5),
   ('cantidad_producto', 'Cantidad de Producto', 'number', NULL, true, 6),
   ('notas', 'Notas', 'text', NULL, false, 7)
@@ -296,7 +296,7 @@ FROM sanitizado_type, (VALUES
   ('metodologia', 'Metodología', 'select', ARRAY['Aspersión', 'Vaporizado', 'Rociador', 'Nebulización', 'Termonebulizador'], true, 1),
   ('tiempo_reingreso', 'Tiempo de Reingreso Recomendado', 'select', ARRAY['5 minutos', '15 minutos', '20 minutos', '30 minutos', '50 minutos', '1 hora', '1:30 horas', '2 horas', '4 horas', '24 horas'], true, 2),
   ('senalizacion', 'Señalización del Servicio', 'boolean', NULL, true, 3),
-  ('tipos_control', 'Tipos de Control Realizados', 'multiselect', ARRAY['Virus', 'Bacterias', 'Moho', 'Hongos'], true, 4),
+  ('tipos_control', 'Tipos de Control Realizados', 'multiselect', ARRAY['Virus', 'Bacterias', 'Esporas bacterianas', 'Moho', 'Hongos'], true, 4),
   ('producto_usado', 'Producto Utilizado', 'text', NULL, true, 5),
   ('cantidad_producto', 'Cantidad de Producto', 'number', NULL, true, 6),
   ('notas', 'Notas', 'text', NULL, false, 7)

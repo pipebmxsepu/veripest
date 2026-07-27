@@ -179,7 +179,7 @@ SELECT t.id, f.field_name, f.field_label, f.field_type, f.field_options, f.is_re
 FROM t, (VALUES
   ('area_tratada',      'Área Tratada',                    'multiselect', ARRAY['Baños','Cocina','Interior','Exterior','Bodegas','Oficinas'],              true,  1),
   ('metodologia',       'Metodología Aplicada',            'select',      ARRAY['Aspersión','Vaporizado','Rociador','Nebulización','Termonebulizador'],    true,  2),
-  ('tipos_control',     'Agentes Controlados',             'multiselect', ARRAY['Virus','Bacterias','Moho','Hongos'],                                      true,  3),
+  ('tipos_control',     'Agentes Controlados',             'multiselect', ARRAY['Virus','Bacterias','Esporas bacterianas','Moho','Hongos'],                                      true,  3),
   ('senalizacion',      'Se Señalizó el Área',             'boolean',     NULL,                                                                            true,  4),
   ('producto_usado',    'Producto Utilizado',              'text',        NULL,                                                                            true,  5),
   ('cantidad_producto', 'Cantidad de Producto',            'number',      NULL,                                                                            true,  6),
@@ -201,7 +201,7 @@ SELECT t.id, f.field_name, f.field_label, f.field_type, f.field_options, f.is_re
 FROM t, (VALUES
   ('area_tratada',      'Área Tratada',                    'multiselect', ARRAY['Baños','Cocina','Interior','Exterior','Bodegas','Oficinas'],              true,  1),
   ('metodologia',       'Metodología Aplicada',            'select',      ARRAY['Aspersión','Vaporizado','Rociador','Nebulización','Termonebulizador'],    true,  2),
-  ('tipos_control',     'Agentes Controlados',             'multiselect', ARRAY['Virus','Bacterias','Moho','Hongos'],                                      true,  3),
+  ('tipos_control',     'Agentes Controlados',             'multiselect', ARRAY['Virus','Bacterias','Esporas bacterianas','Moho','Hongos'],                                      true,  3),
   ('senalizacion',      'Se Señalizó el Área',             'boolean',     NULL,                                                                            true,  4),
   ('producto_usado',    'Producto Utilizado',              'text',        NULL,                                                                            true,  5),
   ('cantidad_producto', 'Cantidad de Producto',            'number',      NULL,                                                                            true,  6),
