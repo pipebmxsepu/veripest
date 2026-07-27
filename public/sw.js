@@ -1,8 +1,8 @@
 // Service Worker para VeriPest Técnico PWA — con IndexedDB offline sync
-const CACHE_NAME = "veripest-v2"
+const CACHE_NAME = "veripest-v3"
 const OFFLINE_URL = "/offline"
 const DB_NAME = "veripest-offline"
-const DB_VERSION = 1
+const DB_VERSION = 2
 const STORE_NAME = "pending-sync"
 
 const STATIC_CACHE_URLS = ["/", "/offline", "/manifest.json", "/tecnico"]
@@ -18,6 +18,17 @@ function openDB() {
         store.createIndex("type", "type", { unique: false })
         store.createIndex("status", "status", { unique: false })
         store.createIndex("createdAt", "createdAt", { unique: false })
+      }
+      if (!db.objectStoreNames.contains("draft-inspections")) {
+        const draftStore = db.createObjectStore("draft-inspections", { keyPath: "key" })
+        draftStore.createIndex("executionId", "executionId", { unique: false })
+      }
+      if (!db.objectStoreNames.contains("draft-product-usage")) {
+        const usageStore = db.createObjectStore("draft-product-usage", { keyPath: "key" })
+        usageStore.createIndex("executionId", "executionId", { unique: false })
+      }
+      if (!db.objectStoreNames.contains("draft-completions")) {
+        db.createObjectStore("draft-completions", { keyPath: "executionId" })
       }
     }
     request.onsuccess = () => resolve(request.result)

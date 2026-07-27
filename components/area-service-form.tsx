@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -195,6 +195,63 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
   const [formData, setFormData] = useState<Record<string, any>>({})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [draftSaved, setDraftSaved] = useState(false)
+
+  // ── Restore draft from IndexedDB on mount ──────────────────────────────────
+  useEffect(() => {
+    if (!executionId || !serviceTypeCategory) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const { getDraftInspections } = await import("@/lib/offline-db")
+        const virtualId = `area_${executionId}_${serviceTypeCategory}`
+        const drafts = await getDraftInspections(executionId)
+        if (cancelled || !drafts || drafts.length === 0) return
+        const match = drafts.find((d) => d.deviceId === virtualId)
+        if (match) setFormData(match.formData)
+      } catch { /* ignore */ }
+    })()
+    return () => { cancelled = true }
+  }, [executionId, serviceTypeCategory])
+
+  // ── Debounced auto-save to IndexedDB ──────────────────────────────────────
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const formDataRef = useRef(formData)
+  formDataRef.current = formData
+
+  useEffect(() => {
+    if (!executionId || !serviceTypeCategory || loading || Object.keys(formData).length === 0) return
+
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
+    autoSaveTimerRef.current = setTimeout(async () => {
+      try {
+        const { saveDraftInspection } = await import("@/lib/offline-db")
+        const virtualId = `area_${executionId}_${serviceTypeCategory}`
+        await saveDraftInspection(executionId, virtualId, serviceTypeName || serviceTypeCategory, formData)
+        setDraftSaved(true)
+        setTimeout(() => setDraftSaved(false), 2000)
+      } catch { /* ignore */ }
+    }, 1500)
+
+    return () => {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
+    }
+  }, [formData, executionId, serviceTypeCategory, loading])
+
+  // ── Warn before leaving with unsaved changes ──────────────────────────────
+  const hasUnsavedRef = useRef(false)
+  hasUnsavedRef.current = Object.keys(formData).length > 0
+
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedRef.current) {
+        e.preventDefault()
+        e.returnValue = ""
+      }
+    }
+    window.addEventListener("beforeunload", handler)
+    return () => window.removeEventListener("beforeunload", handler)
+  }, [])
 
   useEffect(() => {
     loadFields()
@@ -429,8 +486,11 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
         })
       )}
 
-      <div className="flex justify-end pt-4 border-t">
-        <Button onClick={handleSave} disabled={saving || loading}>
+      <div className="flex justify-between items-center pt-4 border-t gap-3">
+        {draftSaved && (
+          <span className="text-xs text-blue-600 font-medium">Borrador guardado</span>
+        )}
+        <Button onClick={handleSave} disabled={saving || loading} className="ml-auto">
           {saving ? "Guardando..." : "Guardar y Continuar"}
         </Button>
       </div>

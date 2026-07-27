@@ -62,6 +62,69 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   const [completedCategories, setCompletedCategories] = useState<Set<string>>(new Set())
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
 
+  // ── Restore inspection state from IndexedDB drafts on mount ───────────────
+  useEffect(() => {
+    const execId = service.execution?.id
+    if (!execId) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const { getDraftInspections } = await import("@/lib/offline-db")
+        const drafts = await getDraftInspections(execId)
+        if (cancelled || !drafts || drafts.length === 0) return
+
+        const newSaved: Record<string, Record<string, unknown>> = {}
+        const newIds = new Set<string>()
+        const newAccum: AccumulatedMaterials = {
+          units_by_type: {},
+          total_bait_grams: 0,
+          adhesive_plates: 0,
+          uv_tubes: 0,
+        }
+
+        for (const draft of drafts) {
+          // Skip virtual/area device drafts (they don't correspond to physical devices)
+          if (draft.deviceId.startsWith("area_") || draft.deviceId.startsWith("virtual_")) continue
+
+          newSaved[draft.deviceId] = draft.formData
+          newIds.add(draft.deviceId)
+
+          const fd = draft.formData
+          const unitReplaced = fd["repone_unidad"] === true
+          const typeName = draft.deviceTypeName || "Unidad"
+          const grams1 = Number(fd["cantidad_cebo_gr_1"] ?? fd["gramos_cebo_1"] ?? 0)
+          const grams2 = Number(fd["cantidad_cebo_ausente"] ?? fd["gramos_cebo_2"] ?? 0)
+          const plates = fd["cambio_placa"] === true || fd["cambio_placa_adhesiva"] === true ? 1 : 0
+          const tubes = fd["cambio_tubo"] === true ? 1 : 0
+
+          newAccum.units_by_type[typeName] = (newAccum.units_by_type[typeName] ?? 0) + (unitReplaced ? 1 : 0)
+          newAccum.total_bait_grams += grams1 + grams2
+          newAccum.adhesive_plates += plates
+          newAccum.uv_tubes += tubes
+        }
+
+        setInspectionSavedData((prev) => ({ ...prev, ...newSaved }))
+        setInspectedDevices((prev) => new Set([...prev, ...newIds]))
+        setAccumulatedMaterials((prev) => ({
+          units_by_type: {
+            ...prev.units_by_type,
+            ...Object.fromEntries(
+              Object.entries(newAccum.units_by_type).map(([k, v]) => [k, (prev.units_by_type[k] ?? 0) + v])
+            ),
+          },
+          total_bait_grams: prev.total_bait_grams + newAccum.total_bait_grams,
+          adhesive_plates: prev.adhesive_plates + newAccum.adhesive_plates,
+          uv_tubes: prev.uv_tubes + newAccum.uv_tubes,
+        }))
+
+        // Determine completed categories from inspected device categories
+        // (simple heuristic: if all devices of a category are inspected, mark complete)
+        // This is restored when the service_picker step renders
+      } catch { /* ignore */ }
+    })()
+    return () => { cancelled = true }
+  }, [service.execution?.id, devices])
+
   useEffect(() => {
     const execution = service.execution
     if (execution) {

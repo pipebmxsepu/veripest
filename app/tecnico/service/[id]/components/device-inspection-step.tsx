@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -33,6 +33,7 @@ import { getDeviceFormFields, saveDeviceInspectionV4 } from "@/actions/service-e
 import type { DeviceFormField, AccumulatedMaterials } from "@/types/service-execution"
 import type { GPSCoordinates } from "@/lib/gps-validation"
 import { saveDraftInspection, cacheFormFields, getCachedFormFields, queueOperation } from "@/lib/offline-db"
+import type { DraftInspection } from "@/lib/offline-db"
 
 interface DeviceInspectionStepProps {
   executionId: string
@@ -250,6 +251,7 @@ export function DeviceInspectionStep({
   // Restore saved state when navigating back from summary
   const [savedData, setSavedData] = useState<Record<string, Record<string, unknown>>>(initialSavedData ?? {})
   const [inspectedIds, setInspectedIds] = useState<Set<string>>(initialInspectedIds ?? new Set())
+  const [draftSaved, setDraftSaved] = useState(false)
 
   const [accumulated, setAccumulated] = useState<AccumulatedMaterials>(
     initialAccumulated ?? {
@@ -259,6 +261,64 @@ export function DeviceInspectionStep({
       uv_tubes: 0,
     }
   )
+
+  // ── Load existing inspections from IndexedDB drafts on mount ───────────────
+  useEffect(() => {
+    if (!executionId) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const { getDraftInspections } = await import("@/lib/offline-db")
+        const drafts = await getDraftInspections(executionId)
+        if (cancelled || !drafts || drafts.length === 0) return
+
+        const newSaved: Record<string, Record<string, unknown>> = {}
+        const newIds = new Set<string>()
+        const newAccum: AccumulatedMaterials = {
+          units_by_type: {},
+          total_bait_grams: 0,
+          adhesive_plates: 0,
+          uv_tubes: 0,
+        }
+
+        for (const draft of drafts) {
+          newSaved[draft.deviceId] = draft.formData
+          newIds.add(draft.deviceId)
+
+          // Compute materials from each draft
+          const fd = draft.formData
+          const unitReplaced = fd["repone_unidad"] === true
+          const typeName = draft.deviceTypeName || "Unidad"
+          const grams1 = Number(fd["cantidad_cebo_gr_1"] ?? fd["gramos_cebo_1"] ?? 0)
+          const grams2 = Number(fd["cantidad_cebo_ausente"] ?? fd["gramos_cebo_2"] ?? 0)
+          const plates = fd["cambio_placa"] === true || fd["cambio_placa_adhesiva"] === true ? 1 : 0
+          const tubes = fd["cambio_tubo"] === true ? 1 : 0
+
+          newAccum.units_by_type[typeName] = (newAccum.units_by_type[typeName] ?? 0) + (unitReplaced ? 1 : 0)
+          newAccum.total_bait_grams += grams1 + grams2
+          newAccum.adhesive_plates += plates
+          newAccum.uv_tubes += tubes
+        }
+
+        setSavedData((prev) => ({ ...prev, ...newSaved }))
+        setInspectedIds((prev) => new Set([...prev, ...newIds]))
+        setAccumulated((prev) => ({
+          units_by_type: {
+            ...prev.units_by_type,
+            ...Object.fromEntries(
+              Object.entries(newAccum.units_by_type).map(([k, v]) => [k, (prev.units_by_type[k] ?? 0) + v])
+            ),
+          },
+          total_bait_grams: prev.total_bait_grams + newAccum.total_bait_grams,
+          adhesive_plates: prev.adhesive_plates + newAccum.adhesive_plates,
+          uv_tubes: prev.uv_tubes + newAccum.uv_tubes,
+        }))
+      } catch {
+        // IndexedDB not available or error — ignore
+      }
+    })()
+    return () => { cancelled = true }
+  }, [executionId])
 
   // ── navigation: carousel ref ──────────────────────────────────────────────
   const [showAllDevices, setShowAllDevices] = useState(false)
@@ -273,6 +333,43 @@ export function DeviceInspectionStep({
     d?.device_type?.name ?? d?.device_types?.name ?? d?.device_type_name ?? "Unidad"
   const getZoneName = (d: any) =>
     d?.location_zones?.name ?? d?.location_detail ?? d?.zone_name ?? ""
+
+  // ── Debounced auto-save to IndexedDB ──────────────────────────────────────
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    if (!executionId || !currentDevice?.id) return
+    if (Object.keys(formData).length === 0) return
+
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
+    autoSaveTimerRef.current = setTimeout(async () => {
+      try {
+        const deviceTypeName = getDeviceTypeName(currentDevice)
+        await saveDraftInspection(executionId, currentDevice.id, deviceTypeName, formData)
+        setDraftSaved(true)
+        setTimeout(() => setDraftSaved(false), 2000)
+      } catch { /* ignore */ }
+    }, 1500)
+
+    return () => {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
+    }
+  }, [formData, executionId, currentDevice?.id])
+
+  // ── Warn before leaving with unsaved changes ──────────────────────────────
+  const hasUnsavedRef = useRef(false)
+  hasUnsavedRef.current = Object.keys(formData).length > 0 && !inspectedIds.has(currentDevice?.id)
+
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedRef.current) {
+        e.preventDefault()
+        e.returnValue = ""
+      }
+    }
+    window.addEventListener("beforeunload", handler)
+    return () => window.removeEventListener("beforeunload", handler)
+  }, [])
 
   // Scroll the carousel chip into view when currentIndex changes
   useEffect(() => {
@@ -950,6 +1047,14 @@ export function DeviceInspectionStep({
             <div className="w-full text-center">
               <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300">
                 Guardado localmente — se sincronizará cuando haya conexión
+              </Badge>
+            </div>
+          )}
+
+          {draftSaved && !offlineSaved && (
+            <div className="w-full text-center">
+              <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-300 text-xs">
+                Borrador guardado automáticamente
               </Badge>
             </div>
           )}

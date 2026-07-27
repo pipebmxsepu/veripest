@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef, useMemo } from "react"
+import { useState, useRef, useMemo, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -152,15 +152,22 @@ export function ServiceSummaryStep({
     return parts.join(" ")
   }, [inspectedDevices, devices, inspectionSavedData, service, completedCategoryIds, completedAreaData])
 
+  const RECOMMENDATION_PRESETS = [
+    "No bloquear estaciones",
+    "Sellar puntos de ingreso",
+    "Revisar estaciones periódicamente",
+    "Mantener áreas sin residuos",
+    "Almacenar alimentos en recipientes herméticos",
+    "Programar visita de seguimiento",
+  ]
+
   // ── State ──
   const [workDescription, setWorkDescription] = useState(autoWorkDescription)
   const [selectedRecs, setSelectedRecs] = useState<Set<string>>(new Set())
   const [observations, setObservations] = useState("")
   const [freeRec, setFreeRec] = useState("")
   const [isCompleting, setIsCompleting] = useState(false)
-
-  const chipText = Array.from(selectedRecs).join(". ") + (selectedRecs.size > 0 ? ". " : "")
-  const combinedRecs = chipText + freeRec
+  const [draftSaved, setDraftSaved] = useState(false)
 
   // Client data — auto-filled
   const [clientName, setClientName] = useState(
@@ -168,6 +175,9 @@ export function ServiceSummaryStep({
   )
   const [clientRut, setClientRut] = useState(service?.client?.client_rut || "")
   const [clientEmail, setClientEmail] = useState(service?.client?.contact_email || "")
+
+  const chipText = Array.from(selectedRecs).join(". ") + (selectedRecs.size > 0 ? ". " : "")
+  const combinedRecs = chipText + freeRec
 
   // Signature
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -179,14 +189,82 @@ export function ServiceSummaryStep({
   const [photos, setPhotos] = useState<{ url: string; name: string }[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const RECOMMENDATION_PRESETS = [
-    "No bloquear estaciones",
-    "Sellar puntos de ingreso",
-    "Revisar estaciones periódicamente",
-    "Mantener áreas sin residuos",
-    "Almacenar alimentos en recipientes herméticos",
-    "Programar visita de seguimiento",
-  ]
+  // ── Restore draft completion from IndexedDB on mount ─────────────────────
+  useEffect(() => {
+    if (!executionId) return
+    let cancelled = false
+    ;(async () => {
+      try {
+        const { getDraftCompletion } = await import("@/lib/offline-db")
+        const draft = await getDraftCompletion(executionId)
+        if (cancelled || !draft) return
+        if (draft.workDescription) setWorkDescription(draft.workDescription)
+        if (draft.observations) setObservations(draft.observations)
+        if (draft.recommendations) {
+          const parts = draft.recommendations.split(". ").filter(Boolean)
+          const known = new Set(RECOMMENDATION_PRESETS)
+          const matched = new Set<string>()
+          const free: string[] = []
+          for (const p of parts) {
+            const clean = p.replace(/\.$/, "").trim()
+            if (known.has(clean)) matched.add(clean)
+            else free.push(p)
+          }
+          setSelectedRecs(matched)
+          setFreeRec(free.join(". "))
+        }
+        if (draft.clientNameSigned) setClientName(draft.clientNameSigned)
+        if (draft.clientRut) setClientRut(draft.clientRut)
+        if (draft.certificateSentTo) setClientEmail(draft.certificateSentTo)
+      } catch { /* ignore */ }
+    })()
+    return () => { cancelled = true }
+  }, [executionId])
+
+  // ── Debounced auto-save to IndexedDB ──────────────────────────────────────
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  useEffect(() => {
+    if (!executionId) return
+
+    if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
+    autoSaveTimerRef.current = setTimeout(async () => {
+      try {
+        const chipTextInner = Array.from(selectedRecs).join(". ") + (selectedRecs.size > 0 ? ". " : "")
+        const combinedRecsInner = chipTextInner + freeRec
+        await saveDraftCompletion({
+          executionId,
+          serviceId,
+          workDescription: workDescription || null,
+          recommendations: combinedRecsInner || null,
+          observations: observations || null,
+          clientNameSigned: clientName || null,
+          clientRut: clientRut || null,
+          certificateNumber: null,
+          certificateSentTo: clientEmail || null,
+          clientSignatureUrl: null,
+          endLatitude: null,
+          endLongitude: null,
+        })
+        setDraftSaved(true)
+        setTimeout(() => setDraftSaved(false), 2000)
+      } catch { /* ignore */ }
+    }, 2000)
+
+    return () => {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
+    }
+  }, [workDescription, selectedRecs, observations, freeRec, clientName, clientRut, clientEmail])
+
+  // ── Warn before leaving ───────────────────────────────────────────────────
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ""
+    }
+    window.addEventListener("beforeunload", handler)
+    return () => window.removeEventListener("beforeunload", handler)
+  }, [])
 
   // ── Products ──
   const [assignments, setAssignments] = useState<ProductAssignment[]>(() => {
@@ -441,6 +519,8 @@ export function ServiceSummaryStep({
           certificateNumber: certNumber,
           certificateSentTo: clientEmail || null,
           clientSignatureUrl: signatureDataUrl,
+          endLatitude: null,
+          endLongitude: null,
         })
         await queueOperation("complete-execution", "/api/services/complete-execution", completionPayload)
         await queueOperation("update-status", "/api/services/update-status", {
@@ -859,6 +939,10 @@ export function ServiceSummaryStep({
             </div>
           </CardContent>
         </Card>
+
+        {draftSaved && (
+          <p className="text-xs text-blue-600 text-center font-medium">Borrador guardado automáticamente</p>
+        )}
 
         <Button
           onClick={handleCompleteService}

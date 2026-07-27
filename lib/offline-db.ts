@@ -334,6 +334,7 @@ export async function removeDraftProductUsage(executionId: string): Promise<void
 export interface DraftCompletion {
   executionId: string
   serviceId: string
+  workDescription: string | null
   recommendations: string | null
   observations: string | null
   endLatitude: number | null
@@ -347,7 +348,7 @@ export interface DraftCompletion {
   synced: boolean
 }
 
-export async function saveDraftCompletion(data: DraftCompletion): Promise<void> {
+export async function saveDraftCompletion(data: Omit<DraftCompletion, "savedAt" | "synced">): Promise<void> {
   const db = await openOfflineDB()
   return new Promise((resolve, reject) => {
     const tx = db.transaction("draft-completions", "readwrite")
