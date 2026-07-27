@@ -75,11 +75,21 @@ function applyAutoTriggers(
   newData: Record<string, unknown>,
 ): Record<string, unknown> {
   if (!field.auto_trigger) return newData
-  const match = field.auto_trigger.match(/^force_true_if:(\w+)=(.+)$/)
-  if (!match) return newData
-  const [, watchField, watchValue] = match
-  if (String(newData[watchField] ?? formData[watchField] ?? "") === watchValue) {
-    return { ...newData, [field.field_name]: true }
+  // Support: force_true_if:field=value  OR  force_true_if:field_in_val1,val2
+  const matchExact = field.auto_trigger.match(/^force_true_if:(\w+)=(.+)$/)
+  const matchIn = field.auto_trigger.match(/^force_true_if:(\w+)_(?:in|includes)_(.+)$/)
+  if (matchExact) {
+    const [, watchField, watchValue] = matchExact
+    if (String(newData[watchField] ?? formData[watchField] ?? "") === watchValue) {
+      return { ...newData, [field.field_name]: true }
+    }
+  } else if (matchIn) {
+    const [, watchField, valuesStr] = matchIn
+    const allowedValues = valuesStr.split(",")
+    const currentVal = String(newData[watchField] ?? formData[watchField] ?? "")
+    if (allowedValues.includes(currentVal)) {
+      return { ...newData, [field.field_name]: true }
+    }
   }
   return newData
 }
@@ -537,8 +547,8 @@ export function DeviceInspectionStep({
           next = { ...next, tipo_insecto: undefined, cantidad_insectos: undefined }
         }
 
-        // If 100% consumo, force repone_cebo
-        if (fieldName === "porcentaje_consumo" && value === "100%") {
+        // If 80% or 100% consumo, force repone_cebo
+        if (fieldName === "porcentaje_consumo" && (value === "100%" || value === "80%")) {
           next = { ...next, repone_cebo: true }
         }
 

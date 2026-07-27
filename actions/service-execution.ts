@@ -528,7 +528,7 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
 
     // Sub-tipo C: Desinsectación química — servicio de área, SIN dispositivo físico
     return [
-      mk("metodologia",              "Metodología",                    "select",  1,  ["Aspersión", "Aspersión focalizada", "Motopulverización", "Nebulización (ULV)", "Termonebulización", "Aplicación en gel", "Nube de humo", "Feromonas", "Pintura o parche", "Inyección", "Espolvoreo", "Aspirado", "Trampa insectos", "Vapor", "Espuma", "No aplica"], true, null, null, "tratamiento"),
+      mk("metodologia",              "Metodología",                    "multiselect",  1,  ["Aspersión", "Aspersión focalizada", "Motopulverización", "Nebulización (ULV)", "Termonebulización", "Aplicación en gel", "Nube de humo", "Feromonas", "Pintura o parche", "Inyección", "Espolvoreo", "Aspirado", "Trampa insectos", "Vapor", "Espuma", "No aplica"], true, null, null, "tratamiento"),
       mk("tiempo_reingreso_min",     "Tiempo de Reingreso (minutos)",  "number",  2,  null,                                                                                                   true, null, null, "tratamiento"),
       mk("tipo_tratamiento",         "Tipo de Tratamiento",            "select",  3,  ["Correctivo", "Preventivo", "Mantención", "No aplica"],                                              true, null, null, "tratamiento"),
       mk("plaga_controlada",         "Plaga Controlada",               "multiselect", 4, ["Insectos Voladores", "Insectos Rastreros", "Arácnidos"],                                         true, null, null, "plagas"),

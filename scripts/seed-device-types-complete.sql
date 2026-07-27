@@ -37,7 +37,7 @@ SELECT
   is_required,
   display_order
 FROM tubo_type, (VALUES
-  ('comportamiento', 'Comportamiento', 'select', ARRAY['Consumo', 'Captura', 'Humedad', 'Temperatura', 'Extraviada', 'Destruida', 'Bloqueada'], true, 1),
+  ('comportamiento', 'Comportamiento', 'select', ARRAY['Consumo', 'Humedad', 'Temperatura', 'Extraviada', 'Destruida', 'Bloqueada'], true, 1),
   ('porcentaje_consumo', 'Porcentaje de Consumo', 'select', ARRAY['30%', '50%', '80%', '100%'], false, 2),
   ('repone_unidad', 'Repone Unidad', 'boolean', NULL, false, 3),
   ('repone_cebo', 'Repone Cebo', 'boolean', NULL, false, 4),
@@ -72,7 +72,7 @@ SELECT
   is_required,
   display_order
 FROM caja_type, (VALUES
-  ('comportamiento', 'Comportamiento', 'select', ARRAY['Consumo', 'Captura', 'Humedad', 'Temperatura', 'Extraviada', 'Destruida', 'Bloqueada'], true, 1),
+  ('comportamiento', 'Comportamiento', 'select', ARRAY['Consumo', 'Humedad', 'Temperatura', 'Extraviada', 'Destruida', 'Bloqueada'], true, 1),
   ('porcentaje_consumo', 'Porcentaje de Consumo', 'select', ARRAY['30%', '50%', '80%', '100%'], false, 2),
   ('repone_unidad', 'Repone Unidad', 'boolean', NULL, false, 3),
   ('repone_cebo', 'Repone Cebo', 'boolean', NULL, false, 4),

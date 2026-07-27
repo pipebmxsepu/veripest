@@ -14,7 +14,7 @@ WITH tubo_type AS (SELECT id FROM device_types WHERE name = 'Tubo Cebadero' AND 
 INSERT INTO device_type_custom_fields (device_type_id, field_name, field_label, field_type, field_options, is_required, display_order)
 SELECT tubo_type.id, field_name, field_label, field_type, field_options, is_required, display_order
 FROM tubo_type, (VALUES
-  ('comportamiento', 'Comportamiento', 'select', ARRAY['Consumo', 'Captura', 'Humedad', 'Temperatura', 'Extraviada', 'Destruida', 'Bloqueada'], true, 1),
+  ('comportamiento', 'Comportamiento', 'select', ARRAY['Consumo', 'Humedad', 'Temperatura', 'Extraviada', 'Destruida', 'Bloqueada'], true, 1),
   ('porcentaje_consumo', 'Porcentaje de Consumo', 'select', ARRAY['30%', '50%', '80%', '100%'], false, 2),
   ('repone_unidad', 'Repone Unidad', 'boolean', NULL, false, 3),
   ('repone_cebo', 'Repone Cebo', 'boolean', NULL, false, 4),
@@ -33,7 +33,7 @@ WITH caja_type AS (SELECT id FROM device_types WHERE name = 'Caja Cebadora' AND 
 INSERT INTO device_type_custom_fields (device_type_id, field_name, field_label, field_type, field_options, is_required, display_order)
 SELECT caja_type.id, field_name, field_label, field_type, field_options, is_required, display_order
 FROM caja_type, (VALUES
-  ('comportamiento', 'Comportamiento', 'select', ARRAY['Consumo', 'Captura', 'Humedad', 'Temperatura', 'Extraviada', 'Destruida', 'Bloqueada'], true, 1),
+  ('comportamiento', 'Comportamiento', 'select', ARRAY['Consumo', 'Humedad', 'Temperatura', 'Extraviada', 'Destruida', 'Bloqueada'], true, 1),
   ('porcentaje_consumo', 'Porcentaje de Consumo', 'select', ARRAY['30%', '50%', '80%', '100%'], false, 2),
   ('repone_unidad', 'Repone Unidad', 'boolean', NULL, false, 3),
   ('repone_cebo', 'Repone Cebo', 'boolean', NULL, false, 4),
