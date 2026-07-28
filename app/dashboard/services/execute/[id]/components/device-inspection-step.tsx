@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Checkbox } from "@/components/ui/checkbox"
-import { AlertTriangle, Search, Filter, ChevronRight, X, QrCode, MapPin, Lock, Shield, ShieldCheck } from "lucide-react"
+import { AlertTriangle, Search, Filter, ChevronRight, X, QrCode, MapPin, Lock, Shield, ShieldCheck, Camera, Trash2 } from "lucide-react"
 import { getDevicesForInspection, updateDeviceInspection, skipDeviceInspection, getDeviceFormFields, saveDeviceInspectionV4 } from "@/actions/service-execution"
 import { validateQRScan } from "@/actions/device-qr"
 import { QRScanner } from "@/components/device-qr/qr-scanner"
@@ -28,6 +28,50 @@ interface DeviceInspectionStepProps {
   serviceTypeCategory?: string
   serviceTypeName?: string
   onComplete: () => void
+}
+
+function PhotoFieldInline({ fieldName, value, onChange }: { fieldName: string; value: unknown; onChange: (v: string | null) => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  return (
+    <div className="space-y-2">
+      {typeof value === "string" && value ? (
+        <div className="relative rounded-lg overflow-hidden border">
+          <img src={value} alt={fieldName} className="w-full h-48 object-cover" />
+          <button
+            type="button"
+            onClick={() => onChange(null)}
+            className="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-full hover:bg-red-700 transition-colors"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => ref.current?.click()}
+          className="w-full flex items-center justify-center gap-2 py-8 border-2 border-dashed rounded-lg text-muted-foreground hover:border-[#2d6a4f] hover:text-[#2d6a4f] transition-colors"
+        >
+          <Camera className="h-5 w-5" />
+          <span className="text-sm font-medium">Tomar o seleccionar foto</span>
+        </button>
+      )}
+      <input
+        ref={ref}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0]
+          if (!file) return
+          const reader = new FileReader()
+          reader.onload = (ev) => onChange(ev.target?.result as string)
+          reader.readAsDataURL(file)
+          e.target.value = ""
+        }}
+      />
+    </div>
+  )
 }
 
 export function DeviceInspectionStep({ locationId, executionId, serviceTypeCategory, serviceTypeName, onComplete }: DeviceInspectionStepProps) {
@@ -536,6 +580,8 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
                           </div>
                         ) : field.field_type === "info" ? (
                           <p className="text-sm text-muted-foreground">{field.field_label}</p>
+                        ) : field.field_type === "photo" ? (
+                          <PhotoFieldInline fieldName={field.field_name} value={value} onChange={(v) => updateFormField(field.field_name, v)} />
                         ) : (
                           <Input
                             id={field.field_name}

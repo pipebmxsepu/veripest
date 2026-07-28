@@ -18,6 +18,8 @@ import {
   X,
   List,
   ArrowRight,
+  Camera,
+  Trash2,
 } from "lucide-react"
 import {
   Sheet,
@@ -346,9 +348,15 @@ export function DeviceInspectionStep({
   // ── navigation: carousel ref ──────────────────────────────────────────────
   const [showAllDevices, setShowAllDevices] = useState(false)
   const carouselRef = useRef<HTMLDivElement>(null)
+  const photoInputRef = useRef<HTMLInputElement>(null)
 
   const currentDevice = devices[currentIndex]
-  const progress = Math.round(((inspectedIds.size) / devices.length) * 100)
+  // Count only inspected devices that belong to the current category
+  const categoryInspectedCount = useMemo(
+    () => devices.filter((d) => inspectedIds.has(d.id)).length,
+    [inspectedIds, devices],
+  )
+  const progress = Math.round((categoryInspectedCount / devices.length) * 100)
 
   const getDeviceTypeId = (d: any) =>
     d?.device_type?.id ?? d?.device_types?.id ?? null
@@ -947,7 +955,46 @@ export function DeviceInspectionStep({
         )}
 
         {field.field_type === "photo" && (
-          <p className="text-xs text-muted-foreground italic">Este campo se habilitará próximamente.</p>
+          <div className="space-y-2">
+            {typeof value === "string" && value ? (
+              <div className="relative rounded-lg overflow-hidden border">
+                <img src={value} alt={field.field_label} className="w-full h-48 object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setField(field.field_name, null)}
+                  className="absolute top-2 right-2 p-1.5 bg-red-600 text-white rounded-full hover:bg-red-700 transition-colors"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => photoInputRef.current?.click()}
+                className="w-full flex items-center justify-center gap-2 py-8 border-2 border-dashed rounded-lg text-muted-foreground hover:border-[#2d6a4f] hover:text-[#2d6a4f] transition-colors"
+              >
+                <Camera className="h-5 w-5" />
+                <span className="text-sm font-medium">Tomar o seleccionar foto</span>
+              </button>
+            )}
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (!file) return
+                const reader = new FileReader()
+                reader.onload = (ev) => {
+                  setField(field.field_name, ev.target?.result as string)
+                }
+                reader.readAsDataURL(file)
+                e.target.value = ""
+              }}
+            />
+          </div>
         )}
       </div>
     )
@@ -1013,7 +1060,7 @@ export function DeviceInspectionStep({
   const deviceTypeName = getDeviceTypeName(currentDevice)
   const deviceNumber = currentDevice?.device_number ?? currentIndex + 1
   const zoneName = getZoneName(currentDevice)
-  const hasInspectedAny = inspectedIds.size > 0
+  const hasInspectedAny = categoryInspectedCount > 0
 
   return (
     <div className="min-h-screen bg-background pb-8">
@@ -1203,7 +1250,7 @@ export function DeviceInspectionStep({
 
         {/* Continue to next step */}
         {hasInspectedAny && (
-          inspectedIds.size === devices.length ? (
+          categoryInspectedCount === devices.length ? (
             <Button
               size="lg"
               className="w-full bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold"
@@ -1218,7 +1265,7 @@ export function DeviceInspectionStep({
               onClick={() => onComplete(accumulated, savedData, inspectedIds)}
               className="w-full flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium text-gray-500 hover:text-gray-700 border border-gray-200 hover:border-gray-300 rounded-lg transition-colors"
             >
-              Continuar sin terminar ({inspectedIds.size}/{devices.length} inspeccionados)
+              Continuar sin terminar ({categoryInspectedCount}/{devices.length} inspeccionados)
               <ArrowRight className="h-4 w-4" />
             </button>
           )
@@ -1231,7 +1278,7 @@ export function DeviceInspectionStep({
           <SheetHeader className="px-4 pt-5 pb-3 text-left border-b">
             <SheetTitle className="text-base">Todas las unidades</SheetTitle>
             <SheetDescription className="text-sm">
-              {inspectedIds.size} de {devices.length} inspeccionadas.
+              {categoryInspectedCount} de {devices.length} inspeccionadas.
               Toca una para ir directo a ella.
             </SheetDescription>
           </SheetHeader>
