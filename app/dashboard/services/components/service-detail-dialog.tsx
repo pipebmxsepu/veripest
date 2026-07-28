@@ -16,6 +16,7 @@ import {
   FileText,
   CreditCard,
   Wrench,
+  Trash2,
 } from "lucide-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
@@ -23,10 +24,20 @@ import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { EditServiceModal } from "../[id]/components/edit-service-modal"
 import { Lock, Unlock } from "lucide-react"
-import { updateServiceSchedule } from "@/actions/services"
+import { updateServiceSchedule, deleteService } from "@/actions/services"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 interface ServiceDetailDialogProps {
   service: any
@@ -54,6 +65,8 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
   const router = useRouter()
   const [editOpen, setEditOpen] = useState(false)
   const [togglingLock, setTogglingLock] = useState(false)
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const { toast } = useToast()
 
   const status = STATUS_CONFIG[service.status] ?? { label: service.status, className: "bg-gray-100 text-gray-700" }
@@ -70,6 +83,20 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
       onUpdate()
     } else {
       toast({ title: "Error", description: res.error || "No se pudo actualizar", variant: "destructive" })
+    }
+  }
+
+  async function handleDelete() {
+    setDeleting(true)
+    const res = await deleteService(service.id)
+    setDeleting(false)
+    if (res.success) {
+      toast({ title: "Servicio eliminado", description: "El servicio fue eliminado del calendario" })
+      setShowDeleteConfirm(false)
+      onOpenChange(false)
+      onUpdate()
+    } else {
+      toast({ title: "Error", description: res.error || "No se pudo eliminar", variant: "destructive" })
     }
   }
 
@@ -262,18 +289,25 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
 
           {/* Actions */}
           <div className="flex justify-between gap-2 mt-4 pt-3 border-t">
-            <div>
-              {isScheduled && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setEditOpen(true)}
-                  className="gap-1.5"
-                >
-                  <Wrench className="h-3.5 w-3.5" />
-                  Editar
-                </Button>
-              )}
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setEditOpen(true)}
+                className="gap-1.5"
+              >
+                <Wrench className="h-3.5 w-3.5" />
+                Editar
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowDeleteConfirm(true)}
+                className="gap-1.5 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Eliminar
+              </Button>
             </div>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
@@ -309,6 +343,32 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
         estimated_duration: service.estimated_duration,
       }}
     />
+
+    {/* Delete confirmation */}
+    <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>¿Eliminar este servicio?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Se eliminará el servicio de <strong>{service.client_name}</strong> programado para el{" "}
+            {service.scheduled_date
+              ? format(new Date(service.scheduled_date), "d 'de' MMMM", { locale: es })
+              : "—"}.
+            Esta acción no se puede deshacer.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={deleting}>Cancelar</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={handleDelete}
+            disabled={deleting}
+            className="bg-red-600 hover:bg-red-700 text-white"
+          >
+            {deleting ? "Eliminando..." : "Eliminar servicio"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     </>
   )
 }
