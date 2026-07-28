@@ -458,10 +458,26 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
 
                     return (
                       <div key={field.id || field.field_name} className="space-y-2">
-                        <Label htmlFor={field.field_name}>
-                          {field.field_label}
-                          {field.is_required && <span className="text-destructive ml-1">*</span>}
-                        </Label>
+                        <div>
+                          <Label htmlFor={field.field_name}>
+                            {field.field_label}
+                            {field.is_required && <span className="text-destructive ml-1">*</span>}
+                          </Label>
+                          {field.field_name.startsWith("porcentaje_") && (() => {
+                            const insect = field.field_name.replace("porcentaje_", "")
+                            const labelMap: Record<string, string> = {
+                              moscas: "moscas", moscas_metalicas: "moscas metálicas",
+                              moscas_cadavericas: "moscas cadavéricas", drosofilas: "drosófilas",
+                              avispas: "avispas", zancudos: "zancudos", polillas: "polillas",
+                              otros_insectos: "otros insectos",
+                            }
+                            const name = labelMap[insect] || insect.replace(/_/g, " ")
+                            return <p className="text-xs text-muted-foreground mt-0.5">¿Qué porcentaje del total de insectos capturados corresponden a {name}?</p>
+                          })()}
+                          {field.input_hint && !field.field_name.startsWith("porcentaje_") && (
+                            <p className="text-xs text-muted-foreground mt-0.5">{field.input_hint}</p>
+                          )}
+                        </div>
 
                         {field.field_type === "text" ? (
                           <Textarea

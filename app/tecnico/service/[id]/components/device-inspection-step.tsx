@@ -251,6 +251,7 @@ function NumberStepper({
 const GROUP_LABELS: Record<string, string> = {
   presencia:     "Presencia",
   inspeccion:    "Inspección",
+  saturacion:    "Saturación de la lámina",
   lamina:        "Estado de la lámina",
   cebo:          "Cebo y consumo",
   captura:       "Captura",
@@ -772,16 +773,59 @@ export function DeviceInspectionStep({
 
   // ── render field ──────────────────────────────────────────────────────────
 
+  function getPercentageFieldName(field: DeviceFormField): string | null {
+    if (!field.field_name.startsWith("porcentaje_")) return null
+    const insect = field.field_name.replace("porcentaje_", "")
+    const labelMap: Record<string, string> = {
+      moscas: "moscas",
+      moscas_metalicas: "moscas metálicas",
+      moscas_cadavericas: "moscas cadavéricas",
+      drosofilas: "drosófilas",
+      avispas: "avispas",
+      zancudos: "zancudos",
+      polillas: "polillas",
+      otros_insectos: "otros insectos",
+    }
+    return labelMap[insect] || insect.replace(/_/g, " ")
+  }
+
+  function getPercentageWarning(): string | null {
+    const pctFields = fields.filter((f) => f.field_name.startsWith("porcentaje_") && isFieldVisible(f, formData))
+    if (pctFields.length === 0) return null
+
+    let total = 0
+    let filled = 0
+    for (const f of pctFields) {
+      const raw = formData[f.field_name]
+      if (raw != null && raw !== "") {
+        const num = Number(String(raw).replace("%", ""))
+        total += num
+        filled++
+      }
+    }
+
+    if (filled === 0) return null
+    if (filled < pctFields.length) return `Faltan ${pctFields.length - filled} porcentaje(s) por completar`
+    if (total !== 100) return `Los porcentajes suman ${total}% — deben sumar 100%`
+    return null
+  }
+
   function renderField(field: DeviceFormField) {
     if (!isFieldVisible(field, formData)) return null
 
     const value = formData[field.field_name]
+    const pctInsect = getPercentageFieldName(field)
 
     return (
       <div key={field.field_name} className="space-y-2">
         <div>
           <label htmlFor={`field-${field.field_name}`} className="text-sm font-semibold text-foreground">{field.field_label}</label>
-          {field.input_hint && (
+          {pctInsect && (
+            <p className="text-xs text-muted-foreground mt-0.5">
+              ¿Qué porcentaje del total de insectos capturados corresponden a {pctInsect}?
+            </p>
+          )}
+          {!pctInsect && field.input_hint && (
             <p className="text-xs text-muted-foreground mt-0.5">{field.input_hint}</p>
           )}
         </div>
@@ -1055,6 +1099,12 @@ export function DeviceInspectionStep({
           <Card className="border shadow-sm">
             <CardContent className="pt-5 pb-6 space-y-5">
               {renderGroupedFields()}
+              {getPercentageWarning() && (
+                <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  <span>{getPercentageWarning()}</span>
+                </div>
+              )}
             </CardContent>
           </Card>
         )}
