@@ -44,7 +44,7 @@ WHERE field_name = 'cantidad_roedores'
 -- 6. Asignar display_group para secciones visuales
 UPDATE device_type_custom_fields SET display_group = 'inspeccion' WHERE field_name = 'estado' AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
 UPDATE device_type_custom_fields SET display_group = 'captura' WHERE field_name IN ('cantidad_roedores', 'especie_capturada', 'especie_otra') AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
-UPDATE device_type_custom_fields SET display_group = 'lamina' WHERE field_name IN ('estado_lamina', 'reemplazo_lamina', 'producto_usado', 'cantidad_producto') AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
+UPDATE device_type_custom_fields SET display_group = 'lamina' WHERE field_name IN ('estado_lamina', 'reemplazo_lamina', 'cantidad_laminas_usadas') AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
 UPDATE device_type_custom_fields SET display_group = 'cierre' WHERE field_name IN ('unidad_operativa', 'motivo_no_operativa', 'observaciones') AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
 
 -- 7. Reordenar display_order
@@ -54,9 +54,8 @@ UPDATE device_type_custom_fields SET display_order = 3 WHERE field_name = 'espec
 UPDATE device_type_custom_fields SET display_order = 4 WHERE field_name = 'especie_otra' AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
 UPDATE device_type_custom_fields SET display_order = 5 WHERE field_name = 'estado_lamina' AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
 UPDATE device_type_custom_fields SET display_order = 6 WHERE field_name = 'reemplazo_lamina' AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
-UPDATE device_type_custom_fields SET display_order = 7 WHERE field_name = 'producto_usado' AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
-UPDATE device_type_custom_fields SET display_order = 8 WHERE field_name = 'cantidad_producto' AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
-UPDATE device_type_custom_fields SET display_order = 9 WHERE field_name = 'unidad_operativa' AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
+UPDATE device_type_custom_fields SET display_order = 7 WHERE field_name = 'cantidad_laminas_usadas' AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
+UPDATE device_type_custom_fields SET display_order = 8 WHERE field_name = 'unidad_operativa' AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
 UPDATE device_type_custom_fields SET display_order = 10 WHERE field_name = 'motivo_no_operativa' AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
 UPDATE device_type_custom_fields SET display_order = 11 WHERE field_name = 'observaciones' AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
 

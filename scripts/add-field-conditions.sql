@@ -36,7 +36,7 @@ WHERE field_name = 'cantidad_cebo'
 -- ============================================
 UPDATE device_type_custom_fields SET
   conditional_on   = 'estado',
-  conditional_value = 'Captura'
+  conditional_value = 'Con captura'
 WHERE field_name = 'cantidad_roedores'
   AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva' AND company_id IS NULL);
 
@@ -52,7 +52,7 @@ WHERE field_name = 'cantidad_roedores'
 UPDATE device_type_custom_fields SET
   conditional_on   = 'reemplazo_lamina',
   conditional_value = 'true'
-WHERE field_name IN ('producto_usado', 'cantidad_producto')
+WHERE field_name = 'cantidad_laminas_usadas'
   AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva con Lámina' AND company_id IS NULL);
 
 -- ============================================
@@ -73,7 +73,7 @@ WHERE field_name IN ('porcentaje_saturacion', 'tipo_insectos')
 UPDATE device_type_custom_fields SET
   conditional_on   = 'uso_laminas',
   conditional_value = 'true'
-WHERE field_name IN ('producto_usado', 'cantidad_producto')
+WHERE field_name = 'cantidad_producto'
   AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Equipo TUV' AND company_id IS NULL);
 
 -- ============================================
