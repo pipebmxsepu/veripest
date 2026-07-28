@@ -832,6 +832,226 @@ export async function deleteService(serviceId: string) {
   return deleteServices([serviceId])
 }
 
+export async function updateServiceCategories(
+  serviceId: string,
+  newCategoryIds: string[],
+): Promise<{ success: boolean; error?: string; removedCount?: number }> {
+  const supabase = await createClient()
+
+  if (!newCategoryIds || newCategoryIds.length === 0) {
+    return { success: false, error: "Debe quedar al menos una categoría" }
+  }
+
+  // Get current service
+  const { data: service, error: fetchError } = await supabase
+    .from("scheduled_services")
+    .select("id, service_categories, service_type_id, service_executions(id)")
+    .eq("id", serviceId)
+    .single()
+
+  if (fetchError || !service) {
+    return { success: false, error: "Servicio no encontrado" }
+  }
+
+  const oldCategoryIds: string[] = service.service_categories || []
+  const removedCategoryIds = oldCategoryIds.filter((id) => !newCategoryIds.includes(id))
+
+  if (removedCategoryIds.length === 0) {
+    return { success: true, removedCount: 0 }
+  }
+
+  // Get the service_category strings for removed categories
+  const { data: removedTypes } = await supabase
+    .from("service_types")
+    .select("id, category")
+    .in("id", removedCategoryIds)
+
+  const removedCategoryStrings = (removedTypes || []).map((t) => t.category)
+
+  // 1. Update the service categories
+  const primaryCategoryId = newCategoryIds[0]
+  const { error: updateError } = await supabase
+    .from("scheduled_services")
+    .update({
+      service_categories: newCategoryIds,
+      service_type_id: primaryCategoryId,
+    })
+    .eq("id", serviceId)
+
+  if (updateError) {
+    return { success: false, error: updateError.message }
+  }
+
+  const executionId = service.service_executions?.[0]?.id
+  if (!executionId) {
+    revalidatePath("/dashboard/services")
+    return { success: true, removedCount: removedCategoryStrings.length }
+  }
+
+  let totalCleaned = 0
+
+  // 2. Delete device_inspections for devices of removed categories
+  //    JOIN: device_inspections.device_id -> client_location_devices.device_type_id -> device_types.service_category
+  try {
+    const { data: inspectionsToDelete } = await supabase
+      .from("device_inspections")
+      .select(`
+        id,
+        client_location_devices!device_id (
+          device_types ( service_category )
+        )
+      `)
+      .eq("service_execution_id", executionId)
+
+    const inspectionIdsToDelete = (inspectionsToDelete || [])
+      .filter((insp: any) => {
+        const cat = insp.client_location_devices?.device_types?.service_category
+        return cat && removedCategoryStrings.includes(cat)
+      })
+      .map((insp: any) => insp.id)
+
+    if (inspectionIdsToDelete.length > 0) {
+      const { error: delInspError } = await supabase
+        .from("device_inspections")
+        .delete()
+        .in("id", inspectionIdsToDelete)
+      if (!delInspError) totalCleaned += inspectionIdsToDelete.length
+    }
+  } catch {
+    // FK chain may not exist — skip silently
+  }
+
+  // 3. Delete service_product_usage for products of removed categories
+  //    JOIN: product_id -> inventory_products.service_category
+  try {
+    const { data: usagesToDelete } = await supabase
+      .from("service_product_usage")
+      .select(`
+        id,
+        inventory_products ( service_category )
+      `)
+      .eq("service_execution_id", executionId)
+
+    const usageIdsToDelete = (usagesToDelete || [])
+      .filter((u: any) => {
+        const cat = u.inventory_products?.service_category
+        return cat && removedCategoryStrings.includes(cat)
+      })
+      .map((u: any) => u.id)
+
+    if (usageIdsToDelete.length > 0) {
+      const { error: delUsageError } = await supabase
+        .from("service_product_usage")
+        .delete()
+        .in("id", usageIdsToDelete)
+      if (!delUsageError) totalCleaned += usageIdsToDelete.length
+    }
+  } catch {
+    // FK may not exist — skip silently
+  }
+
+  // 4. Delete service_product_applications for products of removed categories
+  //    product_id is NOT a FK to inventory_products, so we try the JOIN but handle gracefully
+  try {
+    const { data: appsToDelete } = await supabase
+      .from("service_product_applications")
+      .select(`
+        id,
+        product_id,
+        inventory_products ( service_category )
+      `)
+      .eq("service_execution_id", executionId)
+
+    const appIdsToDelete = (appsToDelete || [])
+      .filter((a: any) => {
+        const cat = a.inventory_products?.service_category
+        return cat && removedCategoryStrings.includes(cat)
+      })
+      .map((a: any) => a.id)
+
+    if (appIdsToDelete.length > 0) {
+      const { error: delAppError } = await supabase
+        .from("service_product_applications")
+        .delete()
+        .in("id", appIdsToDelete)
+      if (!delAppError) totalCleaned += appIdsToDelete.length
+    }
+  } catch {
+    // product_id may not have FK to inventory_products — skip silently
+  }
+
+  // 5. Clean work_description: remove sentences belonging to removed categories
+  const { data: execution } = await supabase
+    .from("service_executions")
+    .select("work_description")
+    .eq("id", executionId)
+    .single()
+
+  if (execution?.work_description) {
+    const cleaned = cleanWorkDescription(execution.work_description, removedCategoryStrings)
+    if (cleaned !== execution.work_description) {
+      await supabase
+        .from("service_executions")
+        .update({ work_description: cleaned })
+        .eq("id", executionId)
+    }
+  }
+
+  revalidatePath("/dashboard/services")
+  revalidatePath(`/dashboard/services/${serviceId}`)
+  return { success: true }
+}
+
+export async function getAllServiceTypes(): Promise<{ success: boolean; data?: { id: string; name: string; category: string }[]; error?: string }> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "No autenticado" }
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", user.id)
+    .single()
+
+  if (!profile?.company_id) return { success: false, error: "No se encontró empresa" }
+
+  const { data, error } = await supabase
+    .from("service_types")
+    .select("id, name, category")
+    .eq("company_id", profile.company_id)
+    .eq("is_active", true)
+    .order("category")
+
+  if (error) return { success: false, error: error.message }
+  return { success: true, data: data || [] }
+}
+
+function cleanWorkDescription(text: string, removedCategories: string[]): string {
+  if (!text || removedCategories.length === 0) return text
+
+  const sentences = text.split(/\.\s+/).filter(Boolean)
+
+  const categoryKeywords: Record<string, RegExp[]> = {
+    desratizacion: [/retiran?\s+\d+\s+roedor/i, /reponen?\s+cebo/i, /reponen?\s+unidad/i, /capturado/i],
+    desinsectacion: [/desinsecta/i, /se\s+aplic[óo]\s+qu[ií]mico/i],
+    higienizacion: [/higienizan/i, /higienizado/i],
+    sanitizacion: [/sanitizan/i, /sanitizado/i],
+    higienizado: [/higienizan/i, /higienizado/i],
+  }
+
+  const kept = sentences.filter((sentence) => {
+    for (const cat of removedCategories) {
+      const keywords = categoryKeywords[cat]
+      if (keywords && keywords.some((kw) => kw.test(sentence))) {
+        return false
+      }
+    }
+    return true
+  })
+
+  return kept.join(". ") + (kept.length > 0 ? "." : "")
+}
+
 export async function getOrdersForAdmin(): Promise<{ success: boolean; data?: any[]; error?: string }> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()

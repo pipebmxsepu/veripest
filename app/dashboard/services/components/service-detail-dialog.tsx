@@ -23,8 +23,9 @@ import { es } from "date-fns/locale"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { EditServiceModal } from "../[id]/components/edit-service-modal"
+import { EditCategoriesModal } from "./edit-categories-modal"
 import { Lock, Unlock } from "lucide-react"
-import { updateServiceSchedule, deleteService } from "@/actions/services"
+import { updateServiceSchedule, deleteService, getAllServiceTypes } from "@/actions/services"
 import { useToast } from "@/hooks/use-toast"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -64,6 +65,8 @@ const PAYMENT_CONFIG: Record<string, { label: string; className: string }> = {
 export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: ServiceDetailDialogProps) {
   const router = useRouter()
   const [editOpen, setEditOpen] = useState(false)
+  const [categoriesOpen, setCategoriesOpen] = useState(false)
+  const [allServiceTypes, setAllServiceTypes] = useState<{ id: string; name: string; category: string }[]>([])
   const [togglingLock, setTogglingLock] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -98,6 +101,14 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
     } else {
       toast({ title: "Error", description: res.error || "No se pudo eliminar", variant: "destructive" })
     }
+  }
+
+  async function handleOpenCategories() {
+    if (allServiceTypes.length === 0) {
+      const res = await getAllServiceTypes()
+      if (res.success && res.data) setAllServiceTypes(res.data)
+    }
+    setCategoriesOpen(true)
   }
 
   const handleViewMore = () => {
@@ -289,7 +300,7 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
 
           {/* Actions */}
           <div className="flex justify-between gap-2 mt-4 pt-3 border-t">
-            <div className="flex gap-2">
+            <div className="flex gap-2 flex-wrap">
               <Button
                 variant="outline"
                 size="sm"
@@ -298,6 +309,15 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
               >
                 <Wrench className="h-3.5 w-3.5" />
                 Editar
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleOpenCategories}
+                className="gap-1.5"
+              >
+                <Wrench className="h-3.5 w-3.5" />
+                Editar categorías
               </Button>
               <Button
                 variant="outline"
@@ -342,6 +362,20 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
         scheduled_time: service.scheduled_time,
         estimated_duration: service.estimated_duration,
       }}
+    />
+
+    {/* Categories edit modal */}
+    <EditCategoriesModal
+      open={categoriesOpen}
+      onClose={() => setCategoriesOpen(false)}
+      onSuccess={() => {
+        setCategoriesOpen(false)
+        onOpenChange(false)
+        onUpdate()
+      }}
+      serviceId={service.id}
+      currentCategories={service.service_categories || []}
+      allCategoryIds={allServiceTypes}
     />
 
     {/* Delete confirmation */}
