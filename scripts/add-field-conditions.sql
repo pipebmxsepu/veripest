@@ -36,7 +36,7 @@ WHERE field_name = 'cantidad_cebo'
 -- ============================================
 UPDATE device_type_custom_fields SET
   conditional_on   = 'estado',
-  conditional_value = 'Con captura'
+  conditional_value = 'Captura'
 WHERE field_name = 'cantidad_roedores'
   AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva' AND company_id IS NULL);
 

@@ -1,14 +1,7 @@
 -- Agregar campos de especie a Captura Viva (faltaban en la DB)
--- También corrige el conditional_value de cantidad_roedores de 'Captura' a 'Con captura'
+-- La opción del select 'estado' es 'Captura' (no 'Con captura')
 
--- 1. Corregir el conditional_value de cantidad_roedores
-UPDATE device_type_custom_fields SET
-  conditional_value = 'Con captura'
-WHERE field_name = 'cantidad_roedores'
-  AND conditional_value = 'Captura'
-  AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Captura Viva' AND company_id IS NULL);
-
--- 2. Insertar especie_capturada si no existe
+-- 1. Insertar especie_capturada si no existe
 INSERT INTO device_type_custom_fields
   (device_type_id, field_name, field_label, field_type, field_options, is_required, conditional_on, conditional_value, display_order, display_group)
 SELECT
@@ -19,7 +12,7 @@ SELECT
   ARRAY['Rata café', 'Rata negra', 'Ratón', 'Laucha', 'Otro'],
   false,
   'estado',
-  'Con captura',
+  'Captura',
   4,
   'captura'
 FROM device_types dt
