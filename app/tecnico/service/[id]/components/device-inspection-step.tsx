@@ -790,7 +790,14 @@ export function DeviceInspectionStep({
   }
 
   function getPercentageWarning(): string | null {
-    const pctFields = fields.filter((f) => f.field_name.startsWith("porcentaje_") && isFieldVisible(f, formData))
+    // Only apply to TUV insect percentage fields, not desratización porcentaje_consumo
+    const TUV_INSECT_PCT = [
+      "porcentaje_moscas", "porcentaje_moscas_metalicas", "porcentaje_moscas_cadavericas",
+      "porcentaje_drosofilas", "porcentaje_avispas", "porcentaje_zancudos", "porcentaje_polillas",
+    ]
+    const pctFields = fields.filter(
+      (f) => TUV_INSECT_PCT.includes(f.field_name) && isFieldVisible(f, formData)
+    )
     if (pctFields.length === 0) return null
 
     let total = 0
