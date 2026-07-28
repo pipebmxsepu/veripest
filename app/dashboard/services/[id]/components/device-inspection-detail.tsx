@@ -55,15 +55,35 @@ const statusConfig: Record<string, { label: string; icon: any; className: string
 function fieldLabel(key: string): string {
   const labels: Record<string, string> = {
     estado_conservacion: "Estado de conservación",
+    estado: "Estado",
+    estado_lamina: "Estado de la lámina",
     presenta_actividad: "Presenta actividad",
     consumo_cebo: "Consumo de cebo",
+    porcentaje_consumo: "% Consumo",
     repone_cebo: "Repone cebo",
     repone_unidad: "Repone unidad",
+    reemplazo_lamina: "Reemplazó lámina",
     gramos_cebo_1: "Gramos cebo (1)",
     gramos_cebo_2: "Gramos cebo (2)",
     animal_capturado: "Animal capturado",
     especie_capturada: "Especie capturada",
+    especie_otra: "Especificar especie",
     cantidad_capturada: "Cantidad capturada",
+    cantidad_roedores: "Cantidad de roedores",
+    unidad_operativa: "Unidad operativa",
+    motivo_no_operativa: "Motivo no operativa",
+    producto_usado: "Producto usado",
+    cantidad_producto: "Cantidad de producto",
+    metodologia: "Metodología",
+    metodo_aplicacion: "Método de aplicación",
+    tipos_control: "Agentes controlados",
+    senalizacion: "Señalización",
+    tiempo_reingreso_min: "Tiempo de reingreso (min)",
+    tiempo_reingreso: "Tiempo de reingreso",
+    plaga_controlada: "Plaga controlada",
+    plaga_voladores: "Plaga específica (voladores)",
+    plaga_rastreros: "Plaga específica (rastreros)",
+    plaga_aracnidos: "Plaga específica (arácnidos)",
     observaciones: "Observaciones",
     tipo_plaga: "Tipo de plaga",
     nivel_infestacion: "Nivel de infestación",
@@ -72,11 +92,22 @@ function fieldLabel(key: string): string {
   return labels[key] ?? key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
 }
 
-function formatFieldValue(value: unknown): string {
-  if (value === null || value === undefined || value === "") return "—"
-  if (typeof value === "boolean") return value ? "Sí" : "No"
-  if (typeof value === "number") return String(value)
-  return String(value)
+function FormatFieldValue({ value }: { value: unknown }) {
+  if (value === null || value === undefined || value === "") return <span className="text-muted-foreground">—</span>
+  if (typeof value === "boolean") return <span>{value ? "Sí" : "No"}</span>
+  if (typeof value === "number") return <span>{String(value)}</span>
+  if (Array.isArray(value)) {
+    return (
+      <div className="flex flex-wrap gap-1">
+        {value.map((item, i) => (
+          <span key={i} className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-[#1b263b]/10 text-[#1b263b]">
+            {String(item)}
+          </span>
+        ))}
+      </div>
+    )
+  }
+  return <span>{String(value)}</span>
 }
 
 export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspectionDetailProps) {
@@ -212,7 +243,7 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
                       .map(([key, value]) => (
                         <div key={key}>
                           <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{fieldLabel(key)}</p>
-                          <p className="text-sm font-medium">{formatFieldValue(value)}</p>
+                          <FormatFieldValue value={value} />
                         </div>
                       ))}
                   </div>
@@ -240,6 +271,7 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
               if (key === "observaciones") return null // handled separately below
               const isBoolean = typeof value === "boolean"
               const isNumber = typeof value === "number"
+              const isArray = Array.isArray(value)
               return (
                 <div key={key} className="space-y-1.5">
                   <Label className="text-xs">{fieldLabel(key)}</Label>
@@ -252,6 +284,14 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
                       <option value="true">Sí</option>
                       <option value="false">No</option>
                     </select>
+                  ) : isArray ? (
+                    <div className="flex flex-wrap gap-1 p-2 border rounded-md bg-muted/30 min-h-[38px]">
+                      {value.map((item, i) => (
+                        <span key={i} className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-[#1b263b]/10 text-[#1b263b]">
+                          {String(item)}
+                        </span>
+                      ))}
+                    </div>
                   ) : isNumber ? (
                     <Input
                       type="number"

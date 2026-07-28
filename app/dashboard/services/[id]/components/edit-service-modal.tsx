@@ -72,19 +72,33 @@ interface EditServiceModalProps {
 function fieldLabel(key: string): string {
   const labels: Record<string, string> = {
     estado_conservacion: "Estado de conservación",
+    estado: "Estado",
+    estado_lamina: "Estado de la lámina",
     presenta_actividad: "Presenta actividad",
     consumo_cebo: "Consumo de cebo",
+    porcentaje_consumo: "% Consumo",
     repone_cebo: "Repone cebo",
     repone_unidad: "Repone unidad",
+    reemplazo_lamina: "Reemplazó lámina",
     gramos_cebo_1: "Gramos cebo (1)",
     gramos_cebo_2: "Gramos cebo (2)",
     animal_capturado: "Animal capturado",
     especie_capturada: "Especie capturada",
+    especie_otra: "Especificar especie",
     cantidad_capturada: "Cantidad capturada",
+    cantidad_roedores: "Cantidad de roedores",
+    unidad_operativa: "Unidad operativa",
+    motivo_no_operativa: "Motivo no operativa",
+    producto_usado: "Producto usado",
+    cantidad_producto: "Cantidad de producto",
+    metodologia: "Metodología",
+    metodo_aplicacion: "Método de aplicación",
+    tipos_control: "Agentes controlados",
+    senalizacion: "Señalización",
+    tiempo_reingreso_min: "Tiempo de reingreso (min)",
+    tiempo_reingreso: "Tiempo de reingreso",
+    plaga_controlada: "Plaga controlada",
     observaciones: "Observaciones",
-    tipo_plaga: "Tipo de plaga",
-    nivel_infestacion: "Nivel de infestación",
-    accion_tomada: "Acción tomada",
   }
   return labels[key] ?? key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
 }
@@ -707,6 +721,7 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                         .map(([key, value]) => {
                           const isBoolean = typeof value === "boolean"
                           const isNumber = typeof value === "number"
+                          const isArray = Array.isArray(value)
                           return (
                             <div key={key} className="space-y-1">
                               <Label className="text-[11px] text-muted-foreground">{fieldLabel(key)}</Label>
@@ -746,6 +761,14 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                                     }))
                                   }
                                 />
+                              ) : isArray ? (
+                                <div className="flex flex-wrap gap-1 p-2 border rounded-md bg-muted/30 min-h-[32px]">
+                                  {value.map((item, i) => (
+                                    <span key={i} className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-[#1b263b]/10 text-[#1b263b]">
+                                      {String(item)}
+                                    </span>
+                                  ))}
+                                </div>
                               ) : (
                                 <Input
                                   value={insp.customData[key] as string}

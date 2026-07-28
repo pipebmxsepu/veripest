@@ -117,6 +117,7 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
         for (const f of result.data) {
           if (f.field_type === "number") initialData[f.field_name] = 0
           else if (f.field_type === "boolean") initialData[f.field_name] = false
+          else if (f.field_type === "multiselect") initialData[f.field_name] = []
           else initialData[f.field_name] = ""
         }
         initialData.resultado = device.form_data?.resultado || ""
