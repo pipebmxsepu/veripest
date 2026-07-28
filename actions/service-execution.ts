@@ -499,18 +499,33 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
         mk("cambio_tubo",                "Se cambió el Tubo UV?",     "boolean", 4,  null,                                                                                   false, "estado_tubo_uv", "Fundido", "inspeccion"),
         mk("estado_lamina_adhesiva",     "Estado Lámina Adhesiva",    "select",  5,  ["Nueva", "25% saturada", "50% saturada", "75% saturada", "100% saturada"],              true,  "unidad_presente", "true", "lamina"),
         mk("cambio_lamina",              "Se cambió la Lámina?",      "boolean", 6,  null,                                                                                   false, "unidad_presente", "true", "lamina"),
+        // ── Captura de insectos ──
         mk("insectos_capturados",        "Insectos Capturados?",      "boolean", 7,  null,                                                                                   false, "unidad_presente", "true", "captura"),
-        mk("tipo_predominante",          "Tipo Predominante",         "select",  8,  ["Mosca", "Mosquito", "Polilla", "Coleóptero", "Otro"],                                    false, "insectos_capturados", "true", "captura"),
-        mk("tipo_predominante_otro",     "Especificar tipo",          "text",    9,  null,                                                                                   false, "tipo_predominante", "Otro", "captura"),
-        mk("cantidad_aproximada",        "Cantidad Aproximada",       "select",  10, ["1-5", "6-20", "21-50", "Más de 50"],                                                  false, "insectos_capturados", "true", "captura"),
-        mk("equipo_operativo",           "Equipo Queda Operativo?",   "boolean", 11, null,                                                                                   false, "unidad_presente", "true", "cierre"),
-        mk("motivo_no_operativo",        "Motivo",                    "select",  12, ["Tubo fundido sin repuesto", "Sin energía", "Dañado físicamente", "En reparación", "Otro"], false, "equipo_operativo", "false", "cierre"),
-        mk("motivo_no_operativo_otro",   "Especificar motivo",        "text",    13, null,                                                                                   false, "motivo_no_operativo", "Otro", "cierre"),
+        mk("moscas",                     "Moscas",                    "number",  8,  null,                                                                                   false, "insectos_capturados", "true", "captura"),
+        mk("porcentaje_moscas",          "% Moscas",                  "number",  9,  null,                                                                                   false, "moscas", "gt:0", "captura"),
+        mk("moscas_metalicas",           "Moscas Metálicas",          "number",  10, null,                                                                                   false, "insectos_capturados", "true", "captura"),
+        mk("porcentaje_moscas_metalicas","% Moscas Metálicas",       "number",  11, null,                                                                                   false, "moscas_metalicas", "gt:0", "captura"),
+        mk("moscas_cadavericas",         "Moscas Cadavéricas",        "number",  12, null,                                                                                   false, "insectos_capturados", "true", "captura"),
+        mk("porcentaje_moscas_cadavericas","% Moscas Cadavéricas",   "number",  13, null,                                                                                   false, "moscas_cadavericas", "gt:0", "captura"),
+        mk("drosofilas",                 "Drosófilas",                "number",  14, null,                                                                                   false, "insectos_capturados", "true", "captura"),
+        mk("porcentaje_drosofilas",      "% Drosófilas",              "number",  15, null,                                                                                   false, "drosofilas", "gt:0", "captura"),
+        mk("avispas",                    "Avispas",                   "number",  16, null,                                                                                   false, "insectos_capturados", "true", "captura"),
+        mk("porcentaje_avispas",         "% Avispas",                 "number",  17, null,                                                                                   false, "avispas", "gt:0", "captura"),
+        mk("zancudos_mosquitos",         "Zancudos / Mosquitos",      "number",  18, null,                                                                                   false, "insectos_capturados", "true", "captura"),
+        mk("porcentaje_zancudos",        "% Zancudos / Mosquitos",    "number",  19, null,                                                                                   false, "zancudos_mosquitos", "gt:0", "captura"),
+        mk("polillas",                   "Polillas",                  "number",  20, null,                                                                                   false, "insectos_capturados", "true", "captura"),
+        mk("porcentaje_polillas",        "% Polillas",                "number",  21, null,                                                                                   false, "polillas", "gt:0", "captura"),
+        mk("otros_insectos",             "Otros Insectos",            "number",  22, null,                                                                                   false, "insectos_capturados", "true", "captura"),
+        mk("porcentaje_otros_insectos",  "% Otros Insectos",          "number",  23, null,                                                                                   false, "otros_insectos", "gt:0", "captura"),
+        // ── Cierre ──
+        mk("equipo_operativo",           "Equipo Queda Operativo?",   "boolean", 24, null,                                                                                   false, "unidad_presente", "true", "cierre"),
+        mk("motivo_no_operativo",        "Motivo",                    "select",  25, ["Tubo fundido sin repuesto", "Sin energía", "Dañado físicamente", "En reparación", "Otro"], false, "equipo_operativo", "false", "cierre"),
+        mk("motivo_no_operativo_otro",   "Especificar motivo",        "text",    26, null,                                                                                   false, "motivo_no_operativo", "Otro", "cierre"),
         // ── Ausente ──
-        mk("estado_ausente",             "Estado",                    "select",  14, ["Extraviado", "Retirado", "Sin acceso"],                                                false, "unidad_presente", "false", "cierre"),
-        mk("repone_unidad",              "Reponer Unidad?",           "boolean", 15, null,                                                                                   false, "unidad_presente", "false", "cierre"),
+        mk("estado_ausente",             "Estado",                    "select",  27, ["Extraviado", "Retirado", "Sin acceso"],                                                false, "unidad_presente", "false", "cierre"),
+        mk("repone_unidad",              "Reponer Unidad?",           "boolean", 28, null,                                                                                   false, "unidad_presente", "false", "cierre"),
         // ── Siempre visible (any) ──
-        mk("observaciones",              "Observaciones",             "text",    20, null,                                                                                   false, "unidad_presente", "any", "cierre"),
+        mk("observaciones",              "Observaciones",             "text",    30, null,                                                                                   false, "unidad_presente", "any", "cierre"),
       ]
     }
 

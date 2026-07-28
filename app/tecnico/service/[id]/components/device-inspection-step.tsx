@@ -61,6 +61,12 @@ function isFieldVisible(
   // "any" means: show once the dependency has been answered (true, false, or a string)
   if (field.conditional_value === "any") return depValue !== undefined && depValue !== null
 
+  // "gt:0" means: show when numeric dependency is greater than zero
+  if (field.conditional_value?.startsWith("gt:")) {
+    const threshold = Number(field.conditional_value.slice(3))
+    return Number(depValue ?? 0) > threshold
+  }
+
   // boolean field: the condition_value is 'true' or 'false'
   if (field.conditional_value === "true") return depValue === true
   if (field.conditional_value === "false") return depValue === false
@@ -954,7 +960,16 @@ export function DeviceInspectionStep({
             {onBack && (
               <button
                 type="button"
-                onClick={onBack}
+                onClick={async () => {
+                  // Save draft before going back so data is not lost
+                  if (Object.keys(formData).length > 0 && currentDevice?.id) {
+                    try {
+                      const typeName = getDeviceTypeName(currentDevice)
+                      await saveDraftInspection(executionId, currentDevice.id, typeName, formData)
+                    } catch { /* ignore */ }
+                  }
+                  onBack()
+                }}
                 className="flex items-center gap-1.5 text-white/70 hover:text-white text-xs mb-1 transition-colors"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />

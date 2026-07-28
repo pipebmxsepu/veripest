@@ -76,6 +76,23 @@ UPDATE device_type_custom_fields SET
 WHERE field_name = 'cantidad_producto'
   AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Equipo TUV' AND company_id IS NULL);
 
+-- Asignar display_group a campos existentes de TUV
+UPDATE device_type_custom_fields SET display_group = 'inspeccion'
+WHERE field_name IN ('equipo_presente', 'estado_equipo', 'foto_lamina')
+  AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Equipo TUV' AND company_id IS NULL);
+
+UPDATE device_type_custom_fields SET display_group = 'lamina'
+WHERE field_name IN ('porcentaje_saturacion', 'moscas', 'moscas_metalicas', 'moscas_cadavericas', 'drosofilas', 'avispas', 'zancudos_mosquitos', 'polillas', 'otros_insectos')
+  AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Equipo TUV' AND company_id IS NULL);
+
+UPDATE device_type_custom_fields SET display_group = 'cebo'
+WHERE field_name IN ('cambio_placa_adhesiva', 'producto_placa', 'cantidad_placas', 'cambio_tubo')
+  AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Equipo TUV' AND company_id IS NULL);
+
+UPDATE device_type_custom_fields SET display_group = 'cierre'
+WHERE field_name IN ('queda_operativo', 'motivo_no_operativo', 'observaciones')
+  AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Equipo TUV' AND company_id IS NULL);
+
 -- ============================================
 -- 6. EQUIPO DE DESINSECTACIÓN (desinsectacion)
 -- ============================================

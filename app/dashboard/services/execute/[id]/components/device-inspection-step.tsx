@@ -434,9 +434,22 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
                 ) : (
                   formFields.map((field) => {
                     const value = formData[field.field_name] ?? ""
-                    const conditional = field.conditional_on && field.conditional_value
-                      ? formData[field.conditional_on] === field.conditional_value
-                      : true
+                    let conditional = true
+                    if (field.conditional_on && field.conditional_value) {
+                      const depValue = formData[field.conditional_on]
+                      if (field.conditional_value === "any") {
+                        conditional = depValue !== undefined && depValue !== null
+                      } else if (field.conditional_value.startsWith("gt:")) {
+                        const threshold = Number(field.conditional_value.slice(3))
+                        conditional = Number(depValue ?? 0) > threshold
+                      } else if (field.conditional_value === "true") {
+                        conditional = depValue === true
+                      } else if (field.conditional_value === "false") {
+                        conditional = depValue === false
+                      } else {
+                        conditional = depValue === field.conditional_value
+                      }
+                    }
                     if (field.conditional_on && !conditional) return null
 
                     return (
