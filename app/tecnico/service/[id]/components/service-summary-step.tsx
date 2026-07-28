@@ -547,14 +547,7 @@ export function ServiceSummaryStep({
         }
       }
 
-      // 2. Generate certificate number
-      const now = new Date()
-      const dateStr = now.toLocaleDateString("es-CL")
-      const timeStr = now.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })
-      const dateCompact = now.toISOString().slice(0, 10).replace(/-/g, "")
-      const certNumber = `VP-${dateCompact}-${serviceId.slice(0, 4).toUpperCase()}`
-
-      // 3. Save completion
+      // 2. Save completion
       const signatureDataUrl = getSignatureDataUrl()
       const completionPayload = {
         execution_id: executionId,
@@ -564,7 +557,6 @@ export function ServiceSummaryStep({
         observations: observations || null,
         client_name_signed: clientName || null,
         client_rut: clientRut || null,
-        certificate_number: certNumber,
         certificate_sent_to: clientEmail || null,
         client_signature_url: signatureDataUrl,
         photo_urls: photos.map((p) => p.url),
@@ -579,7 +571,6 @@ export function ServiceSummaryStep({
           observations: observations || null,
           clientNameSigned: clientName || null,
           clientRut: clientRut || null,
-          certificateNumber: certNumber,
           certificateSentTo: clientEmail || null,
           clientSignatureUrl: signatureDataUrl,
           endLatitude: null,
@@ -600,52 +591,6 @@ export function ServiceSummaryStep({
           console.error("Error completing execution:", response.statusText)
         }
       }
-
-      // 4. Generate certificate locally
-      const deviceRows = devices.map((d, i) => {
-        const saved = inspectionSavedData[d.id] ?? {}
-        return {
-          number: d.device_number ?? i + 1,
-          typeName: d.device_type?.name ?? "Dispositivo",
-          inspected: inspectedDevices.has(d.id),
-          conservationState: saved["estado_conservacion"] as string | undefined,
-          hasActivity: saved["presenta_actividad"] != null ? Boolean(saved["presenta_actividad"]) : undefined,
-          baitConsumed: saved["consumo_cebo"] != null ? `${saved["consumo_cebo"]}` : undefined,
-          baitReplenished: saved["repone_cebo"] != null ? Boolean(saved["repone_cebo"]) : undefined,
-          captured: saved["animal_capturado"] != null ? Boolean(saved["animal_capturado"]) : undefined,
-          capturedSpecies: saved["especie_capturada"] as string | undefined,
-          capturedCount: saved["cantidad_capturada"] != null ? Number(saved["cantidad_capturada"]) : undefined,
-          observations: saved["observaciones"] as string | undefined,
-        }
-      })
-
-      const materials = assignments
-        .filter((a) => a.total_quantity > 0)
-        .map((a) => ({
-          name: a.device_type_name,
-          quantity: a.total_quantity,
-          unit: a.unit,
-        }))
-
-      const { generateServiceCertificate } = await import("@/lib/generate-certificate")
-      generateServiceCertificate({
-        serviceNumber: certNumber,
-        serviceDate: dateStr,
-        serviceType: service?.service_type?.name ?? "Servicio de Control de Plagas",
-        clientName: service?.client?.client_name ?? "",
-        locationName: service?.location?.location_name ?? "",
-        locationAddress: service?.location?.address ?? "",
-        technicianName: service?.technician?.full_name ?? service?.technician_name ?? "",
-        devices: deviceRows,
-        materials,
-        observations: workDescription + (observations ? `\n\n${observations}` : ""),
-        recommendations: combinedRecs,
-        clientRepName: clientName,
-        clientRepRut: clientRut,
-        clientRepEmail: clientEmail,
-        signatureDataUrl,
-        completedAt: `${dateStr} ${timeStr}`,
-      })
 
       onComplete()
     } catch (error) {
@@ -1072,15 +1017,15 @@ export function ServiceSummaryStep({
           size="lg"
         >
           <FileText className="h-5 w-5 mr-2" />
-          Completar Servicio y Generar Certificado
+          Enviar para Validación
         </Button>
 
         <Dialog open={showConfirm} onOpenChange={setShowConfirm}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>¿Completar servicio?</DialogTitle>
+              <DialogTitle>¿Enviar servicio?</DialogTitle>
               <DialogDescription>
-                Se generará el certificado del servicio y la información quedará registrada.
+                El servicio será enviado a validación. La administración revisará los datos y generará el certificado.
                 {!hasSignature && " No has capturado la firma del cliente."}
               </DialogDescription>
             </DialogHeader>

@@ -420,9 +420,19 @@ export default function ServiceDetailPage() {
                 )}
               </div>
 
+              {/* Work description - highlighted */}
+              {(service as any).work_description && (
+                <>
+                  <Separator className="my-3" />
+                  <div className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-lg p-4">
+                    <p className="text-xs font-semibold text-[#166534] mb-2 uppercase tracking-wide">Trabajo Realizado</p>
+                    <p className="text-sm text-[#14532d] leading-relaxed">{(service as any).work_description}</p>
+                  </div>
+                </>
+              )}
+
               {/* Representative who signed */}
               {(service.client_name_signed || service.client_rut) && (() => {
-                // Extract "Correo representante: xxx" from observations if stored inline
                 const obsRaw: string = service.observations || ""
                 const emailMatch = obsRaw.match(/Correo representante:\s*([^\n]+)/i)
                 const repEmail = (service as any).representative_email || emailMatch?.[1]?.trim() || null
@@ -495,19 +505,24 @@ export default function ServiceDetailPage() {
                 </>
               )}
 
-              {(service as any).work_description && (
-                <div className="mt-3">
-                  <p className="text-xs text-muted-foreground mb-1">Trabajo realizado</p>
-                  <p className="text-sm bg-muted/50 rounded-lg p-3 leading-relaxed">{(service as any).work_description}</p>
-                </div>
-              )}
-
               {service.recommendations && (
                 <div className="mt-3">
                   <p className="text-xs text-muted-foreground mb-1">Recomendaciones</p>
                   <p className="text-sm bg-muted/50 rounded-lg p-3 leading-relaxed">{service.recommendations}</p>
                 </div>
               )}
+
+              {/* Quick edit button */}
+              <div className="mt-4 pt-3 border-t">
+                <button
+                  type="button"
+                  onClick={() => setShowEditModal(true)}
+                  className="text-sm text-[#2d6a4f] hover:text-[#1b4332] font-medium flex items-center gap-1.5 transition-colors"
+                >
+                  <PencilLine className="h-3.5 w-3.5" />
+                  Editar datos del servicio
+                </button>
+              </div>
             </Card>
           )}
 
