@@ -442,6 +442,10 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
                       } else if (field.conditional_value.startsWith("gt:")) {
                         const threshold = Number(field.conditional_value.slice(3))
                         conditional = Number(depValue ?? 0) > threshold
+                      } else if (field.conditional_value.startsWith("includes:")) {
+                        const needle = field.conditional_value.slice(9)
+                        if (Array.isArray(depValue)) conditional = depValue.includes(needle)
+                        else conditional = String(depValue ?? "") === needle
                       } else if (field.conditional_value === "true") {
                         conditional = depValue === true
                       } else if (field.conditional_value === "false") {

@@ -67,6 +67,13 @@ function isFieldVisible(
     return Number(depValue ?? 0) > threshold
   }
 
+  // "includes:VALUE" means: show when multiselect array contains the value
+  if (field.conditional_value?.startsWith("includes:")) {
+    const needle = field.conditional_value.slice(9)
+    if (Array.isArray(depValue)) return depValue.includes(needle)
+    return String(depValue ?? "") === needle
+  }
+
   // boolean field: the condition_value is 'true' or 'false'
   if (field.conditional_value === "true") return depValue === true
   if (field.conditional_value === "false") return depValue === false
