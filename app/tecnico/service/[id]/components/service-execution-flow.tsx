@@ -22,6 +22,7 @@ interface ServiceExecutionFlowProps {
   availableProducts: any[]
   technicianId: string
   allCategoryTypes?: { id: string; name: string; category: string }[]
+  areaServiceZones?: Record<string, string>
 }
 
 type ExecutionStep = "start" | "service_picker" | "inspecting" | "area_form" | "summary" | "completed"
@@ -45,7 +46,7 @@ function getInitialStep(execution: any, serviceStatus?: string): ExecutionStep {
   return "start"
 }
 
-export function ServiceExecutionFlow({ service, devices, availableProducts, technicianId, allCategoryTypes }: ServiceExecutionFlowProps) {
+export function ServiceExecutionFlow({ service, devices, availableProducts, technicianId, allCategoryTypes, areaServiceZones = {} }: ServiceExecutionFlowProps) {
   const router = useRouter()
   const [currentStep, setCurrentStep] = useState<ExecutionStep>(() => getInitialStep(service.execution, service.status))
   const [isLoadingGPS, setIsLoadingGPS] = useState(false)
@@ -415,6 +416,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         accumulatedMaterials={accumulatedMaterials}
         availableProducts={availableProducts}
         completedCategoryIds={completedCategories}
+        areaServiceZones={areaServiceZones}
         onComplete={() => {
           setCurrentStep("completed")
           router.push("/tecnico")

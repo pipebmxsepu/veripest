@@ -51,8 +51,8 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
     redirect("/tecnico")
   }
 
-  // Run execution + devices in parallel (both depend on service)
-  const [executionResult, devicesResult] = await Promise.all([
+  // Run execution + devices + area service zones in parallel
+  const [executionResult, devicesResult, areaServicesResult] = await Promise.all([
     supabase.from("service_executions").select("*").eq("scheduled_service_id", id).maybeSingle(),
     supabase
       .from("client_location_devices")
@@ -65,12 +65,18 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
           service_category,
           requires_bait,
           requires_product_application
-        )
+        ),
+        location_zones(id, name)
       `,
       )
       .eq("location_id", service.location.id)
       .eq("is_active", true)
       .order("device_number"),
+    supabase
+      .from("client_location_services")
+      .select("id, service_type_id, zone_id, location_zones(id, name)")
+      .eq("location_id", service.location.id)
+      .eq("is_active", true),
   ])
 
   let execution = executionResult.data
@@ -200,6 +206,19 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
         .eq("warehouse_id", warehouse.id)
     : { data: [] }
 
+  // Build zone map for area services: { serviceTypeId -> zoneName }
+  const areaServiceZones: Record<string, string> = {}
+  for (const svc of areaServicesResult.data || []) {
+    if (svc.service_type_id && svc.location_zones) {
+      const zoneName = Array.isArray(svc.location_zones)
+        ? svc.location_zones[0]?.name
+        : (svc.location_zones as any)?.name
+      if (zoneName) {
+        areaServiceZones[svc.service_type_id] = zoneName
+      }
+    }
+  }
+
   return (
     <ServiceExecutionFlow
       service={serviceWithExecution}
@@ -207,6 +226,7 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
       availableProducts={products || []}
       technicianId={user.id}
       allCategoryTypes={allCategoryTypes}
+      areaServiceZones={areaServiceZones}
     />
   )
 }

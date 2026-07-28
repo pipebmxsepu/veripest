@@ -35,6 +35,7 @@ interface ServiceSummaryStepProps {
   // New: data from area form steps
   completedAreaData?: Record<string, Record<string, unknown>>
   completedCategoryIds?: Set<string>
+  areaServiceZones?: Record<string, string>
 }
 
 interface ProductAssignment {
@@ -62,6 +63,7 @@ export function ServiceSummaryStep({
   onBackToInspection,
   completedAreaData = {},
   completedCategoryIds = new Set(),
+  areaServiceZones = {},
 }: ServiceSummaryStepProps) {
   // ── Auto-generate work description ──
   const autoWorkDescription = useMemo(() => {
@@ -183,9 +185,9 @@ export function ServiceSummaryStep({
     // Add area services (higienización/sanitización from virtual categories)
     for (const catId of Array.from(completedCategoryIds)) {
       if (catId.startsWith("virtual_")) {
-        const areaData = completedAreaData[catId] || {}
-        const areaZone = areaData["zona"] || areaData["location_zone"] || ""
-        const zoneText = areaZone ? ` en ${areaZone}` : locationName ? ` en ${locationName}` : ""
+        const serviceTypeId = catId.replace("virtual_", "")
+        const areaZone = areaServiceZones[serviceTypeId] || ""
+        const zoneText = areaZone ? ` en ${areaZone}` : ""
         if (catId.includes("higien")) {
           parts.push(`Se higienizan las áreas${zoneText}.`)
         } else if (catId.includes("sanit")) {
@@ -205,7 +207,7 @@ export function ServiceSummaryStep({
     // Deduplicate identical sentences
     const unique = [...new Set(parts)]
     return unique.join(" ")
-  }, [inspectedDevices, devices, inspectionSavedData, service, completedCategoryIds, completedAreaData])
+  }, [inspectedDevices, devices, inspectionSavedData, service, completedCategoryIds, completedAreaData, areaServiceZones])
 
   const RECOMMENDATION_PRESETS = [
     "No bloquear estaciones",
