@@ -916,24 +916,27 @@ export function ServiceSummaryStep({
               onChange={handleFileChange}
             />
             {photos.length > 0 && (
-              <div className="grid grid-cols-3 gap-2">
-                {photos.map((photo, idx) => (
-                  <div key={idx} className="relative group">
-                    <img
-                      src={photo.url}
-                      alt={photo.name}
-                      className="w-full h-24 object-cover rounded-lg border"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => removePhoto(idx)}
-                      className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 opacity-80 hover:opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100"
-                    >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                ))}
-              </div>
+              <>
+                <p className="text-xs text-muted-foreground">{photos.length} foto{photos.length !== 1 ? "s" : ""} adjunta{photos.length !== 1 ? "s" : ""}</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {photos.map((photo, idx) => (
+                    <div key={idx} className="relative group">
+                      <img
+                        src={photo.url}
+                        alt={photo.name}
+                        className="w-full h-24 object-cover rounded-lg border"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => removePhoto(idx)}
+                        className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 opacity-90 hover:opacity-100 transition-opacity"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
             <Button
               type="button"
@@ -979,10 +982,10 @@ export function ServiceSummaryStep({
                         return next
                       })
                     }}
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
+                    className={`px-4 py-2.5 rounded-xl text-sm font-medium border-2 transition-all min-h-[44px] ${
                       selectedRecs.has(rec)
-                        ? "bg-[#2d6a4f] text-white border-[#2d6a4f]"
-                        : "bg-transparent text-foreground border-border hover:border-[#2d6a4f]/60"
+                        ? "bg-[#2d6a4f] text-white border-[#2d6a4f] shadow-sm"
+                        : "bg-white text-foreground border-border hover:border-[#2d6a4f]/40 active:scale-95"
                     }`}
                   >
                     {rec}

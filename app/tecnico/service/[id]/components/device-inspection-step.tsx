@@ -236,24 +236,20 @@ function NumberStepper({
 // ─── group label map ──────────────────────────────────────────────────────────
 
 const GROUP_LABELS: Record<string, string> = {
-  INSPECCION:    "Inspeccion de la unidad",
-  CEBO:          "Cebo",
-  CONTEO:        "Conteo de insectos",
-  MANTENIMIENTO: "Mantenimiento",
-  CIERRE:        "Estado final",
-  OBJETIVO:      "Objetivo del tratamiento",
-  CONDICION:     "Condicion del vector",
-  inspeccion:    "Inspeccion de la unidad",
-  cebo:          "Cebo",
+  presencia:     "Presencia",
+  inspeccion:    "Inspección",
+  lamina:        "Estado de la lámina",
+  cebo:          "Cebo y consumo",
+  captura:       "Captura",
   conteo:        "Conteo de insectos",
   mantenimiento: "Mantenimiento",
   cierre:        "Estado final",
-  presencia:     "Presencia",
-  captura:       "Captura",
-  lamina:        "Estado de la lamina",
   datos:         "Datos del tratamiento",
-  plagas:        "Plagas",
   tratamiento:   "Tratamiento",
+  plagas:        "Plagas",
+  areas:         "Áreas",
+  OBJETIVO:      "Objetivo del tratamiento",
+  CONDICION:     "Condición del vector",
 }
 
 // ─── main component ───────────────────────────────────────────────────────────

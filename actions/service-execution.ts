@@ -455,12 +455,12 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
   // ── 1. Higienizado / Sanitizado — always area service ──────────────
   if (c.includes("higieniz")) {
     return [
-      mk("metodo_aplicacion",      "Método de Aplicación",        "select",  1,  ["Aspersión", "Aspersión focalizada", "Nebulización (ULV)", "Motopulverización", "Rociador", "Termonebulización", "Vaporización"], true, null, null, "datos"),
-      mk("metodo_aplicacion_otro", "Especificar método",          "text",    2,  null,                                                                                                  false, "metodo_aplicacion", "Otro", "datos"),
+      mk("metodo_aplicacion",      "Método de Aplicación",        "select",  1,  ["Aspersión", "Aspersión focalizada", "Nebulización (ULV)", "Motopulverización", "Rociador", "Termonebulización", "Vaporización"], true, null, null, "tratamiento"),
+      mk("metodo_aplicacion_otro", "Especificar método",          "text",    2,  null,                                                                                                  false, "metodo_aplicacion", "Otro", "tratamiento"),
       mk("tiempo_reingreso_min",   "Tiempo de Reingreso (minutos)","number",  3,  null,                                                                                                  true, null, null, "datos"),
-      mk("tipos_control",          "Agentes Controlados",          "multiselect", 4, ["Virus", "Bacterias", "Esporas bacterianas", "Moho", "Hongos"],                                       true, null, null, "datos"),
-      mk("senalizacion",           "¿Se señalizó el área?",        "boolean", 5,  null,                                                                                                  true, null, null, "datos"),
-      mk("observaciones",          "Observaciones",               "text",    20, null,                                                                                                  false, null, null, "observaciones"),
+      mk("tipos_control",          "Agentes Controlados",          "multiselect", 4, ["Virus", "Bacterias", "Esporas bacterianas", "Moho", "Hongos"],                                       true, null, null, "plagas"),
+      mk("senalizacion",           "¿Se señalizó el área?",        "boolean", 5,  null,                                                                                                  true, null, null, "cierre"),
+      mk("observaciones",          "Observaciones",               "text",    20, null,                                                                                                  false, null, null, "cierre"),
     ]
   }
 
@@ -468,10 +468,10 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
     return [
       mk("tipo_sanitizacion",      "Tipo de Sanitización",        "select",  1,  ["Sanitización ambiental", "Superficies", "Equipos", "Desinfección profunda", "Otro"], true, null, null, "datos"),
       mk("tipo_sanitizacion_otro", "Especificar tipo",            "text",    2,  null,                                                                                                  false, "tipo_sanitizacion", "Otro", "datos"),
-      mk("metodo_aplicacion",      "Método de Aplicación",        "select",  3,  ["Nebulización ULV", "Fogging térmico", "Aspersión", "Aplicación directa", "Ozono", "Otro"],   true, null, null, "datos"),
-      mk("metodo_aplicacion_otro", "Especificar método",          "text",    4,  null,                                                                                                  false, "metodo_aplicacion", "Otro", "datos"),
+      mk("metodo_aplicacion",      "Método de Aplicación",        "select",  3,  ["Nebulización ULV", "Fogging térmico", "Aspersión", "Aplicación directa", "Ozono", "Otro"],   true, null, null, "tratamiento"),
+      mk("metodo_aplicacion_otro", "Especificar método",          "text",    4,  null,                                                                                                  false, "metodo_aplicacion", "Otro", "tratamiento"),
       mk("tiempo_reingreso_min",   "Tiempo de Reingreso (minutos)","number",  5,  null,                                                                                                  true, null, null, "datos"),
-      mk("tipos_control",          "Agentes Controlados",          "multiselect", 6, ["Virus", "Bacterias", "Esporas bacterianas", "Moho", "Hongos"],                                       true, null, null, "datos"),
+      mk("tipos_control",          "Agentes Controlados",          "multiselect", 6, ["Virus", "Bacterias", "Esporas bacterianas", "Moho", "Hongos"],                                       true, null, null, "plagas"),
       mk("concentracion",          "Concentración (%)",           "number",  7,  null,                                                                                                  true, null, null, "datos"),
       mk("dosis_m2",               "Dosis por m² (ml)",           "number",  8,  null,                                                                                                  false, null, null, "datos"),
       mk("area_total_m2",          "Área Total Tratada (m²)",     "number",  9,  null,                                                                                                  true, null, null, "datos"),
@@ -479,11 +479,11 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       mk("razon_no_evacuada",      "Razón",                       "text",    11, null,                                                                                                  false, "area_evacuada", "false", "datos"),
       mk("tiempo_exposicion",      "Tiempo de Exposición (min)",  "number",  12, null,                                                                                                  true, null, null, "datos"),
       mk("tiempo_ventilacion",     "Tiempo de ventilación post-aplicación (min)", "number", 13, null,                                                                                 false, "area_evacuada", "true", "datos"),
-      mk("areas_especificas",      "Áreas Específicas",           "multiselect", 14, ["Cocina", "Baño", "Comedor", "Bodega", "Habitaciones", "HVAC", "Perímetro", "Otro"],              true, null, null, "datos"),
+      mk("areas_especificas",      "Áreas Específicas",           "multiselect", 14, ["Cocina", "Baño", "Comedor", "Bodega", "Habitaciones", "HVAC", "Perímetro", "Otro"],              true, null, null, "areas"),
       mk("nivel_riesgo_biologico", "Nivel de Riesgo Biológico",   "select",  15, ["Bajo", "Medio", "Alto", "Crítico"],                                                                true, null, null, "datos"),
-      mk("seguimiento_riesgo",     "¿Se recomienda seguimiento?", "boolean", 16, null,                                                                                                  false, null, null, "datos"),
-      mk("muestras_validacion",    "¿Se tomaron muestras para validación?", "boolean", 17, null,                                                                                       false, null, null, "datos"),
-      mk("observaciones",          "Observaciones",               "text",    20, null,                                                                                                  false, null, null, "observaciones"),
+      mk("seguimiento_riesgo",     "¿Se recomienda seguimiento?", "boolean", 16, null,                                                                                                  false, null, null, "cierre"),
+      mk("muestras_validacion",    "¿Se tomaron muestras para validación?", "boolean", 17, null,                                                                                       false, null, null, "cierre"),
+      mk("observaciones",          "Observaciones",               "text",    20, null,                                                                                                  false, null, null, "cierre"),
     ]
   }
 
@@ -492,47 +492,47 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
     // Sub-tipo A: UV / Lámpara / TUV — monitoreo de equipo con Unidad Presente
     if (isUVLamp(n)) {
       return [
-        mk("unidad_presente",            "Unidad Presente",           "boolean", 1,  null,                                                                                  true),
+        mk("unidad_presente",            "Unidad Presente",           "boolean", 1,  null,                                                                                  true, null, null, "presencia"),
         // ── Presente ──
-        mk("estado_equipo",              "Estado del Equipo",         "select",  2,  ["Bueno", "Sucio", "Dañado", "Sin energía"],                                           true,  "unidad_presente", "true"),
-        mk("estado_tubo_uv",             "Estado del Tubo UV",        "select",  3,  ["Funciona", "Opaco", "Fundido"],                                                         true,  "unidad_presente", "true"),
-        mk("cambio_tubo",                "Se cambió el Tubo UV?",     "boolean", 4,  null,                                                                                   false, "estado_tubo_uv", "Fundido"),
-        mk("estado_lamina_adhesiva",     "Estado Lámina Adhesiva",    "select",  5,  ["Nueva", "25% saturada", "50% saturada", "75% saturada", "100% saturada"],              true,  "unidad_presente", "true"),
-        mk("cambio_lamina",              "Se cambió la Lámina?",      "boolean", 6,  null,                                                                                   false, "unidad_presente", "true"),
-        mk("insectos_capturados",        "Insectos Capturados?",      "boolean", 7,  null,                                                                                   false, "unidad_presente", "true"),
-        mk("tipo_predominante",          "Tipo Predominante",         "select",  8,  ["Mosca", "Mosquito", "Polilla", "Coleóptero", "Otro"],                                    false, "insectos_capturados", "true"),
-        mk("tipo_predominante_otro",     "Especificar tipo",          "text",    9,  null,                                                                                   false, "tipo_predominante", "Otro"),
-        mk("cantidad_aproximada",        "Cantidad Aproximada",       "select",  10, ["1-5", "6-20", "21-50", "Más de 50"],                                                  false, "insectos_capturados", "true"),
-        mk("equipo_operativo",           "Equipo Queda Operativo?",   "boolean", 11, null,                                                                                   false, "unidad_presente", "true"),
-        mk("motivo_no_operativo",        "Motivo",                    "select",  12, ["Tubo fundido sin repuesto", "Sin energía", "Dañado físicamente", "En reparación", "Otro"], false, "equipo_operativo", "false"),
-        mk("motivo_no_operativo_otro",   "Especificar motivo",        "text",    13, null,                                                                                   false, "motivo_no_operativo", "Otro"),
+        mk("estado_equipo",              "Estado del Equipo",         "select",  2,  ["Bueno", "Sucio", "Dañado", "Sin energía"],                                           true,  "unidad_presente", "true", "inspeccion"),
+        mk("estado_tubo_uv",             "Estado del Tubo UV",        "select",  3,  ["Funciona", "Opaco", "Fundido"],                                                         true,  "unidad_presente", "true", "inspeccion"),
+        mk("cambio_tubo",                "Se cambió el Tubo UV?",     "boolean", 4,  null,                                                                                   false, "estado_tubo_uv", "Fundido", "inspeccion"),
+        mk("estado_lamina_adhesiva",     "Estado Lámina Adhesiva",    "select",  5,  ["Nueva", "25% saturada", "50% saturada", "75% saturada", "100% saturada"],              true,  "unidad_presente", "true", "lamina"),
+        mk("cambio_lamina",              "Se cambió la Lámina?",      "boolean", 6,  null,                                                                                   false, "unidad_presente", "true", "lamina"),
+        mk("insectos_capturados",        "Insectos Capturados?",      "boolean", 7,  null,                                                                                   false, "unidad_presente", "true", "captura"),
+        mk("tipo_predominante",          "Tipo Predominante",         "select",  8,  ["Mosca", "Mosquito", "Polilla", "Coleóptero", "Otro"],                                    false, "insectos_capturados", "true", "captura"),
+        mk("tipo_predominante_otro",     "Especificar tipo",          "text",    9,  null,                                                                                   false, "tipo_predominante", "Otro", "captura"),
+        mk("cantidad_aproximada",        "Cantidad Aproximada",       "select",  10, ["1-5", "6-20", "21-50", "Más de 50"],                                                  false, "insectos_capturados", "true", "captura"),
+        mk("equipo_operativo",           "Equipo Queda Operativo?",   "boolean", 11, null,                                                                                   false, "unidad_presente", "true", "cierre"),
+        mk("motivo_no_operativo",        "Motivo",                    "select",  12, ["Tubo fundido sin repuesto", "Sin energía", "Dañado físicamente", "En reparación", "Otro"], false, "equipo_operativo", "false", "cierre"),
+        mk("motivo_no_operativo_otro",   "Especificar motivo",        "text",    13, null,                                                                                   false, "motivo_no_operativo", "Otro", "cierre"),
         // ── Ausente ──
-        mk("estado_ausente",             "Estado",                    "select",  14, ["Extraviado", "Retirado", "Sin acceso"],                                                false, "unidad_presente", "false"),
-        mk("repone_unidad",              "Reponer Unidad?",           "boolean", 15, null,                                                                                   false, "unidad_presente", "false"),
+        mk("estado_ausente",             "Estado",                    "select",  14, ["Extraviado", "Retirado", "Sin acceso"],                                                false, "unidad_presente", "false", "cierre"),
+        mk("repone_unidad",              "Reponer Unidad?",           "boolean", 15, null,                                                                                   false, "unidad_presente", "false", "cierre"),
         // ── Siempre visible (any) ──
-        mk("observaciones",              "Observaciones",             "text",    20, null,                                                                                   false, "unidad_presente", "any"),
+        mk("observaciones",              "Observaciones",             "text",    20, null,                                                                                   false, "unidad_presente", "any", "cierre"),
       ]
     }
 
     // Sub-tipo B: Trampa adhesiva sin lámpara (tablero de pegamento)
     if (isAdhesive(n)) {
       return [
-        mk("unidad_presente",          "Unidad Presente",           "boolean", 1,  null,                                                                                   true),
+        mk("unidad_presente",          "Unidad Presente",           "boolean", 1,  null,                                                                                   true, null, null, "presencia"),
         // ── Presente ──
-        mk("estado_trampa_adhesiva",   "Estado de la Trampa",       "select",  2,  ["Limpia", "Con capturas", "Saturada", "Dañada"],                                        true,  "unidad_presente", "true"),
-        mk("insectos_capturados",      "Insectos Capturados?",      "boolean", 3,  null,                                                                                   false, "unidad_presente", "true"),
-        mk("tipo_insecto",             "Tipo de Insecto",           "select",  4,  ["Cucaracha", "Mosca", "Mosquito", "Polilla", "Hormiga", "Otro"],                        false, "insectos_capturados", "true"),
-        mk("tipo_insecto_otro",        "Especificar insecto",       "text",    5,  null,                                                                                   false, "tipo_insecto", "Otro"),
-        mk("cantidad_aproximada",      "Cantidad Aproximada",       "select",  6,  ["1-5", "6-20", "21-50", "Más de 50"],                                                   false, "insectos_capturados", "true"),
-        mk("cambio_tablero",           "Cambio de Tablero?",        "boolean", 7,  null,                                                                                   false, "unidad_presente", "true"),
-        mk("unidad_operativa",         "Unidad Queda Operativa?",   "boolean", 8,  null,                                                                                   false, "unidad_presente", "true"),
-        mk("motivo_no_operativa",      "Motivo No Operativa",       "select",  9,  ["Sin acceso", "Dañada", "Saturada sin reposición", "Otro"],                             false, "unidad_operativa", "false"),
-        mk("motivo_no_operativa_otro", "Especificar motivo",        "text",    10, null,                                                                                   false, "motivo_no_operativa", "Otro"),
+        mk("estado_trampa_adhesiva",   "Estado de la Trampa",       "select",  2,  ["Limpia", "Con capturas", "Saturada", "Dañada"],                                        true,  "unidad_presente", "true", "inspeccion"),
+        mk("insectos_capturados",      "Insectos Capturados?",      "boolean", 3,  null,                                                                                   false, "unidad_presente", "true", "captura"),
+        mk("tipo_insecto",             "Tipo de Insecto",           "select",  4,  ["Cucaracha", "Mosca", "Mosquito", "Polilla", "Hormiga", "Otro"],                        false, "insectos_capturados", "true", "captura"),
+        mk("tipo_insecto_otro",        "Especificar insecto",       "text",    5,  null,                                                                                   false, "tipo_insecto", "Otro", "captura"),
+        mk("cantidad_aproximada",      "Cantidad Aproximada",       "select",  6,  ["1-5", "6-20", "21-50", "Más de 50"],                                                   false, "insectos_capturados", "true", "captura"),
+        mk("cambio_tablero",           "Cambio de Tablero?",        "boolean", 7,  null,                                                                                   false, "unidad_presente", "true", "mantenimiento"),
+        mk("unidad_operativa",         "Unidad Queda Operativa?",   "boolean", 8,  null,                                                                                   false, "unidad_presente", "true", "cierre"),
+        mk("motivo_no_operativa",      "Motivo No Operativa",       "select",  9,  ["Sin acceso", "Dañada", "Saturada sin reposición", "Otro"],                             false, "unidad_operativa", "false", "cierre"),
+        mk("motivo_no_operativa_otro", "Especificar motivo",        "text",    10, null,                                                                                   false, "motivo_no_operativa", "Otro", "cierre"),
         // ── Ausente ──
-        mk("estado_ausente",           "Estado (Extraviada)",       "info",    11, ["Extraviada"],                                                                          false, "unidad_presente", "false"),
-        mk("repone_unidad",            "Reponer Unidad?",           "boolean", 12, null,                                                                                   false, "unidad_presente", "false"),
+        mk("estado_ausente",           "Estado (Extraviada)",       "info",    11, ["Extraviada"],                                                                          false, "unidad_presente", "false", "cierre"),
+        mk("repone_unidad",            "Reponer Unidad?",           "boolean", 12, null,                                                                                   false, "unidad_presente", "false", "cierre"),
         // ── Siempre visible (any) ──
-        mk("observaciones",            "Observaciones",             "text",    15, null,                                                                                   false, "unidad_presente", "any"),
+        mk("observaciones",            "Observaciones",             "text",    15, null,                                                                                   false, "unidad_presente", "any", "cierre"),
       ]
     }
 
@@ -562,19 +562,19 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
     // 3A. Cebaderos (cajas cebaderas, tubos cebaderos, racimos)
     if (isBaitStation(n)) {
       return [
-        mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                                         true),
-        mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                                               true,  "unidad_presente", "true"),
-        mk("presenta_actividad",        "Presenta Actividad",        "boolean", 3,  null,                                                                                         false, "unidad_presente", "true"),
-        mk("porcentaje_consumo",        "% Consumo de Cebo",         "select",  4,  ["0%", "25%", "50%", "75%", "100%"],                                                          false, "presenta_actividad", "true"),
-        mk("repone_cebo",               "Repone Cebo",               "boolean", 5,  null,                                                                                         false, "unidad_presente", "true"),
-        mk("motivo_reposicion_cebo",    "Motivo de Reposición",      "select",  6,  ["Actividad detectada", "Cebo húmedo", "Cebo en mal estado", "Cebo vencido", "Reposición preventiva", "Otro"], false, "repone_cebo", "true"),
-        mk("motivo_reposicion_otro",    "Especificar motivo",        "text",    7,  null,                                                                                         false, "motivo_reposicion_cebo", "Otro"),
-        mk("cantidad_cebo_gr_1",        "Cantidad de Cebo (gr)",     "number",  8,  null,                                                                                         false, "repone_cebo", "true"),
-        mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 9, null,                                                                                          false, "unidad_presente", "true"),
-        mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  11, ["Dañada", "Bloqueada", "Mojada", "En reparación", "Otro"],                                     false, "unidad_operativa", "false"),
-        mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    12, null,                                                                                         false, "motivo_no_operativa", "Otro"),
-        mk("repone_unidad",             "Reponer Unidad",            "boolean", 13, null,                                                                                         false, "unidad_presente", "false"),
-        mk("observaciones",             "Observaciones",             "text",    20, null,                                                                                         false, "unidad_presente", "any"),
+        mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                                         true, null, null, "presencia"),
+        mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                                               true,  "unidad_presente", "true", "inspeccion"),
+        mk("presenta_actividad",        "Presenta Actividad",        "boolean", 3,  null,                                                                                         false, "unidad_presente", "true", "cebo"),
+        mk("porcentaje_consumo",        "% Consumo de Cebo",         "select",  4,  ["0%", "25%", "50%", "75%", "100%"],                                                          false, "presenta_actividad", "true", "cebo"),
+        mk("repone_cebo",               "Repone Cebo",               "boolean", 5,  null,                                                                                         false, "unidad_presente", "true", "cebo"),
+        mk("motivo_reposicion_cebo",    "Motivo de Reposición",      "select",  6,  ["Actividad detectada", "Cebo húmedo", "Cebo en mal estado", "Cebo vencido", "Reposición preventiva", "Otro"], false, "repone_cebo", "true", "cebo"),
+        mk("motivo_reposicion_otro",    "Especificar motivo",        "text",    7,  null,                                                                                         false, "motivo_reposicion_cebo", "Otro", "cebo"),
+        mk("cantidad_cebo_gr_1",        "Cantidad de Cebo (gr)",     "number",  8,  null,                                                                                         false, "repone_cebo", "true", "cebo"),
+        mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 9, null,                                                                                          false, "unidad_presente", "true", "cierre"),
+        mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  11, ["Dañada", "Bloqueada", "Mojada", "En reparación", "Otro"],                                     false, "unidad_operativa", "false", "cierre"),
+        mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    12, null,                                                                                         false, "motivo_no_operativa", "Otro", "cierre"),
+        mk("repone_unidad",             "Reponer Unidad",            "boolean", 13, null,                                                                                         false, "unidad_presente", "false", "cierre"),
+        mk("observaciones",             "Observaciones",             "text",    20, null,                                                                                         false, "unidad_presente", "any", "cierre"),
       ]
     }
 
@@ -600,99 +600,99 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
     // 3C. Trampa adhesiva para desratización (lámina, tubo/caja/triángulo con lámina)
     if (isAdhesive(n)) {
       return [
-        mk("unidad_presente",          "Unidad Presente",           "boolean", 1,  null,                                                                                  true),
-        mk("estado_lamina",            "Estado",                    "select",  2,  ["Limpia", "Con capturas", "Saturada", "Dañada", "Húmeda"],                               true,  "unidad_presente", "true"),
-        mk("captura_roedores",         "Captura de Roedores?",      "boolean", 3,  null,                                                                                  false, "unidad_presente", "true"),
-        mk("especie_capturada",        "Especie",                   "select",  4,  ["Rata", "Ratón", "Laucha", "No identificable"],                                             false, "captura_roedores", "true"),
-        mk("cantidad_capturada",       "Cantidad",                  "number",  5,  null,                                                                                  false, "captura_roedores", "true"),
-        mk("cambio_trampa",            "Se Cambia la Trampa?",      "boolean", 6,  null,                                                                                  false, "unidad_presente", "true"),
-        mk("unidad_operativa",         "Unidad Queda Operativa",    "boolean", 7,  null,                                                                                  false, "unidad_presente", "true"),
-        mk("motivo_no_operativa",      "Motivo No Operativa",       "select",  8,  ["Sin acceso", "Dañada", "Saturada sin reposición", "Otro"],                           false, "unidad_operativa", "false"),
-        mk("motivo_no_operativa_otro", "Especificar motivo",        "text",    9,  null,                                                                                  false, "motivo_no_operativa", "Otro"),
-        mk("repone_unidad",            "Reponer Unidad",            "boolean", 10, null,                                                                                  false, "unidad_presente", "false"),
-        mk("observaciones",            "Observaciones",             "text",    12, null,                                                                                  false, "unidad_presente", "any"),
+        mk("unidad_presente",          "Unidad Presente",           "boolean", 1,  null,                                                                                  true, null, null, "presencia"),
+        mk("estado_lamina",            "Estado",                    "select",  2,  ["Limpia", "Con capturas", "Saturada", "Dañada", "Húmeda"],                               true,  "unidad_presente", "true", "lamina"),
+        mk("captura_roedores",         "Captura de Roedores?",      "boolean", 3,  null,                                                                                  false, "unidad_presente", "true", "captura"),
+        mk("especie_capturada",        "Especie",                   "select",  4,  ["Rata", "Ratón", "Laucha", "No identificable"],                                             false, "captura_roedores", "true", "captura"),
+        mk("cantidad_capturada",       "Cantidad",                  "number",  5,  null,                                                                                  false, "captura_roedores", "true", "captura"),
+        mk("cambio_trampa",            "Se Cambia la Trampa?",      "boolean", 6,  null,                                                                                  false, "unidad_presente", "true", "mantenimiento"),
+        mk("unidad_operativa",         "Unidad Queda Operativa",    "boolean", 7,  null,                                                                                  false, "unidad_presente", "true", "cierre"),
+        mk("motivo_no_operativa",      "Motivo No Operativa",       "select",  8,  ["Sin acceso", "Dañada", "Saturada sin reposición", "Otro"],                           false, "unidad_operativa", "false", "cierre"),
+        mk("motivo_no_operativa_otro", "Especificar motivo",        "text",    9,  null,                                                                                  false, "motivo_no_operativa", "Otro", "cierre"),
+        mk("repone_unidad",            "Reponer Unidad",            "boolean", 10, null,                                                                                  false, "unidad_presente", "false", "cierre"),
+        mk("observaciones",            "Observaciones",             "text",    12, null,                                                                                  false, "unidad_presente", "any", "cierre"),
       ]
     }
 
     // 3D. Trampa de captura viva (generic — not lamina)
     if (isLiveTrap(n)) {
       return [
-        mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
-        mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                             true,  "unidad_presente", "true"),
-        mk("animal_capturado",          "Animal Capturado",          "boolean", 3,  null,                                                                       false, "unidad_presente", "true"),
-        mk("especie_capturada",         "Especie",                   "select",  4,  ["Rata café", "Rata negra", "Ratón", "Laucha", "Otro"],                       false, "animal_capturado", "true"),
-        mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro"),
-        mk("cantidad_capturada",        "Cantidad Capturada",        "number",  6,  null,                                                                       false, "animal_capturado", "true"),
-        mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 7,  null,                                                                       false, "unidad_presente", "true"),
-        mk("cebo_en_trampa",            "Repone Cebo de Atracción",  "boolean", 8,  null,                                                                       false, "unidad_presente", "true"),
-        mk("tipo_cebo_atraccion",       "Tipo de Cebo de Atracción", "select",  9,  ["Alimento sólido", "Pasta", "Gel", "Otro"],                               false, "cebo_en_trampa", "true"),
-        mk("tipo_cebo_otro",            "Especificar cebo",          "text",    10, null,                                                                       false, "tipo_cebo_atraccion", "Otro"),
-        mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 11, null,                                                                       false, "unidad_presente", "true"),
-        mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  12, ["Dañada", "Bloqueada", "Mojada", "En reparación", "Otro"],                 false, "unidad_operativa", "false"),
-        mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    13, null,                                                                       false, "motivo_no_operativa", "Otro"),
-        mk("repone_unidad",             "Reponer Unidad",            "boolean", 14, null,                                                                       false, "unidad_presente", "false"),
-        mk("observaciones",             "Observaciones",             "text",    20, null,                                                                       false, "unidad_presente", "any"),
+        mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true, null, null, "presencia"),
+        mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                             true,  "unidad_presente", "true", "inspeccion"),
+        mk("animal_capturado",          "Animal Capturado",          "boolean", 3,  null,                                                                       false, "unidad_presente", "true", "captura"),
+        mk("especie_capturada",         "Especie",                   "select",  4,  ["Rata café", "Rata negra", "Ratón", "Laucha", "Otro"],                       false, "animal_capturado", "true", "captura"),
+        mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro", "captura"),
+        mk("cantidad_capturada",        "Cantidad Capturada",        "number",  6,  null,                                                                       false, "animal_capturado", "true", "captura"),
+        mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 7,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
+        mk("cebo_en_trampa",            "Repone Cebo de Atracción",  "boolean", 8,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
+        mk("tipo_cebo_atraccion",       "Tipo de Cebo de Atracción", "select",  9,  ["Alimento sólido", "Pasta", "Gel", "Otro"],                               false, "cebo_en_trampa", "true", "mantenimiento"),
+        mk("tipo_cebo_otro",            "Especificar cebo",          "text",    10, null,                                                                       false, "tipo_cebo_atraccion", "Otro", "mantenimiento"),
+        mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 11, null,                                                                       false, "unidad_presente", "true", "cierre"),
+        mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  12, ["Dañada", "Bloqueada", "Mojada", "En reparación", "Otro"],                 false, "unidad_operativa", "false", "cierre"),
+        mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    13, null,                                                                       false, "motivo_no_operativa", "Otro", "cierre"),
+        mk("repone_unidad",             "Reponer Unidad",            "boolean", 14, null,                                                                       false, "unidad_presente", "false", "cierre"),
+        mk("observaciones",             "Observaciones",             "text",    20, null,                                                                       false, "unidad_presente", "any", "cierre"),
       ]
     }
 
     // 3E. Trampa de golpe
     if (isSnapTrap(n)) {
       return [
-        mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
-        mk("estado_trampa",             "Estado de la Trampa",       "select",  2,  ["Intacta", "Disparada", "Dañada", "Bloqueada", "Extraviada"],               true,  "unidad_presente", "true"),
-        mk("roedor_capturado",          "Roedor Capturado",          "boolean", 3,  null,                                                                       false, "unidad_presente", "true"),
-        mk("especie_capturada",         "Especie Capturada",         "select",  4,  ["Rata café (Rattus norvegicus)", "Rata negra (Rattus rattus)", "Ratón doméstico (Mus musculus)", "Laucha", "Otro roedor"], false, "roedor_capturado", "true"),
-        mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro roedor"),
-        mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 6,  null,                                                                       false, "unidad_presente", "true"),
-        mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 7,  null,                                                                       false, "unidad_presente", "true"),
-        mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  8,  ["Dañada irreparable", "Sin acceso", "Extraviada", "Otro"],                  false, "unidad_operativa", "false"),
-        mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    9,  null,                                                                       false, "motivo_no_operativa", "Otro"),
-        mk("observaciones",             "Observaciones",             "text",    10, null,                                                                       false, "unidad_presente", "any"),
+        mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true, null, null, "presencia"),
+        mk("estado_trampa",             "Estado de la Trampa",       "select",  2,  ["Intacta", "Disparada", "Dañada", "Bloqueada", "Extraviada"],               true,  "unidad_presente", "true", "inspeccion"),
+        mk("roedor_capturado",          "Roedor Capturado",          "boolean", 3,  null,                                                                       false, "unidad_presente", "true", "captura"),
+        mk("especie_capturada",         "Especie Capturada",         "select",  4,  ["Rata café (Rattus norvegicus)", "Rata negra (Rattus rattus)", "Ratón doméstico (Mus musculus)", "Laucha", "Otro roedor"], false, "roedor_capturado", "true", "captura"),
+        mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro roedor", "captura"),
+        mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 6,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
+        mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 7,  null,                                                                       false, "unidad_presente", "true", "cierre"),
+        mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  8,  ["Dañada irreparable", "Sin acceso", "Extraviada", "Otro"],                  false, "unidad_operativa", "false", "cierre"),
+        mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    9,  null,                                                                       false, "motivo_no_operativa", "Otro", "cierre"),
+        mk("observaciones",             "Observaciones",             "text",    10, null,                                                                       false, "unidad_presente", "any", "cierre"),
       ]
     }
 
     // 3F. Otro dispositivo de desratización — formulario genérico de captura
     return [
-      mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                                  true),
-      mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                                        true,  "unidad_presente", "true"),
-      mk("presenta_actividad",        "Presenta Actividad",        "boolean", 3,  null,                                                                                  false, "unidad_presente", "true"),
-      mk("roedor_capturado",          "Roedor Capturado",          "boolean", 4,  null,                                                                                  false, "unidad_presente", "true"),
-      mk("especie_capturada",         "Especie Capturada",         "select",  5,  ["Rata café (Rattus norvegicus)", "Rata negra (Rattus rattus)", "Ratón doméstico (Mus musculus)", "Laucha", "Otro roedor"], false, "roedor_capturado", "true"),
-      mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 6,  null,                                                                                  false, "unidad_presente", "true"),
-      mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  7,  ["Dañada", "Sin acceso", "Extraviada", "Otro"],                                         false, "unidad_operativa", "false"),
-      mk("observaciones",             "Observaciones",             "text",    8,  null,                                                                                  false, "unidad_presente", "any"),
+      mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                                  true, null, null, "presencia"),
+      mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                                        true,  "unidad_presente", "true", "inspeccion"),
+      mk("presenta_actividad",        "Presenta Actividad",        "boolean", 3,  null,                                                                                  false, "unidad_presente", "true", "cebo"),
+      mk("roedor_capturado",          "Roedor Capturado",          "boolean", 4,  null,                                                                                  false, "unidad_presente", "true", "captura"),
+      mk("especie_capturada",         "Especie Capturada",         "select",  5,  ["Rata café (Rattus norvegicus)", "Rata negra (Rattus rattus)", "Ratón doméstico (Mus musculus)", "Laucha", "Otro roedor"], false, "roedor_capturado", "true", "captura"),
+      mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 6,  null,                                                                                  false, "unidad_presente", "true", "cierre"),
+      mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  7,  ["Dañada", "Sin acceso", "Extraviada", "Otro"],                                         false, "unidad_operativa", "false", "cierre"),
+      mk("observaciones",             "Observaciones",             "text",    8,  null,                                                                                  false, "unidad_presente", "any", "cierre"),
     ]
   }
 
   // ── 4. Control de Aves ──────────────────────────────────────────────
   if (c.includes("aves") || c.includes("paloma")) {
     return [
-      mk("tipo_sistema",             "Tipo de Sistema",           "select",  1,  ["Redes", "Púas", "Espinas", "Gel repelente", "Ahuyentador eléctrico", "Otro"], true),
-      mk("tipo_otro",                "Especificar sistema",       "text",    2,  null,                                                                       false, "tipo_sistema", "Otro"),
-      mk("zona_instalada",           "Zona Instalada",            "text",    3,  null,                                                                       true),
-      mk("metros_lineales",          "Metros Lineales",           "number",  4,  null,                                                                       true),
-      mk("estado_sistema",           "Estado del Sistema",        "select",  5,  ["Bueno", "Deteriorado", "Dañado", "Requiere mantención"],                 true),
-      mk("presenta_actividad",       "Presenta Actividad",        "boolean", 6,  null,                                                                       true),
-      mk("especie_ave",              "Especie Detectada",         "select",  7,  ["Paloma (Columba livia)", "Gorrión (Passer domesticus)", "Tórtola (Zenaida auriculata)", "Otra"], false, "presenta_actividad", "true"),
-      mk("especie_otra",             "Especificar especie",       "text",    8,  null,                                                                       false, "especie_ave", "Otra"),
-      mk("nidos_detectados",         "Nidos Detectados",          "number",  9,  null,                                                                       false, "presenta_actividad", "true"),
-      mk("requiere_mantencion",      "Requiere Mantención",       "boolean", 10, null,                                                                       false),
-      mk("observaciones",            "Observaciones",             "text",    11, null,                                                                       false),
+      mk("tipo_sistema",             "Tipo de Sistema",           "select",  1,  ["Redes", "Púas", "Espinas", "Gel repelente", "Ahuyentador eléctrico", "Otro"], true, null, null, "datos"),
+      mk("tipo_otro",                "Especificar sistema",       "text",    2,  null,                                                                       false, "tipo_sistema", "Otro", "datos"),
+      mk("zona_instalada",           "Zona Instalada",            "text",    3,  null,                                                                       true, null, null, "datos"),
+      mk("metros_lineales",          "Metros Lineales",           "number",  4,  null,                                                                       true, null, null, "datos"),
+      mk("estado_sistema",           "Estado del Sistema",        "select",  5,  ["Bueno", "Deteriorado", "Dañado", "Requiere mantención"],                 true, null, null, "inspeccion"),
+      mk("presenta_actividad",       "Presenta Actividad",        "boolean", 6,  null,                                                                       true, null, null, "captura"),
+      mk("especie_ave",              "Especie Detectada",         "select",  7,  ["Paloma (Columba livia)", "Gorrión (Passer domesticus)", "Tórtola (Zenaida auriculata)", "Otra"], false, "presenta_actividad", "true", "captura"),
+      mk("especie_otra",             "Especificar especie",       "text",    8,  null,                                                                       false, "especie_ave", "Otra", "captura"),
+      mk("nidos_detectados",         "Nidos Detectados",          "number",  9,  null,                                                                       false, "presenta_actividad", "true", "captura"),
+      mk("requiere_mantencion",      "Requiere Mantención",       "boolean", 10, null,                                                                       false, null, null, "mantenimiento"),
+      mk("observaciones",            "Observaciones",             "text",    11, null,                                                                       false, null, null, "cierre"),
     ]
   }
 
   // ── 5. Exclusión de plagas ──────────────────────────────────────────
   if (c.includes("exclusion") || c.includes("exclusión")) {
     return [
-      mk("tipo_trabajo",             "Tipo de Trabajo",           "select",  1,  ["Sellado de accesos", "Instalación de barreras", "Malla metálica", "Cortina sanitaria", "Otro"], true),
-      mk("tipo_otro",                "Especificar trabajo",       "text",    2,  null,                                                                       false, "tipo_trabajo", "Otro"),
-      mk("zona_trabajada",           "Zona Trabajada",            "text",    3,  null,                                                                       true),
-      mk("material_utilizado",       "Material Utilizado",        "text",    4,  null,                                                                       true),
-      mk("metros_sellados",          "Metros Sellados",           "number",  5,  null,                                                                       true),
-      mk("plaga_excluida",           "Plaga a Excluir",           "select",  6,  ["Roedores", "Insectos rastreros", "Aves", "Múltiples", "Otro"],            true),
-      mk("plaga_otra",               "Especificar plaga",         "text",    7,  null,                                                                       false, "plaga_excluida", "Otro"),
-      mk("resultado",                "Resultado",                 "select",  8,  ["Correcto", "Parcial", "Requiere refuerzo"],                                 true),
-      mk("observaciones",            "Observaciones",             "text",    9,  null,                                                                       false),
+      mk("tipo_trabajo",             "Tipo de Trabajo",           "select",  1,  ["Sellado de accesos", "Instalación de barreras", "Malla metálica", "Cortina sanitaria", "Otro"], true, null, null, "datos"),
+      mk("tipo_otro",                "Especificar trabajo",       "text",    2,  null,                                                                       false, "tipo_trabajo", "Otro", "datos"),
+      mk("zona_trabajada",           "Zona Trabajada",            "text",    3,  null,                                                                       true, null, null, "datos"),
+      mk("material_utilizado",       "Material Utilizado",        "text",    4,  null,                                                                       true, null, null, "datos"),
+      mk("metros_sellados",          "Metros Sellados",           "number",  5,  null,                                                                       true, null, null, "datos"),
+      mk("plaga_excluida",           "Plaga a Excluir",           "select",  6,  ["Roedores", "Insectos rastreros", "Aves", "Múltiples", "Otro"],            true, null, null, "plagas"),
+      mk("plaga_otra",               "Especificar plaga",         "text",    7,  null,                                                                       false, "plaga_excluida", "Otro", "plagas"),
+      mk("resultado",                "Resultado",                 "select",  8,  ["Correcto", "Parcial", "Requiere refuerzo"],                                 true, null, null, "cierre"),
+      mk("observaciones",            "Observaciones",             "text",    9,  null,                                                                       false, null, null, "cierre"),
     ]
   }
 
@@ -703,84 +703,84 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
   // ── 6. UV / Lámpara / TUV ───────────────────────────────────────────
   if (isUVLamp(n)) {
     return [
-      mk("unidad_presente",            "Unidad Presente",           "boolean", 1,  null,                                                                                  true),
-      mk("estado_equipo",              "Estado del Equipo",         "select",  2,  ["Bueno", "Sucio", "Dañado", "Sin energía"],                                           true,  "unidad_presente", "true"),
-      mk("estado_tubo_uv",             "Estado del Tubo UV",        "select",  3,  ["Funciona", "Opaco", "Fundido"],                                                         true,  "unidad_presente", "true"),
-      mk("cambio_tubo",                "Se cambió el Tubo UV?",     "boolean", 4,  null,                                                                                   false, "estado_tubo_uv", "Fundido"),
-      mk("estado_lamina_adhesiva",     "Estado Lámina Adhesiva",    "select",  5,  ["Nueva", "25% saturada", "50% saturada", "75% saturada", "100% saturada"],              true,  "unidad_presente", "true"),
-      mk("cambio_lamina",              "Se cambió la Lámina?",      "boolean", 6,  null,                                                                                   false, "unidad_presente", "true"),
-      mk("insectos_capturados",        "Insectos Capturados?",      "boolean", 7,  null,                                                                                   false, "unidad_presente", "true"),
-      mk("tipo_predominante",          "Tipo Predominante",         "select",  8,  ["Mosca", "Mosquito", "Polilla", "Coleóptero", "Otro"],                                    false, "insectos_capturados", "true"),
-      mk("tipo_predominante_otro",     "Especificar tipo",          "text",    9,  null,                                                                                   false, "tipo_predominante", "Otro"),
-      mk("cantidad_aproximada",        "Cantidad Aproximada",       "select",  10, ["1-5", "6-20", "21-50", "Más de 50"],                                                  false, "insectos_capturados", "true"),
-      mk("equipo_operativo",           "Equipo Queda Operativo?",   "boolean", 11, null,                                                                                   false, "unidad_presente", "true"),
-      mk("motivo_no_operativo",        "Motivo",                    "select",  12, ["Tubo fundido sin repuesto", "Sin energía", "Dañado físicamente", "En reparación", "Otro"], false, "equipo_operativo", "false"),
-      mk("motivo_no_operativo_otro",   "Especificar motivo",        "text",    13, null,                                                                                   false, "motivo_no_operativo", "Otro"),
-      mk("estado_ausente",             "Estado",                    "select",  14, ["Extraviado", "Retirado", "Sin acceso"],                                                false, "unidad_presente", "false"),
-      mk("repone_unidad",              "Reponer Unidad?",           "boolean", 15, null,                                                                                   false, "unidad_presente", "false"),
-      mk("observaciones",              "Observaciones",             "text",    20, null,                                                                                   false, "unidad_presente", "any"),
+      mk("unidad_presente",            "Unidad Presente",           "boolean", 1,  null,                                                                                  true, null, null, "presencia"),
+      mk("estado_equipo",              "Estado del Equipo",         "select",  2,  ["Bueno", "Sucio", "Dañado", "Sin energía"],                                           true,  "unidad_presente", "true", "inspeccion"),
+      mk("estado_tubo_uv",             "Estado del Tubo UV",        "select",  3,  ["Funciona", "Opaco", "Fundido"],                                                         true,  "unidad_presente", "true", "inspeccion"),
+      mk("cambio_tubo",                "Se cambió el Tubo UV?",     "boolean", 4,  null,                                                                                   false, "estado_tubo_uv", "Fundido", "inspeccion"),
+      mk("estado_lamina_adhesiva",     "Estado Lámina Adhesiva",    "select",  5,  ["Nueva", "25% saturada", "50% saturada", "75% saturada", "100% saturada"],              true,  "unidad_presente", "true", "lamina"),
+      mk("cambio_lamina",              "Se cambió la Lámina?",      "boolean", 6,  null,                                                                                   false, "unidad_presente", "true", "lamina"),
+      mk("insectos_capturados",        "Insectos Capturados?",      "boolean", 7,  null,                                                                                   false, "unidad_presente", "true", "captura"),
+      mk("tipo_predominante",          "Tipo Predominante",         "select",  8,  ["Mosca", "Mosquito", "Polilla", "Coleóptero", "Otro"],                                    false, "insectos_capturados", "true", "captura"),
+      mk("tipo_predominante_otro",     "Especificar tipo",          "text",    9,  null,                                                                                   false, "tipo_predominante", "Otro", "captura"),
+      mk("cantidad_aproximada",        "Cantidad Aproximada",       "select",  10, ["1-5", "6-20", "21-50", "Más de 50"],                                                  false, "insectos_capturados", "true", "captura"),
+      mk("equipo_operativo",           "Equipo Queda Operativo?",   "boolean", 11, null,                                                                                   false, "unidad_presente", "true", "cierre"),
+      mk("motivo_no_operativo",        "Motivo",                    "select",  12, ["Tubo fundido sin repuesto", "Sin energía", "Dañado físicamente", "En reparación", "Otro"], false, "equipo_operativo", "false", "cierre"),
+      mk("motivo_no_operativo_otro",   "Especificar motivo",        "text",    13, null,                                                                                   false, "motivo_no_operativo", "Otro", "cierre"),
+      mk("estado_ausente",             "Estado",                    "select",  14, ["Extraviado", "Retirado", "Sin acceso"],                                                false, "unidad_presente", "false", "cierre"),
+      mk("repone_unidad",              "Reponer Unidad?",           "boolean", 15, null,                                                                                   false, "unidad_presente", "false", "cierre"),
+      mk("observaciones",              "Observaciones",             "text",    20, null,                                                                                   false, "unidad_presente", "any", "cierre"),
     ]
   }
 
   // ── 7. Trampa adhesiva (glue board) ─────────────────────────────────
   if (isAdhesive(n)) {
     return [
-      mk("unidad_presente",          "Unidad Presente",           "boolean", 1,  null,                                                                                   true),
-      mk("estado_trampa_adhesiva",   "Estado de la Trampa",       "select",  2,  ["Limpia", "Con capturas", "Saturada", "Dañada"],                                        true,  "unidad_presente", "true"),
-      mk("insectos_capturados",      "Insectos Capturados?",      "boolean", 3,  null,                                                                                   false, "unidad_presente", "true"),
-      mk("tipo_insecto",             "Tipo de Insecto",           "select",  4,  ["Cucaracha", "Mosca", "Mosquito", "Polilla", "Hormiga", "Otro"],                        false, "insectos_capturados", "true"),
-      mk("tipo_insecto_otro",        "Especificar insecto",       "text",    5,  null,                                                                                   false, "tipo_insecto", "Otro"),
-      mk("cantidad_aproximada",      "Cantidad Aproximada",       "select",  6,  ["1-5", "6-20", "21-50", "Más de 50"],                                                   false, "insectos_capturados", "true"),
-      mk("cambio_tablero",           "Cambio de Tablero?",        "boolean", 7,  null,                                                                                   false, "unidad_presente", "true"),
-      mk("unidad_operativa",         "Unidad Queda Operativa?",   "boolean", 8,  null,                                                                                   false, "unidad_presente", "true"),
-      mk("motivo_no_operativa",      "Motivo No Operativa",       "select",  9,  ["Sin acceso", "Dañada", "Saturada sin reposición", "Otro"],                             false, "unidad_operativa", "false"),
-      mk("motivo_no_operativa_otro", "Especificar motivo",        "text",    10, null,                                                                                   false, "motivo_no_operativa", "Otro"),
-      mk("estado_ausente",           "Estado (Extraviada)",       "info",    11, ["Extraviada"],                                                                          false, "unidad_presente", "false"),
-      mk("repone_unidad",            "Reponer Unidad?",           "boolean", 12, null,                                                                                   false, "unidad_presente", "false"),
-      mk("observaciones",            "Observaciones",             "text",    15, null,                                                                                   false, "unidad_presente", "any"),
+      mk("unidad_presente",          "Unidad Presente",           "boolean", 1,  null,                                                                                   true, null, null, "presencia"),
+      mk("estado_trampa_adhesiva",   "Estado de la Trampa",       "select",  2,  ["Limpia", "Con capturas", "Saturada", "Dañada"],                                        true,  "unidad_presente", "true", "inspeccion"),
+      mk("insectos_capturados",      "Insectos Capturados?",      "boolean", 3,  null,                                                                                   false, "unidad_presente", "true", "captura"),
+      mk("tipo_insecto",             "Tipo de Insecto",           "select",  4,  ["Cucaracha", "Mosca", "Mosquito", "Polilla", "Hormiga", "Otro"],                        false, "insectos_capturados", "true", "captura"),
+      mk("tipo_insecto_otro",        "Especificar insecto",       "text",    5,  null,                                                                                   false, "tipo_insecto", "Otro", "captura"),
+      mk("cantidad_aproximada",      "Cantidad Aproximada",       "select",  6,  ["1-5", "6-20", "21-50", "Más de 50"],                                                   false, "insectos_capturados", "true", "captura"),
+      mk("cambio_tablero",           "Cambio de Tablero?",        "boolean", 7,  null,                                                                                   false, "unidad_presente", "true", "mantenimiento"),
+      mk("unidad_operativa",         "Unidad Queda Operativa?",   "boolean", 8,  null,                                                                                   false, "unidad_presente", "true", "cierre"),
+      mk("motivo_no_operativa",      "Motivo No Operativa",       "select",  9,  ["Sin acceso", "Dañada", "Saturada sin reposición", "Otro"],                             false, "unidad_operativa", "false", "cierre"),
+      mk("motivo_no_operativa_otro", "Especificar motivo",        "text",    10, null,                                                                                   false, "motivo_no_operativa", "Otro", "cierre"),
+      mk("estado_ausente",           "Estado (Extraviada)",       "info",    11, ["Extraviada"],                                                                          false, "unidad_presente", "false", "cierre"),
+      mk("repone_unidad",            "Reponer Unidad?",           "boolean", 12, null,                                                                                   false, "unidad_presente", "false", "cierre"),
+      mk("observaciones",            "Observaciones",             "text",    15, null,                                                                                   false, "unidad_presente", "any", "cierre"),
     ]
   }
 
   // ── 8. Baiting stations ─────────────────────────────────────────────
   if (n.includes("tubo") || n.includes("caja") || n.includes("ceba") || n.includes("roedor") || n.includes("ratonera") || n.includes("estacion") || n.includes("racimo")) {
     return [
-      mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                                         true),
-      mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                                               true,  "unidad_presente", "true"),
-      mk("presenta_actividad",        "Presenta Actividad",        "boolean", 3,  null,                                                                                         false, "unidad_presente", "true"),
-      mk("porcentaje_consumo",        "% Consumo de Cebo",         "select",  4,  ["0%", "25%", "50%", "75%", "100%"],                                                          false, "presenta_actividad", "true"),
-      mk("repone_cebo",               "Repone Cebo",               "boolean", 5,  null,                                                                                         false, "unidad_presente", "true"),
-      mk("motivo_reposicion_cebo",    "Motivo de Reposición",      "select",  6,  ["Actividad detectada", "Cebo húmedo", "Cebo en mal estado", "Cebo vencido", "Reposición preventiva", "Otro"], false, "repone_cebo", "true"),
-      mk("motivo_reposicion_otro",    "Especificar motivo",        "text",    7,  null,                                                                                         false, "motivo_reposicion_cebo", "Otro"),
-      mk("cantidad_cebo_gr_1",        "Cantidad de Cebo (gr)",     "number",  8,  null,                                                                                         false, "repone_cebo", "true"),
-      mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 9,  null,                                                                                         false, "unidad_presente", "true"),
-      mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  10, ["Dañada irreparable", "Bloqueada sin acceso", "Mojada", "En reparación", "Otro"],             false, "unidad_operativa", "false"),
-      mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    11, null,                                                                                         false, "motivo_no_operativa", "Otro"),
-      mk("estado_ausente",            "Estado (Extraviada)",       "info",    12, ["Extraviada"],                                                                                false, "unidad_presente", "false"),
-      mk("repone_unidad",             "Reponer Unidad",            "boolean", 13, null,                                                                                         false, "unidad_presente", "false"),
-      mk("repone_cebo_ausente",       "Repone Cebo (nueva unidad)","boolean", 14, null,                                                                                         false, "repone_unidad", "true"),
-      mk("cantidad_cebo_ausente",     "Cantidad de Cebo (gr)",     "number",  15, null,                                                                                         false, "repone_cebo_ausente", "true"),
-      mk("observaciones",             "Observaciones",             "text",    18, null,                                                                                         false, "unidad_presente", "any"),
+      mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                                         true, null, null, "presencia"),
+      mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                                               true,  "unidad_presente", "true", "inspeccion"),
+      mk("presenta_actividad",        "Presenta Actividad",        "boolean", 3,  null,                                                                                         false, "unidad_presente", "true", "cebo"),
+      mk("porcentaje_consumo",        "% Consumo de Cebo",         "select",  4,  ["0%", "25%", "50%", "75%", "100%"],                                                          false, "presenta_actividad", "true", "cebo"),
+      mk("repone_cebo",               "Repone Cebo",               "boolean", 5,  null,                                                                                         false, "unidad_presente", "true", "cebo"),
+      mk("motivo_reposicion_cebo",    "Motivo de Reposición",      "select",  6,  ["Actividad detectada", "Cebo húmedo", "Cebo en mal estado", "Cebo vencido", "Reposición preventiva", "Otro"], false, "repone_cebo", "true", "cebo"),
+      mk("motivo_reposicion_otro",    "Especificar motivo",        "text",    7,  null,                                                                                         false, "motivo_reposicion_cebo", "Otro", "cebo"),
+      mk("cantidad_cebo_gr_1",        "Cantidad de Cebo (gr)",     "number",  8,  null,                                                                                         false, "repone_cebo", "true", "cebo"),
+      mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 9,  null,                                                                                         false, "unidad_presente", "true", "cierre"),
+      mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  10, ["Dañada irreparable", "Bloqueada sin acceso", "Mojada", "En reparación", "Otro"],             false, "unidad_operativa", "false", "cierre"),
+      mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    11, null,                                                                                         false, "motivo_no_operativa", "Otro", "cierre"),
+      mk("estado_ausente",            "Estado (Extraviada)",       "info",    12, ["Extraviada"],                                                                                false, "unidad_presente", "false", "cierre"),
+      mk("repone_unidad",             "Reponer Unidad",            "boolean", 13, null,                                                                                         false, "unidad_presente", "false", "cierre"),
+      mk("repone_cebo_ausente",       "Repone Cebo (nueva unidad)","boolean", 14, null,                                                                                         false, "repone_unidad", "true", "cebo"),
+      mk("cantidad_cebo_ausente",     "Cantidad de Cebo (gr)",     "number",  15, null,                                                                                         false, "repone_cebo_ausente", "true", "cebo"),
+      mk("observaciones",             "Observaciones",             "text",    18, null,                                                                                         false, "unidad_presente", "any", "cierre"),
     ]
   }
 
   // ── 9. Live traps ───────────────────────────────────────────────────
   if (n.includes("captura") || n.includes("trampa viva") || n.includes("live trap")) {
     return [
-      mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
-      mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                             true,  "unidad_presente", "true"),
-      mk("animal_capturado",          "Animal Capturado",          "boolean", 3,  null,                                                                       false, "unidad_presente", "true"),
-      mk("especie_capturada",         "Especie Capturada",         "select",  4,  ["Rata café (Rattus norvegicus)", "Rata negra (Rattus rattus)", "Ratón doméstico (Mus musculus)", "Laucha", "Otro roedor", "Otro animal"], false, "animal_capturado", "true"),
-      mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro animal"),
-      mk("cantidad_capturada",        "Cantidad Capturada",        "number",  6,  null,                                                                       false, "animal_capturado", "true"),
-      mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 7,  null,                                                                       false, "unidad_presente", "true"),
-      mk("cebo_en_trampa",            "Repone Cebo de Atracción",  "boolean", 8,  null,                                                                       false, "unidad_presente", "true"),
-      mk("tipo_cebo_atraccion",       "Tipo de Cebo de Atracción", "select",  9,  ["Alimento sólido", "Pasta atrayente", "Gel atrayente", "Otro"],             false, "cebo_en_trampa", "true"),
-      mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 10, null,                                                                       false, "unidad_presente", "true"),
-      mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  11, ["Dañada irreparable", "Bloqueada sin acceso", "Mojada", "En reparación", "Otro"], false, "unidad_operativa", "false"),
-      mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    12, null,                                                                       false, "motivo_no_operativa", "Otro"),
-      mk("estado_ausente",            "Estado (Extraviada)",       "info",    13, ["Extraviada"],                                                              false, "unidad_presente", "false"),
-      mk("repone_unidad",             "Reponer Unidad",            "boolean", 14, null,                                                                       false, "unidad_presente", "false"),
-      mk("observaciones",             "Observaciones",             "text",    15, null,                                                                       false, "unidad_presente", "any"),
+      mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true, null, null, "presencia"),
+      mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                             true,  "unidad_presente", "true", "inspeccion"),
+      mk("animal_capturado",          "Animal Capturado",          "boolean", 3,  null,                                                                       false, "unidad_presente", "true", "captura"),
+      mk("especie_capturada",         "Especie Capturada",         "select",  4,  ["Rata café (Rattus norvegicus)", "Rata negra (Rattus rattus)", "Ratón doméstico (Mus musculus)", "Laucha", "Otro roedor", "Otro animal"], false, "animal_capturado", "true", "captura"),
+      mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro animal", "captura"),
+      mk("cantidad_capturada",        "Cantidad Capturada",        "number",  6,  null,                                                                       false, "animal_capturado", "true", "captura"),
+      mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 7,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
+      mk("cebo_en_trampa",            "Repone Cebo de Atracción",  "boolean", 8,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
+      mk("tipo_cebo_atraccion",       "Tipo de Cebo de Atracción", "select",  9,  ["Alimento sólido", "Pasta atrayente", "Gel atrayente", "Otro"],             false, "cebo_en_trampa", "true", "mantenimiento"),
+      mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 10, null,                                                                       false, "unidad_presente", "true", "cierre"),
+      mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  11, ["Dañada irreparable", "Bloqueada sin acceso", "Mojada", "En reparación", "Otro"], false, "unidad_operativa", "false", "cierre"),
+      mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    12, null,                                                                       false, "motivo_no_operativa", "Otro", "cierre"),
+      mk("estado_ausente",            "Estado (Extraviada)",       "info",    13, ["Extraviada"],                                                              false, "unidad_presente", "false", "cierre"),
+      mk("repone_unidad",             "Reponer Unidad",            "boolean", 14, null,                                                                       false, "unidad_presente", "false", "cierre"),
+      mk("observaciones",             "Observaciones",             "text",    15, null,                                                                       false, "unidad_presente", "any", "cierre"),
     ]
   }
 
@@ -803,31 +803,31 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
   // ── 11. Aves / Exclusión — fallback name-based ──────────────────────
   if (n.includes("ave") || n.includes("paloma") || n.includes("red") || n.includes("pua") || n.includes("espina")) {
     return [
-      mk("tipo_sistema",             "Tipo de Sistema",           "select",  1,  ["Redes", "Púas", "Espinas", "Gel repelente", "Ahuyentador eléctrico", "Otro"], true),
-      mk("tipo_otro",                "Especificar sistema",       "text",    2,  null,                                                                       false, "tipo_sistema", "Otro"),
-      mk("zona_instalada",           "Zona Instalada",            "text",    3,  null,                                                                       true),
-      mk("metros_lineales",          "Metros Lineales",           "number",  4,  null,                                                                       true),
-      mk("estado_sistema",           "Estado del Sistema",        "select",  5,  ["Bueno", "Deteriorado", "Dañado", "Requiere mantención"],                 true),
-      mk("presenta_actividad",       "Presenta Actividad",        "boolean", 6,  null,                                                                       true),
-      mk("especie_ave",              "Especie Detectada",         "select",  7,  ["Paloma (Columba livia)", "Gorrión (Passer domesticus)", "Tórtola (Zenaida auriculata)", "Otra"], false, "presenta_actividad", "true"),
-      mk("especie_otra",             "Especificar especie",       "text",    8,  null,                                                                       false, "especie_ave", "Otra"),
-      mk("nidos_detectados",         "Nidos Detectados",          "number",  9,  null,                                                                       false, "presenta_actividad", "true"),
-      mk("requiere_mantencion",      "Requiere Mantención",       "boolean", 10, null,                                                                       false),
-      mk("observaciones",            "Observaciones",             "text",    11, null,                                                                       false),
+      mk("tipo_sistema",             "Tipo de Sistema",           "select",  1,  ["Redes", "Púas", "Espinas", "Gel repelente", "Ahuyentador eléctrico", "Otro"], true, null, null, "datos"),
+      mk("tipo_otro",                "Especificar sistema",       "text",    2,  null,                                                                       false, "tipo_sistema", "Otro", "datos"),
+      mk("zona_instalada",           "Zona Instalada",            "text",    3,  null,                                                                       true, null, null, "datos"),
+      mk("metros_lineales",          "Metros Lineales",           "number",  4,  null,                                                                       true, null, null, "datos"),
+      mk("estado_sistema",           "Estado del Sistema",        "select",  5,  ["Bueno", "Deteriorado", "Dañado", "Requiere mantención"],                 true, null, null, "inspeccion"),
+      mk("presenta_actividad",       "Presenta Actividad",        "boolean", 6,  null,                                                                       true, null, null, "captura"),
+      mk("especie_ave",              "Especie Detectada",         "select",  7,  ["Paloma (Columba livia)", "Gorrión (Passer domesticus)", "Tórtola (Zenaida auriculata)", "Otra"], false, "presenta_actividad", "true", "captura"),
+      mk("especie_otra",             "Especificar especie",       "text",    8,  null,                                                                       false, "especie_ave", "Otra", "captura"),
+      mk("nidos_detectados",         "Nidos Detectados",          "number",  9,  null,                                                                       false, "presenta_actividad", "true", "captura"),
+      mk("requiere_mantencion",      "Requiere Mantención",       "boolean", 10, null,                                                                       false, null, null, "mantenimiento"),
+      mk("observaciones",            "Observaciones",             "text",    11, null,                                                                       false, null, null, "cierre"),
     ]
   }
 
   if (n.includes("sello") || n.includes("barrera") || n.includes("exclusion") || n.includes("exclusión")) {
     return [
-      mk("tipo_trabajo",             "Tipo de Trabajo",           "select",  1,  ["Sellado de accesos", "Instalación de barreras", "Malla metálica", "Cortina sanitaria", "Otro"], true),
-      mk("tipo_otro",                "Especificar trabajo",       "text",    2,  null,                                                                       false, "tipo_trabajo", "Otro"),
-      mk("zona_trabajada",           "Zona Trabajada",            "text",    3,  null,                                                                       true),
-      mk("material_utilizado",       "Material Utilizado",        "text",    4,  null,                                                                       true),
-      mk("metros_sellados",          "Metros Sellados",           "number",  5,  null,                                                                       true),
-      mk("plaga_excluida",           "Plaga a Excluir",           "select",  6,  ["Roedores", "Insectos rastreros", "Aves", "Múltiples", "Otro"],            true),
-      mk("plaga_otra",               "Especificar plaga",         "text",    7,  null,                                                                       false, "plaga_excluida", "Otro"),
-      mk("resultado",                "Resultado",                 "select",  8,  ["Correcto", "Parcial", "Requiere refuerzo"],                                 true),
-      mk("observaciones",            "Observaciones",             "text",    9,  null,                                                                       false),
+      mk("tipo_trabajo",             "Tipo de Trabajo",           "select",  1,  ["Sellado de accesos", "Instalación de barreras", "Malla metálica", "Cortina sanitaria", "Otro"], true, null, null, "datos"),
+      mk("tipo_otro",                "Especificar trabajo",       "text",    2,  null,                                                                       false, "tipo_trabajo", "Otro", "datos"),
+      mk("zona_trabajada",           "Zona Trabajada",            "text",    3,  null,                                                                       true, null, null, "datos"),
+      mk("material_utilizado",       "Material Utilizado",        "text",    4,  null,                                                                       true, null, null, "datos"),
+      mk("metros_sellados",          "Metros Sellados",           "number",  5,  null,                                                                       true, null, null, "datos"),
+      mk("plaga_excluida",           "Plaga a Excluir",           "select",  6,  ["Roedores", "Insectos rastreros", "Aves", "Múltiples", "Otro"],            true, null, null, "plagas"),
+      mk("plaga_otra",               "Especificar plaga",         "text",    7,  null,                                                                       false, "plaga_excluida", "Otro", "plagas"),
+      mk("resultado",                "Resultado",                 "select",  8,  ["Correcto", "Parcial", "Requiere refuerzo"],                                 true, null, null, "cierre"),
+      mk("observaciones",            "Observaciones",             "text",    9,  null,                                                                       false, null, null, "cierre"),
     ]
   }
 
