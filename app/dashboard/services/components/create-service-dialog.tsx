@@ -31,6 +31,7 @@ import { toast } from "sonner"
 
 interface CreateServiceDialogProps {
   children: React.ReactNode
+  onCreated?: () => void
 }
 
 const SERVICE_CATEGORIES = [
@@ -40,7 +41,7 @@ const SERVICE_CATEGORIES = [
   { id: "sanitizacion", label: "Sanitización", description: "Sanitización de áreas" },
 ]
 
-export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
+export function CreateServiceDialog({ children, onCreated }: CreateServiceDialogProps) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -358,7 +359,7 @@ export function CreateServiceDialog({ children }: CreateServiceDialogProps) {
         })
         resetForm()
         setOpen(false)
-        router.refresh()
+        onCreated?.()
       } else {
         toast.error(result.error || "Error al crear servicio")
       }

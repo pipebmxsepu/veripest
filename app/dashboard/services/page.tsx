@@ -1,4 +1,6 @@
-import { Suspense } from "react"
+"use client"
+
+import { Suspense, useState, useCallback, useEffect } from "react"
 import { Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { CreateServiceDialog } from "./components/create-service-dialog"
@@ -6,10 +8,19 @@ import { ServicesContent } from "./components/services-content"
 import { ReminderAlerts } from "./components/reminder-alerts"
 import { getServicesNeedingReminders } from "@/actions/services"
 
-export default async function ServicesPage(props: { searchParams?: Promise<{ date?: string; routeId?: string }> }) {
-  const sp = await props.searchParams
-  const remindersResult = await getServicesNeedingReminders()
-  const remindersCount = remindersResult.success && remindersResult.data ? remindersResult.data.length : 0
+export default function ServicesPage() {
+  const [calendarLoadData, setCalendarLoadData] = useState<(() => void) | null>(null)
+  const [remindersCount, setRemindersCount] = useState(0)
+
+  const handleCalendarReady = useCallback((fn: () => void) => {
+    setCalendarLoadData(() => fn)
+  }, [])
+
+  useEffect(() => {
+    getServicesNeedingReminders().then((res) => {
+      if (res.success && res.data) setRemindersCount(res.data.length)
+    })
+  }, [])
 
   return (
     <div className="flex flex-col gap-3 p-3 md:p-4 max-w-[2000px] mx-auto">
@@ -18,7 +29,7 @@ export default async function ServicesPage(props: { searchParams?: Promise<{ dat
           <h1 className="text-2xl font-bold">Servicios</h1>
           {remindersCount > 0 && <ReminderAlerts count={remindersCount} />}
         </div>
-        <CreateServiceDialog>
+        <CreateServiceDialog onCreated={() => calendarLoadData?.()}>
           <Button size="sm">
             <Plus className="h-4 w-4 mr-2" />
             Nuevo
@@ -36,7 +47,7 @@ export default async function ServicesPage(props: { searchParams?: Promise<{ dat
           </div>
         }
       >
-        <ServicesContent highlightDate={sp?.date} routeId={sp?.routeId} />
+        <ServicesContent onCalendarLoadData={handleCalendarReady} />
       </Suspense>
     </div>
   )

@@ -151,7 +151,7 @@ function getTechColor(technicians: any[], techId: string) {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export function CalendarViewProfessional({ fullHeight, highlightDate }: { fullHeight?: boolean; highlightDate?: string }) {
+export function CalendarViewProfessional({ fullHeight, highlightDate, onReady }: { fullHeight?: boolean; highlightDate?: string; onReady?: (loadDataFn: () => void) => void }) {
   // Start with null until after mount to avoid SSR/client hydration mismatch
   const [isMobile, setIsMobile] = useState<boolean | null>(null)
   const [viewMode, setViewMode] = useState<ViewMode>("week")
@@ -212,6 +212,9 @@ export function CalendarViewProfessional({ fullHeight, highlightDate }: { fullHe
     if (mobile) setViewMode("agenda")
 
     loadData()
+
+    // Expose loadData to parent for instant refresh after creation
+    if (onReady) onReady(loadData)
 
     function handleResize() {
       const m = window.innerWidth < 768
