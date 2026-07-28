@@ -13,7 +13,7 @@ WHERE field_name = 'porcentaje_consumo'
 UPDATE device_type_custom_fields SET
   conditional_on   = 'repone_cebo',
   conditional_value = 'true'
-WHERE field_name IN ('producto_cebo', 'cantidad_cebo')
+WHERE field_name = 'cantidad_cebo'
   AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Tubo Cebadero' AND company_id IS NULL);
 
 -- ============================================
@@ -28,7 +28,7 @@ WHERE field_name = 'porcentaje_consumo'
 UPDATE device_type_custom_fields SET
   conditional_on   = 'repone_cebo',
   conditional_value = 'true'
-WHERE field_name IN ('producto_cebo', 'cantidad_cebo')
+WHERE field_name = 'cantidad_cebo'
   AND device_type_id IN (SELECT id FROM device_types WHERE name = 'Caja Cebadora' AND company_id IS NULL);
 
 -- ============================================

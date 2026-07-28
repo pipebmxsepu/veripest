@@ -890,7 +890,7 @@ export function DeviceInspectionStep({
     fields.forEach((f) => {
       // Skip product selector fields — products are selected in the summary step only
       // But keep producto_usado (free text for lamina device)
-      if ((f.field_name === "producto_utilizado" || f.field_name === "producto_cebo_1") && f.field_type === "select") return
+      if (f.field_name === "producto_utilizado" || f.field_name === "producto_cebo_1" || f.field_name === "producto_cebo") return
       const g = f.display_group ?? "otros"
       if (!groups[g]) groups[g] = []
       groups[g].push(f)

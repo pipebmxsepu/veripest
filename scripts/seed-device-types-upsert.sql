@@ -18,11 +18,9 @@ FROM tubo_type, (VALUES
   ('porcentaje_consumo', 'Porcentaje de Consumo', 'select', ARRAY['30%', '50%', '80%', '100%'], false, 2),
   ('repone_unidad', 'Repone Unidad', 'boolean', NULL, false, 3),
   ('repone_cebo', 'Repone Cebo', 'boolean', NULL, false, 4),
-  ('producto_cebo', 'Producto de Cebo (si repone)', 'text', NULL, false, 5),
-  ('cantidad_cebo', 'Cantidad de Cebo', 'number', NULL, false, 6),
-  ('observaciones', 'Observaciones', 'text', NULL, false, 7)
-) AS fields(field_name, field_label, field_type, field_options, is_required, display_order)
-;
+  ('cantidad_cebo', 'Cantidad de Cebo', 'number', NULL, false, 5),
+  ('observaciones', 'Observaciones', 'text', NULL, false, 6)
+) AS fields(field_name, field_label, field_type, field_options, is_required, display_order);
 
 -- 1.2 Caja Cebadora
 INSERT INTO device_types (company_id, name, service_category, description, icon_name, requires_bait, is_active)
@@ -37,9 +35,8 @@ FROM caja_type, (VALUES
   ('porcentaje_consumo', 'Porcentaje de Consumo', 'select', ARRAY['30%', '50%', '80%', '100%'], false, 2),
   ('repone_unidad', 'Repone Unidad', 'boolean', NULL, false, 3),
   ('repone_cebo', 'Repone Cebo', 'boolean', NULL, false, 4),
-  ('producto_cebo', 'Producto de Cebo (si repone)', 'text', NULL, false, 5),
-  ('cantidad_cebo', 'Cantidad de Cebo', 'number', NULL, false, 6),
-  ('observaciones', 'Observaciones', 'text', NULL, false, 7)
+  ('cantidad_cebo', 'Cantidad de Cebo', 'number', NULL, false, 5),
+  ('observaciones', 'Observaciones', 'text', NULL, false, 6)
 ) AS fields(field_name, field_label, field_type, field_options, is_required, display_order)
 ;
 
