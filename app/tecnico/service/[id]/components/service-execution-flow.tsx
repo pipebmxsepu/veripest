@@ -1,11 +1,11 @@
 "use client"
 
-import { useState, useEffect, lazy, Suspense } from "react"
+import { useState, useEffect, useRef, lazy, Suspense } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import { MapPin, AlertCircle, CheckCircle2, Clock, PlayCircle, ArrowLeft } from "lucide-react"
+import { MapPin, AlertCircle, CheckCircle2, Clock, PlayCircle, ArrowLeft, ArrowRight } from "lucide-react"
 import { getCurrentPosition, validateLocationProximity } from "@/lib/gps-validation"
 import { queueOperation, cacheServiceData } from "@/lib/offline-db"
 import { useRouter } from "next/navigation"
@@ -63,6 +63,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   const [inspectionSavedData, setInspectionSavedData] = useState<Record<string, Record<string, unknown>>>({})
   const [completedCategories, setCompletedCategories] = useState<Set<string>>(new Set())
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
+  const hasAutoRedirectedRef = useRef(false)
 
   // ── Restore inspection state from IndexedDB drafts on mount ───────────────
   useEffect(() => {
@@ -356,11 +357,13 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     })
   }
 
-  // ── Auto-redirect to summary when all categories are done (with delay to avoid flash) ──
+  // ── Auto-redirect to summary when all categories are done (once only) ──
   useEffect(() => {
     if (currentStep !== "service_picker") return
+    if (hasAutoRedirectedRef.current) return
     const allDone = categorySteps.every((s) => s.completed)
     if (allDone && categorySteps.length > 0) {
+      hasAutoRedirectedRef.current = true
       const timer = setTimeout(() => setCurrentStep("summary"), 300)
       return () => clearTimeout(timer)
     }
@@ -424,9 +427,6 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   // ── service_picker step ──────────────────────────────────────
   if (currentStep === "service_picker") {
     const allDone = categorySteps.every((s) => s.completed)
-    if (allDone && categorySteps.length > 0) {
-      return null
-    }
 
     return (
       <div className="min-h-screen bg-gray-50 pb-6">
@@ -482,6 +482,18 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
                 </button>
               ))}
             </CardContent>
+            {allDone && (
+              <div className="px-6 pb-6">
+                <Button
+                  size="lg"
+                  className="w-full bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold"
+                  onClick={() => setCurrentStep("summary")}
+                >
+                  <ArrowRight className="h-5 w-5 mr-2" />
+                  Continuar al resumen
+                </Button>
+              </div>
+            )}
           </Card>
         </div>
       </div>

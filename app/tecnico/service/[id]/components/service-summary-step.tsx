@@ -69,78 +69,131 @@ export function ServiceSummaryStep({
     const locationName = service?.location?.location_name || ""
 
     // Group devices by service category AND zone
-    const byCatZone: Record<string, { devices: any[]; zoneCounts: Record<string, number>; zoneBehaviors: Record<string, Set<string>> }> = {}
+    const byCatZone: Record<string, { devices: any[]; zoneCounts: Record<string, number> }> = {}
     for (const deviceId of Array.from(inspectedDevices)) {
       const device = devices.find((d) => d.id === deviceId)
       if (!device) continue
       const cat = device.device_type?.service_category || "general"
-      const zone = device.location_zones?.name || device.location_detail || device.zone_name || "General"
+      const zone = device.location_zones?.name || device.location_detail || device.zone_name || ""
       const key = `${cat}::${zone}`
       if (!byCatZone[key]) {
-        byCatZone[key] = { devices: [], zoneCounts: {}, zoneBehaviors: {} }
+        byCatZone[key] = { devices: [], zoneCounts: {} }
       }
       byCatZone[key].devices.push(device)
-
       const typeName = device.device_type?.name || device.device_types?.name || "Unidad"
       byCatZone[key].zoneCounts[typeName] = (byCatZone[key].zoneCounts[typeName] || 0) + 1
-
-      // Collect unique behaviors per zone
-      if (!byCatZone[key].zoneBehaviors[zone]) byCatZone[key].zoneBehaviors[zone] = new Set()
-      const saved = inspectionSavedData[deviceId] || {}
-      if (saved["presenta_actividad"] === true) {
-        const consumption = saved["porcentaje_consumo"] || saved["consumo_cebo"]
-        if (consumption) byCatZone[key].zoneBehaviors[zone].add(`consumo de cebo ${consumption}`)
-      }
-      if (saved["repone_cebo"] === true) byCatZone[key].zoneBehaviors[zone].add("reposición de cebo")
-      if (saved["captura_roedores"] === true || saved["animal_capturado"] === true) {
-        byCatZone[key].zoneBehaviors[zone].add("captura exitosa")
-      }
-      if (saved["unidad_presente"] === false) byCatZone[key].zoneBehaviors[zone].add("unidad ausente")
     }
 
-    // Build description per category+zone
-    const catLabels: Record<string, string> = {
-      desratizacion: "desratización",
-      desratización: "desratización",
-      desinsectacion: "desinsectación",
-      desinsectación: "desinsectación",
-      desinsectacion_quimica: "desinsectación química",
-      higienizacion: "higienización",
-      higienizado: "higienización",
-      sanitizacion: "sanitización",
-      sanitización: "sanitización",
-    }
-
+    // Process each category + zone group
     for (const [key, data] of Object.entries(byCatZone)) {
       const [cat, zone] = key.split("::")
-      const label = catLabels[cat] || cat
-      const count = data.devices.length
+      const zoneText = zone ? ` en ${zone}` : locationName ? ` en ${locationName}` : ""
 
-      // Build type summary: "3 Tubo Cebadero, 1 Caja Cebadora"
-      const typeSummary = Object.entries(data.zoneCounts)
-        .map(([typeName, qty]) => `${qty} ${typeName}`)
-        .join(", ")
+      // ── DESRATIZACIÓN ──
+      if (cat === "desratizacion" || cat === "desratización") {
+        let totalCapturados = 0
+        let tieneCaptura = false
+        let tieneReposicionCebo = false
+        let unidadesReemplazadas: string[] = []
 
-      // Collect unique behaviors for this zone
-      const allBehaviors = new Set<string>()
-      for (const behaviors of Object.values(data.zoneBehaviors)) {
-        for (const b of behaviors) allBehaviors.add(b)
+        for (const device of data.devices) {
+          const saved = inspectionSavedData[device.id] || {}
+          const typeName = device.device_type?.name || device.device_types?.name || ""
+
+          // Check for captures (trampas de captura viva)
+          const estado = saved["estado"] || saved["estado_conservacion"] || ""
+          if (estado === "Captura" || estado === "Con captura") {
+            tieneCaptura = true
+            const qty = Number(saved["cantidad_capturada"] || saved["cantidad_roedores"] || 0)
+            totalCapturados += qty
+          }
+
+          // Check bait replacement
+          if (saved["repone_cebo"] === true) {
+            tieneReposicionCebo = true
+          }
+
+          // Check replaced units (present=false + repone, or broken/lost)
+          if (saved["unidad_presente"] === false && saved["repone_unidad"] === true) {
+            const reason = saved["estado_conservacion"] || "deterioro"
+            unidadesReemplazadas.push(typeName || "unidad")
+          } else if (estado === "Extraviada" || estado === "Bloqueada") {
+            if (saved["repone_unidad"] === true) {
+              const reasonLabel = estado === "Extraviada" ? "extravío" : "bloqueo"
+              unidadesReemplazadas.push(`${typeName || "unidad"} por ${reasonLabel}`)
+            }
+          }
+        }
+
+        // Captures sentence
+        if (tieneCaptura && totalCapturados > 0) {
+          const word = totalCapturados === 1 ? "roedor" : "roedores"
+          parts.push(`Se ${totalCapturados === 1 ? "retira" : "retiran"} ${totalCapturados} ${word} capturado${totalCapturados === 1 ? "" : "s"}${zoneText}.`)
+        }
+
+        // Bait replacement sentence
+        if (tieneReposicionCebo) {
+          parts.push(`Se reponen cebos${zoneText}.`)
+        }
+
+        // Replaced units sentence
+        if (unidadesReemplazadas.length > 0) {
+          const unique = [...new Set(unidadesReemplazadas)]
+          parts.push(`Se reponen ${unique.join(", ")}${zoneText}.`)
+        }
       }
-      const behaviorText = allBehaviors.size > 0 ? ` con ${Array.from(allBehaviors).join(", ")}` : ""
 
-      const zoneText = zone && zone !== "General" ? ` en ${zone}` : locationName ? ` en ${locationName}` : ""
-      parts.push(`Se realiza ${label}${zoneText} (${count} ${count === 1 ? "unidad" : "unidades"}: ${typeSummary})${behaviorText}.`)
+      // ── DESINSECTACIÓN ──
+      else if (cat === "desinsectacion" || cat === "desinsectación") {
+        // Check if it's chemical (química) or device-based
+        let tieneTratamiento = false
+        let ubicacion = ""
+        for (const device of data.devices) {
+          const saved = inspectionSavedData[device.id] || {}
+          const tipoTratamiento = saved["tipo_tratamiento"] || saved["metodologia"]
+          if (tipoTratamiento) tieneTratamiento = true
+          const ubic = saved["ubicacion_tratamiento"] || saved["zona_tratamiento"]
+          if (ubic) ubicacion = ubic
+        }
+        const ubicText = ubicacion ? ` en ${ubicacion}` : zoneText
+        if (tieneTratamiento) {
+          parts.push(`Se desinsecta${ubicText}.`)
+        } else {
+          parts.push(`Se desinsecta${zoneText}.`)
+        }
+      }
+
+      // ── HIGIENIZACIÓN ──
+      else if (cat === "higienizacion" || cat === "higienizado" || cat === "higienización") {
+        parts.push(`Se higienizan las áreas.${zoneText ? ` ${zoneText.trimStart()}.` : ""}`)
+      }
+
+      // ── SANITIZACIÓN ──
+      else if (cat === "sanitizacion" || cat === "sanitización") {
+        parts.push(`Se sanitizan las áreas.${zoneText ? ` ${zoneText.trimStart()}.` : ""}`)
+      }
+
+      // ── OTHER ──
+      else {
+        const label = cat
+        parts.push(`Se realiza ${label}${zoneText}.`)
+      }
     }
 
-    // Add area services from completedCategoryIds
+    // Add area services (higienización/sanitización from virtual categories)
     for (const catId of Array.from(completedCategoryIds)) {
       if (catId.startsWith("virtual_")) {
-        const areaLabel = catLabels[catId] || catId
-        // Try to get zone from completedAreaData
         const areaData = completedAreaData[catId] || {}
         const areaZone = areaData["zona"] || areaData["location_zone"] || ""
         const zoneText = areaZone ? ` en ${areaZone}` : locationName ? ` en ${locationName}` : ""
-        parts.push(`Se realiza ${areaLabel}${zoneText}.`)
+        if (catId.includes("higien")) {
+          parts.push(`Se higienizan las áreas${zoneText}.`)
+        } else if (catId.includes("sanit")) {
+          parts.push(`Se sanitizan las áreas${zoneText}.`)
+        } else {
+          const label = catId.replace("virtual_", "").replace(/_/g, " ")
+          parts.push(`Se realiza ${label}${zoneText}.`)
+        }
       }
     }
 
@@ -149,7 +202,9 @@ export function ServiceSummaryStep({
       if (contractType) parts.push(`Se realiza ${contractType.toLowerCase()}.`)
     }
 
-    return parts.join(" ")
+    // Deduplicate identical sentences
+    const unique = [...new Set(parts)]
+    return unique.join(" ")
   }, [inspectedDevices, devices, inspectionSavedData, service, completedCategoryIds, completedAreaData])
 
   const RECOMMENDATION_PRESETS = [
