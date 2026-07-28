@@ -248,6 +248,12 @@ const GROUP_LABELS: Record<string, string> = {
   conteo:        "Conteo de insectos",
   mantenimiento: "Mantenimiento",
   cierre:        "Estado final",
+  presencia:     "Presencia",
+  captura:       "Captura",
+  lamina:        "Estado de la lamina",
+  datos:         "Datos del tratamiento",
+  plagas:        "Plagas",
+  tratamiento:   "Tratamiento",
 }
 
 // ─── main component ───────────────────────────────────────────────────────────
@@ -886,8 +892,9 @@ export function DeviceInspectionStep({
   function renderGroupedFields() {
     const groups: Record<string, DeviceFormField[]> = {}
     fields.forEach((f) => {
-      // Skip product-related fields — products are selected in the summary step only
-      if (f.field_name === "producto_utilizado" || f.field_name.toLowerCase().includes("producto")) return
+      // Skip product selector fields — products are selected in the summary step only
+      // But keep producto_usado (free text for lamina device)
+      if ((f.field_name === "producto_utilizado" || f.field_name === "producto_cebo_1") && f.field_type === "select") return
       const g = f.display_group ?? "otros"
       if (!groups[g]) groups[g] = []
       groups[g].push(f)

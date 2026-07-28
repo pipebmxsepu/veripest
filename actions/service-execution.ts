@@ -581,21 +581,19 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
     // 3B. Captura Viva con Lámina — check BEFORE generic isAdhesive
     if (isLiveTrapWithLamina(n)) {
       return [
-        mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true),
-        mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                             true,  "unidad_presente", "true"),
-        mk("estado_lamina",             "Estado de la Lámina",       "select",  3,  ["Buena", "Con polvo", "Con suciedad", "Con insectos", "Mojada", "Saturada"],   true),
-        mk("reemplazo_lamina",          "Reemplazó Lámina Adhesiva", "boolean", 4,  null,                                                                       false, "estado_lamina", "any", null, "auto_true_unless:estado_lamina=Buena"),
-        mk("producto_usado",            "Producto Utilizado",        "text",    5,  null,                                                                       false, "reemplazo_lamina", "true"),
-        mk("cantidad_producto",         "Cantidad de Producto",      "number",  6,  null,                                                                       false, "reemplazo_lamina", "true"),
-        mk("animal_capturado",          "Animal Capturado",          "boolean", 7,  null,                                                                       false, "unidad_presente", "true"),
-        mk("especie_capturada",         "Especie",                   "select",  8,  ["Rata café", "Rata negra", "Ratón", "Laucha", "Otro"],                       false, "animal_capturado", "true"),
-        mk("especie_otra",              "Especificar especie",       "text",    9,  null,                                                                       false, "especie_capturada", "Otro"),
-        mk("cantidad_capturada",        "Cantidad Capturada",        "number",  10, null,                                                                       false, "animal_capturado", "true"),
-        mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 11, null,                                                                       false, "unidad_presente", "true"),
-        mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  12, ["Dañada", "Bloqueada", "Mojada", "En reparación", "Otro"],                 false, "unidad_operativa", "false"),
-        mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    13, null,                                                                       false, "motivo_no_operativa", "Otro"),
-        mk("repone_unidad",             "Reponer Unidad",            "boolean", 14, null,                                                                       false, "unidad_presente", "false"),
-        mk("observaciones",             "Observaciones",             "text",    20, null,                                                                       false, "unidad_presente", "any"),
+        mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true,  null, null, "presencia"),
+        mk("estado_conservacion",       "Estado de la Unidad",       "select",  2,  ["Sin captura", "Captura", "Extraviada", "Bloqueada"],                      true,  "unidad_presente", "true", "inspeccion"),
+        mk("cantidad_capturada",        "Cantidad de Roedores",      "number",  3,  null,                                                                       false, "estado_conservacion", "Captura", "captura"),
+        mk("especie_capturada",         "Especie",                   "select",  4,  ["Rata café", "Rata negra", "Ratón", "Laucha", "Otro"],                       false, "estado_conservacion", "Captura", "captura"),
+        mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro", "captura"),
+        mk("estado_lamina",             "Estado de la Lámina",       "select",  6,  ["Buena", "Con polvo", "Con suciedad", "Con insectos", "Mojada", "Saturada"], true,  "unidad_presente", "true", "lamina"),
+        mk("reemplazo_lamina",          "Reemplazó Lámina Adhesiva", "boolean", 7,  null,                                                                       false, "estado_lamina", "any", "lamina", "auto_true_unless:estado_lamina=Buena"),
+        mk("producto_usado",            "Producto Utilizado",        "text",    8,  null,                                                                       false, "reemplazo_lamina", "true", "lamina"),
+        mk("cantidad_producto",         "Cantidad de Producto",      "number",  9,  null,                                                                       false, "reemplazo_lamina", "true", "lamina"),
+        mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 10, null,                                                                       true,  "unidad_presente", "true", "cierre"),
+        mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  11, ["Dañada", "Bloqueada", "Mojada", "En reparación", "Otro"],                 false, "unidad_operativa", "false", "cierre"),
+        mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    12, null,                                                                       false, "motivo_no_operativa", "Otro", "cierre"),
+        mk("observaciones",             "Observaciones",             "text",    20, null,                                                                       false, null, null, "cierre"),
       ]
     }
 
