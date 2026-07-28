@@ -96,7 +96,9 @@ export function ServiceSummaryStep({
         let totalCapturados = 0
         let tieneCaptura = false
         let tieneReposicionCebo = false
+        let motivoReposicion = ""
         let unidadesReemplazadas: string[] = []
+        let reemplazosLamina: string[] = []
 
         for (const device of data.devices) {
           const saved = inspectionSavedData[device.id] || {}
@@ -113,6 +115,8 @@ export function ServiceSummaryStep({
           // Check bait replacement
           if (saved["repone_cebo"] === true) {
             tieneReposicionCebo = true
+            const motivo = saved["motivo_reposicion_cebo"]
+            if (motivo && !motivoReposicion) motivoReposicion = motivo
           }
 
           // Check replaced units (present=false + repone, or broken/lost)
@@ -125,6 +129,11 @@ export function ServiceSummaryStep({
               unidadesReemplazadas.push(`${typeName || "unidad"} por ${reasonLabel}`)
             }
           }
+
+          // Captura Viva con Lámina: lamina replacement
+          if (saved["reemplazo_lamina"] === true) {
+            reemplazosLamina.push(typeName || "lámina adhesiva")
+          }
         }
 
         // Captures sentence
@@ -133,9 +142,10 @@ export function ServiceSummaryStep({
           parts.push(`Se ${totalCapturados === 1 ? "retira" : "retiran"} ${totalCapturados} ${word} capturado${totalCapturados === 1 ? "" : "s"}${zoneText}.`)
         }
 
-        // Bait replacement sentence
+        // Bait replacement sentence with reason
         if (tieneReposicionCebo) {
-          parts.push(`Se reponen cebos${zoneText}.`)
+          const reasonText = motivoReposicion ? ` por ${motivoReposicion.toLowerCase()}` : ""
+          parts.push(`Se reponen cebos${reasonText}${zoneText}.`)
         }
 
         // Replaced units sentence
@@ -143,25 +153,46 @@ export function ServiceSummaryStep({
           const unique = [...new Set(unidadesReemplazadas)]
           parts.push(`Se reponen ${unique.join(", ")}${zoneText}.`)
         }
+
+        // Lamina replacement (Captura Viva con Lámina)
+        if (reemplazosLamina.length > 0) {
+          const unique = [...new Set(reemplazosLamina)]
+          parts.push(`Se reemplaza ${unique.join(", ")}${zoneText}.`)
+        }
       }
 
       // ── DESINSECTACIÓN ──
       else if (cat === "desinsectacion" || cat === "desinsectación") {
-        // Check if it's chemical (química) or device-based
         let tieneTratamiento = false
         let ubicacion = ""
+        let cambioLaminaCount = 0
+        let cambioTuboCount = 0
         for (const device of data.devices) {
           const saved = inspectionSavedData[device.id] || {}
           const tipoTratamiento = saved["tipo_tratamiento"] || saved["metodologia"]
           if (tipoTratamiento) tieneTratamiento = true
           const ubic = saved["ubicacion_tratamiento"] || saved["zona_tratamiento"]
           if (ubic) ubicacion = ubic
+          // TUV plate/tube changes
+          if (saved["cambio_placa"] === true || saved["cambio_placa_adhesiva"] === true || saved["cambio_lamina"] === true) {
+            cambioLaminaCount++
+          }
+          if (saved["cambio_tubo"] === true) {
+            cambioTuboCount++
+          }
         }
         const ubicText = ubicacion ? ` en ${ubicacion}` : zoneText
         if (tieneTratamiento) {
           parts.push(`Se desinsecta${ubicText}.`)
         } else {
           parts.push(`Se desinsecta${zoneText}.`)
+        }
+        // TUV lamina/tubo replacement
+        if (cambioLaminaCount > 0) {
+          parts.push(`Se ${cambioLaminaCount === 1 ? "cambia" : "cambian"} ${cambioLaminaCount === 1 ? "la lámina adhesiva" : `${cambioLaminaCount} láminas adhesivas`}${zoneText}.`)
+        }
+        if (cambioTuboCount > 0) {
+          parts.push(`Se ${cambioTuboCount === 1 ? "cambia" : "cambian"} ${cambioTuboCount === 1 ? "el tubo UV" : `${cambioTuboCount} tubos UV`}${zoneText}.`)
         }
       }
 
@@ -209,13 +240,45 @@ export function ServiceSummaryStep({
     return unique.join(" ")
   }, [inspectedDevices, devices, inspectionSavedData, service, completedCategoryIds, completedAreaData, areaServiceZones])
 
-  const RECOMMENDATION_PRESETS = [
-    "No bloquear estaciones",
-    "Sellar puntos de ingreso",
-    "Revisar estaciones periódicamente",
-    "Mantener áreas sin residuos",
-    "Almacenar alimentos en recipientes herméticos",
-    "Programar visita de seguimiento",
+  const RECOMMENDATION_PRESETS: { category: string; label: string }[] = [
+    // Limpieza
+    { category: "Limpieza", label: "Mantener áreas limpias y sin residuos" },
+    { category: "Limpieza", label: "Limpiar derrames de alimentos inmediatamente" },
+    { category: "Limpieza", label: "Retirar basura y desechos diariamente" },
+    { category: "Limpieza", label: "Realizar limpieza profunda de forma periódica" },
+    // Orden
+    { category: "Orden", label: "Almacenar alimentos en recipientes herméticos" },
+    { category: "Orden", label: "Organizar almacenes elevando productos del piso" },
+    { category: "Orden", label: "Mantener áreas de servicio despejadas" },
+    // Contaminación cruzada
+    { category: "Contaminación cruzada", label: "Separar alimentos de productos químicos" },
+    { category: "Contaminación cruzada", label: "Usar superficies dedicadas para productos crudos" },
+    { category: "Contaminación cruzada", label: "Mantener áreas de alimentos cerradas" },
+    // Puntos de ingreso
+    { category: "Puntos de ingreso", label: "Sellar puntos de ingreso (puertas, ventanas)" },
+    { category: "Puntos de ingreso", label: "Instalar cortinas de aire en puertas de alto tránsito" },
+    { category: "Puntos de ingreso", label: "Sellar grietas y fisuras en paredes y pisos" },
+    // Estaciones
+    { category: "Estaciones", label: "No bloquear estaciones" },
+    { category: "Estaciones", label: "Revisar estaciones periódicamente" },
+    { category: "Estaciones", label: "Señalizar ubicación de estaciones" },
+    // Almacenamiento
+    { category: "Almacenamiento", label: "Mantener productos químicos en área designada" },
+    { category: "Almacenamiento", label: "Rotar inventario usando sistema PEPS" },
+    // Infraestructura
+    { category: "Infraestructura", label: "Reparar filtraciones y humedades" },
+    { category: "Infraestructura", label: "Mantener buenas condiciones de drenajes" },
+    { category: "Infraestructura", label: "Instalar mallas en ventanas y ventilaciones" },
+    // Mantenimiento
+    { category: "Mantenimiento", label: "Mantener equipos de limpieza en buen estado" },
+    { category: "Mantenimiento", label: "Programar mantenimiento preventivo de equipos" },
+    // Mascotas
+    { category: "Mascotas", label: "Mantener mascotas alejadas de estaciones de control" },
+    { category: "Mascotas", label: "Informar sobre presencia de mascotas en el área" },
+    { category: "Mascotas", label: "Asegurar que las mascotas no accedan a cebos" },
+    // Seguimiento
+    { category: "Seguimiento", label: "Programar visita de seguimiento" },
+    { category: "Seguimiento", label: "Reportar actividad inusual inmediatamente" },
   ]
 
   // ── State ──
@@ -235,7 +298,7 @@ export function ServiceSummaryStep({
   const [clientEmail, setClientEmail] = useState(service?.client?.contact_email || "")
 
   const chipText = Array.from(selectedRecs).join(". ") + (selectedRecs.size > 0 ? ". " : "")
-  const combinedRecs = chipText + freeRec
+  const combinedRecs = (observations ? observations + ". " : "") + chipText + freeRec
 
   // Signature
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -289,13 +352,13 @@ export function ServiceSummaryStep({
     autoSaveTimerRef.current = setTimeout(async () => {
       try {
         const chipTextInner = Array.from(selectedRecs).join(". ") + (selectedRecs.size > 0 ? ". " : "")
-        const combinedRecsInner = chipTextInner + freeRec
+        const combinedRecsInner = (observations ? observations + ". " : "") + chipTextInner + freeRec
         await saveDraftCompletion({
           executionId,
           serviceId,
           workDescription: workDescription || null,
           recommendations: combinedRecsInner || null,
-          observations: observations || null,
+          observations: null,
           clientNameSigned: clientName || null,
           clientRut: clientRut || null,
           certificateNumber: null,
@@ -554,7 +617,7 @@ export function ServiceSummaryStep({
         service_id: serviceId,
         work_description: workDescription || null,
         recommendations: combinedRecs || null,
-        observations: observations || null,
+        observations: null,
         client_name_signed: clientName || null,
         client_rut: clientRut || null,
         certificate_sent_to: clientEmail || null,
@@ -568,7 +631,7 @@ export function ServiceSummaryStep({
           serviceId,
           workDescription: workDescription || null,
           recommendations: combinedRecs || null,
-          observations: observations || null,
+          observations: null,
           clientNameSigned: clientName || null,
           clientRut: clientRut || null,
           certificateSentTo: clientEmail || null,
@@ -952,47 +1015,49 @@ export function ServiceSummaryStep({
           </CardContent>
         </Card>
 
-        {/* ── Observaciones y Recomendaciones ── */}
+        {/* ── Recomendaciones ── */}
         <Card id="sec-notes" className="border shadow-sm scroll-mt-4">
           <CardHeader className="pb-3">
-            <CardTitle className="text-base">Observaciones y Recomendaciones</CardTitle>
+            <CardTitle className="text-base">Recomendaciones</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <label htmlFor="summary-observations" className="text-xs font-medium">Observaciones</label>
-              <Textarea
-                id="summary-observations"
-                value={observations}
-                onChange={(e) => setObservations(e.target.value)}
-                placeholder="Observaciones adicionales..."
-                rows={2}
-                className="text-sm"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <label htmlFor="summary-free-rec" className="text-xs font-medium">Recomendaciones para el Cliente</label>
-              <div className="flex flex-wrap gap-2">
-                {RECOMMENDATION_PRESETS.map((rec) => (
-                  <button
-                    key={rec}
-                    type="button"
-                    onClick={() => {
-                      setSelectedRecs((prev) => {
-                        const next = new Set(prev)
-                        if (next.has(rec)) next.delete(rec); else next.add(rec)
-                        return next
-                      })
-                    }}
-                    className={`px-4 py-2.5 rounded-xl text-sm font-medium border-2 transition-all min-h-[44px] ${
-                      selectedRecs.has(rec)
-                        ? "bg-[#2d6a4f] text-white border-[#2d6a4f] shadow-sm"
-                        : "bg-white text-foreground border-border hover:border-[#2d6a4f]/40 active:scale-95"
-                    }`}
-                  >
-                    {rec}
-                  </button>
-                ))}
+              <label htmlFor="summary-free-rec" className="text-xs font-medium">Observaciones y recomendaciones para el cliente</label>
+              <div className="space-y-3">
+                {(() => {
+                  const grouped = RECOMMENDATION_PRESETS.reduce<Record<string, typeof RECOMMENDATION_PRESETS>>((acc, r) => {
+                    if (!acc[r.category]) acc[r.category] = []
+                    acc[r.category].push(r)
+                    return acc
+                  }, {})
+                  return Object.entries(grouped).map(([category, recs]) => (
+                    <div key={category}>
+                      <p className="text-xs text-muted-foreground font-medium mb-1.5">{category}</p>
+                      <div className="flex flex-wrap gap-2">
+                        {recs.map((rec) => (
+                          <button
+                            key={rec.label}
+                            type="button"
+                            onClick={() => {
+                              setSelectedRecs((prev) => {
+                                const next = new Set(prev)
+                                if (next.has(rec.label)) next.delete(rec.label); else next.add(rec.label)
+                                return next
+                              })
+                            }}
+                            className={`px-4 py-2.5 rounded-xl text-sm font-medium border-2 transition-all min-h-[44px] ${
+                              selectedRecs.has(rec.label)
+                                ? "bg-[#2d6a4f] text-white border-[#2d6a4f] shadow-sm"
+                                : "bg-white text-foreground border-border hover:border-[#2d6a4f]/40 active:scale-95"
+                            }`}
+                          >
+                            {rec.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                })()}
               </div>
               <Textarea
                 id="summary-free-rec"
