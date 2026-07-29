@@ -12,6 +12,7 @@ export default function TechnicianLayoutContent({ children }: { children: React.
   const pathname = usePathname()
   const [isLoading, setIsLoading] = useState(true)
   const [isAuthorized, setIsAuthorized] = useState(false)
+  const [stockBadge, setStockBadge] = useState<{ pending: number; rejected: number }>({ pending: 0, rejected: 0 })
 
   useEffect(() => {
     const cachedRole = localStorage.getItem("__techRole")
@@ -47,6 +48,26 @@ export default function TechnicianLayoutContent({ children }: { children: React.
       localStorage.setItem("__techRole", profile.role)
       setIsAuthorized(true)
       setIsLoading(false)
+
+      // Fetch stock requests badge count
+      try {
+        const { data: requests } = await supabase
+          .from("stock_requests")
+          .select("status")
+          .eq("technician_id", user.id)
+          .in("status", ["pending", "rejected"])
+        if (requests) {
+          const counts = requests.reduce(
+            (acc: { pending: number; rejected: number }, r: { status: string }) => {
+              if (r.status === "pending") acc.pending++
+              else if (r.status === "rejected") acc.rejected++
+              return acc
+            },
+            { pending: 0, rejected: 0 },
+          )
+          setStockBadge(counts)
+        }
+      } catch { /* ignore */ }
     }
 
     checkRole()
@@ -96,10 +117,16 @@ export default function TechnicianLayoutContent({ children }: { children: React.
       <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#1b263b]/10 px-6 py-2 flex justify-around items-center z-50">
         {tabs.map(({ href, icon: Icon, label }) => {
           const active = isActive(href)
+          const badgeCount = href === "/tecnico/stock" ? stockBadge.pending + stockBadge.rejected : 0
           return (
-            <Link key={href} href={href} className="flex flex-col items-center gap-0.5 py-1">
+            <Link key={href} href={href} className="flex flex-col items-center gap-0.5 py-1 relative">
               <div className={`p-1.5 rounded-full transition-colors ${active ? "bg-[#3b82f6]" : ""}`}>
                 <Icon className={`h-5 w-5 ${active ? "text-white" : "text-[#1b263b]/40"}`} />
+                {badgeCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white px-1">
+                    {badgeCount}
+                  </span>
+                )}
               </div>
               <span className={`text-[10px] ${active ? "font-semibold text-[#3b82f6]" : "text-[#1b263b]/40"}`}>
                 {label}

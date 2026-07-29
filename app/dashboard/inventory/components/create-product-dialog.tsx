@@ -27,6 +27,7 @@ export function CreateProductDialog() {
     name: "",
     internal_code: "",
     brand: "",
+    service_category: "",
     isp_registry: "",
     sag_registry: "",
     active_ingredient: "",
@@ -51,6 +52,7 @@ export function CreateProductDialog() {
         name: formData.name,
         internal_code: formData.internal_code || undefined,
         brand: formData.brand || undefined,
+        service_category: formData.service_category || undefined,
         isp_registry: formData.isp_registry || undefined,
         sag_registry: formData.sag_registry || undefined,
         active_ingredient: formData.active_ingredient || undefined,
@@ -73,6 +75,7 @@ export function CreateProductDialog() {
           name: "",
           internal_code: "",
           brand: "",
+          service_category: "",
           isp_registry: "",
           sag_registry: "",
           active_ingredient: "",
@@ -142,6 +145,27 @@ export function CreateProductDialog() {
                   onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
                   placeholder="Ej: BASF"
                 />
+              </div>
+              <div>
+                <Label htmlFor="service_category">Categoría de Servicio</Label>
+                <Select
+                  value={formData.service_category}
+                  onValueChange={(value) => setFormData({ ...formData, service_category: value })}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Todas las categorías" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="">Todas (general)</SelectItem>
+                    <SelectItem value="desratizacion">Desratización</SelectItem>
+                    <SelectItem value="desinsectacion">Desinsectación</SelectItem>
+                    <SelectItem value="higienizado">Higienizado</SelectItem>
+                    <SelectItem value="sanitizacion">Sanitización</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Dejar vacío si el producto aplica a todas las categorías
+                </p>
               </div>
             </div>
           </div>

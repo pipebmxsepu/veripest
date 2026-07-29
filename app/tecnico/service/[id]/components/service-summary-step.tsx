@@ -881,7 +881,9 @@ export function ServiceSummaryStep({
                       </>
                     ) : (
                       <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
-                        No hay productos en tu bodega para esta categoría. El servicio se completará sin registro de productos y la administración será notificada.
+                        {availableProducts.length === 0
+                          ? "No tienes productos en tu bodega. Solicita productos desde el módulo Bodega."
+                          : "No hay productos en tu bodega para esta categoría. El servicio se completará sin registro de productos y la administración será notificada."}
                       </p>
                     )}
                   </div>

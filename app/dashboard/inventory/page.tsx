@@ -1,5 +1,5 @@
 import { Suspense } from "react"
-import { getInventoryProducts, getInventoryStats, getInventoryAlerts } from "@/actions/inventory"
+import { getInventoryProducts, getInventoryStats, getInventoryAlerts, getServiceProductConsumption } from "@/actions/inventory"
 import { getCompanyStockRequests } from "@/actions/stock-requests"
 import { InventoryStats } from "./components/inventory-stats"
 import { InventoryTable } from "./components/inventory-table"
@@ -10,15 +10,17 @@ import { TransfersDialog } from "./components/transfers-dialog"
 import { TechnicianStockDashboard } from "./components/technician-stock-dashboard"
 import { InventoryAlertsPanel } from "./components/inventory-alerts-panel"
 import { StockRequestsPanel } from "./components/stock-requests-panel"
+import { ServiceConsumptionPanel } from "./components/service-consumption-panel"
 import { PackageSearch } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 export default async function InventoryPage() {
-  const [products, stats, alerts, stockRequests] = await Promise.all([
+  const [products, stats, alerts, stockRequests, consumptionRecords] = await Promise.all([
     getInventoryProducts(),
     getInventoryStats(),
     getInventoryAlerts(),
     getCompanyStockRequests(),
+    getServiceProductConsumption(),
   ])
 
   const pendingRequestsCount = stockRequests.filter((r) => r.status === "pending").length
@@ -47,9 +49,10 @@ export default async function InventoryPage() {
       </Suspense>
 
       <Tabs defaultValue="main" className="w-full">
-        <TabsList className="grid w-full max-w-xl grid-cols-4">
+        <TabsList className="grid w-full max-w-2xl grid-cols-5">
           <TabsTrigger value="main">Bodega Principal</TabsTrigger>
           <TabsTrigger value="technicians">Bodegas Técnicos</TabsTrigger>
+          <TabsTrigger value="consumption">Consumo</TabsTrigger>
           <TabsTrigger value="alerts">Alertas</TabsTrigger>
           <TabsTrigger value="requests" className="relative">
             Solicitudes
@@ -82,6 +85,16 @@ export default async function InventoryPage() {
           <Suspense fallback={<div>Cargando stock de técnicos...</div>}>
             <TechnicianStockDashboard />
           </Suspense>
+        </TabsContent>
+
+        <TabsContent value="consumption" className="space-y-6">
+          <div>
+            <h2 className="text-lg font-semibold mb-1">Consumo de Productos</h2>
+            <p className="text-sm text-muted-foreground mb-4">
+              Productos utilizados por los técnicos en servicios recientes.
+            </p>
+            <ServiceConsumptionPanel records={consumptionRecords} />
+          </div>
         </TabsContent>
 
         <TabsContent value="alerts" className="space-y-6">

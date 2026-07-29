@@ -50,6 +50,7 @@ export async function createInventoryProduct(productData: {
   name: string
   internal_code?: string
   brand?: string
+  service_category?: string
   isp_registry?: string
   sag_registry?: string
   active_ingredient?: string
@@ -672,4 +673,89 @@ export async function getInventoryStats(): Promise<{
     outOfStockProducts,
     pendingAlerts,
   }
+}
+
+// =====================================================
+// CONSUMO DE PRODUCTOS POR SERVICIO
+// =====================================================
+
+export async function getServiceProductConsumption(): Promise<
+  Array<{
+    id: string
+    product_name: string
+    product_id: string
+    technician_name: string
+    technician_id: string
+    service_date: string
+    client_name: string
+    location_name: string
+    quantity_used: number
+    quantity_unit: string
+    material_type: string
+    stock_deficit: boolean
+    created_at: string
+  }>
+> {
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return []
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", user.id)
+    .single()
+
+  if (!["company_admin", "global_admin"].includes(profile?.role || "")) return []
+
+  const { data, error } = await supabase
+    .from("service_product_usage")
+    .select(`
+      id,
+      product_id,
+      quantity_used,
+      quantity_unit,
+      application_method,
+      stock_deficit,
+      applied_at,
+      created_at,
+      product:inventory_products(name),
+      warehouse:technician_warehouses(
+        technician:user_profiles!technician_id(id, full_name)
+      ),
+      service_execution:service_executions(
+        started_at,
+        scheduled_service:scheduled_services(
+          scheduled_date,
+          client:clients(client_name),
+          location:client_locations(location_name)
+        )
+      )
+    `)
+    .order("created_at", { ascending: false })
+    .limit(200)
+
+  if (error || !data) {
+    console.error("Error fetching service consumption:", error)
+    return []
+  }
+
+  return data.map((row: any) => ({
+    id: row.id,
+    product_name: row.product?.name || "Producto",
+    product_id: row.product_id,
+    technician_name: row.warehouse?.technician?.full_name || "Sin técnico",
+    technician_id: row.warehouse?.technician?.id || "",
+    service_date: row.service_execution?.scheduled_service?.scheduled_date || row.applied_at,
+    client_name: row.service_execution?.scheduled_service?.client?.client_name || "Sin cliente",
+    location_name: row.service_execution?.scheduled_service?.location?.location_name || "Sin ubicación",
+    quantity_used: row.quantity_used,
+    quantity_unit: row.quantity_unit,
+    material_type: row.application_method || "manual",
+    stock_deficit: row.stock_deficit || false,
+    created_at: row.created_at,
+  }))
 }
