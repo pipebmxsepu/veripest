@@ -36,6 +36,7 @@ CREATE INDEX IF NOT EXISTS idx_stock_requests_status ON stock_requests(status) W
 ALTER TABLE stock_requests ENABLE ROW LEVEL SECURITY;
 
 -- Técnicos: ven sus propias solicitudes
+DROP POLICY IF EXISTS "technician_own_requests" ON stock_requests;
 CREATE POLICY "technician_own_requests" ON stock_requests
     FOR ALL TO authenticated
     USING (
@@ -43,6 +44,7 @@ CREATE POLICY "technician_own_requests" ON stock_requests
     );
 
 -- Admins: ven todas las solicitudes de su empresa
+DROP POLICY IF EXISTS "admin_company_requests" ON stock_requests;
 CREATE POLICY "admin_company_requests" ON stock_requests
     FOR ALL TO authenticated
     USING (
@@ -96,6 +98,7 @@ CREATE INDEX IF NOT EXISTS idx_device_type_products_product ON device_type_produ
 ALTER TABLE device_type_products ENABLE ROW LEVEL SECURITY;
 
 -- Admins: CRUD completo
+DROP POLICY IF EXISTS "admin_device_type_products" ON device_type_products;
 CREATE POLICY "admin_device_type_products" ON device_type_products
     FOR ALL TO authenticated
     USING (
@@ -106,6 +109,7 @@ CREATE POLICY "admin_device_type_products" ON device_type_products
     );
 
 -- Técnicos: solo lectura
+DROP POLICY IF EXISTS "technician_read_device_type_products" ON device_type_products;
 CREATE POLICY "technician_read_device_type_products" ON device_type_products
     FOR SELECT TO authenticated
     USING (
