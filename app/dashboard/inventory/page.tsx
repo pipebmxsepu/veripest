@@ -51,9 +51,9 @@ export default async function InventoryPage() {
       </Suspense>
 
       <Tabs defaultValue="main" className="w-full">
-        <TabsList className="grid w-full max-w-2xl grid-cols-6">
-          <TabsTrigger value="main">Bodega Principal</TabsTrigger>
-          <TabsTrigger value="technicians">Bodegas Técnicos</TabsTrigger>
+        <TabsList className="grid w-full max-w-xl grid-cols-6">
+          <TabsTrigger value="main">Principal</TabsTrigger>
+          <TabsTrigger value="technicians">Técnicos</TabsTrigger>
           <TabsTrigger value="consumption">Consumo</TabsTrigger>
           <TabsTrigger value="spending">Gastos</TabsTrigger>
           <TabsTrigger value="alerts">Alertas</TabsTrigger>

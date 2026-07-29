@@ -68,10 +68,12 @@ export function ServiceConsumptionPanel({ records }: ServiceConsumptionPanelProp
     return (
       <Card>
         <CardContent className="flex flex-col items-center justify-center py-12">
-          <Package className="h-12 w-12 text-muted-foreground" />
-          <h3 className="mt-4 text-lg font-semibold">Sin registros de consumo</h3>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Los productos usados en servicios aparecerán aquí.
+          <div className="rounded-full bg-muted p-4 mb-4">
+            <Package className="h-8 w-8 text-muted-foreground" />
+          </div>
+          <h3 className="text-sm font-semibold">Sin registros de consumo</h3>
+          <p className="text-xs text-muted-foreground mt-1 max-w-[300px] text-center">
+            Los productos utilizados por los técnicos en servicios aparecerán aquí automáticamente.
           </p>
         </CardContent>
       </Card>

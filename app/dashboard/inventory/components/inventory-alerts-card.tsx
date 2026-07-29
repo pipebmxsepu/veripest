@@ -1,9 +1,10 @@
 "use client"
 
+import { useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { AlertTriangle, CheckCircle } from "lucide-react"
+import { AlertTriangle, CheckCircle, ChevronDown, ChevronUp } from "lucide-react"
 import type { InventoryAlert } from "@/types/operational"
 import { resolveInventoryAlert } from "@/actions/inventory"
 import { toast } from "sonner"
@@ -13,12 +14,14 @@ interface InventoryAlertsCardProps {
 }
 
 export function InventoryAlertsCard({ alerts }: InventoryAlertsCardProps) {
+  const [expanded, setExpanded] = useState(false)
+
   const getSeverityColor = (severity: string) => {
     switch (severity) {
       case "critical":
         return "bg-red-500/10 text-red-600 border-red-500/20"
       case "warning":
-        return "bg-yellow-500/10 text-yellow-600 border-yellow-500/20"
+        return "bg-amber-500/10 text-amber-600 border-amber-500/20"
       default:
         return "bg-blue-500/10 text-blue-600 border-blue-500/20"
     }
@@ -49,31 +52,55 @@ export function InventoryAlertsCard({ alerts }: InventoryAlertsCardProps) {
   }
 
   return (
-    <Card className="border-yellow-500/50 bg-yellow-500/5">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <AlertTriangle className="h-5 w-5 text-yellow-500" />
-          Alertas de Inventario ({alerts.length})
-        </CardTitle>
+    <Card className="border-amber-500/30 bg-amber-500/[0.02]">
+      <CardHeader className="pb-2">
+        <div className="flex items-center justify-between">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+            <AlertTriangle className="h-4 w-4 text-amber-500" />
+            Alertas de Inventario
+            <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-normal">{alerts.length}</Badge>
+          </CardTitle>
+          {alerts.length > 1 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setExpanded(!expanded)}
+              className="h-7 text-xs text-muted-foreground"
+            >
+              {expanded ? <ChevronUp className="h-3.5 w-3.5 mr-1" /> : <ChevronDown className="h-3.5 w-3.5 mr-1" />}
+              {expanded ? "Colapsar" : `Ver ${alerts.length}`}
+            </Button>
+          )}
+        </div>
       </CardHeader>
       <CardContent>
-        <div className="space-y-3">
-          {alerts.slice(0, 5).map((alert) => (
-            <div key={alert.id} className="flex items-center justify-between rounded-lg border bg-background p-3">
-              <div className="flex items-center gap-3">
-                <Badge className={getSeverityColor(alert.severity)}>{getAlertTypeLabel(alert.alert_type)}</Badge>
-                <div>
-                  <p className="font-medium">{alert.product?.name || "Producto"}</p>
-                  <p className="text-sm text-muted-foreground">{alert.alert_message}</p>
+        <div className="space-y-2">
+          {(expanded ? alerts : alerts.slice(0, 2)).map((alert) => (
+            <div key={alert.id} className="flex items-center justify-between gap-3 rounded-lg border bg-background p-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Badge className={`${getSeverityColor(alert.severity)} text-[10px] px-1.5 py-0 shrink-0`}>
+                  {getAlertTypeLabel(alert.alert_type)}
+                </Badge>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium truncate">{alert.product?.name || "Producto"}</p>
+                  <p className="text-[11px] text-muted-foreground truncate">{alert.alert_message}</p>
                 </div>
               </div>
-              <Button variant="ghost" size="icon" onClick={() => handleResolve(alert.id)} title="Marcar como resuelta">
-                <CheckCircle className="h-4 w-4 text-green-500" />
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => handleResolve(alert.id)}
+                title="Marcar como resuelta"
+                className="h-7 w-7 shrink-0"
+              >
+                <CheckCircle className="h-3.5 w-3.5 text-emerald-500" />
               </Button>
             </div>
           ))}
-          {alerts.length > 5 && (
-            <p className="text-sm text-muted-foreground text-center">Y {alerts.length - 5} alertas más...</p>
+          {!expanded && alerts.length > 2 && (
+            <p className="text-[11px] text-muted-foreground text-center">
+              +{alerts.length - 2} alerta{alerts.length - 2 !== 1 ? "s" : ""} más
+            </p>
           )}
         </div>
       </CardContent>

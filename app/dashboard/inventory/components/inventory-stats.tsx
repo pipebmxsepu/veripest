@@ -22,67 +22,68 @@ export function InventoryStats({ stats }: InventoryStatsProps) {
     }).format(amount)
   }
 
+  const items = [
+    {
+      title: "Productos",
+      value: stats.totalProducts.toString(),
+      subtitle: `${stats.totalProducts} activos`,
+      icon: Package,
+      gradient: "from-blue-500 to-blue-600",
+      iconBg: "bg-blue-100 dark:bg-blue-900/50",
+      iconColor: "text-blue-600 dark:text-blue-400",
+      valueColor: "text-blue-700 dark:text-blue-300",
+    },
+    {
+      title: "Valor Stock",
+      value: formatCurrency(stats.totalStockValue),
+      subtitle: "valor total",
+      icon: DollarSign,
+      gradient: "from-emerald-500 to-emerald-600",
+      iconBg: "bg-emerald-100 dark:bg-emerald-900/50",
+      iconColor: "text-emerald-600 dark:text-emerald-400",
+      valueColor: "text-emerald-700 dark:text-emerald-300",
+    },
+    {
+      title: "Stock Bajo",
+      value: stats.lowStockProducts.toString(),
+      subtitle: stats.lowStockProducts > 0 ? "requieren reposición" : "todo OK",
+      icon: AlertTriangle,
+      gradient: "from-amber-500 to-orange-500",
+      iconBg: "bg-amber-100 dark:bg-amber-900/50",
+      iconColor: "text-amber-600 dark:text-amber-400",
+      valueColor: "text-amber-700 dark:text-amber-300",
+    },
+    {
+      title: "Sin Stock",
+      value: stats.outOfStockProducts.toString(),
+      subtitle: stats.outOfStockProducts > 0 ? "agotados" : "ninguno",
+      icon: PackageX,
+      gradient: "from-red-500 to-rose-500",
+      iconBg: "bg-red-100 dark:bg-red-900/50",
+      iconColor: "text-red-600 dark:text-red-400",
+      valueColor: "text-red-700 dark:text-red-300",
+    },
+  ]
+
   return (
     <div className="grid gap-3 md:gap-4 grid-cols-2 lg:grid-cols-4">
-      <Card>
-        <CardContent className="p-4 md:p-6">
-          <div className="flex flex-col md:flex-row md:items-center gap-3 md:gap-4">
-            <div className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-lg bg-blue-500/10 shrink-0">
-              <Package className="h-5 w-5 md:h-6 md:w-6 text-blue-500" />
+      {items.map((item) => (
+        <Card key={item.title} className="relative overflow-hidden border-0 shadow-sm hover:shadow-md transition-shadow">
+          <div className={`absolute inset-0 bg-gradient-to-br ${item.gradient} opacity-[0.03]`} />
+          <CardContent className="relative p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] md:text-xs font-medium uppercase tracking-wider text-muted-foreground">{item.title}</p>
+                <p className={`text-xl md:text-2xl font-bold tabular-nums mt-0.5 ${item.valueColor}`}>{item.value}</p>
+                <p className="text-[10px] md:text-xs text-muted-foreground truncate">{item.subtitle}</p>
+              </div>
+              <div className={`${item.iconBg} rounded-lg p-2 shrink-0`}>
+                <item.icon className={`h-4 w-4 md:h-5 md:w-5 ${item.iconColor}`} />
+              </div>
             </div>
-            <div className="min-w-0">
-              <p className="text-xs md:text-sm text-muted-foreground">Total Productos</p>
-              <p className="text-xl md:text-2xl font-bold">{stats.totalProducts}</p>
-              <p className="text-[10px] md:text-xs text-muted-foreground truncate">productos activos</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="p-4 md:p-6">
-          <div className="flex flex-col md:flex-row md:items-center gap-3 md:gap-4">
-            <div className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-lg bg-green-500/10 shrink-0">
-              <DollarSign className="h-5 w-5 md:h-6 md:w-6 text-green-500" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs md:text-sm text-muted-foreground">Valor en Stock</p>
-              <p className="text-lg md:text-2xl font-bold truncate">{formatCurrency(stats.totalStockValue)}</p>
-              <p className="text-[10px] md:text-xs text-muted-foreground truncate">valor total inventario</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="p-4 md:p-6">
-          <div className="flex flex-col md:flex-row md:items-center gap-3 md:gap-4">
-            <div className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-lg bg-yellow-500/10 shrink-0">
-              <AlertTriangle className="h-5 w-5 md:h-6 md:w-6 text-yellow-500" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs md:text-sm text-muted-foreground">Stock Bajo</p>
-              <p className="text-xl md:text-2xl font-bold">{stats.lowStockProducts}</p>
-              <p className="text-[10px] md:text-xs text-muted-foreground truncate">requieren reposición</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="p-4 md:p-6">
-          <div className="flex flex-col md:flex-row md:items-center gap-3 md:gap-4">
-            <div className="flex h-10 w-10 md:h-12 md:w-12 items-center justify-center rounded-lg bg-red-500/10 shrink-0">
-              <PackageX className="h-5 w-5 md:h-6 md:w-6 text-red-500" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs md:text-sm text-muted-foreground">Sin Stock</p>
-              <p className="text-xl md:text-2xl font-bold">{stats.outOfStockProducts}</p>
-              <p className="text-[10px] md:text-xs text-muted-foreground truncate">productos agotados</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      ))}
     </div>
   )
 }
