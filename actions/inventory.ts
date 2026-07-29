@@ -334,7 +334,7 @@ export async function getTechnicianWarehouses(): Promise<TechnicianWarehouse[]> 
     .from("technician_warehouses")
     .select(`
       *,
-      technician:user_profiles!technician_id(id, full_name, email)
+      technician:user_profiles!technician_id(id, full_name)
     `)
     .eq("is_active", true)
     .order("warehouse_name")
