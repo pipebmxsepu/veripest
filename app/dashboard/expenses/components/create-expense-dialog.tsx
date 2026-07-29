@@ -78,6 +78,10 @@ const STEPS = [
   { id: 4, label: "Confirmar", icon: ClipboardCheck },
 ]
 
+function formatCLP(value: number): string {
+  return "$" + Math.round(value).toLocaleString("es-CL")
+}
+
 export function CreateExpenseDialog() {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -643,7 +647,7 @@ export function CreateExpenseDialog() {
                                 <div className="flex items-center gap-3 p-2.5 bg-emerald-500/5 border border-emerald-500/15 rounded-lg text-xs">
                                   <Calculator className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                                   <span className="text-muted-foreground">
-                                    Subtotal: <span className="font-semibold text-foreground">${item.subtotal.toLocaleString("es-CL")}</span>
+                                    Subtotal: <span className="font-semibold text-foreground">{formatCLP(item.subtotal)}</span>
                                   </span>
                                   <span className="text-muted-foreground">·</span>
                                   <span className="text-muted-foreground">
@@ -685,7 +689,7 @@ export function CreateExpenseDialog() {
                               <div className="space-y-1">
                                 <Label className="text-[11px] font-medium text-muted-foreground">Subtotal</Label>
                                 <div className="h-8 flex items-center px-3 text-sm font-medium bg-muted/50 rounded-md border">
-                                  ${item.subtotal.toLocaleString("es-CL")}
+                                  {formatCLP(item.subtotal)}
                                 </div>
                               </div>
                             </div>
@@ -700,16 +704,16 @@ export function CreateExpenseDialog() {
                   <div className="rounded-xl border bg-gradient-to-br from-primary/5 via-primary/[0.03] to-transparent p-4 space-y-2.5">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Subtotal Neto</span>
-                      <span className="font-medium tabular-nums">${subtotal.toLocaleString("es-CL")}</span>
+                      <span className="font-medium tabular-nums">{formatCLP(subtotal)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">IVA (19%)</span>
-                      <span className="font-medium tabular-nums">${ivaAmount.toLocaleString("es-CL")}</span>
+                      <span className="font-medium tabular-nums">{formatCLP(ivaAmount)}</span>
                     </div>
                     <div className="flex justify-between items-baseline pt-2 border-t border-primary/15">
                       <span className="text-sm font-semibold">Total con IVA</span>
                       <span className="text-2xl font-bold text-primary tabular-nums">
-                        ${totalAmount.toLocaleString("es-CL")}
+                        {formatCLP(totalAmount)}
                       </span>
                     </div>
                     {updatesInventory && items.some((i) => i.total_to_inventory > 0) && (
@@ -849,16 +853,16 @@ export function CreateExpenseDialog() {
                   <div className="border-t pt-3 space-y-1.5">
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Subtotal Neto</span>
-                      <span className="font-medium tabular-nums">${subtotal.toLocaleString("es-CL")}</span>
+                      <span className="font-medium tabular-nums">{formatCLP(subtotal)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">IVA (19%)</span>
-                      <span className="font-medium tabular-nums">${ivaAmount.toLocaleString("es-CL")}</span>
+                      <span className="font-medium tabular-nums">{formatCLP(ivaAmount)}</span>
                     </div>
                     <div className="flex justify-between items-baseline pt-2 border-t border-primary/15">
                       <span className="text-sm font-semibold">Total con IVA</span>
                       <span className="text-2xl font-bold text-primary tabular-nums">
-                        ${totalAmount.toLocaleString("es-CL")}
+                        {formatCLP(totalAmount)}
                       </span>
                     </div>
                   </div>
