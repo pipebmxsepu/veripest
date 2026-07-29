@@ -2,7 +2,6 @@
 
 import { useState, useTransition, useCallback, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -90,11 +89,11 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
   })
 
   const selectedProduct = allProducts.find((p) => p.id === formData.product_id)
+  const selectedProductStock = stock.find((s) => s.product.id === formData.product_id)
 
   const pendingCount = requests.filter((r) => r.status === "pending").length
   const rejectedCount = requests.filter((r) => r.status === "rejected").length
 
-  // Pull-to-refresh
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     if (window.scrollY === 0) {
       touchStart.current = e.touches[0].clientY
@@ -119,7 +118,6 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
     touchStart.current = null
   }, [pullDistance, router])
 
-  // Filtered stock
   const filteredStock = stock.filter((item) => {
     if (!search) return true
     const q = search.toLowerCase()
@@ -167,11 +165,14 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
     >
       {/* Pull-to-refresh indicator */}
       {(pullDistance > 0 || refreshing) && (
-        <div className="flex justify-center py-2" style={{ height: refreshing ? 40 : pullDistance * 0.4 }}>
-          <RefreshCw
-            className={`h-5 w-5 text-[#1b263b]/40 ${refreshing ? "animate-spin" : ""}`}
-            style={{ transform: refreshing ? undefined : `rotate(${pullDistance * 3}deg)` }}
-          />
+        <div className="flex justify-center py-2 bg-[#f5f5f0]" style={{ height: refreshing ? 40 : pullDistance * 0.5 }}>
+          <div className="flex items-center gap-2">
+            <RefreshCw
+              className={`h-4 w-4 text-[#1b263b]/50 ${refreshing ? "animate-spin" : ""}`}
+              style={{ transform: refreshing ? undefined : `rotate(${pullDistance * 4}deg)` }}
+            />
+            {refreshing && <span className="text-xs text-[#1b263b]/50">Actualizando...</span>}
+          </div>
         </div>
       )}
 
@@ -194,7 +195,7 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
           <div className="grid grid-cols-3 gap-3">
             <div className="bg-white/10 rounded-xl p-3 text-center">
               <p className="text-2xl font-bold text-white">{stock.length}</p>
-              <p className="text-white/50 text-xs">Productos</p>
+              <p className="text-white/50 text-xs">Asignados</p>
             </div>
             <div className="bg-white/10 rounded-xl p-3 text-center">
               <p className="text-2xl font-bold text-white">{pendingCount}</p>
@@ -211,7 +212,7 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
       </div>
 
       <div className="max-w-lg mx-auto px-4 -mt-2 space-y-3">
-        {/* Solicitar button - compact */}
+        {/* Solicitar button */}
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
             <Button className="w-full h-11 text-sm font-semibold shadow-md bg-[#2d6a4f] hover:bg-[#1b4332]">
@@ -237,13 +238,28 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
                     <SelectValue placeholder="Seleccionar producto" />
                   </SelectTrigger>
                   <SelectContent>
-                    {allProducts.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name}{p.brand ? ` — ${p.brand}` : ""}
-                      </SelectItem>
-                    ))}
+                    {allProducts.map((p) => {
+                      const stockItem = stock.find((s) => s.product.id === p.id)
+                      return (
+                        <SelectItem key={p.id} value={p.id}>
+                          <div className="flex flex-col">
+                            <span>{p.name}{p.brand ? ` — ${p.brand}` : ""}</span>
+                            {stockItem && (
+                              <span className="text-xs text-muted-foreground">
+                                Stock actual: {stockItem.current_stock} {p.storage_unit}
+                              </span>
+                            )}
+                          </div>
+                        </SelectItem>
+                      )
+                    })}
                   </SelectContent>
                 </Select>
+                {selectedProductStock && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Tienes {selectedProductStock.current_stock} {selectedProduct?.storage_unit} actualmente
+                  </p>
+                )}
               </div>
 
               <div>
@@ -307,7 +323,6 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
 
           {/* TAB: Mi inventario */}
           <TabsContent value="stock" className="space-y-3">
-            {/* Search */}
             {stock.length > 0 && (
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#1b263b]/30" />
@@ -324,18 +339,10 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
             {stock.length === 0 ? (
               <div className="bg-white rounded-2xl px-4 py-12 text-center shadow-sm">
                 <PackageOpen className="h-12 w-12 text-[#1b263b]/20 mx-auto mb-3" />
-                <p className="font-semibold text-[#1b263b]/60">Sin productos en tu bodega</p>
-                <p className="text-sm text-[#1b263b]/40 mt-1 mb-4">
-                  Solicita productos al administrador para comenzar.
+                <p className="font-semibold text-[#1b263b]/60">Sin productos asignados</p>
+                <p className="text-sm text-[#1b263b]/40 mt-1">
+                  Usa el botón de arriba para solicitar productos.
                 </p>
-                <Button
-                  size="sm"
-                  onClick={() => setDialogOpen(true)}
-                  className="bg-[#2d6a4f] hover:bg-[#1b4332]"
-                >
-                  <Plus className="h-4 w-4 mr-1" />
-                  Solicitar ahora
-                </Button>
               </div>
             ) : filteredStock.length === 0 ? (
               <div className="bg-white rounded-2xl px-4 py-8 text-center shadow-sm">
