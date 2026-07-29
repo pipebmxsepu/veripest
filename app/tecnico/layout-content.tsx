@@ -72,7 +72,7 @@ export default function TechnicianLayoutContent({ children }: { children: React.
         <header className="sticky top-0 z-40 w-full border-b bg-background">
           <div className="container flex h-16 items-center px-4 md:px-6">
             <Link className="flex items-center gap-2 font-semibold" href="/tecnico">
-              <img src="/logo-icon.svg" alt="VeriPest" className="h-12 w-12" />
+              <img src="/logo-icon.svg" alt="VeriPest" className="h-14 w-14" />
               <span className="text-sm">VeriPest Técnico</span>
             </Link>
           </div>

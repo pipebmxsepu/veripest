@@ -14,7 +14,6 @@ import {
   TrendingUp,
   Star,
   Home,
-  History,
   User,
 } from "lucide-react"
 
@@ -325,10 +324,6 @@ export function TechnicianDashboard({
         <Link href="/tecnico" className="flex flex-col items-center gap-0.5 py-1">
           <Home className="h-5 w-5 text-[#1b263b]" />
           <span className="text-[10px] font-semibold text-[#1b263b]">Inicio</span>
-        </Link>
-        <Link href="/tecnico/history" className="flex flex-col items-center gap-0.5 py-1">
-          <History className="h-5 w-5 text-[#1b263b]/40" />
-          <span className="text-[10px] text-[#1b263b]/40">Historial</span>
         </Link>
         <Link href="/tecnico/stock" className="flex flex-col items-center gap-0.5 py-1">
           <Package className="h-5 w-5 text-[#1b263b]/40" />
