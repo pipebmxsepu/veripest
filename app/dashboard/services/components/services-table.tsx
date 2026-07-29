@@ -109,7 +109,7 @@ export function ServicesTable() {
 
     // Technician filter
     if (technicianFilter !== "all") {
-      filtered = filtered.filter((s) => s.assigned_to === technicianFilter)
+      filtered = filtered.filter((s) => s.technician_id === technicianFilter)
     }
 
     // Date filter
@@ -146,9 +146,9 @@ export function ServicesTable() {
       const uniqueTechs = result.data
         .filter((s: any) => s.user_profiles?.full_name)
         .reduce((acc: any[], curr: any) => {
-          if (!acc.find((t) => t.id === curr.assigned_to)) {
+          if (!acc.find((t) => t.id === curr.technician_id)) {
             acc.push({
-              id: curr.assigned_to,
+              id: curr.technician_id,
               full_name: curr.user_profiles.full_name,
             })
           }
@@ -171,7 +171,7 @@ export function ServicesTable() {
     if (!filteredServices || filteredServices.length === 0) return []
     
     const grouped = filteredServices.reduce((acc: any, service: any) => {
-      const techId = service.assigned_to || "unassigned"
+      const techId = service.technician_id || "unassigned"
       if (!acc[techId]) {
         acc[techId] = {
           technician: service.user_profiles?.full_name || "Sin asignar",

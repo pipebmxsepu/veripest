@@ -15,7 +15,7 @@ export default async function ServiceVerificationPage({ params }: PageProps) {
     .from("scheduled_services")
     .select(`
       *,
-      clients(name),
+      clients(client_name),
       client_locations(name, address, latitude, longitude),
       user_profiles!scheduled_services_technician_id_fkey(first_name, last_name),
       service_executions(
@@ -63,7 +63,7 @@ export default async function ServiceVerificationPage({ params }: PageProps) {
       <div>
         <h1 className="text-2xl font-bold">Verificación de Servicio</h1>
         <p className="text-muted-foreground">
-          {service.clients?.name} - {service.client_locations?.name}
+          {service.clients?.client_name} - {service.client_locations?.name}
         </p>
       </div>
 

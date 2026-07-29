@@ -8,14 +8,14 @@ import { getCertificateData, getDetailedCertificateData } from "@/actions/certif
 import { CertificateGenerator, downloadPDF } from "@/lib/pdf/certificate-generator"
 import { toast } from "sonner"
 
-export default function CertificatesView({ serviceId }: { serviceId: string }) {
+export default function CertificatesView({ serviceId, executionId }: { serviceId: string; executionId: string }) {
   const [loadingSimple, setLoadingSimple] = useState(false)
   const [loadingDetailed, setLoadingDetailed] = useState(false)
 
   const handleDownloadSimplified = async () => {
     setLoadingSimple(true)
     try {
-      const { success, data, error } = await getCertificateData(serviceId)
+      const { success, data, error } = await getCertificateData(executionId)
 
       if (!success || !data) {
         toast.error(error || "Error al generar certificado")
@@ -38,7 +38,7 @@ export default function CertificatesView({ serviceId }: { serviceId: string }) {
   const handleDownloadDetailed = async () => {
     setLoadingDetailed(true)
     try {
-      const { success, data, error } = await getDetailedCertificateData(serviceId)
+      const { success, data, error } = await getDetailedCertificateData(executionId)
 
       if (!success || !data) {
         toast.error(error || "Error al generar certificado detallado")

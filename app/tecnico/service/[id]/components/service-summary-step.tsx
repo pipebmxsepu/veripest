@@ -324,12 +324,12 @@ export function ServiceSummaryStep({
         if (draft.observations) setObservations(draft.observations)
         if (draft.recommendations) {
           const parts = draft.recommendations.split(". ").filter(Boolean)
-          const known = new Set(RECOMMENDATION_PRESETS)
+          const knownLabels = new Set(RECOMMENDATION_PRESETS.map((r) => r.label))
           const matched = new Set<string>()
           const free: string[] = []
           for (const p of parts) {
             const clean = p.replace(/\.$/, "").trim()
-            if (known.has(clean)) matched.add(clean)
+            if (knownLabels.has(clean)) matched.add(clean)
             else free.push(p)
           }
           setSelectedRecs(matched)
@@ -359,7 +359,7 @@ export function ServiceSummaryStep({
           serviceId,
           workDescription: workDescription || null,
           recommendations: combinedRecsInner || null,
-          observations: null,
+          observations: observations || null,
           clientNameSigned: clientName || null,
           clientRut: clientRut || null,
           certificateNumber: null,
@@ -397,6 +397,15 @@ export function ServiceSummaryStep({
   const [assignments, setAssignments] = useState<ProductAssignment[]>(() => {
     const initial: ProductAssignment[] = []
 
+    // Build a map from device type name → service_category
+    const deviceTypeCategoryMap = new Map<string, string>()
+    for (const d of devices) {
+      const cat = d.device_type?.service_category || ""
+      if (cat && d.device_type?.name) {
+        deviceTypeCategoryMap.set(d.device_type.name, cat)
+      }
+    }
+
     if (accumulatedMaterials.total_bait_grams > 0) {
       initial.push({
         material_type: "bait",
@@ -413,10 +422,11 @@ export function ServiceSummaryStep({
 
     Object.entries(accumulatedMaterials.units_by_type).forEach(([deviceTypeName, count]) => {
       if (count > 0) {
+        const category = deviceTypeCategoryMap.get(deviceTypeName) || "desratizacion"
         initial.push({
           material_type: "unit",
           device_type_name: deviceTypeName,
-          service_category: "desratizacion",
+          service_category: category,
           total_quantity: count,
           unit: "u",
           product_id: null,
@@ -618,7 +628,7 @@ export function ServiceSummaryStep({
         service_id: serviceId,
         work_description: workDescription || null,
         recommendations: combinedRecs || null,
-        observations: null,
+        observations: observations || null,
         client_name_signed: clientName || null,
         client_rut: clientRut || null,
         certificate_sent_to: clientEmail || null,
@@ -632,7 +642,7 @@ export function ServiceSummaryStep({
           serviceId,
           workDescription: workDescription || null,
           recommendations: combinedRecs || null,
-          observations: null,
+          observations: observations || null,
           clientNameSigned: clientName || null,
           clientRut: clientRut || null,
           certificateSentTo: clientEmail || null,

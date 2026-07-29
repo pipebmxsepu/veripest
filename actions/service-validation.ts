@@ -97,10 +97,9 @@ export async function validateServiceExecution(service_id: string): Promise<{
     // 2. VALIDACIÓN DE INVENTARIO
     // Check if there are products commonly used for this service type
     const { data: commonProducts } = await supabase
-      .from("service_product_applications")
+      .from("service_product_usage")
       .select(`
         product_id,
-        product_name,
         quantity_used
       `)
       .eq("service_execution_id", service.id)

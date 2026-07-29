@@ -868,10 +868,25 @@ export async function saveDeviceInspectionV4(
   // Virtual devices (no physical device_id in the DB) — save observations into
   // the execution's work_description field keyed by service category
   if (deviceId.startsWith("virtual_")) {
+    // Merge with existing work_description to avoid overwriting other virtual devices
+    const { data: existingExec } = await supabase
+      .from("service_executions")
+      .select("work_description")
+      .eq("id", serviceExecutionId)
+      .maybeSingle()
+
+    let merged: Record<string, unknown> = {}
+    if (existingExec?.work_description) {
+      try {
+        merged = JSON.parse(existingExec.work_description)
+      } catch { /* ignore malformed */ }
+    }
+    merged[deviceTypeName] = { ...merged[deviceTypeName], ...formData, _device_type: deviceTypeName }
+
     const { error } = await supabase
       .from("service_executions")
       .update({
-        work_description: JSON.stringify({ ...formData, _device_type: deviceTypeName }),
+        work_description: JSON.stringify(merged),
       })
       .eq("id", serviceExecutionId)
     if (error) return { success: false, error: error.message }
@@ -1136,7 +1151,7 @@ export async function getProductApplications(executionId: string): Promise<{
   const supabase = await createClient()
 
   const { data, error } = await supabase
-    .from("service_product_applications")
+    .from("service_product_usage")
     .select("*")
     .eq("service_execution_id", executionId)
     .order("applied_at", { ascending: false })
@@ -1155,7 +1170,7 @@ export async function removeProductApplication(applicationId: string): Promise<{
 
   // Get application details first
   const { data: application } = await supabase
-    .from("service_product_applications")
+    .from("service_product_usage")
     .select("*")
     .eq("id", applicationId)
     .single()
@@ -1165,28 +1180,32 @@ export async function removeProductApplication(applicationId: string): Promise<{
   }
 
   // Delete application
-  const { error } = await supabase.from("service_product_applications").delete().eq("id", applicationId)
+  const { error } = await supabase.from("service_product_usage").delete().eq("id", applicationId)
 
   if (error) {
     console.error("Error removing application:", error)
     return { success: false, error: error.message }
   }
 
-  // Restore inventory (add back the quantity)
-  const { data: product } = await supabase
-    .from("inventory_products")
-    .select("main_warehouse_stock")
-    .eq("id", application.product_id)
-    .single()
+  // Restore inventory to the technician's warehouse (where it was deducted from)
+  if (application.warehouse_id) {
+    const { data: techStock } = await supabase
+      .from("technician_warehouse_stock")
+      .select("current_stock")
+      .eq("warehouse_id", application.warehouse_id)
+      .eq("product_id", application.product_id)
+      .maybeSingle()
 
-  if (product) {
-    await supabase
-      .from("inventory_products")
-      .update({
-        main_warehouse_stock: (product.main_warehouse_stock || 0) + application.quantity_used,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", application.product_id)
+    if (techStock) {
+      await supabase
+        .from("technician_warehouse_stock")
+        .update({
+          current_stock: (techStock.current_stock || 0) + application.quantity_used,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("warehouse_id", application.warehouse_id)
+        .eq("product_id", application.product_id)
+    }
   }
 
   revalidatePath("/dashboard/inventory")
@@ -1369,7 +1388,7 @@ export async function getExecutionSummary(executionId: string): Promise<{
 
   // Get applications
   const { data: applications } = await supabase
-    .from("service_product_applications")
+    .from("service_product_usage")
     .select("*")
     .eq("service_execution_id", executionId)
 

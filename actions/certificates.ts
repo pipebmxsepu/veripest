@@ -62,7 +62,7 @@ export async function getCertificateData(executionId: string): Promise<{
 
   // Get product applications
   const { data: applications } = await supabase
-    .from("service_product_applications")
+    .from("service_product_usage")
     .select("*")
     .eq("service_execution_id", executionId)
 

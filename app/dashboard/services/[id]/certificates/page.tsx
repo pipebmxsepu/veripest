@@ -1,6 +1,6 @@
 import { Suspense } from "react"
 import { notFound } from "next/navigation"
-import { getCertificateData } from "@/actions/certificates"
+import { createClient } from "@/lib/supabase/server"
 import CertificatesView from "./components/certificates-view"
 
 export const dynamic = "force-dynamic"
@@ -15,12 +15,20 @@ export default async function CertificatesPage({ params }: { params: Promise<{ i
 }
 
 async function CertificatesContent({ serviceId }: { serviceId: string }) {
-  // Get execution ID from service
-  const { data: execution } = await getCertificateData(serviceId)
+  const supabase = await createClient()
+
+  // Get the execution ID from the service
+  const { data: execution } = await supabase
+    .from("service_executions")
+    .select("id")
+    .eq("scheduled_service_id", serviceId)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle()
 
   if (!execution) {
     notFound()
   }
 
-  return <CertificatesView serviceId={serviceId} />
+  return <CertificatesView serviceId={serviceId} executionId={execution.id} />
 }

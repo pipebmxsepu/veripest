@@ -1017,11 +1017,11 @@ export async function updateServiceCategories(
     // FK may not exist — skip silently
   }
 
-  // 4. Delete service_product_applications for products of removed categories
+  // 4. Delete service_product_usage for products of removed categories
   //    product_id is NOT a FK to inventory_products, so we try the JOIN but handle gracefully
   try {
     const { data: appsToDelete } = await supabase
-      .from("service_product_applications")
+      .from("service_product_usage")
       .select(`
         id,
         product_id,
@@ -1038,7 +1038,7 @@ export async function updateServiceCategories(
 
     if (appIdsToDelete.length > 0) {
       const { error: delAppError } = await supabase
-        .from("service_product_applications")
+        .from("service_product_usage")
         .delete()
         .in("id", appIdsToDelete)
       if (!delAppError) totalCleaned += appIdsToDelete.length

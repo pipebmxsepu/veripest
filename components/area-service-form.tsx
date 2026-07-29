@@ -316,7 +316,10 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
       const target = field.conditional_value.slice(9)
       return Array.isArray(formData[field.conditional_on]) && formData[field.conditional_on].includes(target)
     }
-    return formData[field.conditional_on] === field.conditional_value
+    const actual = formData[field.conditional_on]
+    const expected = field.conditional_value
+    if (typeof actual === "boolean") return String(actual) === expected
+    return actual === expected
   }
 
   const sections = useMemo(() => {
