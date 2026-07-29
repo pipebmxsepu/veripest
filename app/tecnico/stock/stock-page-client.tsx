@@ -227,7 +227,7 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
               Solicitar productos
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-md mx-4">
+          <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Solicitar productos</DialogTitle>
               <DialogDescription>
