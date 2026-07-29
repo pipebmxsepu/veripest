@@ -111,8 +111,10 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           const unitReplaced = fd["repone_unidad"] === true
           const typeName = draft.deviceTypeName || "Unidad"
           const grams1 = Number(fd["cantidad_cebo_gr_1"] ?? fd["gramos_cebo_1"] ?? 0)
-          const grams2 = Number(fd["cantidad_cebo_ausente"] ?? fd["gramos_cebo_2"] ?? 0)
-          const plates = fd["cambio_placa"] === true || fd["cambio_placa_adhesiva"] === true || fd["reemplazo_lamina"] === true ? 1 : 0
+          const grams2 = Number(fd["cantidad_cebo_gr_2"] ?? fd["gramos_cebo_2"] ?? 0)
+          const plates = fd["cambio_placa"] === true || fd["cambio_placa_adhesiva"] === true || fd["reemplazo_lamina"] === true
+            ? Number(fd["cantidad_placas"]) || 1
+            : 0
           const tubes = fd["cambio_tubo"] === true ? 1 : 0
 
           newAccum.units_by_type[typeName] = (newAccum.units_by_type[typeName] ?? 0) + (unitReplaced ? 1 : 0)

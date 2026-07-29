@@ -549,7 +549,7 @@ export function DeviceInspectionStep({
               estado_ausente: undefined,
               repone_unidad: undefined,
               repone_cebo_ausente: undefined,
-              cantidad_cebo_ausente: undefined,
+              cantidad_cebo_gr_2: undefined,
             }
           }
         }
@@ -561,12 +561,12 @@ export function DeviceInspectionStep({
 
         // When repone_unidad changes to false, clear bait fields for absent unit
         if (fieldName === "repone_unidad" && value === false) {
-          next = { ...next, repone_cebo_ausente: undefined, cantidad_cebo_ausente: undefined }
+          next = { ...next, repone_cebo_ausente: undefined, cantidad_cebo_gr_2: undefined }
         }
 
         // When repone_cebo_ausente changes to false, clear quantity
         if (fieldName === "repone_cebo_ausente" && value === false) {
-          next = { ...next, cantidad_cebo_ausente: undefined }
+          next = { ...next, cantidad_cebo_gr_2: undefined }
         }
 
         // Live trap: clear capture details when no animal
@@ -645,9 +645,11 @@ export function DeviceInspectionStep({
 
     // Compute materials from current device formData
     const grams1Current = Number(formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
-    const grams2Current = Number(formData["cantidad_cebo_ausente"] ?? formData["gramos_cebo_2"] ?? 0)
+    const grams2Current = Number(formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
     const unitReplacedCurrent = formData["repone_unidad"] === true
-    const platesCurrent = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["reemplazo_lamina"] === true ? 1 : 0
+    const platesCurrent = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["reemplazo_lamina"] === true
+      ? Number(formData["cantidad_placas"]) || 1
+      : 0
     const tubesCurrent = formData["cambio_tubo"] === true ? 1 : 0
 
     // 2. Save each replicated device
@@ -752,8 +754,10 @@ export function DeviceInspectionStep({
     // Accumulate materials
     const unitReplaced = formData["repone_unidad"] === true
     const grams1 = Number(formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
-    const grams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["gramos_cebo_2"] ?? 0)
-    const plates = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["reemplazo_lamina"] === true ? 1 : 0
+    const grams2 = Number(formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
+    const plates = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["reemplazo_lamina"] === true
+      ? Number(formData["cantidad_placas"]) || 1
+      : 0
     const tubes = formData["cambio_tubo"] === true ? 1 : 0
 
     const deviceMaterials: Partial<AccumulatedMaterials> = {
