@@ -159,7 +159,7 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
                           </p>
                           <p className="text-xs text-muted-foreground capitalize">
                             {item.purchase_unit || "-"} • {item.content_per_unit || "-"}{" "}
-                            {item.inventory_products?.unit_of_measure || ""}
+                            {item.inventory_products?.storage_unit || ""}
                           </p>
                         </div>
                         <p className="font-semibold text-sm">${Number(item.subtotal || 0).toLocaleString("es-CL")}</p>
@@ -204,7 +204,7 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
                           <TableCell className="text-center text-xs capitalize">{item.purchase_unit || "-"}</TableCell>
                           <TableCell className="text-center text-xs">
                             {item.content_per_unit
-                              ? `${item.content_per_unit} ${item.inventory_products?.unit_of_measure || ""}`
+                              ? `${item.content_per_unit} ${item.inventory_products?.storage_unit || ""}`
                               : "-"}
                           </TableCell>
                           <TableCell className="text-center text-xs">{item.quantity || 0}</TableCell>
@@ -216,7 +216,7 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
                           </TableCell>
                           {updatesInventory && (
                             <TableCell className="text-right text-xs text-green-600">
-                              +{item.total_to_inventory || 0} {item.inventory_products?.unit_of_measure || ""}
+                              +{item.total_to_inventory || 0} {item.inventory_products?.storage_unit || ""}
                             </TableCell>
                           )}
                         </TableRow>

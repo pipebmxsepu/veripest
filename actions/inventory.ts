@@ -528,101 +528,117 @@ export async function createWarehouseTransfer(transferData: {
 }
 
 // =====================================================
-// INTEGRACIÓN CON GASTOS
+// REPORTE DE GASTOS POR TÉCNICO
 // =====================================================
 
-export async function updateInventoryFromExpense(
-  items: Array<{
-    product_id: string
-    quantity: number
-    unit_price: number
-    batch_number?: string
-    expiration_date?: string
-  }>,
-  expenseId: string,
-): Promise<{ success: boolean; error?: string }> {
+export async function getTechnicianSpendingReport(): Promise<
+  Array<{
+    technician_id: string
+    technician_name: string
+    total_spent: number
+    product_count: number
+    service_count: number
+    top_products: Array<{ name: string; quantity: number; cost: number }>
+  }>
+> {
   const supabase = await createClient()
 
   const {
     data: { user },
   } = await supabase.auth.getUser()
-  if (!user) {
-    return { success: false, error: "No autenticado" }
+  if (!user) return []
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", user.id)
+    .single()
+
+  if (!["company_admin", "global_admin"].includes(profile?.role || "")) return []
+
+  // Get all product usage with technician and cost info
+  const { data: usageData, error } = await supabase
+    .from("service_product_usage")
+    .select(`
+      id,
+      product_id,
+      quantity_used,
+      unit_cost,
+      total_cost,
+      warehouse:technician_warehouses(
+        technician_id,
+        technician:user_profiles!technician_id(id, full_name)
+      ),
+      product:inventory_products(name, average_cost_per_unit),
+      service_execution:service_executions(
+        scheduled_service:scheduled_services(id)
+      )
+    `)
+    .not("unit_cost", "is", null)
+
+  if (error || !usageData) {
+    console.error("Error fetching spending data:", error)
+    return []
   }
 
-  const { data: profile } = await supabase.from("user_profiles").select("company_id").eq("id", user.id).single()
-
-  if (!profile?.company_id) {
-    return { success: false, error: "No se encontró la empresa" }
-  }
-
-  for (const item of items) {
-    // Get current product
-    const { data: product, error: fetchError } = await supabase
-      .from("inventory_products")
-      .select("*")
-      .eq("id", item.product_id)
-      .single()
-
-    if (fetchError || !product) {
-      console.error("Error fetching product:", fetchError)
-      continue
+  // Group by technician
+  const techMap = new Map<
+    string,
+    {
+      technician_id: string
+      technician_name: string
+      total_spent: number
+      product_count: number
+      service_ids: Set<string>
+      products: Map<string, { name: string; quantity: number; cost: number }>
     }
+  >()
 
-    const currentStock = product.main_warehouse_stock || 0
-    const newStock = currentStock + item.quantity
+  for (const row of usageData as any[]) {
+    const techId = row.warehouse?.technician_id || ""
+    const techName = row.warehouse?.technician?.full_name || "Sin técnico"
+    if (!techId) continue
 
-    // Calculate new average cost
-    const currentTotalValue = currentStock * (product.average_cost_per_unit || 0)
-    const newTotalValue = currentTotalValue + item.quantity * item.unit_price
-    const newAverageCost = newStock > 0 ? newTotalValue / newStock : item.unit_price
-
-    // Update product stock and cost
-    const { error: updateError } = await supabase
-      .from("inventory_products")
-      .update({
-        main_warehouse_stock: newStock,
-        average_cost_per_unit: newAverageCost,
-        low_stock_alert: newStock <= (product.minimum_stock || 0),
-        requires_reorder: newStock <= (product.minimum_stock || 0),
-        updated_at: new Date().toISOString(),
+    if (!techMap.has(techId)) {
+      techMap.set(techId, {
+        technician_id: techId,
+        technician_name: techName,
+        total_spent: 0,
+        product_count: 0,
+        service_ids: new Set(),
+        products: new Map(),
       })
-      .eq("id", item.product_id)
-
-    if (updateError) {
-      console.error("Error updating inventory:", updateError)
-      continue
     }
 
-    // Create movement record
-    await supabase.from("inventory_movements").insert({
-      company_id: profile.company_id,
-      product_id: item.product_id,
-      movement_type: "purchase",
-      quantity: item.quantity,
-      unit_cost: item.unit_price,
-      reference_type: "expense",
-      reference_id: expenseId,
-      stock_after: newStock,
-      performed_by: user.id,
-      notes: `Compra registrada desde gasto`,
-    })
+    const tech = techMap.get(techId)!
+    const cost = row.total_cost || (row.quantity_used * (row.unit_cost || row.product?.average_cost_per_unit || 0))
+    tech.total_spent += cost
+    tech.product_count++
 
-    // Create product purchase record
-    await supabase.from("product_purchases").insert({
-      expense_id: expenseId,
-      product_id: item.product_id,
-      quantity_purchased: item.quantity,
-      unit_price: item.unit_price,
-      total_cost: item.quantity * item.unit_price,
-      batch_number: item.batch_number,
-      expiration_date: item.expiration_date,
-    })
+    const serviceId = row.service_execution?.scheduled_service?.id
+    if (serviceId) tech.service_ids.add(serviceId)
+
+    // Track product usage
+    const productName = row.product?.name || "Producto"
+    const existing = tech.products.get(row.product_id) || { name: productName, quantity: 0, cost: 0 }
+    existing.quantity += row.quantity_used
+    existing.cost += cost
+    tech.products.set(row.product_id, existing)
   }
 
-  revalidatePath("/dashboard/inventory")
-  revalidatePath("/dashboard/expenses")
-  return { success: true }
+  // Convert to array and sort by spending
+  return Array.from(techMap.values())
+    .map((t) => ({
+      technician_id: t.technician_id,
+      technician_name: t.technician_name,
+      total_spent: t.total_spent,
+      product_count: t.product_count,
+      service_count: t.service_ids.size,
+      top_products: Array.from(t.products.values())
+        .sort((a, b) => b.cost - a.cost)
+        .slice(0, 5),
+    }))
+    .sort((a, b) => b.total_spent - a.total_spent)
 }
 
 // =====================================================

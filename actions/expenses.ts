@@ -225,20 +225,32 @@ export async function createExpense(formData: FormData) {
     if (category?.updates_inventory && updateInventory) {
       for (const item of items) {
         if (item.product_id && item.total_to_inventory > 0) {
-          // Get current product stock
+          // Get current product stock and cost
           const { data: product } = await supabase
             .from("inventory_products")
-            .select("id, main_warehouse_stock")
+            .select("id, main_warehouse_stock, average_cost_per_unit, minimum_stock")
             .eq("id", item.product_id)
             .single()
 
           if (product) {
-            // Update product stock
-            const newStock = (product.main_warehouse_stock || 0) + Number(item.total_to_inventory)
+            const currentStock = product.main_warehouse_stock || 0
+            const quantity = Number(item.total_to_inventory)
+            const newStock = currentStock + quantity
+            const unitPrice = item.unit_price || 0
+
+            // Calculate weighted average cost
+            const currentTotalValue = currentStock * (product.average_cost_per_unit || 0)
+            const newTotalValue = currentTotalValue + quantity * unitPrice
+            const newAverageCost = newStock > 0 ? newTotalValue / newStock : unitPrice
+
+            // Update product stock, cost and alerts
             const { error: updateError } = await supabase
               .from("inventory_products")
               .update({
                 main_warehouse_stock: newStock,
+                average_cost_per_unit: newAverageCost,
+                low_stock_alert: newStock <= (product.minimum_stock || 0),
+                requires_reorder: newStock <= (product.minimum_stock || 0),
                 updated_at: new Date().toISOString(),
               })
               .eq("id", item.product_id)
@@ -246,16 +258,18 @@ export async function createExpense(formData: FormData) {
             if (updateError) {
               console.error("[v0] Error updating inventory:", updateError)
             } else {
-              // Register inventory movement
+              // Register inventory movement with full data
               await supabase.from("inventory_movements").insert({
                 company_id: userData.company_id,
                 product_id: item.product_id,
                 movement_type: "purchase",
-                quantity: Number(item.total_to_inventory),
+                quantity: quantity,
+                unit_cost: unitPrice,
                 reference_type: "expense",
                 reference_id: expense.id,
+                stock_after: newStock,
+                performed_by: user.id,
                 notes: `Compra registrada - Factura: ${invoiceNumber}`,
-                created_by: user.id,
               })
             }
           }
@@ -699,15 +713,31 @@ export async function updateExpense(expenseId: string, formData: FormData) {
       if (item.product_id && item.total_to_inventory > 0) {
         const { data: product } = await supabase
           .from("inventory_products")
-          .select("id, main_warehouse_stock")
+          .select("id, main_warehouse_stock, average_cost_per_unit, minimum_stock")
           .eq("id", item.product_id)
           .single()
 
         if (product) {
-          const revertedStock = Math.max(0, (product.main_warehouse_stock || 0) - item.total_to_inventory)
+          const currentStock = product.main_warehouse_stock || 0
+          const quantity = Number(item.total_to_inventory)
+          const revertedStock = Math.max(0, currentStock - quantity)
+
+          // Recalculate average cost on revert
+          const currentTotalValue = currentStock * (product.average_cost_per_unit || 0)
+          const revertedTotalValue = revertedStock > 0
+            ? Math.max(0, currentTotalValue - quantity * (item.unit_price || 0))
+            : 0
+          const newAverageCost = revertedStock > 0 ? revertedTotalValue / revertedStock : 0
+
           await supabase
             .from("inventory_products")
-            .update({ main_warehouse_stock: revertedStock, updated_at: new Date().toISOString() })
+            .update({
+              main_warehouse_stock: revertedStock,
+              average_cost_per_unit: newAverageCost,
+              low_stock_alert: revertedStock <= (product.minimum_stock || 0),
+              requires_reorder: revertedStock <= (product.minimum_stock || 0),
+              updated_at: new Date().toISOString(),
+            })
             .eq("id", item.product_id)
 
           // Register reversal movement
@@ -715,11 +745,13 @@ export async function updateExpense(expenseId: string, formData: FormData) {
             company_id: userData.company_id,
             product_id: item.product_id,
             movement_type: "adjustment",
-            quantity: -item.total_to_inventory,
+            quantity: -quantity,
+            unit_cost: item.unit_price || 0,
             reference_type: "expense_edit",
             reference_id: expenseId,
+            stock_after: revertedStock,
+            performed_by: user.id,
             notes: `Reversión por edición de gasto - Factura: ${currentExpense.invoice_number}`,
-            created_by: user.id,
           })
         }
       }
@@ -776,15 +808,30 @@ export async function updateExpense(expenseId: string, formData: FormData) {
         if (item.product_id && item.total_to_inventory > 0) {
           const { data: product } = await supabase
             .from("inventory_products")
-            .select("id, main_warehouse_stock")
+            .select("id, main_warehouse_stock, average_cost_per_unit, minimum_stock")
             .eq("id", item.product_id)
             .single()
 
           if (product) {
-            const newStock = (product.main_warehouse_stock || 0) + item.total_to_inventory
+            const currentStock = product.main_warehouse_stock || 0
+            const quantity = Number(item.total_to_inventory)
+            const newStock = currentStock + quantity
+            const unitPrice = Number(item.unit_price) || 0
+
+            // Calculate weighted average cost
+            const currentTotalValue = currentStock * (product.average_cost_per_unit || 0)
+            const newTotalValue = currentTotalValue + quantity * unitPrice
+            const newAverageCost = newStock > 0 ? newTotalValue / newStock : unitPrice
+
             await supabase
               .from("inventory_products")
-              .update({ main_warehouse_stock: newStock, updated_at: new Date().toISOString() })
+              .update({
+                main_warehouse_stock: newStock,
+                average_cost_per_unit: newAverageCost,
+                low_stock_alert: newStock <= (product.minimum_stock || 0),
+                requires_reorder: newStock <= (product.minimum_stock || 0),
+                updated_at: new Date().toISOString(),
+              })
               .eq("id", item.product_id)
 
             // Register new movement
@@ -792,11 +839,13 @@ export async function updateExpense(expenseId: string, formData: FormData) {
               company_id: userData.company_id,
               product_id: item.product_id,
               movement_type: "purchase",
-              quantity: item.total_to_inventory,
+              quantity: quantity,
+              unit_cost: unitPrice,
               reference_type: "expense",
               reference_id: expenseId,
+              stock_after: newStock,
+              performed_by: user.id,
               notes: `Compra actualizada - Factura: ${invoiceNumber}`,
-              created_by: user.id,
             })
           }
         }
@@ -858,23 +907,39 @@ export async function deleteExpense(expenseId: string) {
       if (item.product_id && item.total_to_inventory > 0) {
         const { data: product } = await adminClient
           .from("inventory_products")
-          .select("id, main_warehouse_stock")
+          .select("id, main_warehouse_stock, average_cost_per_unit, minimum_stock")
           .eq("id", item.product_id)
           .single()
 
         if (product) {
-          const revertedStock = Math.max(0, (product.main_warehouse_stock || 0) - item.total_to_inventory)
+          const currentStock = product.main_warehouse_stock || 0
+          const quantity = Number(item.total_to_inventory)
+          const revertedStock = Math.max(0, currentStock - quantity)
+
+          // Recalculate average cost on revert
+          const currentTotalValue = currentStock * (product.average_cost_per_unit || 0)
+          const revertedTotalValue = revertedStock > 0
+            ? Math.max(0, currentTotalValue - quantity * (item.unit_price || 0))
+            : 0
+          const newAverageCost = revertedStock > 0 ? revertedTotalValue / revertedStock : 0
+
           console.log(
             "[v0] Reverting stock for product",
             item.product_id,
             "from",
-            product.main_warehouse_stock,
+            currentStock,
             "to",
             revertedStock,
           )
           await adminClient
             .from("inventory_products")
-            .update({ main_warehouse_stock: revertedStock, updated_at: new Date().toISOString() })
+            .update({
+              main_warehouse_stock: revertedStock,
+              average_cost_per_unit: newAverageCost,
+              low_stock_alert: revertedStock <= (product.minimum_stock || 0),
+              requires_reorder: revertedStock <= (product.minimum_stock || 0),
+              updated_at: new Date().toISOString(),
+            })
             .eq("id", item.product_id)
 
           // Register reversal movement
@@ -882,11 +947,13 @@ export async function deleteExpense(expenseId: string) {
             company_id: userData?.company_id,
             product_id: item.product_id,
             movement_type: "adjustment",
-            quantity: -item.total_to_inventory,
+            quantity: -quantity,
+            unit_cost: item.unit_price || 0,
             reference_type: "expense_delete",
             reference_id: expenseId,
+            stock_after: revertedStock,
+            performed_by: user.id,
             notes: `Eliminación de gasto - Factura: ${expense.invoice_number}`,
-            created_by: user.id,
           })
         }
       }

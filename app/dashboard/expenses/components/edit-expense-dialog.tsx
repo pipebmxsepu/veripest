@@ -115,7 +115,7 @@ export function EditExpenseDialog({ expenseId, open, onOpenChange, onSuccess }: 
           unit_price: item.unit_price || 0,
           subtotal: item.subtotal || 0,
           total_to_inventory: item.total_to_inventory || 0,
-          storage_unit: item.storage_unit || item.inventory_products?.unit_of_measure || "",
+          storage_unit: item.storage_unit || item.inventory_products?.storage_unit || "",
         }))
         setItems(loadedItems.length > 0 ? loadedItems : [])
       }
@@ -171,7 +171,7 @@ export function EditExpenseDialog({ expenseId, open, onOpenChange, onSuccess }: 
         ...newItems[index],
         product_id: productId,
         product_name: product.name,
-        storage_unit: product.unit_of_measure,
+        storage_unit: product.storage_unit,
         is_new_product: false,
       }
       setItems(newItems)
@@ -187,10 +187,9 @@ export function EditExpenseDialog({ expenseId, open, onOpenChange, onSuccess }: 
     setCreatingProduct(true)
     try {
       const result = await createInventoryProduct({
-        product_name: quickProduct.name,
+        name: quickProduct.name,
         storage_unit: quickProduct.storage_unit,
         application_unit: quickProduct.application_unit,
-        is_complete: false,
       })
 
       if (result.success && result.data && quickProductIndex !== null) {
@@ -438,7 +437,7 @@ export function EditExpenseDialog({ expenseId, open, onOpenChange, onSuccess }: 
                                             <Package className="w-4 h-4 mr-2" />
                                             {product.name}
                                             <span className="ml-auto text-xs text-muted-foreground">
-                                              {product.main_warehouse_stock || 0} {product.unit_of_measure}
+                                              {product.main_warehouse_stock || 0} {product.storage_unit}
                                             </span>
                                           </CommandItem>
                                         ))}
