@@ -693,7 +693,7 @@ export async function getServiceProductConsumption(): Promise<
     quantity_unit: string
     material_type: string
     stock_deficit: boolean
-    created_at: string
+    applied_at: string
   }>
 > {
   const supabase = await createClient()
@@ -721,7 +721,6 @@ export async function getServiceProductConsumption(): Promise<
       application_method,
       stock_deficit,
       applied_at,
-      created_at,
       product:inventory_products(name),
       warehouse:technician_warehouses(
         technician:user_profiles!technician_id(id, full_name)
@@ -735,7 +734,7 @@ export async function getServiceProductConsumption(): Promise<
         )
       )
     `)
-    .order("created_at", { ascending: false })
+    .order("applied_at", { ascending: false })
     .limit(200)
 
   if (error || !data) {
@@ -756,6 +755,6 @@ export async function getServiceProductConsumption(): Promise<
     quantity_unit: row.quantity_unit,
     material_type: row.application_method || "manual",
     stock_deficit: row.stock_deficit || false,
-    created_at: row.created_at,
+    created_at: row.applied_at,
   }))
 }
