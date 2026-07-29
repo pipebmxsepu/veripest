@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { CheckCircle2, AlertCircle, FileText, Package, ArrowLeft, Pen, Trash2, User, WifiOff, Camera, X, MapPin } from "lucide-react"
+import { CheckCircle2, AlertCircle, FileText, Package, ArrowLeft, Pen, Trash2, User, WifiOff, Camera, X, MapPin, ChevronDown, ChevronRight, Sparkles } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { AccumulatedMaterials } from "@/types/service-execution"
 import { queueOperation, saveDraftCompletion, saveDraftProductUsage } from "@/lib/offline-db"
@@ -289,6 +289,7 @@ export function ServiceSummaryStep({
   const [isCompleting, setIsCompleting] = useState(false)
   const [draftSaved, setDraftSaved] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
+  const [openCategory, setOpenCategory] = useState<string | null>(null)
 
   // Client data — auto-filled
   const [clientName, setClientName] = useState(
@@ -742,11 +743,26 @@ export function ServiceSummaryStep({
                 Productos Utilizados
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {totalBaitGrams > 0 ? `${totalBaitGrams} gr de cebo calculados desde inspecciones. ` : ""}
-                Selecciona el producto de tu bodega
+                Selecciona el producto de tu bodega para cada material
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
+              {/* Summary of auto-calculated materials */}
+              <div className="bg-[#2d6a4f]/5 border border-[#2d6a4f]/20 rounded-xl p-3">
+                <div className="flex items-center gap-2 mb-2">
+                  <Sparkles className="h-4 w-4 text-[#2d6a4f]" />
+                  <p className="text-xs font-semibold text-[#2d6a4f]">Materiales calculados desde inspecciones</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {assignments.map((a, i) => (
+                    <span key={i} className="inline-flex items-center gap-1 bg-white border border-[#2d6a4f]/20 rounded-lg px-2.5 py-1 text-xs">
+                      <span className="font-medium text-[#1b263b]">{a.device_type_name}</span>
+                      <span className="text-[#2d6a4f] font-bold">{a.total_quantity} {a.unit}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+
               {assignments.map((assignment, idx) => {
                 const filteredProducts = getProductsForCategory(assignment.service_category)
 
@@ -1022,41 +1038,65 @@ export function ServiceSummaryStep({
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <label htmlFor="summary-free-rec" className="text-xs font-medium">Observaciones y recomendaciones para el cliente</label>
-              <div className="space-y-3">
+              <label className="text-xs font-medium">Observaciones y recomendaciones para el cliente</label>
+              <div className="space-y-2">
                 {(() => {
                   const grouped = RECOMMENDATION_PRESETS.reduce<Record<string, typeof RECOMMENDATION_PRESETS>>((acc, r) => {
                     if (!acc[r.category]) acc[r.category] = []
                     acc[r.category].push(r)
                     return acc
                   }, {})
-                  return Object.entries(grouped).map(([category, recs]) => (
-                    <div key={category}>
-                      <p className="text-xs text-muted-foreground font-medium mb-1.5">{category}</p>
-                      <div className="flex flex-wrap gap-2">
-                        {recs.map((rec) => (
-                          <button
-                            key={rec.label}
-                            type="button"
-                            onClick={() => {
-                              setSelectedRecs((prev) => {
-                                const next = new Set(prev)
-                                if (next.has(rec.label)) next.delete(rec.label); else next.add(rec.label)
-                                return next
-                              })
-                            }}
-                            className={`px-4 py-2.5 rounded-xl text-sm font-medium border-2 transition-all min-h-[44px] ${
-                              selectedRecs.has(rec.label)
-                                ? "bg-[#2d6a4f] text-white border-[#2d6a4f] shadow-sm"
-                                : "bg-white text-foreground border-border hover:border-[#2d6a4f]/40 active:scale-95"
-                            }`}
-                          >
-                            {rec.label}
-                          </button>
-                        ))}
+                  return Object.entries(grouped).map(([category, recs]) => {
+                    const isOpen = openCategory === category
+                    const selectedInCategory = recs.filter((r) => selectedRecs.has(r.label)).length
+                    return (
+                      <div key={category} className="border rounded-xl overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => setOpenCategory(isOpen ? null : category)}
+                          className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-gray-50 transition-colors"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-medium text-[#1b263b]">{category}</span>
+                            {selectedInCategory > 0 && (
+                              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#2d6a4f] text-[10px] font-bold text-white px-1.5">
+                                {selectedInCategory}
+                              </span>
+                            )}
+                          </div>
+                          {isOpen ? (
+                            <ChevronDown className="h-4 w-4 text-[#1b263b]/40" />
+                          ) : (
+                            <ChevronRight className="h-4 w-4 text-[#1b263b]/40" />
+                          )}
+                        </button>
+                        {isOpen && (
+                          <div className="px-4 pb-3 flex flex-wrap gap-2">
+                            {recs.map((rec) => (
+                              <button
+                                key={rec.label}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedRecs((prev) => {
+                                    const next = new Set(prev)
+                                    if (next.has(rec.label)) next.delete(rec.label); else next.add(rec.label)
+                                    return next
+                                  })
+                                }}
+                                className={`px-4 py-2.5 rounded-xl text-sm font-medium border-2 transition-all min-h-[44px] ${
+                                  selectedRecs.has(rec.label)
+                                    ? "bg-[#2d6a4f] text-white border-[#2d6a4f] shadow-sm"
+                                    : "bg-white text-foreground border-border hover:border-[#2d6a4f]/40 active:scale-95"
+                                }`}
+                              >
+                                {rec.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  ))
+                    )
+                  })
                 })()}
               </div>
               <Textarea
