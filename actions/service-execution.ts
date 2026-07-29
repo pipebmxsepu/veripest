@@ -881,8 +881,8 @@ export async function saveDeviceInspectionV4(
   // Derive summary counters from the form_data
   const unitsConsumed = formData["repone_unidad"] === true ? 1 : 0
 
-  const rawGrams1 = Number(formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
-  const rawGrams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["gramos_cebo_2"] ?? 0)
+  const rawGrams1 = Number(formData["cantidad_cebo"] ?? formData["cantidad_cebo_gr"] ?? formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
+  const rawGrams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
   const baitGramsUsed = rawGrams1 + rawGrams2
 
   // Check if a row already exists for this execution + device pair

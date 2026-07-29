@@ -518,7 +518,10 @@ export function DeviceInspectionStep({
               repone_cebo: undefined,
               motivo_reposicion_cebo: undefined,
               motivo_reposicion_otro: undefined,
+              cantidad_cebo: undefined,
+              cantidad_cebo_gr: undefined,
               cantidad_cebo_gr_1: undefined,
+              gramos_cebo_1: undefined,
               unidad_operativa: undefined,
               motivo_no_operativa: undefined,
               motivo_no_operativa_otro: undefined,
@@ -556,7 +559,7 @@ export function DeviceInspectionStep({
 
         // When repone_cebo changes to false, clear its dependent fields
         if (fieldName === "repone_cebo" && value === false) {
-          next = { ...next, motivo_reposicion_cebo: undefined, motivo_reposicion_otro: undefined, cantidad_cebo_gr_1: undefined }
+          next = { ...next, motivo_reposicion_cebo: undefined, motivo_reposicion_otro: undefined, cantidad_cebo: undefined, cantidad_cebo_gr: undefined, cantidad_cebo_gr_1: undefined, gramos_cebo_1: undefined }
         }
 
         // When repone_unidad changes to false, clear bait fields for absent unit
@@ -644,8 +647,8 @@ export function DeviceInspectionStep({
     newInspected.add(currentDevice.id)
 
     // Compute materials from current device formData
-    const grams1Current = Number(formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
-    const grams2Current = Number(formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
+    const grams1Current = Number(formData["cantidad_cebo"] ?? formData["cantidad_cebo_gr"] ?? formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
+    const grams2Current = Number(formData["cantidad_cebo_ausente"] ?? formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
     const unitReplacedCurrent = formData["repone_unidad"] === true
     const platesCurrent = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["reemplazo_lamina"] === true
       ? Number(formData["cantidad_placas"]) || 1
@@ -753,8 +756,8 @@ export function DeviceInspectionStep({
 
     // Accumulate materials
     const unitReplaced = formData["repone_unidad"] === true
-    const grams1 = Number(formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
-    const grams2 = Number(formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
+    const grams1 = Number(formData["cantidad_cebo"] ?? formData["cantidad_cebo_gr"] ?? formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
+    const grams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
     const plates = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["reemplazo_lamina"] === true
       ? Number(formData["cantidad_placas"]) || 1
       : 0
@@ -906,7 +909,7 @@ export function DeviceInspectionStep({
 
         {field.field_type === "number" && (
           <>
-            {field.field_name === "cantidad_cebo_gr_1" || field.field_name === "gramos_cebo_1" || field.field_name === "gramos_cebo_2" || field.field_name === "cantidad_cebo" ? (
+            {field.field_name === "cantidad_cebo" || field.field_name === "cantidad_cebo_gr" || field.field_name === "cantidad_cebo_gr_1" || field.field_name === "gramos_cebo_1" || field.field_name === "gramos_cebo_2" ? (
               <NumberStepper
                 id={`field-${field.field_name}`}
                 value={Number(value ?? 0)}
