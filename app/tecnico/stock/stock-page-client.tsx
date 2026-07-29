@@ -91,6 +91,13 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
   const selectedProduct = allProducts.find((p) => p.id === formData.product_id)
   const selectedProductStock = stock.find((s) => s.product.id === formData.product_id)
 
+  // Hide bottom nav when dialog is open
+  useEffect(() => {
+    const nav = document.querySelector("nav.fixed") as HTMLElement | null
+    if (nav) nav.style.display = dialogOpen ? "none" : ""
+    return () => { if (nav) nav.style.display = "" }
+  }, [dialogOpen])
+
   const pendingCount = requests.filter((r) => r.status === "pending").length
   const rejectedCount = requests.filter((r) => r.status === "rejected").length
 
