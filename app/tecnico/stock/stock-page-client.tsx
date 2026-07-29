@@ -1,8 +1,8 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useState, useTransition, useCallback, useEffect, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -28,9 +28,11 @@ import {
   ChevronLeft,
   Loader2,
   PackageOpen,
+  Search,
+  RefreshCw,
 } from "lucide-react"
 import Link from "next/link"
-import { format } from "date-fns"
+import { formatDistanceToNow } from "date-fns"
 import { es } from "date-fns/locale"
 import { toast } from "sonner"
 import { createStockRequest } from "@/actions/stock-requests"
@@ -64,10 +66,23 @@ const STATUS_CONFIG: Record<
   rejected: { label: "Rechazada", icon: XCircle, color: "bg-red-100 text-red-800 border-red-200" },
 }
 
+function relativeTime(dateStr: string): string {
+  try {
+    return formatDistanceToNow(new Date(dateStr), { addSuffix: true, locale: es })
+  } catch {
+    return ""
+  }
+}
+
 export function StockPageClient({ warehouse, stock, requests, allProducts }: StockPageClientProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [search, setSearch] = useState("")
+  const [refreshing, setRefreshing] = useState(false)
+  const [pullDistance, setPullDistance] = useState(0)
+  const touchStart = useRef<number | null>(null)
+
   const [formData, setFormData] = useState({
     product_id: "",
     quantity: "",
@@ -77,7 +92,42 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
   const selectedProduct = allProducts.find((p) => p.id === formData.product_id)
 
   const pendingCount = requests.filter((r) => r.status === "pending").length
-  const rejectedUnread = requests.filter((r) => r.status === "rejected").length
+  const rejectedCount = requests.filter((r) => r.status === "rejected").length
+
+  // Pull-to-refresh
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    if (window.scrollY === 0) {
+      touchStart.current = e.touches[0].clientY
+    }
+  }, [])
+
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    if (touchStart.current === null) return
+    const diff = e.touches[0].clientY - touchStart.current
+    if (diff > 0 && diff < 150) {
+      setPullDistance(diff)
+    }
+  }, [])
+
+  const handleTouchEnd = useCallback(() => {
+    if (pullDistance > 80) {
+      setRefreshing(true)
+      router.refresh()
+      setTimeout(() => setRefreshing(false), 1000)
+    }
+    setPullDistance(0)
+    touchStart.current = null
+  }, [pullDistance, router])
+
+  // Filtered stock
+  const filteredStock = stock.filter((item) => {
+    if (!search) return true
+    const q = search.toLowerCase()
+    return (
+      item.product.name.toLowerCase().includes(q) ||
+      item.product.brand?.toLowerCase().includes(q)
+    )
+  })
 
   const handleSubmit = () => {
     if (!formData.product_id || !formData.quantity) {
@@ -109,48 +159,63 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 pb-24">
+    <div
+      className="min-h-screen bg-[#f5f5f0] pb-20"
+      onTouchStart={handleTouchStart}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+    >
+      {/* Pull-to-refresh indicator */}
+      {(pullDistance > 0 || refreshing) && (
+        <div className="flex justify-center py-2" style={{ height: refreshing ? 40 : pullDistance * 0.4 }}>
+          <RefreshCw
+            className={`h-5 w-5 text-[#1b263b]/40 ${refreshing ? "animate-spin" : ""}`}
+            style={{ transform: refreshing ? undefined : `rotate(${pullDistance * 3}deg)` }}
+          />
+        </div>
+      )}
+
       {/* Header */}
-      <div className="bg-gradient-to-r from-blue-600 to-blue-700 text-white px-4 pt-4 pb-6">
-        <div className="max-w-2xl mx-auto">
+      <div className="bg-[#1b263b] px-4 pt-4 pb-6">
+        <div className="max-w-lg mx-auto">
           <div className="flex items-center gap-3 mb-4">
-            <Link href="/tecnico" className="text-blue-200 hover:text-white transition-colors">
+            <Link href="/tecnico" className="text-white/50 hover:text-white transition-colors">
               <ChevronLeft className="h-5 w-5" />
             </Link>
             <div>
-              <h1 className="text-xl font-bold">Mi Stock</h1>
-              <p className="text-blue-100 text-sm">
+              <h1 className="text-xl font-bold text-white">Mi Stock</h1>
+              <p className="text-white/50 text-sm">
                 {warehouse ? warehouse.warehouse_name : "Bodega personal"}
               </p>
             </div>
           </div>
 
-          {/* Stats rápidas */}
+          {/* Stats */}
           <div className="grid grid-cols-3 gap-3">
             <div className="bg-white/10 rounded-xl p-3 text-center">
-              <p className="text-2xl font-bold">{stock.length}</p>
-              <p className="text-blue-100 text-xs">Productos</p>
+              <p className="text-2xl font-bold text-white">{stock.length}</p>
+              <p className="text-white/50 text-xs">Productos</p>
             </div>
             <div className="bg-white/10 rounded-xl p-3 text-center">
-              <p className="text-2xl font-bold">{pendingCount}</p>
-              <p className="text-blue-100 text-xs">Pendientes</p>
+              <p className="text-2xl font-bold text-white">{pendingCount}</p>
+              <p className="text-white/50 text-xs">Pendientes</p>
             </div>
             <div className="bg-white/10 rounded-xl p-3 text-center">
-              <p className="text-2xl font-bold">
+              <p className="text-2xl font-bold text-white">
                 {stock.filter((s) => s.current_stock <= s.product.minimum_stock).length}
               </p>
-              <p className="text-blue-100 text-xs">Stock bajo</p>
+              <p className="text-white/50 text-xs">Stock bajo</p>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-4 -mt-2">
-        {/* Boton solicitar */}
+      <div className="max-w-lg mx-auto px-4 -mt-2 space-y-3">
+        {/* Solicitar button - compact */}
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="w-full mb-4 mt-4 h-12 text-base font-semibold shadow-md">
-              <Plus className="h-5 w-5 mr-2" />
+            <Button className="w-full h-11 text-sm font-semibold shadow-md bg-[#2d6a4f] hover:bg-[#1b4332]">
+              <Plus className="h-4 w-4 mr-2" />
               Solicitar productos
             </Button>
           </DialogTrigger>
@@ -228,13 +293,13 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
         </Dialog>
 
         <Tabs defaultValue="stock" className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-4">
+          <TabsList className="grid w-full grid-cols-2 mb-3">
             <TabsTrigger value="stock">Mi inventario</TabsTrigger>
             <TabsTrigger value="requests" className="relative">
               Mis solicitudes
-              {(pendingCount > 0 || rejectedUnread > 0) && (
-                <span className="ml-1.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
-                  {pendingCount + rejectedUnread}
+              {(pendingCount + rejectedCount) > 0 && (
+                <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white px-1">
+                  {pendingCount + rejectedCount}
                 </span>
               )}
             </TabsTrigger>
@@ -242,51 +307,75 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
 
           {/* TAB: Mi inventario */}
           <TabsContent value="stock" className="space-y-3">
+            {/* Search */}
+            {stock.length > 0 && (
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#1b263b]/30" />
+                <input
+                  type="text"
+                  placeholder="Buscar producto..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-full bg-white rounded-xl pl-10 pr-4 py-2.5 text-sm border border-[#1b263b]/10 focus:outline-none focus:border-[#1b263b]/30"
+                />
+              </div>
+            )}
+
             {stock.length === 0 ? (
-              <Card>
-                <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-                  <PackageOpen className="h-12 w-12 text-muted-foreground mb-3" />
-                  <p className="font-semibold text-muted-foreground">Sin productos en tu bodega</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Solicita productos al administrador para comenzar.
-                  </p>
-                </CardContent>
-              </Card>
+              <div className="bg-white rounded-2xl px-4 py-12 text-center shadow-sm">
+                <PackageOpen className="h-12 w-12 text-[#1b263b]/20 mx-auto mb-3" />
+                <p className="font-semibold text-[#1b263b]/60">Sin productos en tu bodega</p>
+                <p className="text-sm text-[#1b263b]/40 mt-1 mb-4">
+                  Solicita productos al administrador para comenzar.
+                </p>
+                <Button
+                  size="sm"
+                  onClick={() => setDialogOpen(true)}
+                  className="bg-[#2d6a4f] hover:bg-[#1b4332]"
+                >
+                  <Plus className="h-4 w-4 mr-1" />
+                  Solicitar ahora
+                </Button>
+              </div>
+            ) : filteredStock.length === 0 ? (
+              <div className="bg-white rounded-2xl px-4 py-8 text-center shadow-sm">
+                <Search className="h-8 w-8 text-[#1b263b]/20 mx-auto mb-2" />
+                <p className="text-sm text-[#1b263b]/50">No se encontraron productos</p>
+              </div>
             ) : (
-              stock.map((item) => {
+              filteredStock.map((item) => {
                 const isLow = item.current_stock <= item.product.minimum_stock
                 return (
-                  <Card key={item.id} className={isLow ? "border-amber-300" : ""}>
-                    <CardContent className="p-4">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-start gap-3 min-w-0">
-                          <div className={`p-2 rounded-lg mt-0.5 flex-shrink-0 ${isLow ? "bg-amber-100" : "bg-blue-50"}`}>
-                            <Package className={`h-4 w-4 ${isLow ? "text-amber-600" : "text-blue-600"}`} />
-                          </div>
-                          <div className="min-w-0">
-                            <p className="font-semibold text-sm leading-tight truncate">
-                              {item.product.name}
-                            </p>
-                            {item.product.brand && (
-                              <p className="text-xs text-muted-foreground">{item.product.brand}</p>
-                            )}
-                            {isLow && (
-                              <div className="flex items-center gap-1 mt-1">
-                                <AlertTriangle className="h-3 w-3 text-amber-500" />
-                                <span className="text-xs text-amber-600 font-medium">Stock bajo</span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                        <div className="text-right flex-shrink-0">
-                          <p className={`text-xl font-bold ${isLow ? "text-amber-600" : "text-foreground"}`}>
-                            {item.current_stock}
-                          </p>
-                          <p className="text-xs text-muted-foreground">{item.product.storage_unit}</p>
-                        </div>
+                  <div
+                    key={item.id}
+                    className={`bg-white rounded-2xl px-4 py-3 flex items-center gap-3 shadow-sm ${isLow ? "border border-amber-300" : ""}`}
+                  >
+                    <div className={`p-2 rounded-lg flex-shrink-0 ${isLow ? "bg-amber-100" : "bg-[#1b263b]/5"}`}>
+                      <Package className={`h-4 w-4 ${isLow ? "text-amber-600" : "text-[#1b263b]/40"}`} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-[#1b263b] text-sm truncate">{item.product.name}</p>
+                      {item.product.brand && (
+                        <p className="text-xs text-[#1b263b]/40">{item.product.brand}</p>
+                      )}
+                      <div className="flex items-center gap-2 mt-0.5">
+                        {isLow && (
+                          <span className="flex items-center gap-0.5 text-[10px] text-amber-600 font-medium">
+                            <AlertTriangle className="h-3 w-3" /> Stock bajo
+                          </span>
+                        )}
+                        <span className="text-[10px] text-[#1b263b]/30">
+                          Mín: {item.product.minimum_stock} {item.product.storage_unit}
+                        </span>
                       </div>
-                    </CardContent>
-                  </Card>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                      <p className={`text-xl font-bold ${isLow ? "text-amber-600" : "text-[#1b263b]"}`}>
+                        {item.current_stock}
+                      </p>
+                      <p className="text-[10px] text-[#1b263b]/40">{item.product.storage_unit}</p>
+                    </div>
+                  </div>
                 )
               })
             )}
@@ -295,61 +384,56 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
           {/* TAB: Mis solicitudes */}
           <TabsContent value="requests" className="space-y-3">
             {requests.length === 0 ? (
-              <Card>
-                <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-                  <Clock className="h-12 w-12 text-muted-foreground mb-3" />
-                  <p className="font-semibold text-muted-foreground">Sin solicitudes</p>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    Tus solicitudes de productos aparecerán aquí.
-                  </p>
-                </CardContent>
-              </Card>
+              <div className="bg-white rounded-2xl px-4 py-12 text-center shadow-sm">
+                <Clock className="h-12 w-12 text-[#1b263b]/20 mx-auto mb-3" />
+                <p className="font-semibold text-[#1b263b]/60">Sin solicitudes</p>
+                <p className="text-sm text-[#1b263b]/40 mt-1">
+                  Tus solicitudes de productos aparecerán aquí.
+                </p>
+              </div>
             ) : (
               requests.map((req) => {
                 const config = STATUS_CONFIG[req.status] || STATUS_CONFIG.pending
                 const StatusIcon = config.icon
                 return (
-                  <Card key={req.id}>
-                    <CardContent className="p-4">
-                      <div className="flex items-start justify-between gap-3 mb-2">
-                        <div className="min-w-0">
-                          <p className="font-semibold text-sm leading-tight truncate">
-                            {(req.product as any)?.name || "Producto"}
-                          </p>
-                          <p className="text-sm text-muted-foreground">
-                            {req.quantity_requested} {(req.product as any)?.storage_unit || ""}
-                          </p>
-                        </div>
-                        <Badge className={`${config.color} flex items-center gap-1 flex-shrink-0`} variant="outline">
-                          <StatusIcon className="h-3 w-3" />
-                          {config.label}
-                        </Badge>
-                      </div>
-
-                      {req.reason && (
-                        <p className="text-xs text-muted-foreground bg-muted rounded px-2 py-1.5 mb-2">
-                          Motivo: {req.reason}
+                  <div key={req.id} className="bg-white rounded-2xl px-4 py-3 shadow-sm">
+                    <div className="flex items-start justify-between gap-3 mb-1.5">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-[#1b263b] text-sm truncate">
+                          {(req.product as any)?.name || "Producto"}
                         </p>
-                      )}
+                        <p className="text-sm text-[#1b263b]/50">
+                          {req.quantity_requested} {(req.product as any)?.storage_unit || ""}
+                        </p>
+                      </div>
+                      <Badge className={`${config.color} flex items-center gap-1 flex-shrink-0`} variant="outline">
+                        <StatusIcon className="h-3 w-3" />
+                        {config.label}
+                      </Badge>
+                    </div>
 
-                      {req.status === "rejected" && req.admin_notes && (
-                        <div className="bg-red-50 border border-red-200 rounded px-2 py-1.5 mb-2">
-                          <p className="text-xs text-red-700 font-medium">Nota del administrador:</p>
-                          <p className="text-xs text-red-600">{req.admin_notes}</p>
-                        </div>
-                      )}
-
-                      {req.status === "approved" && req.admin_notes && (
-                        <div className="bg-green-50 border border-green-200 rounded px-2 py-1.5 mb-2">
-                          <p className="text-xs text-green-700">{req.admin_notes}</p>
-                        </div>
-                      )}
-
-                      <p className="text-xs text-muted-foreground">
-                        {format(new Date(req.created_at), "dd 'de' MMMM, HH:mm", { locale: es })}
+                    {req.reason && (
+                      <p className="text-xs text-[#1b263b]/50 bg-[#1b263b]/5 rounded-lg px-2.5 py-1.5 mb-2">
+                        {req.reason}
                       </p>
-                    </CardContent>
-                  </Card>
+                    )}
+
+                    {req.status === "rejected" && req.admin_notes && (
+                      <div className="bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5 mb-2">
+                        <p className="text-xs text-red-600">{req.admin_notes}</p>
+                      </div>
+                    )}
+
+                    {req.status === "approved" && req.admin_notes && (
+                      <div className="bg-green-50 border border-green-200 rounded-lg px-2.5 py-1.5 mb-2">
+                        <p className="text-xs text-green-700">{req.admin_notes}</p>
+                      </div>
+                    )}
+
+                    <p className="text-[10px] text-[#1b263b]/30">
+                      {relativeTime(req.created_at)}
+                    </p>
+                  </div>
                 )
               })
             )}
