@@ -647,7 +647,7 @@ export function DeviceInspectionStep({
     const grams1Current = Number(formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
     const grams2Current = Number(formData["cantidad_cebo_ausente"] ?? formData["gramos_cebo_2"] ?? 0)
     const unitReplacedCurrent = formData["repone_unidad"] === true
-    const platesCurrent = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true ? 1 : 0
+    const platesCurrent = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["reemplazo_lamina"] === true ? 1 : 0
     const tubesCurrent = formData["cambio_tubo"] === true ? 1 : 0
 
     // 2. Save each replicated device
@@ -753,7 +753,7 @@ export function DeviceInspectionStep({
     const unitReplaced = formData["repone_unidad"] === true
     const grams1 = Number(formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
     const grams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["gramos_cebo_2"] ?? 0)
-    const plates = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true ? 1 : 0
+    const plates = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["reemplazo_lamina"] === true ? 1 : 0
     const tubes = formData["cambio_tubo"] === true ? 1 : 0
 
     const deviceMaterials: Partial<AccumulatedMaterials> = {
