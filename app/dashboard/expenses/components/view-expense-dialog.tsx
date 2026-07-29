@@ -60,10 +60,9 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-hidden flex flex-col" showCloseButton={false}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col" showCloseButton={false}>
         {/* ── Header ── */}
-        <div className={`relative px-5 pt-5 pb-4 shrink-0 ${isPaid ? "bg-emerald-500/[0.04]" : "bg-amber-500/[0.04]"} -mx-6 -mt-6`}>
-          {/* Close button */}
+        <div className={`relative px-5 pt-5 pb-4 shrink-0 -mx-6 -mt-6 ${isPaid ? "bg-emerald-500/[0.04]" : "bg-amber-500/[0.04]"}`}>
           <button
             onClick={() => onOpenChange(false)}
             className="absolute top-3 right-3 z-10 rounded-md p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
@@ -71,17 +70,16 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
 
-          <div className="pr-10">
-            <DialogTitle className="text-lg mb-1">Detalle del Gasto</DialogTitle>
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Receipt className="h-4 w-4 shrink-0" />
-                <span>Factura N° {expense.invoice_number || "Sin número"}</span>
-              </div>
-              <div className="text-right shrink-0">
-                <p className="text-2xl font-bold tabular-nums">{formatCLP(Number(expense.total_amount || 0))}</p>
+          <div className="pr-8">
+            <DialogTitle className="text-base mb-3">Detalle del Gasto</DialogTitle>
+            <div className="flex items-end justify-between">
+              <div className="space-y-1">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Receipt className="h-3.5 w-3.5" />
+                  <span>Factura N° {expense.invoice_number || "Sin número"}</span>
+                </div>
                 <Badge
-                  className={`mt-1 px-2 py-0.5 text-[10px] font-medium border-0 ${
+                  className={`px-2 py-0.5 text-[10px] font-medium border-0 ${
                     isPaid
                       ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
                       : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
@@ -91,35 +89,34 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
                   {isPaid ? "Pagado" : "Pendiente"}
                 </Badge>
               </div>
+              <p className="text-3xl font-bold tabular-nums">{formatCLP(Number(expense.total_amount || 0))}</p>
             </div>
           </div>
         </div>
 
-        {/* ── Scrollable content ── */}
+        {/* ── Scrollable body ── */}
         <div className="overflow-y-auto flex-1 min-h-0 space-y-4 -mx-6 px-6 pb-6">
           {/* Info cards */}
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-lg border p-2.5 space-y-0.5">
-              <div className="flex items-center gap-1 text-muted-foreground">
+            <div className="rounded-lg border p-2.5">
+              <div className="flex items-center gap-1 text-muted-foreground mb-0.5">
                 <Package className="h-3 w-3 shrink-0" />
                 <p className="text-[10px] font-medium uppercase tracking-wider">Categoría</p>
               </div>
               <p className="text-sm font-medium truncate">{expense.expense_categories?.category_name || "-"}</p>
               {updatesInventory && (
-                <Badge variant="secondary" className="text-[9px] font-normal px-1 py-0 mt-0.5">
-                  Inventario
-                </Badge>
+                <Badge variant="secondary" className="text-[9px] font-normal px-1 py-0 mt-1">Inventario</Badge>
               )}
             </div>
-            <div className="rounded-lg border p-2.5 space-y-0.5">
-              <div className="flex items-center gap-1 text-muted-foreground">
+            <div className="rounded-lg border p-2.5">
+              <div className="flex items-center gap-1 text-muted-foreground mb-0.5">
                 <Building2 className="h-3 w-3 shrink-0" />
                 <p className="text-[10px] font-medium uppercase tracking-wider">Proveedor</p>
               </div>
               <p className="text-sm font-medium truncate">{expense.suppliers?.supplier_name || "-"}</p>
             </div>
-            <div className="rounded-lg border p-2.5 space-y-0.5">
-              <div className="flex items-center gap-1 text-muted-foreground">
+            <div className="rounded-lg border p-2.5">
+              <div className="flex items-center gap-1 text-muted-foreground mb-0.5">
                 <Calendar className="h-3 w-3 shrink-0" />
                 <p className="text-[10px] font-medium uppercase tracking-wider">Compra</p>
               </div>
@@ -127,8 +124,8 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
                 {expense.invoice_date ? format(new Date(expense.invoice_date), "dd MMM yyyy", { locale: es }) : "-"}
               </p>
             </div>
-            <div className="rounded-lg border p-2.5 space-y-0.5">
-              <div className="flex items-center gap-1 text-muted-foreground">
+            <div className="rounded-lg border p-2.5">
+              <div className="flex items-center gap-1 text-muted-foreground mb-0.5">
                 <Calendar className="h-3 w-3 shrink-0" />
                 <p className="text-[10px] font-medium uppercase tracking-wider">Vencimiento</p>
               </div>
@@ -171,15 +168,13 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
             </div>
           )}
 
-          {/* Products/Items */}
+          {/* ── Items ── */}
           <div>
             <h4 className="font-semibold text-sm mb-2 flex items-center gap-2">
               <Package className="h-4 w-4 text-muted-foreground" />
               Items
               {items.length > 0 && (
-                <Badge variant="secondary" className="text-[10px] font-normal">
-                  {items.length}
-                </Badge>
+                <Badge variant="secondary" className="text-[10px] font-normal">{items.length}</Badge>
               )}
             </h4>
 
@@ -191,97 +186,84 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
               <p className="text-muted-foreground text-sm py-4 text-center border border-dashed rounded-lg">
                 No hay items registrados
               </p>
-            ) : (
-              <>
-                {/* Mobile cards */}
-                <div className="block sm:hidden space-y-2">
-                  {items.map((item, index) => (
+            ) : items.length === 1 ? (
+              /* ── Single item: card layout ── */
+              <div className="space-y-2">
+                {items.map((item, index) => (
+                  <div key={item.id || index}>
                     <div
-                      key={item.id || index}
-                      className={`p-2.5 rounded-lg border bg-card transition-colors ${
+                      className={`rounded-lg border p-3 transition-colors ${
                         updatesInventory && item.product_id ? "cursor-pointer hover:bg-accent/50" : ""
                       }`}
                       onClick={() => handleProductClick(item.product_id)}
                     >
-                      <div className="flex items-start justify-between gap-2 mb-1">
+                      <div className="flex items-start justify-between gap-3 mb-2">
                         <div className="flex-1 min-w-0">
-                          <p className="font-medium text-sm truncate flex items-center gap-1">
-                            {item.inventory_products?.name || item.item_description || "Item"}
+                          <p className="font-medium text-sm flex items-center gap-1.5">
+                            <span className="truncate">{item.inventory_products?.name || item.item_description || "Item"}</span>
                             {updatesInventory && item.product_id && (
                               <ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />
                             )}
                           </p>
-                          <p className="text-[11px] text-muted-foreground">
-                            {item.quantity || 0} x {formatCLP(Number(item.unit_price || 0))} = {formatCLP(Number(item.subtotal || 0))}
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
+                            {item.purchase_unit || "-"} · {item.content_per_unit || "-"} {item.inventory_products?.storage_unit || ""}
                           </p>
                         </div>
+                        <p className="text-lg font-bold tabular-nums shrink-0">{formatCLP(Number(item.subtotal || 0))}</p>
+                      </div>
+                      <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                        <span>{item.quantity || 0} x {formatCLP(Number(item.unit_price || 0))}</span>
                         {updatesInventory && (
-                          <span className="text-[10px] text-emerald-600 font-medium shrink-0">
-                            +{item.total_to_inventory || 0}
-                          </span>
+                          <span className="text-emerald-600 font-medium">+{item.total_to_inventory || 0} al inventario</span>
                         )}
                       </div>
                     </div>
-                  ))}
-                </div>
-
-                {/* Desktop table */}
-                <div className="hidden sm:block rounded-lg border overflow-hidden">
-                  <Table>
-                    <TableHeader>
-                      <TableRow className="bg-muted/30 hover:bg-muted/30">
-                        <TableHead className="text-[11px] font-semibold py-2">Producto</TableHead>
-                        <TableHead className="text-[11px] font-semibold text-center py-2">Unidad</TableHead>
-                        <TableHead className="text-[11px] font-semibold text-center py-2 hidden md:table-cell">Contenido</TableHead>
-                        <TableHead className="text-[11px] font-semibold text-center py-2">Cant.</TableHead>
-                        <TableHead className="text-[11px] font-semibold text-right py-2">P.Unit</TableHead>
-                        <TableHead className="text-[11px] font-semibold text-right py-2">Subtotal</TableHead>
-                        {updatesInventory && (
-                          <TableHead className="text-[11px] font-semibold text-right py-2 hidden lg:table-cell">A Inv.</TableHead>
-                        )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              /* ── Multiple items: table ── */
+              <div className="rounded-lg border overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/30 hover:bg-muted/30">
+                      <TableHead className="text-[11px] font-semibold py-2">Producto</TableHead>
+                      <TableHead className="text-[11px] font-semibold text-center py-2">Unidad</TableHead>
+                      <TableHead className="text-[11px] font-semibold text-center py-2">Cant.</TableHead>
+                      <TableHead className="text-[11px] font-semibold text-right py-2">P.Unit</TableHead>
+                      <TableHead className="text-[11px] font-semibold text-right py-2">Subtotal</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map((item, index) => (
+                      <TableRow
+                        key={item.id || index}
+                        className={`transition-colors ${updatesInventory && item.product_id ? "cursor-pointer hover:bg-accent/50" : ""}`}
+                        onClick={() => handleProductClick(item.product_id)}
+                      >
+                        <TableCell className="font-medium text-sm py-2">
+                          <div className="flex items-center gap-1">
+                            <span className="truncate max-w-[180px]">{item.inventory_products?.name || item.item_description || "Item"}</span>
+                            {updatesInventory && item.product_id && (
+                              <ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-center text-xs capitalize py-2">{item.purchase_unit || "-"}</TableCell>
+                        <TableCell className="text-center text-xs py-2">{item.quantity || 0}</TableCell>
+                        <TableCell className="text-right text-xs tabular-nums py-2">{formatCLP(Number(item.unit_price || 0))}</TableCell>
+                        <TableCell className="text-right text-xs font-bold tabular-nums py-2">{formatCLP(Number(item.subtotal || 0))}</TableCell>
                       </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {items.map((item, index) => (
-                        <TableRow
-                          key={item.id || index}
-                          className={`transition-colors ${updatesInventory && item.product_id ? "cursor-pointer hover:bg-accent/50" : ""}`}
-                          onClick={() => handleProductClick(item.product_id)}
-                        >
-                          <TableCell className="font-medium text-sm py-2">
-                            <div className="flex items-center gap-1">
-                              <span className="truncate max-w-[180px]">{item.inventory_products?.name || item.item_description || "Item"}</span>
-                              {updatesInventory && item.product_id && (
-                                <ExternalLink className="h-3 w-3 text-muted-foreground shrink-0" />
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-center text-xs capitalize py-2">{item.purchase_unit || "-"}</TableCell>
-                          <TableCell className="text-center text-xs py-2 hidden md:table-cell">
-                            {item.content_per_unit
-                              ? `${item.content_per_unit} ${item.inventory_products?.storage_unit || ""}`
-                              : "-"}
-                          </TableCell>
-                          <TableCell className="text-center text-xs py-2">{item.quantity || 0}</TableCell>
-                          <TableCell className="text-right text-xs tabular-nums py-2">{formatCLP(Number(item.unit_price || 0))}</TableCell>
-                          <TableCell className="text-right text-xs font-bold tabular-nums py-2">{formatCLP(Number(item.subtotal || 0))}</TableCell>
-                          {updatesInventory && (
-                            <TableCell className="text-right text-xs text-emerald-600 font-medium py-2 hidden lg:table-cell">
-                              +{item.total_to_inventory || 0} {item.inventory_products?.storage_unit || ""}
-                            </TableCell>
-                          )}
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              </>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
             )}
           </div>
 
-          {/* Totals */}
+          {/* ── Totals ── */}
           <div className="flex justify-end">
-            <div className="w-56 rounded-lg border bg-muted/20 p-3 space-y-1.5">
+            <div className="w-52 rounded-lg border bg-muted/20 p-3 space-y-1.5">
               <div className="flex justify-between text-xs">
                 <span className="text-muted-foreground">Neto</span>
                 <span className="tabular-nums font-medium">{formatCLP(neto)}</span>
