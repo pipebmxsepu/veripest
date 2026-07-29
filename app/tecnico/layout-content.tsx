@@ -1,42 +1,15 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
 import type React from "react"
 import { useEffect, useState } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { Package } from "lucide-react"
-import { getMyStockRequestsBadge } from "@/actions/stock-requests"
-import { OfflineBanner } from "@/components/technician/offline-banner"
-
-function WrenchIcon(props: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      {...props}
-      xmlns="http://www.w3.org/2000/svg"
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-2.53 2.53a1 1 0 0 0-1.4 0l-1.6-1.6a1 1 0 0 0 0-1.4l2.53-2.53a6 6 0 0 1 7.94-7.94Z" />
-      <path d="M4.93 19.07l1.4-1.4" />
-      <path d="M9.26 17.64l-1.4 1.4" />
-      <path d="m6.6 15 4-4" />
-    </svg>
-  )
-}
 
 export default function TechnicianLayoutContent({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const [isLoading, setIsLoading] = useState(true)
   const [isAuthorized, setIsAuthorized] = useState(false)
-  const [stockBadge, setStockBadge] = useState(0)
 
   useEffect(() => {
     // Middleware already verified auth. Check role (cached in localStorage).
@@ -78,23 +51,6 @@ export default function TechnicianLayoutContent({ children }: { children: React.
     checkRole()
   }, [])
 
-  useEffect(() => {
-    if (!isAuthorized) return
-    getMyStockRequestsBadge().then(({ pending, rejected }) => {
-      setStockBadge(pending + rejected)
-    })
-  }, [isAuthorized])
-
-  const handleSignOut = async () => {
-    const supabase = createBrowserClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    )
-    await supabase.auth.signOut()
-    localStorage.removeItem("__techRole")
-    router.push("/login")
-  }
-
   if (isLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -112,32 +68,13 @@ export default function TechnicianLayoutContent({ children }: { children: React.
 
   return (
     <>
-      <OfflineBanner />
       <div className="flex min-h-screen flex-col">
         <header className="sticky top-0 z-40 w-full border-b bg-background">
-          <div className="container flex h-16 items-center justify-between px-4 md:px-6">
+          <div className="container flex h-14 items-center px-4 md:px-6">
             <Link className="flex items-center gap-2 font-semibold" href="/tecnico">
-              <WrenchIcon className="h-6 w-6" />
-              <span className="sr-only">VeriPest Técnico</span>
-              <span>VeriPest Técnico</span>
+              <img src="/logo-icon.svg" alt="VeriPest" className="h-7 w-7" />
+              <span className="text-sm">VeriPest Técnico</span>
             </Link>
-            <div className="flex items-center gap-1">
-              <Link
-                href="/tecnico/stock"
-                className="relative inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors"
-              >
-                <Package className="h-4 w-4" />
-                <span className="hidden sm:inline">Mi Stock</span>
-                {stockBadge > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
-                    {stockBadge > 9 ? "9+" : stockBadge}
-                  </span>
-                )}
-              </Link>
-              <Button variant="ghost" size="sm" onClick={handleSignOut}>
-                Cerrar Sesión
-              </Button>
-            </div>
           </div>
         </header>
         <main className="flex-1">{children}</main>

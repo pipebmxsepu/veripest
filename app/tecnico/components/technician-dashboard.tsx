@@ -43,12 +43,6 @@ export function TechnicianDashboard({
   metrics,
   weekServices = [],
 }: TechnicianDashboardProps) {
-  const pendingServices = useMemo(() => todayServices.filter(
-    (s) => s.status === "scheduled" || s.status === "confirmed",
-  ), [todayServices])
-  const inProgressServices = useMemo(() => todayServices.filter((s) => s.status === "in_progress"), [todayServices])
-  const completedServices = useMemo(() => todayServices.filter((s) => s.status === "completed"), [todayServices])
-
   const firstName = technician?.full_name?.split(" ")[0] || "Técnico"
 
   const todayStr = useMemo(() => {
@@ -117,6 +111,12 @@ export function TechnicianDashboard({
       completedThisWeek: all.filter((s) => s.status === "completed").length,
     }
   }, [weekServices, todayServices, upcomingServices])
+
+  // Stats from allServices using client-side todayStr (avoids server timezone mismatch)
+  const todayFromAll = useMemo(() => allServices.filter((s) => s.scheduled_date?.slice(0, 10) === todayStr), [allServices, todayStr])
+  const pendingServices = useMemo(() => todayFromAll.filter((s) => s.status === "scheduled" || s.status === "confirmed"), [todayFromAll])
+  const inProgressServices = useMemo(() => todayFromAll.filter((s) => s.status === "in_progress"), [todayFromAll])
+  const completedServices = useMemo(() => todayFromAll.filter((s) => s.status === "completed"), [todayFromAll])
 
   const selectedDayServices = useMemo(() => {
     return allServices.filter((s) => s.scheduled_date?.slice(0, 10) === selectedDate)
