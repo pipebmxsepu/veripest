@@ -241,7 +241,7 @@ export async function finalizeService(executionId: string, serviceId: string) {
   return { success: true }
 }
 
-// ─── Simulate sending certificate email (logs + marks sent) ──────────────────
+// ─── Send certificate email (real email via Resend) ──────────────────────────
 export async function sendServiceEmail(opts: {
   executionId: string
   serviceId: string
@@ -249,9 +249,44 @@ export async function sendServiceEmail(opts: {
   includeInvoice: boolean
   invoiceUrl?: string
 }) {
-  // TODO: integrate with email provider (Resend, SendGrid, etc.)
-  // For now: just mark the service as finalized
-  console.log("[v0] Sending service email to", opts.recipientEmail, "includeInvoice:", opts.includeInvoice)
+  const supabase = await createClient()
+
+  // Get service data for email
+  const { data: execution } = await supabase
+    .from("service_executions")
+    .select(`
+      certificate_number,
+      certificate_url,
+      scheduled_services!inner (
+        scheduled_date,
+        service_types ( name ),
+        clients ( client_name ),
+        client_locations ( location_name )
+      )
+    `)
+    .eq("id", opts.executionId)
+    .single()
+
+  if (execution) {
+    const svc = execution.scheduled_services as any
+    const { sendEmail, buildCertificateEmail } = await import("@/lib/email")
+
+    const html = buildCertificateEmail({
+      clientName: svc.clients?.client_name || "Cliente",
+      serviceName: svc.service_types?.name || "Servicio",
+      serviceDate: new Date(svc.scheduled_date).toLocaleDateString("es-CL"),
+      locationName: svc.client_locations?.location_name || "",
+      certificateNumber: execution.certificate_number || "N/A",
+      certificateUrl: opts.invoiceUrl || execution.certificate_url || "#",
+      companyName: "VeriPest",
+    })
+
+    await sendEmail({
+      to: opts.recipientEmail,
+      subject: `Certificado de Servicio - ${execution.certificate_number || "VeriPest"}`,
+      html,
+    })
+  }
 
   return finalizeService(opts.executionId, opts.serviceId)
 }

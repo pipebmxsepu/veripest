@@ -9,11 +9,14 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { getClientLocations } from "@/actions/client-locations"
+import { getClientAgreements } from "@/actions/service-agreements"
 import { CreateLocationDialog } from "../components/create-location-dialog"
 import { LocationCard } from "../components/location-card"
 import { translateServiceFrequency } from "@/lib/utils/translations"
 import { formatRut } from "@/lib/rut-validator"
 import { EditClientDialog } from "../components/edit-client-dialog"
+import { CreateAgreementDialog } from "../components/create-agreement-dialog"
+import { AgreementsList } from "../components/agreements-list"
 
 export default async function ClientDetailPage({
   params,
@@ -39,6 +42,10 @@ export default async function ClientDetailPage({
   // Obtener sedes del cliente
   const locationsResult = await getClientLocations(id)
   const locations = locationsResult.success ? locationsResult.data : []
+
+  // Obtener acuerdos del cliente
+  const agreementsResult = await getClientAgreements(id)
+  const agreements = agreementsResult.success ? agreementsResult.data : []
 
   const { count: totalServices } = await supabase
     .from("service_executions")
@@ -94,9 +101,10 @@ export default async function ClientDetailPage({
       </div>
 
       <Tabs defaultValue="info" className="w-full">
-        <TabsList className="grid w-full max-w-md grid-cols-2">
+        <TabsList className="grid w-full max-w-lg grid-cols-3">
           <TabsTrigger value="info">Información</TabsTrigger>
           <TabsTrigger value="locations">Sedes</TabsTrigger>
+          <TabsTrigger value="agreements">Acuerdos</TabsTrigger>
         </TabsList>
 
         <TabsContent value="info" className="space-y-6">
@@ -163,12 +171,12 @@ export default async function ClientDetailPage({
             </Card>
           </div>
 
-          {locations.some((l) => l.billing_amount) && (
+          {locations.some((l) => l.flat_rate_per_visit) && (
             <Card className="p-6">
               <h2 className="text-lg font-semibold mb-4">Información de Cobro por Sede</h2>
               <div className="space-y-3">
                 {locations
-                  .filter((l) => l.billing_amount)
+                  .filter((l) => l.flat_rate_per_visit)
                   .map((location) => (
                     <div key={location.id} className="flex items-center justify-between p-3 border rounded-lg">
                       <div>
@@ -178,14 +186,14 @@ export default async function ClientDetailPage({
                       <div className="text-right">
                         <p className="font-semibold">
                           {location.billing_currency === "UF"
-                            ? `UF ${location.billing_amount?.toFixed(2)}`
-                            : `$${location.billing_amount?.toLocaleString("es-CL")}`}
+                            ? `UF ${location.flat_rate_per_visit?.toFixed(2)}`
+                            : `$${location.flat_rate_per_visit?.toLocaleString("es-CL")}`}
                         </p>
-                        {location.billing_currency === "UF" && location.billing_amount_clp && (
-                          <p className="text-sm text-muted-foreground">
-                            ${location.billing_amount_clp.toLocaleString("es-CL")} CLP
-                          </p>
-                        )}
+                        <p className="text-xs text-muted-foreground">
+                          {location.billing_frequency === "monthly" ? "Mensual" :
+                           location.billing_frequency === "quarterly" ? "Trimestral" :
+                           location.billing_frequency === "yearly" ? "Anual" : "Por visita"}
+                        </p>
                       </div>
                     </div>
                   ))}
@@ -224,6 +232,14 @@ export default async function ClientDetailPage({
               />
             </Card>
           )}
+        </TabsContent>
+
+        <TabsContent value="agreements" className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl font-bold">Acuerdos de Servicio</h2>
+            <CreateAgreementDialog clientId={id} />
+          </div>
+          <AgreementsList agreements={agreements} />
         </TabsContent>
       </Tabs>
     </div>

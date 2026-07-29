@@ -200,6 +200,19 @@ export async function createService(serviceData: any) {
       ? serviceData.service_categories[0]
       : null
 
+  // Fetch location pricing to auto-set service_price
+  let locationPrice = 0
+  if (serviceData.location_id) {
+    const { data: loc } = await supabase
+      .from("client_locations")
+      .select("flat_rate_per_visit")
+      .eq("id", serviceData.location_id)
+      .single()
+    if (loc?.flat_rate_per_visit && loc.flat_rate_per_visit > 0) {
+      locationPrice = loc.flat_rate_per_visit
+    }
+  }
+
   const servicesToCreate = []
   const technicianAssignments = []
 
@@ -218,7 +231,7 @@ export async function createService(serviceData: any) {
       scheduled_date: scheduledDate,
       scheduled_time: serviceData.service_time,
       estimated_duration_minutes: 60,
-      service_price: 0,
+      service_price: locationPrice,
       status: "scheduled",
       special_instructions: serviceData.internal_note || null,
       is_recurring: serviceData.frequency_id && serviceData.frequency_id !== "once",
@@ -712,7 +725,61 @@ export async function updateServicePaymentStatus(
 
   if (error) return { success: false, error: error.message }
 
+  // Auto-create income record when marked as paid
+  if (paymentStatus === "paid") {
+    try {
+      const { data: exec } = await supabase
+        .from("service_executions")
+        .select("scheduled_service_id, total_product_cost")
+        .eq("id", executionId)
+        .single()
+
+      if (exec) {
+        const { data: svc } = await supabase
+          .from("scheduled_services")
+          .select("client_id, service_price")
+          .eq("id", exec.scheduled_service_id)
+          .single()
+
+        if (svc) {
+          // Check if income already exists for this service
+          const { data: existingIncome } = await supabase
+            .from("financial_incomes")
+            .select("id")
+            .eq("work_order_id", exec.scheduled_service_id)
+            .limit(1)
+            .maybeSingle()
+
+          if (!existingIncome) {
+            const { data: profile } = await supabase
+              .from("user_profiles")
+              .select("company_id")
+              .eq("id", (await supabase.auth.getUser()).data.user?.id)
+              .single()
+
+            if (profile?.company_id && svc.service_price > 0) {
+              await supabase.from("financial_incomes").insert({
+                company_id: profile.company_id,
+                work_order_id: exec.scheduled_service_id,
+                client_id: svc.client_id,
+                amount: svc.service_price,
+                document_type: "none",
+                payment_status: "paid",
+                payment_date: opts?.payment_date || new Date().toISOString().split("T")[0],
+                payment_reference: opts?.payment_reference || null,
+                description: `Pago por servicio #${exec.scheduled_service_id.slice(-5).toUpperCase()}`,
+              })
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.error("Error auto-creating income:", e)
+    }
+  }
+
   revalidatePath("/dashboard/services")
+  revalidatePath("/dashboard/ingresos")
   return { success: true }
 }
 

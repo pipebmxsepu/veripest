@@ -487,6 +487,29 @@ export async function createWarehouseTransfer(transferData: {
         .eq("id", transferData.product_id)
     }
 
+    // Update technician warehouse stock (upsert)
+    if (transferData.to_warehouse_id) {
+      const { data: existing } = await supabase
+        .from("technician_warehouse_stock")
+        .select("id, current_stock")
+        .eq("warehouse_id", transferData.to_warehouse_id)
+        .eq("product_id", transferData.product_id)
+        .maybeSingle()
+
+      if (existing) {
+        await supabase
+          .from("technician_warehouse_stock")
+          .update({ current_stock: existing.current_stock + transferData.quantity, last_updated: new Date().toISOString() })
+          .eq("id", existing.id)
+      } else {
+        await supabase.from("technician_warehouse_stock").insert({
+          warehouse_id: transferData.to_warehouse_id,
+          product_id: transferData.product_id,
+          current_stock: transferData.quantity,
+        })
+      }
+    }
+
     // Create movement record
     await createInventoryMovement({
       product_id: transferData.product_id,
@@ -496,6 +519,24 @@ export async function createWarehouseTransfer(transferData: {
       notes: `Transferencia a bodega de técnico`,
     })
   } else if (transferData.transfer_type === "technician_to_main") {
+    // Decrease technician warehouse stock
+    if (transferData.from_warehouse_id) {
+      const { data: existing } = await supabase
+        .from("technician_warehouse_stock")
+        .select("id, current_stock")
+        .eq("warehouse_id", transferData.from_warehouse_id)
+        .eq("product_id", transferData.product_id)
+        .maybeSingle()
+
+      if (existing) {
+        const newStock = Math.max(0, existing.current_stock - transferData.quantity)
+        await supabase
+          .from("technician_warehouse_stock")
+          .update({ current_stock: newStock, last_updated: new Date().toISOString() })
+          .eq("id", existing.id)
+      }
+    }
+
     // Increase main warehouse stock
     const { data: product } = await supabase
       .from("inventory_products")
@@ -521,6 +562,48 @@ export async function createWarehouseTransfer(transferData: {
       reference_type: "warehouse_transfer",
       notes: `Devolución desde bodega de técnico`,
     })
+  } else if (transferData.transfer_type === "technician_to_technician") {
+    // Decrease from source technician
+    if (transferData.from_warehouse_id) {
+      const { data: fromStock } = await supabase
+        .from("technician_warehouse_stock")
+        .select("id, current_stock")
+        .eq("warehouse_id", transferData.from_warehouse_id)
+        .eq("product_id", transferData.product_id)
+        .maybeSingle()
+
+      if (!fromStock || fromStock.current_stock < transferData.quantity) {
+        return { success: false, error: "Stock insuficiente en bodega del técnico origen" }
+      }
+
+      await supabase
+        .from("technician_warehouse_stock")
+        .update({ current_stock: fromStock.current_stock - transferData.quantity, last_updated: new Date().toISOString() })
+        .eq("id", fromStock.id)
+    }
+
+    // Increase in destination technician
+    if (transferData.to_warehouse_id) {
+      const { data: toStock } = await supabase
+        .from("technician_warehouse_stock")
+        .select("id, current_stock")
+        .eq("warehouse_id", transferData.to_warehouse_id)
+        .eq("product_id", transferData.product_id)
+        .maybeSingle()
+
+      if (toStock) {
+        await supabase
+          .from("technician_warehouse_stock")
+          .update({ current_stock: toStock.current_stock + transferData.quantity, last_updated: new Date().toISOString() })
+          .eq("id", toStock.id)
+      } else {
+        await supabase.from("technician_warehouse_stock").insert({
+          warehouse_id: transferData.to_warehouse_id,
+          product_id: transferData.product_id,
+          current_stock: transferData.quantity,
+        })
+      }
+    }
   }
 
   revalidatePath("/dashboard/inventory")

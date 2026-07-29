@@ -58,6 +58,10 @@ export function EditLocationDialog({ location, children }: EditLocationDialogPro
     access_schedule: location.access_schedule || "",
     requires_appointment: location.requires_appointment || false,
     special_instructions: location.special_instructions || "",
+    flat_rate_per_visit: location.flat_rate_per_visit ?? 0,
+    billing_currency: location.billing_currency || "CLP",
+    billing_frequency: location.billing_frequency || "per_visit",
+    payment_terms_days: location.payment_terms_days ?? 30,
   })
 
   useEffect(() => {
@@ -211,6 +215,63 @@ export function EditLocationDialog({ location, children }: EditLocationDialogPro
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+
+          {/* Información de Cobro */}
+          <div className="space-y-4 border-t pt-4">
+            <h3 className="font-semibold">Información de Cobro</h3>
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="space-y-2">
+                <Label htmlFor="flat_rate_per_visit">Tarifa por Visita</Label>
+                <Input
+                  id="flat_rate_per_visit"
+                  type="number"
+                  step="1"
+                  value={formData.flat_rate_per_visit || ""}
+                  onChange={(e) => setFormData({ ...formData, flat_rate_per_visit: e.target.value ? Number(e.target.value) : 0 })}
+                  placeholder="0"
+                />
+                <p className="text-xs text-muted-foreground">Precio que se asigna automáticamente al crear servicios</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="billing_currency">Moneda</Label>
+                <Select value={formData.billing_currency} onValueChange={(v) => setFormData({ ...formData, billing_currency: v })}>
+                  <SelectTrigger id="billing_currency">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="CLP">CLP (Pesos)</SelectItem>
+                    <SelectItem value="UF">UF</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="billing_frequency">Frecuencia de Cobro</Label>
+                <Select value={formData.billing_frequency} onValueChange={(v) => setFormData({ ...formData, billing_frequency: v })}>
+                  <SelectTrigger id="billing_frequency">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="per_visit">Por Visita</SelectItem>
+                    <SelectItem value="monthly">Mensual</SelectItem>
+                    <SelectItem value="quarterly">Trimestral</SelectItem>
+                    <SelectItem value="yearly">Anual</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="grid gap-4 md:grid-cols-2">
+              <div className="space-y-2">
+                <Label htmlFor="payment_terms_days">Plazo de Pago (días)</Label>
+                <Input
+                  id="payment_terms_days"
+                  type="number"
+                  min="0"
+                  value={formData.payment_terms_days}
+                  onChange={(e) => setFormData({ ...formData, payment_terms_days: Number(e.target.value) || 30 })}
+                />
+              </div>
             </div>
           </div>
 

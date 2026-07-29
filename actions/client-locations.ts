@@ -26,6 +26,11 @@ export interface ClientLocation {
   is_active: boolean
   created_at: string
   updated_at: string
+  // Billing fields
+  flat_rate_per_visit?: number
+  billing_currency?: string
+  billing_frequency?: string
+  payment_terms_days?: number
 }
 
 export interface ClientLocationArea {

@@ -106,7 +106,7 @@ async function sendCertificateEmail(
         `
         scheduled_services!inner (
           clients!inner (
-            email,
+            contact_email,
             client_name
           ),
           client_locations!inner (
@@ -124,7 +124,7 @@ async function sendCertificateEmail(
     }
 
     const service = execution.scheduled_services as any
-    const clientEmail = service.clients.email
+    const clientEmail = service.clients.contact_email
     const clientName = service.clients.client_name
     const locationName = service.client_locations.location_name
 
@@ -133,22 +133,39 @@ async function sendCertificateEmail(
       return
     }
 
-    // Here you would integrate with your email service (Resend, SendGrid, etc.)
-    // For now, we'll just log it
-    console.log("[v0] Email would be sent to:", clientEmail)
-    console.log("[v0] Certificate number:", certificateNumber)
-    console.log("[v0] Certificate URL:", certificateUrl)
+    // Send real email via Resend
+    const { sendEmail, buildCertificateEmail } = await import("@/lib/email")
 
-    // Update execution with email sent timestamp
-    await supabase
-      .from("service_executions")
-      .update({
-        certificate_sent_at: new Date().toISOString(),
-        certificate_sent_to: clientEmail,
-      })
-      .eq("id", executionId)
+    const html = buildCertificateEmail({
+      clientName,
+      serviceName: "Servicio de Control de Plagas",
+      serviceDate: new Date().toLocaleDateString("es-CL"),
+      locationName,
+      certificateNumber,
+      certificateUrl,
+      companyName: "VeriPest",
+    })
 
-    console.log("[v0] Certificate email sent successfully")
+    const result = await sendEmail({
+      to: clientEmail,
+      subject: `Certificado ${certificateNumber} - VeriPest`,
+      html,
+    })
+
+    if (result.success) {
+      // Update execution with email sent timestamp
+      await supabase
+        .from("service_executions")
+        .update({
+          certificate_sent_at: new Date().toISOString(),
+          certificate_sent_to: clientEmail,
+        })
+        .eq("id", executionId)
+
+      console.log("[v0] Certificate email sent successfully to:", clientEmail)
+    } else {
+      console.error("[v0] Failed to send certificate email:", result.error)
+    }
   } catch (error) {
     console.error("[v0] Error sending certificate email:", error)
     // Don't throw - email sending is optional

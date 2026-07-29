@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { Card } from "@/components/ui/card"
-import { Users, MapPin, Calendar, Package } from "lucide-react"
+import { Users, MapPin, Calendar, Package, DollarSign, TrendingUp, CreditCard, AlertCircle } from "lucide-react"
 
 interface DashboardMetricsProps {
   companyId: string
@@ -9,8 +9,20 @@ interface DashboardMetricsProps {
 export async function DashboardMetrics({ companyId }: DashboardMetricsProps) {
   const supabase = await createClient()
 
-  // Obtener métricas
-  const [clientsResult, locationsResult, servicesResult, devicesResult] = await Promise.all([
+  const today = new Date().toISOString().split("T")[0]
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split("T")[0]
+
+  // Parallel queries for all metrics
+  const [
+    clientsResult,
+    locationsResult,
+    servicesResult,
+    devicesResult,
+    incomeResult,
+    expenseResult,
+    pendingServicesResult,
+    pendingPayResult,
+  ] = await Promise.all([
     supabase
       .from("clients")
       .select("id", { count: "exact", head: true })
@@ -22,33 +34,93 @@ export async function DashboardMetrics({ companyId }: DashboardMetricsProps) {
       .eq("company_id", companyId)
       .eq("is_active", true),
     supabase
-      .from("client_services")
+      .from("scheduled_services")
       .select("id", { count: "exact", head: true })
       .eq("company_id", companyId)
-      .eq("status", "active"),
-    supabase.from("inventory_products").select("id", { count: "exact", head: true }).eq("company_id", companyId),
+      .in("status", ["scheduled", "confirmed", "in_progress"]),
+    supabase
+      .from("inventory_products")
+      .select("id", { count: "exact", head: true })
+      .eq("company_id", companyId)
+      .eq("is_active", true),
+    // Income this month
+    supabase
+      .from("financial_incomes")
+      .select("amount")
+      .eq("company_id", companyId)
+      .eq("payment_status", "paid")
+      .gte("payment_date", monthStart),
+    // Expenses this month
+    supabase
+      .from("expenses")
+      .select("total_amount")
+      .eq("company_id", companyId)
+      .gte("expense_date", monthStart),
+    // Services pending validation
+    supabase
+      .from("scheduled_services")
+      .select("id", { count: "exact", head: true })
+      .eq("company_id", companyId)
+      .eq("status", "pending_validation"),
+    // Pending payments (invoiced but not paid)
+    supabase
+      .from("service_executions")
+      .select("id", { count: "exact", head: true })
+      .eq("payment_status", "invoiced"),
   ])
+
+  const totalIncome = incomeResult.data?.reduce((sum, r) => sum + (Number(r.amount) || 0), 0) || 0
+  const totalExpenses = expenseResult.data?.reduce((sum, r) => sum + (Number(r.total_amount) || 0), 0) || 0
+  const profit = totalIncome - totalExpenses
 
   const metrics = [
     {
       title: "Clientes Activos",
       value: clientsResult.count || 0,
       icon: Users,
+      color: "text-blue-600 bg-blue-100",
     },
     {
       title: "Sedes Registradas",
       value: locationsResult.count || 0,
       icon: MapPin,
+      color: "text-purple-600 bg-purple-100",
     },
     {
-      title: "Servicios Activos",
+      title: "Servicios Programados",
       value: servicesResult.count || 0,
       icon: Calendar,
+      color: "text-green-600 bg-green-100",
     },
     {
       title: "Productos en Inventario",
       value: devicesResult.count || 0,
       icon: Package,
+      color: "text-amber-600 bg-amber-100",
+    },
+    {
+      title: "Ingresos del Mes",
+      value: `$${totalIncome.toLocaleString("es-CL")}`,
+      icon: DollarSign,
+      color: "text-emerald-600 bg-emerald-100",
+    },
+    {
+      title: "Gastos del Mes",
+      value: `$${totalExpenses.toLocaleString("es-CL")}`,
+      icon: CreditCard,
+      color: "text-red-600 bg-red-100",
+    },
+    {
+      title: "Utilidad del Mes",
+      value: `$${profit.toLocaleString("es-CL")}`,
+      icon: TrendingUp,
+      color: profit >= 0 ? "text-green-600 bg-green-100" : "text-red-600 bg-red-100",
+    },
+    {
+      title: "Pendientes de Validar",
+      value: pendingServicesResult.count || 0,
+      icon: AlertCircle,
+      color: "text-orange-600 bg-orange-100",
     },
   ]
 
@@ -65,12 +137,11 @@ export async function DashboardMetrics({ companyId }: DashboardMetricsProps) {
                 <p className="text-sm font-medium text-muted-foreground leading-relaxed">{metric.title}</p>
                 <p className="mt-1 text-3xl font-bold tracking-tight text-foreground">{metric.value}</p>
               </div>
-              <div className="rounded-lg bg-primary/10 p-2.5 shrink-0">
-                <metric.icon className="h-5 w-5 text-primary" />
+              <div className={`rounded-lg p-2.5 shrink-0 ${metric.color}`}>
+                <metric.icon className="h-5 w-5" />
               </div>
             </div>
           </div>
-          {/* Franja de color inferior como acento sutil */}
           <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary/40" />
         </Card>
       ))}
