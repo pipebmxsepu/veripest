@@ -113,6 +113,7 @@ export async function createExpense(formData: FormData) {
   const totalAmount = Number.parseFloat(formData.get("total_amount") as string) || 0
   const isPaid = formData.get("is_paid") === "true"
   const paymentDate = formData.get("payment_date") as string
+  const paymentMethod = formData.get("payment_method") as string
   const updateInventory = formData.get("update_inventory") === "true"
   const itemsJson = formData.get("items") as string
   const items = itemsJson ? JSON.parse(itemsJson) : []
@@ -170,6 +171,7 @@ export async function createExpense(formData: FormData) {
       notes: notes || null,
       payment_status: isPaid ? "paid" : "pending",
       payment_date: isPaid && paymentDate ? paymentDate : null,
+      payment_method: isPaid && paymentMethod ? paymentMethod : null,
       created_by: user.id,
     })
     .select()

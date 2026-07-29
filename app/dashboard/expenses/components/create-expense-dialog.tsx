@@ -75,6 +75,7 @@ export function CreateExpenseDialog() {
   const [description, setDescription] = useState("")
   const [isPaid, setIsPaid] = useState(false)
   const [paymentDate, setPaymentDate] = useState("")
+  const [paymentMethod, setPaymentMethod] = useState("")
   const [items, setItems] = useState<ExpenseItem[]>([])
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
 
@@ -162,6 +163,7 @@ export function CreateExpenseDialog() {
       name: searchTerm,
       storage_unit: "lt",
       application_unit: "ml",
+      category_id: categoryId || undefined,
     })
     setShowQuickProductModal(true)
   }
@@ -236,6 +238,22 @@ export function CreateExpenseDialog() {
         toast.error("Todos los productos deben estar seleccionados del inventario")
         return
       }
+      const zeroQtyItems = items.filter((item) => !item.quantity_purchased || item.quantity_purchased <= 0)
+      if (zeroQtyItems.length > 0) {
+        toast.error("La cantidad comprada debe ser mayor a 0")
+        return
+      }
+      const zeroPriceItems = items.filter((item) => !item.unit_price || item.unit_price <= 0)
+      if (zeroPriceItems.length > 0) {
+        toast.error("El precio por unidad debe ser mayor a 0")
+        return
+      }
+    } else {
+      const emptyNameItems = items.filter((item) => !item.product_name?.trim())
+      if (emptyNameItems.length > 0) {
+        toast.error("Todos los items deben tener un nombre")
+        return
+      }
     }
 
     setLoading(true)
@@ -254,6 +272,7 @@ export function CreateExpenseDialog() {
       formData.append("total_amount", totalAmount.toString())
       formData.append("is_paid", isPaid.toString())
       formData.append("payment_date", paymentDate || "")
+      formData.append("payment_method", paymentMethod || "")
       formData.append("update_inventory", updatesInventory.toString())
       formData.append(
         "items",
@@ -297,6 +316,7 @@ export function CreateExpenseDialog() {
     setDescription("")
     setIsPaid(false)
     setPaymentDate("")
+    setPaymentMethod("")
     setItems([])
     setReceiptFile(null)
   }
@@ -333,42 +353,45 @@ export function CreateExpenseDialog() {
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto space-y-4 pr-2">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="category" className="text-sm font-medium">
-                  Categoría *
-                </Label>
-                <Select value={categoryId} onValueChange={setCategoryId}>
-                  <SelectTrigger className="h-9">
-                    <SelectValue placeholder="Seleccionar categoría" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {categories.map((category) => (
-                      <SelectItem key={category.id} value={category.id}>
-                        <div className="flex items-center gap-2">
-                          {category.category_name}
-                          {category.updates_inventory && (
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] px-1 py-0 bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
-                            >
-                              Inventario
-                            </Badge>
-                          )}
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto space-y-5 pr-2">
+            {/* ── Sección: Información General ── */}
+            <div className="space-y-3">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Información General</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="category" className="text-sm font-medium">
+                    Categoría *
+                  </Label>
+                  <Select value={categoryId} onValueChange={setCategoryId}>
+                    <SelectTrigger className="h-9">
+                      <SelectValue placeholder="Seleccionar categoría" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {categories.map((category) => (
+                        <SelectItem key={category.id} value={category.id}>
+                          <div className="flex items-center gap-2">
+                            {category.category_name}
+                            {category.updates_inventory && (
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] px-1 py-0 bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
+                              >
+                                Inventario
+                              </Badge>
+                            )}
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="supplier" className="text-sm font-medium">
-                  Proveedor
-                </Label>
-                <Select value={supplierId} onValueChange={setSupplierId}>
-                  <SelectTrigger className="h-9">
+                <div className="space-y-1.5">
+                  <Label htmlFor="supplier" className="text-sm font-medium">
+                    Proveedor
+                  </Label>
+                  <Select value={supplierId} onValueChange={setSupplierId}>
+                    <SelectTrigger className="h-9">
                     <SelectValue placeholder="Seleccionar o crear nuevo" />
                   </SelectTrigger>
                   <SelectContent>
@@ -379,7 +402,8 @@ export function CreateExpenseDialog() {
                       </SelectItem>
                     ))}
                   </SelectContent>
-                </Select>
+                  </Select>
+                </div>
               </div>
             </div>
 
@@ -426,9 +450,9 @@ export function CreateExpenseDialog() {
 
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <Label className="text-sm font-semibold">
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                   {updatesInventory ? "Productos del Inventario *" : "Items del Gasto *"}
-                </Label>
+                </h3>
                 <Button type="button" variant="outline" size="sm" onClick={addItem} className="h-8 bg-transparent">
                   <Plus className="mr-1 h-3.5 w-3.5" />
                   {updatesInventory ? "Agregar Producto" : "Agregar Item"}
@@ -673,64 +697,70 @@ export function CreateExpenseDialog() {
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="invoiceNumber" className="text-sm font-medium">
-                  N° Factura *
-                </Label>
-                <Input
-                  id="invoiceNumber"
-                  value={invoiceNumber}
-                  onChange={(e) => setInvoiceNumber(e.target.value)}
-                  className="h-9"
-                  placeholder="Ej: 12345"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="purchaseDate" className="text-sm font-medium">
-                  Fecha de Compra *
-                </Label>
-                <Input
-                  id="purchaseDate"
-                  type="date"
-                  value={purchaseDate}
-                  onChange={(e) => setPurchaseDate(e.target.value)}
-                  className="h-9"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="dueDate" className="text-sm font-medium">
-                Fecha de Vencimiento del Pago (opcional)
-              </Label>
-              <Input
-                id="dueDate"
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="h-9"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="description" className="text-sm font-medium">
-                Descripción (opcional)
-              </Label>
-              <Textarea
-                id="description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Detalles adicionales del gasto"
-                rows={2}
-                className="text-sm resize-none"
-              />
-            </div>
-
+            {/* ── Sección: Factura y Fechas ── */}
             <div className="space-y-3">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Factura y Fechas</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="invoiceNumber" className="text-sm font-medium">
+                    N° Factura *
+                  </Label>
+                  <Input
+                    id="invoiceNumber"
+                    value={invoiceNumber}
+                    onChange={(e) => setInvoiceNumber(e.target.value)}
+                    className="h-9"
+                    placeholder="Ej: 12345"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="purchaseDate" className="text-sm font-medium">
+                    Fecha de Compra *
+                  </Label>
+                  <Input
+                    id="purchaseDate"
+                    type="date"
+                    value={purchaseDate}
+                    onChange={(e) => setPurchaseDate(e.target.value)}
+                    className="h-9"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="dueDate" className="text-sm font-medium">
+                  Fecha de Vencimiento del Pago (opcional)
+                </Label>
+                <Input
+                  id="dueDate"
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className="h-9"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="description" className="text-sm font-medium">
+                  Descripción (opcional)
+                </Label>
+                <Textarea
+                  id="description"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Detalles adicionales del gasto"
+                  rows={2}
+                  className="text-sm resize-none"
+                />
+              </div>
+            </div>
+
+            {/* ── Sección: Pago ── */}
+            <div className="space-y-3">
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Estado de Pago</h3>
               <div className="flex items-center space-x-2">
                 <Checkbox id="isPaid" checked={isPaid} onCheckedChange={(checked) => setIsPaid(checked as boolean)} />
                 <Label htmlFor="isPaid" className="cursor-pointer text-sm font-medium">
@@ -739,17 +769,37 @@ export function CreateExpenseDialog() {
               </div>
 
               {isPaid && (
-                <div className="space-y-1.5 pl-6">
-                  <Label htmlFor="paymentDate" className="text-sm font-medium">
-                    Fecha de Pago
-                  </Label>
-                  <Input
-                    id="paymentDate"
-                    type="date"
-                    value={paymentDate}
-                    onChange={(e) => setPaymentDate(e.target.value)}
-                    className="h-9"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-6 border-l-2 border-primary/20 ml-1">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="paymentDate" className="text-sm font-medium">
+                      Fecha de Pago
+                    </Label>
+                    <Input
+                      id="paymentDate"
+                      type="date"
+                      value={paymentDate}
+                      onChange={(e) => setPaymentDate(e.target.value)}
+                      className="h-9"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="paymentMethod" className="text-sm font-medium">
+                      Método de Pago
+                    </Label>
+                    <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+                      <SelectTrigger className="h-9">
+                        <SelectValue placeholder="Seleccionar" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="efectivo">Efectivo</SelectItem>
+                        <SelectItem value="transferencia">Transferencia</SelectItem>
+                        <SelectItem value="tarjeta_credito">Tarjeta Crédito</SelectItem>
+                        <SelectItem value="tarjeta_debito">Tarjeta Débito</SelectItem>
+                        <SelectItem value="cheque">Cheque</SelectItem>
+                        <SelectItem value="otro">Otro</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
               )}
             </div>
@@ -873,7 +923,7 @@ function ProductCombobox({
   const filteredProducts = products.filter((product) => product.name.toLowerCase().includes(searchTerm.toLowerCase()))
 
   return (
-    <Popover open={open} onOpenChange={setOpen} modal={true}>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -889,7 +939,7 @@ function ProductCombobox({
           <Search className="ml-2 h-4 w-4 shrink-0 opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[300px] sm:w-[380px] p-0 max-h-[60vh] overflow-hidden" align="start" sideOffset={4}>
+      <PopoverContent className="w-[300px] sm:w-[380px] p-0 max-h-[60vh] overflow-hidden z-[200]" align="start" sideOffset={4}>
         <Command>
           <CommandInput placeholder="Buscar producto..." value={searchTerm} onValueChange={setSearchTerm} />
           <CommandList className="max-h-[200px] sm:max-h-[280px] overflow-y-auto">
