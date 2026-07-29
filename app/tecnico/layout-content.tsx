@@ -81,27 +81,28 @@ export default function TechnicianLayoutContent({ children }: { children: React.
   return (
     <>
       <div className="flex min-h-screen flex-col">
-        <header className="sticky top-0 w-full border-b bg-background">
-          <div className="container flex h-16 items-center px-4 md:px-6">
-            <Link className="flex items-center gap-2 font-semibold" href="/tecnico">
-              <img src="/logo-icon.svg" alt="VeriPest" className="h-14 w-14" />
-              <span className="text-sm">VeriPest Técnico</span>
-            </Link>
-          </div>
-        </header>
         <main className="flex-1 pb-20">{children}</main>
       </div>
 
       {/* ── Bottom Navigation ────────────────────────────────────────────── */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#1b263b]/10 px-6 py-2 flex justify-around items-center z-50">
+      <nav
+        aria-label="Navegación principal"
+        className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#1b263b]/10 px-6 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] flex justify-around items-center z-40"
+      >
         {tabs.map(({ href, icon: Icon, label }) => {
           const active = isActive(href)
           return (
-            <Link key={href} href={href} className="flex flex-col items-center gap-0.5 py-1">
-              <div className={`p-1.5 rounded-full transition-colors ${active ? "bg-[#3b82f6]" : ""}`}>
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              aria-label={label}
+              className="flex flex-col items-center gap-0.5 py-1"
+            >
+              <div className={`p-1.5 rounded-full transition-colors ${active ? "bg-[#2d6a4f]" : ""}`}>
                 <Icon className={`h-5 w-5 ${active ? "text-white" : "text-[#1b263b]/40"}`} />
               </div>
-              <span className={`text-[10px] ${active ? "font-semibold text-[#3b82f6]" : "text-[#1b263b]/40"}`}>
+              <span className={`text-[10px] ${active ? "font-semibold text-[#2d6a4f]" : "text-[#1b263b]/40"}`}>
                 {label}
               </span>
             </Link>

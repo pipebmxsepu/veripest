@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition, useCallback, useEffect, useRef } from "react"
+import { useState, useTransition, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -90,13 +90,6 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
 
   const selectedProduct = allProducts.find((p) => p.id === formData.product_id)
   const selectedProductStock = stock.find((s) => s.product.id === formData.product_id)
-
-  // Hide bottom nav when dialog is open
-  useEffect(() => {
-    const nav = document.querySelector("nav.fixed") as HTMLElement | null
-    if (nav) nav.style.display = dialogOpen ? "none" : ""
-    return () => { if (nav) nav.style.display = "" }
-  }, [dialogOpen])
 
   const pendingCount = requests.filter((r) => r.status === "pending").length
   const rejectedCount = requests.filter((r) => r.status === "rejected").length
@@ -332,13 +325,14 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
           <TabsContent value="stock" className="space-y-3">
             {stock.length > 0 && (
               <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#1b263b]/30" />
-                <input
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#1b263b]/30 pointer-events-none" />
+                <Input
                   type="text"
                   placeholder="Buscar producto..."
+                  aria-label="Buscar producto"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full bg-white rounded-xl pl-10 pr-4 py-2.5 text-sm border border-[#1b263b]/10 focus:outline-none focus:border-[#1b263b]/30"
+                  className="h-11 bg-white rounded-xl pl-10"
                 />
               </div>
             )}

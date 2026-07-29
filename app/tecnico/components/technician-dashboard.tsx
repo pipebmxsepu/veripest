@@ -185,7 +185,7 @@ export function TechnicianDashboard({
           {/* Day labels */}
           <div className="grid grid-cols-7 gap-1 mb-1">
             {DAY_LABELS.map((label) => (
-              <div key={label} className="text-center text-[9px] text-white/30 font-medium py-0.5">
+              <div key={label} className="text-center text-[9px] text-white/50 font-medium py-0.5">
                 {label}
               </div>
             ))}
@@ -197,17 +197,21 @@ export function TechnicianDashboard({
               const count = countByDate[cell.key] || 0
               const isToday = cell.key === todayStr
               const isSelected = cell.key === selectedDate && !isToday
+              const dayLabel = cell.date.toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" })
+              const ariaLabel = `${dayLabel}${isToday ? " (hoy)" : ""}${count > 0 ? `, ${count} servicio${count > 1 ? "s" : ""}` : ", sin servicios"}`
               return (
                 <button
                   key={i}
                   ref={isToday ? todayCellRef : undefined}
                   type="button"
                   onClick={() => setSelectedDate(cell.key)}
-                  className="flex flex-col items-center py-0.5 focus:outline-none"
+                  aria-label={ariaLabel}
+                  aria-pressed={cell.key === selectedDate}
+                  className="flex flex-col items-center py-0.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
                 >
                   <div
                     className={`relative w-8 h-8 rounded-lg flex items-center justify-center text-xs font-semibold transition-all
-                      ${isToday ? "bg-[#52b788] text-white" : isSelected ? "bg-white/20 text-white ring-1 ring-white/40" : cell.isCurrentMonth ? (count > 0 ? "bg-white/15 text-white" : "bg-white/5 text-white/30") : "text-white/15"}`}
+                      ${isToday ? "bg-[#52b788] text-white" : isSelected ? "bg-white/20 text-white ring-1 ring-white/40" : cell.isCurrentMonth ? (count > 0 ? "bg-white/15 text-white" : "bg-white/5 text-white/50") : "text-white/30"}`}
                   >
                     {cell.day}
                   </div>
