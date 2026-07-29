@@ -70,7 +70,7 @@ export default async function TechnicianHomePage() {
       .eq("status", "in_progress"),
     supabase
       .from("scheduled_services")
-      .select("id, scheduled_date, status")
+      .select(serviceFields)
       .eq("technician_id", user.id)
       .gte("scheduled_date", mondayStr)
       .lte("scheduled_date", sundayStr)

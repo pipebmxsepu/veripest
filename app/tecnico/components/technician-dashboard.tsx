@@ -11,7 +11,6 @@ import {
   CalendarDays,
   PlayCircle,
   CheckCircle2,
-  Wrench,
   TrendingUp,
   Star,
 } from "lucide-react"
@@ -164,9 +163,9 @@ export function TechnicianDashboard({
                 })}
               </p>
             </div>
-            <div className="bg-white/10 rounded-full p-3 mt-1">
-              <Wrench className="h-5 w-5 text-white" />
-            </div>
+            <Link href="/tecnico/stock" className="bg-white/10 rounded-full p-3 mt-1 active:scale-95 transition-transform">
+              <Package className="h-5 w-5 text-white" />
+            </Link>
           </div>
 
           {/* Stat pills */}
@@ -192,7 +191,7 @@ export function TechnicianDashboard({
             </div>
 
             {/* Day labels */}
-            <div className="grid grid-cols-7 gap-0.5 mb-1">
+            <div className="grid grid-cols-7 gap-1 mb-1">
               {DAY_LABELS.map((label) => (
                 <div key={label} className="text-center text-[9px] text-white/30 font-medium py-0.5">
                   {label}
@@ -201,7 +200,7 @@ export function TechnicianDashboard({
             </div>
 
             {/* Calendar grid */}
-            <div className="grid grid-cols-7 gap-0.5">
+            <div className="grid grid-cols-7 gap-1">
               {calendarDays.map((cell, i) => {
                 const count = countByDate[cell.key] || 0
                 const isToday = cell.key === todayStr
@@ -212,19 +211,19 @@ export function TechnicianDashboard({
                     ref={isToday ? todayCellRef : undefined}
                     type="button"
                     onClick={() => setSelectedDate(cell.key)}
-                    className="flex flex-col items-center py-1 focus:outline-none"
+                    className="flex flex-col items-center py-0.5 focus:outline-none"
                   >
                     <div
-                      className={`relative w-7 h-7 rounded-lg flex items-center justify-center text-xs font-semibold transition-all
-                        ${isToday ? "bg-[#52b788] text-white" : isSelected ? "bg-white/20 text-white ring-1 ring-white/40" : cell.isCurrentMonth ? (count > 0 ? "bg-white/15 text-white" : "bg-white/5 text-white/25") : "text-white/10"}`}
+                      className={`relative w-8 h-8 rounded-lg flex items-center justify-center text-xs font-semibold transition-all
+                        ${isToday ? "bg-[#52b788] text-white" : isSelected ? "bg-white/20 text-white ring-1 ring-white/40" : cell.isCurrentMonth ? (count > 0 ? "bg-white/15 text-white" : "bg-white/5 text-white/30") : "text-white/20"}`}
                     >
                       {cell.day}
-                      {count > 0 && cell.isCurrentMonth && (
-                        <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] rounded-full bg-amber-500 text-white text-[8px] font-bold flex items-center justify-center px-0.5 leading-none">
-                          {count}
-                        </span>
-                      )}
                     </div>
+                    {count > 0 && cell.isCurrentMonth && (
+                      <span className="mt-0.5 min-w-[14px] h-[14px] rounded-full bg-amber-500 text-white text-[8px] font-bold flex items-center justify-center px-0.5 leading-none">
+                        {count}
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -280,20 +279,6 @@ export function TechnicianDashboard({
           )}
         </section>
 
-        {/* ── Quick actions ────────────────────────────────────────────── */}
-        <section>
-          <h2 className="text-[#1b263b] font-semibold text-base mb-3">Acciones rápidas</h2>
-          <div className="grid grid-cols-1 gap-3">
-            <ActionTile
-              href="/tecnico/stock"
-              icon={<Package className="h-7 w-7" />}
-              label="Mi Bodega"
-              sublabel="Stock disponible"
-              color="bg-[#1b263b]"
-            />
-          </div>
-        </section>
-
         {/* ── Performance ──────────────────────────────────────────────── */}
         <section>
           <h2 className="text-[#1b263b] font-semibold text-base mb-3">Mi desempeño</h2>
@@ -310,22 +295,18 @@ export function TechnicianDashboard({
               label="Total histórico"
               sub="completados"
             />
-            {onTimeRate !== null && (
-              <MetricTile
-                icon={<CheckCircle2 className="h-4 w-4 text-[#52b788]/60" />}
-                value={`${onTimeRate}%`}
-                label="A tiempo"
-                sub="puntualidad"
-              />
-            )}
-            {metrics?.client_satisfaction_score > 0 && (
-              <MetricTile
-                icon={<Star className="h-4 w-4 text-amber-400/60" />}
-                value={metrics.client_satisfaction_score.toFixed(1)}
-                label="Calificación"
-                sub="satisfacción"
-              />
-            )}
+            <MetricTile
+              icon={<CheckCircle2 className="h-4 w-4 text-[#52b788]/60" />}
+              value={onTimeRate !== null ? `${onTimeRate}%` : "—"}
+              label="A tiempo"
+              sub="puntualidad"
+            />
+            <MetricTile
+              icon={<Star className="h-4 w-4 text-amber-400/60" />}
+              value={metrics?.client_satisfaction_score > 0 ? metrics.client_satisfaction_score.toFixed(1) : "—"}
+              label="Calificación"
+              sub="satisfacción"
+            />
           </div>
         </section>
       </div>
@@ -411,34 +392,6 @@ function EmptyServiceCard({ isToday = true }: { isToday?: boolean }) {
         {isToday ? "Sin servicios programados para hoy" : "Sin servicios para este día"}
       </p>
     </div>
-  )
-}
-
-function ActionTile({
-  href,
-  icon,
-  label,
-  sublabel,
-  color,
-}: {
-  href: string
-  icon: React.ReactNode
-  label: string
-  sublabel: string
-  color: string
-}) {
-  return (
-    <Link href={href}>
-      <div
-        className={`${color} rounded-2xl px-4 py-5 flex items-center gap-4 shadow-md active:scale-[0.97] transition-transform`}
-      >
-        <div className="text-white/70">{icon}</div>
-        <div>
-          <p className="text-white font-semibold text-base leading-tight">{label}</p>
-          <p className="text-white/50 text-xs mt-0.5">{sublabel}</p>
-        </div>
-      </div>
-    </Link>
   )
 }
 
