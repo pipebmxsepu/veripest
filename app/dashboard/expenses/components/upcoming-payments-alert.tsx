@@ -9,6 +9,10 @@ interface UpcomingPaymentsAlertProps {
   payments: any[]
 }
 
+function formatCLP(value: number): string {
+  return "$" + Math.round(value).toLocaleString("es-CL")
+}
+
 export function UpcomingPaymentsAlert({ payments }: UpcomingPaymentsAlertProps) {
   const safePayments = Array.isArray(payments) ? payments : []
 
@@ -32,7 +36,7 @@ export function UpcomingPaymentsAlert({ payments }: UpcomingPaymentsAlertProps) 
         <ul className="mt-2 space-y-1">
           {upcomingPayments.slice(0, 3).map((expense) => (
             <li key={expense.id} className="text-sm">
-              {expense.supplier_name} - ${expense.total_amount?.toLocaleString("es-CL")} - Vence:{" "}
+              {expense.supplier_name} - {formatCLP(expense.total_amount || 0)} - Vence:{" "}
               {format(new Date(expense.payment_due_date), "dd/MM/yyyy", { locale: es })}
             </li>
           ))}

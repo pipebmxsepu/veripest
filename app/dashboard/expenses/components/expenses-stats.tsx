@@ -5,6 +5,10 @@ interface ExpensesStatsProps {
   expenses: any[]
 }
 
+function formatCLP(value: number): string {
+  return "$" + Math.round(value).toLocaleString("es-CL")
+}
+
 export function ExpensesStats({ expenses }: ExpensesStatsProps) {
   const expensesList = Array.isArray(expenses) ? expenses : []
 
@@ -28,7 +32,7 @@ export function ExpensesStats({ expenses }: ExpensesStatsProps) {
   const stats = [
     {
       title: "Total Gastado",
-      value: `$${totalGastos.toLocaleString("es-CL")}`,
+      value: formatCLP(totalGastos),
       icon: DollarSign,
       description: "Total de gastos registrados",
       color: "text-blue-600",
@@ -36,7 +40,7 @@ export function ExpensesStats({ expenses }: ExpensesStatsProps) {
     },
     {
       title: "Pagado",
-      value: `$${gastosPagados.toLocaleString("es-CL")}`,
+      value: formatCLP(gastosPagados),
       icon: CheckCircle,
       description: "Gastos pagados",
       color: "text-green-600",
@@ -44,7 +48,7 @@ export function ExpensesStats({ expenses }: ExpensesStatsProps) {
     },
     {
       title: "Por Pagar",
-      value: `$${gastosPendientes.toLocaleString("es-CL")}`,
+      value: formatCLP(gastosPendientes),
       icon: Clock,
       description: "Gastos pendientes",
       color: "text-yellow-600",
@@ -52,7 +56,7 @@ export function ExpensesStats({ expenses }: ExpensesStatsProps) {
     },
     {
       title: "Vencido",
-      value: `$${gastosVencidos.toLocaleString("es-CL")}`,
+      value: formatCLP(gastosVencidos),
       icon: TrendingDown,
       description: "Gastos vencidos",
       color: "text-red-600",

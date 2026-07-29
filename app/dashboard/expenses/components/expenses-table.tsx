@@ -34,6 +34,10 @@ interface ExpensesTableProps {
   expenses: any[]
 }
 
+function formatCLP(value: number): string {
+  return "$" + Math.round(value).toLocaleString("es-CL")
+}
+
 export function ExpensesTable({ expenses: initialExpenses }: ExpensesTableProps) {
   const router = useRouter()
   const safeInitialExpenses = Array.isArray(initialExpenses) ? initialExpenses : []
@@ -185,7 +189,7 @@ export function ExpensesTable({ expenses: initialExpenses }: ExpensesTableProps)
                       )}
                     </TableCell>
                     <TableCell className="font-semibold">
-                      ${Number(expense.total_amount).toLocaleString("es-CL")}
+                      {formatCLP(Number(expense.total_amount))}
                     </TableCell>
                     <TableCell>
                       {expense.due_date ? (

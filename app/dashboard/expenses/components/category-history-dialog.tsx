@@ -16,6 +16,10 @@ import { Eye, TrendingUp, TrendingDown, DollarSign, CheckCircle2 } from "lucide-
 import { toast } from "sonner"
 import { getExpenses } from "@/actions/expenses"
 
+function formatCLP(value: number): string {
+  return "$" + Math.round(value).toLocaleString("es-CL")
+}
+
 interface Category {
   id: string
   category_name: string
@@ -85,7 +89,7 @@ export function CategoryHistoryDialog({ category }: CategoryHistoryDialogProps) 
               <span>Total Gastado</span>
             </div>
             <p className="text-2xl font-bold text-blue-700 dark:text-blue-400">
-              ${totalAmount.toLocaleString("es-CL")}
+              {formatCLP(totalAmount)}
             </p>
             <p className="text-xs text-muted-foreground mt-1">{expenses.length} gastos registrados</p>
           </div>
@@ -96,7 +100,7 @@ export function CategoryHistoryDialog({ category }: CategoryHistoryDialogProps) 
               <span>Pagado</span>
             </div>
             <p className="text-2xl font-bold text-green-700 dark:text-green-400">
-              ${paidAmount.toLocaleString("es-CL")}
+              {formatCLP(paidAmount)}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
               {expenses.filter((e) => e.payment_status === "paid").length} gastos
@@ -109,7 +113,7 @@ export function CategoryHistoryDialog({ category }: CategoryHistoryDialogProps) 
               <span>Pendiente</span>
             </div>
             <p className="text-2xl font-bold text-orange-700 dark:text-orange-400">
-              ${pendingAmount.toLocaleString("es-CL")}
+              {formatCLP(pendingAmount)}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
               {expenses.filter((e) => e.payment_status === "pending").length} gastos
@@ -150,7 +154,7 @@ export function CategoryHistoryDialog({ category }: CategoryHistoryDialogProps) 
                       <TableCell className="text-sm">{expense.suppliers?.supplier_name || "-"}</TableCell>
                       <TableCell className="text-sm max-w-xs truncate">{expense.notes || "-"}</TableCell>
                       <TableCell className="text-right font-semibold text-sm">
-                        ${Number(expense.total_amount).toLocaleString("es-CL")}
+                        {formatCLP(Number(expense.total_amount))}
                       </TableCell>
                       <TableCell className="text-center">
                         {expense.payment_status === "paid" ? (

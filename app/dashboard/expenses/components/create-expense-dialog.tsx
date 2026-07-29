@@ -31,6 +31,8 @@ import {
   ChevronRight,
   ChevronLeft,
   ClipboardCheck,
+  TrendingUp,
+  DollarSign,
 } from "lucide-react"
 import { toast } from "sonner"
 import { createExpense, getExpenseCategories, getSuppliers } from "@/actions/expenses"
@@ -80,6 +82,16 @@ const STEPS = [
 
 function formatCLP(value: number): string {
   return "$" + Math.round(value).toLocaleString("es-CL")
+}
+
+function formatCLPInput(value: number): string {
+  if (!value) return ""
+  return Math.round(value).toLocaleString("es-CL")
+}
+
+function parseCLPInput(value: string): number {
+  const cleaned = value.replace(/[^0-9]/g, "")
+  return cleaned ? Number.parseInt(cleaned, 10) : 0
 }
 
 export function CreateExpenseDialog() {
@@ -588,74 +600,128 @@ export function CreateExpenseDialog() {
                           )}
 
                           {updatesInventory && item.product_id ? (
-                            <>
-                              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                                <div className="space-y-1">
-                                  <Label className="text-[11px] font-medium text-muted-foreground">Unidad Compra</Label>
-                                  <Select value={item.purchase_unit} onValueChange={(v) => updateItem(index, "purchase_unit", v)}>
-                                    <SelectTrigger className="h-8 text-sm">
-                                      <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      {PURCHASE_UNITS.map((u) => (
-                                        <SelectItem key={u.value} value={u.value}>{u.label}</SelectItem>
-                                      ))}
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                                <div className="space-y-1">
-                                  <Label className="text-[11px] font-medium text-muted-foreground">
-                                    Contenido / {item.purchase_unit} ({item.storage_unit})
-                                  </Label>
-                                  <Input
-                                    type="number"
-                                    placeholder="Ej: 5"
-                                    value={item.content_per_unit || ""}
-                                    onChange={(e) => updateItem(index, "content_per_unit", Number.parseFloat(e.target.value) || 0)}
-                                    min="0"
-                                    step="0.01"
-                                    className="h-8 text-sm"
-                                  />
-                                </div>
-                                <div className="space-y-1">
-                                  <Label className="text-[11px] font-medium text-muted-foreground">Cantidad</Label>
-                                  <Input
-                                    type="number"
-                                    placeholder="Ej: 5"
-                                    value={item.quantity_purchased || ""}
-                                    onChange={(e) => updateItem(index, "quantity_purchased", Number.parseFloat(e.target.value) || 0)}
-                                    min="0"
-                                    step="1"
-                                    className="h-8 text-sm"
-                                  />
-                                </div>
-                                <div className="space-y-1">
-                                  <Label className="text-[11px] font-medium text-muted-foreground">Precio / {item.purchase_unit}</Label>
-                                  <Input
-                                    type="number"
-                                    placeholder="$0"
-                                    value={item.unit_price || ""}
-                                    onChange={(e) => updateItem(index, "unit_price", Number.parseFloat(e.target.value) || 0)}
-                                    min="0"
-                                    step="1"
-                                    className="h-8 text-sm"
-                                  />
+                            <div className="space-y-3">
+                              {/* ── Zona: Lo que compras ── */}
+                              <div className="rounded-lg border border-primary/15 bg-primary/[0.02] p-3">
+                                <p className="text-[10px] font-semibold uppercase tracking-wider text-primary mb-2.5">
+                                  Lo que compras
+                                </p>
+                                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                  <div className="space-y-1">
+                                    <Label className="text-[11px] font-medium text-muted-foreground">Unidad de compra</Label>
+                                    <Select value={item.purchase_unit} onValueChange={(v) => updateItem(index, "purchase_unit", v)}>
+                                      <SelectTrigger className="h-8 text-sm">
+                                        <SelectValue />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {PURCHASE_UNITS.map((u) => (
+                                          <SelectItem key={u.value} value={u.value}>{u.label}</SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <Label className="text-[11px] font-medium text-muted-foreground">
+                                      Unidades por {item.purchase_unit === "caja" ? "caja" : "unidad"}
+                                    </Label>
+                                    <Input
+                                      type="number"
+                                      placeholder="Ej: 5"
+                                      value={item.content_per_unit || ""}
+                                      onChange={(e) => updateItem(index, "content_per_unit", Number.parseFloat(e.target.value) || 0)}
+                                      min="0"
+                                      step="0.01"
+                                      className="h-8 text-sm"
+                                    />
+                                    <p className="text-[10px] text-muted-foreground">
+                                      Cada {item.purchase_unit} trae {item.content_per_unit || "?"} {item.storage_unit}
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <Label className="text-[11px] font-medium text-muted-foreground">Cantidad comprada</Label>
+                                    <Input
+                                      type="number"
+                                      placeholder="Ej: 2"
+                                      value={item.quantity_purchased || ""}
+                                      onChange={(e) => updateItem(index, "quantity_purchased", Number.parseFloat(e.target.value) || 0)}
+                                      min="0"
+                                      step="1"
+                                      className="h-8 text-sm"
+                                    />
+                                    <p className="text-[10px] text-muted-foreground">
+                                      {item.quantity_purchased || 0} {item.purchase_unit || "unidades"}
+                                    </p>
+                                  </div>
+                                  <div className="space-y-1">
+                                    <Label className="text-[11px] font-medium text-muted-foreground">
+                                      Precio neto por {item.purchase_unit}
+                                    </Label>
+                                    <div className="relative">
+                                      <span className="absolute left-2 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
+                                      <Input
+                                        type="text"
+                                        inputMode="numeric"
+                                        placeholder="0"
+                                        value={formatCLPInput(item.unit_price)}
+                                        onChange={(e) => updateItem(index, "unit_price", parseCLPInput(e.target.value))}
+                                        className="h-8 text-sm pl-6 font-medium"
+                                      />
+                                    </div>
+                                    <p className="text-[10px] text-muted-foreground">
+                                      {item.unit_price > 0 ? formatCLP(item.unit_price) : "$0"} por {item.purchase_unit}
+                                    </p>
+                                  </div>
                                 </div>
                               </div>
 
+                              {/* ── Zona: Lo que entra al inventario ── */}
                               {item.quantity_purchased > 0 && item.content_per_unit > 0 && (
-                                <div className="flex items-center gap-3 p-2.5 bg-emerald-500/5 border border-emerald-500/15 rounded-lg text-xs">
-                                  <Calculator className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                                  <span className="text-muted-foreground">
-                                    Subtotal: <span className="font-semibold text-foreground">{formatCLP(item.subtotal)}</span>
-                                  </span>
-                                  <span className="text-muted-foreground">·</span>
-                                  <span className="text-muted-foreground">
-                                    +Inventario: <span className="font-semibold text-emerald-600">{item.total_to_inventory} {item.storage_unit}</span>
-                                  </span>
+                                <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.03] p-3">
+                                  <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-600 mb-2.5">
+                                    Lo que entra al inventario
+                                  </p>
+                                  <div className="grid grid-cols-3 gap-3 text-xs">
+                                    <div className="flex items-center gap-2">
+                                      <div className="w-6 h-6 rounded bg-emerald-500/10 flex items-center justify-center shrink-0">
+                                        <Calculator className="h-3 w-3 text-emerald-600" />
+                                      </div>
+                                      <div>
+                                        <p className="text-muted-foreground">Total unidades</p>
+                                        <p className="font-semibold text-foreground">
+                                          {item.quantity_purchased} x {item.content_per_unit} = {item.total_to_inventory} {item.storage_unit}
+                                        </p>
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <div className="w-6 h-6 rounded bg-emerald-500/10 flex items-center justify-center shrink-0">
+                                        <DollarSign className="h-3 w-3 text-emerald-600" />
+                                      </div>
+                                      <div>
+                                        <p className="text-muted-foreground">Costo total</p>
+                                        <p className="font-semibold text-foreground">{formatCLP(item.subtotal)}</p>
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                      <div className="w-6 h-6 rounded bg-emerald-500/10 flex items-center justify-center shrink-0">
+                                        <TrendingUp className="h-3 w-3 text-emerald-600" />
+                                      </div>
+                                      <div>
+                                        <p className="text-muted-foreground">Precio / {item.storage_unit}</p>
+                                        <p className="font-semibold text-emerald-600">
+                                          {formatCLP(item.total_to_inventory > 0 ? item.subtotal / item.total_to_inventory : 0)}
+                                        </p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  {item.is_new_product && (
+                                    <div className="mt-2 flex items-center gap-1.5 text-[10px] text-amber-600">
+                                      <AlertCircle className="h-3 w-3" />
+                                      Producto nuevo: completa categoría y estado en Inventario
+                                    </div>
+                                  )}
                                 </div>
                               )}
-                            </>
+                            </div>
                           ) : (
                             <div className="grid grid-cols-3 gap-3">
                               <div className="space-y-1">
@@ -676,15 +742,17 @@ export function CreateExpenseDialog() {
                               </div>
                               <div className="space-y-1">
                                 <Label className="text-[11px] font-medium text-muted-foreground">Precio Unitario</Label>
-                                <Input
-                                  type="number"
-                                  placeholder="$0"
-                                  value={item.unit_price || ""}
-                                  onChange={(e) => updateItem(index, "unit_price", Number.parseFloat(e.target.value) || 0)}
-                                  min="0"
-                                  step="1"
-                                  className="h-8 text-sm"
-                                />
+                                <div className="relative">
+                                  <span className="absolute left-2 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
+                                  <Input
+                                    type="text"
+                                    inputMode="numeric"
+                                    placeholder="0"
+                                    value={formatCLPInput(item.unit_price)}
+                                    onChange={(e) => updateItem(index, "unit_price", parseCLPInput(e.target.value))}
+                                    className="h-8 text-sm pl-6 font-medium"
+                                  />
+                                </div>
                               </div>
                               <div className="space-y-1">
                                 <Label className="text-[11px] font-medium text-muted-foreground">Subtotal</Label>

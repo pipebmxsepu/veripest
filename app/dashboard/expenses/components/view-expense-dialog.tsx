@@ -11,6 +11,10 @@ import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import { getExpenseItems } from "@/actions/expenses"
 
+function formatCLP(value: number): string {
+  return "$" + Math.round(value).toLocaleString("es-CL")
+}
+
 interface ViewExpenseDialogProps {
   expense: any
   open: boolean
@@ -162,11 +166,11 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
                             {item.inventory_products?.storage_unit || ""}
                           </p>
                         </div>
-                        <p className="font-semibold text-sm">${Number(item.subtotal || 0).toLocaleString("es-CL")}</p>
+                        <p className="font-semibold text-sm">{formatCLP(Number(item.subtotal || 0))}</p>
                       </div>
                       <div className="flex items-center justify-between text-xs text-muted-foreground">
                         <span>Cantidad: {item.quantity || 0}</span>
-                        <span>P.Unit: ${Number(item.unit_price || 0).toLocaleString("es-CL")}</span>
+                        <span>{formatCLP(Number(item.unit_price || 0))}</span>
                         {updatesInventory && <span className="text-green-600">+{item.total_to_inventory || 0}</span>}
                       </div>
                     </div>
@@ -209,10 +213,10 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
                           </TableCell>
                           <TableCell className="text-center text-xs">{item.quantity || 0}</TableCell>
                           <TableCell className="text-right text-xs">
-                            ${Number(item.unit_price || 0).toLocaleString("es-CL")}
+                            {formatCLP(Number(item.unit_price || 0))}
                           </TableCell>
                           <TableCell className="text-right text-xs font-medium">
-                            ${Number(item.subtotal || 0).toLocaleString("es-CL")}
+{formatCLP(Number(item.subtotal || 0))}
                           </TableCell>
                           {updatesInventory && (
                             <TableCell className="text-right text-xs text-green-600">
@@ -234,21 +238,20 @@ export function ViewExpenseDialog({ expense, open, onOpenChange }: ViewExpenseDi
             <div className="w-full sm:w-64 space-y-2">
               <div className="flex justify-between text-xs sm:text-sm">
                 <span className="text-muted-foreground">Subtotal Neto:</span>
-                <span>${Math.round(Number(expense.total_amount || 0) / 1.19).toLocaleString("es-CL")}</span>
+                <span>{formatCLP(Math.round(Number(expense.total_amount || 0) / 1.19))}</span>
               </div>
               <div className="flex justify-between text-xs sm:text-sm">
                 <span className="text-muted-foreground">IVA (19%):</span>
                 <span>
-                  $
-                  {Math.round(
-                    Number(expense.total_amount || 0) - Number(expense.total_amount || 0) / 1.19,
-                  ).toLocaleString("es-CL")}
+                  {formatCLP(
+                    Math.round(Number(expense.total_amount || 0) - Number(expense.total_amount || 0) / 1.19),
+                  )}
                 </span>
               </div>
               <Separator />
               <div className="flex justify-between font-semibold text-base sm:text-lg">
                 <span>Total:</span>
-                <span>${Number(expense.total_amount || 0).toLocaleString("es-CL")}</span>
+                <span>{formatCLP(Number(expense.total_amount || 0))}</span>
               </div>
             </div>
           </div>
