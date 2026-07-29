@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation"
 import { createBrowserClient } from "@supabase/ssr"
-import { User, Mail, Phone, Building2, LogOut } from "lucide-react"
+import Link from "next/link"
+import { User, Mail, Phone, Building2, LogOut, ChevronLeft } from "lucide-react"
 
 interface ProfileContentProps {
   name: string
@@ -29,6 +30,14 @@ export function ProfileContent({ name, email, phone, company }: ProfileContentPr
   return (
     <div className="min-h-screen bg-[#f5f5f0] pb-20">
       <div className="max-w-lg mx-auto px-4 pt-6 space-y-4">
+        {/* Back + title */}
+        <div className="flex items-center gap-3">
+          <Link href="/tecnico" className="p-2 -ml-2 rounded-lg hover:bg-[#1b263b]/5 transition-colors">
+            <ChevronLeft className="h-5 w-5 text-[#1b263b]" />
+          </Link>
+          <h1 className="text-[#1b263b] font-semibold text-lg">Mi perfil</h1>
+        </div>
+
         {/* Avatar + name */}
         <div className="flex flex-col items-center gap-3">
           <div className="w-20 h-20 rounded-full bg-[#1b263b] flex items-center justify-center">

@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useMemo, useState } from "react"
-import { ChevronRight, Clock, MapPin, Search, Filter } from "lucide-react"
+import { ChevronRight, ChevronLeft, Clock, MapPin, Search } from "lucide-react"
 
 const STATUS_MAP: Record<string, { label: string; dot: string }> = {
   completed: { label: "Completado", dot: "bg-[#52b788]" },
@@ -27,7 +27,12 @@ export function HistorialContent({ services }: { services: any[] }) {
   return (
     <div className="min-h-screen bg-[#f5f5f0] pb-20">
       <div className="max-w-lg mx-auto px-4 pt-4 space-y-4">
-        <h1 className="text-[#1b263b] font-semibold text-lg">Historial de servicios</h1>
+        <div className="flex items-center gap-3">
+          <Link href="/tecnico" className="p-2 -ml-2 rounded-lg hover:bg-[#1b263b]/5 transition-colors">
+            <ChevronLeft className="h-5 w-5 text-[#1b263b]" />
+          </Link>
+          <h1 className="text-[#1b263b] font-semibold text-lg">Historial de servicios</h1>
+        </div>
 
         {/* Search */}
         <div className="relative">

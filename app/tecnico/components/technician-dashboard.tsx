@@ -159,7 +159,6 @@ export function TechnicianDashboard({
                 })}
               </p>
             </div>
-            <img src="/logo-icon.svg" alt="VeriPest" className="h-12 w-12 mt-1" />
           </div>
 
           {/* Stat pills */}
