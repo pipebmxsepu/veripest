@@ -5,7 +5,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
-import { MapPin, AlertCircle, CheckCircle2, Clock, PlayCircle, ArrowLeft, ArrowRight } from "lucide-react"
+import { Progress } from "@/components/ui/progress"
+import { MapPin, AlertCircle, AlertTriangle, CheckCircle2, Clock, PlayCircle, ArrowLeft, ArrowRight, ChevronRight, Navigation } from "lucide-react"
 import { getCurrentPosition, validateLocationProximity } from "@/lib/gps-validation"
 import { queueOperation, cacheServiceData } from "@/lib/offline-db"
 import { useRouter } from "next/navigation"
@@ -430,21 +431,41 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   if (currentStep === "service_picker") {
     const allDone = categorySteps.every((s) => s.completed)
 
+    const progressPct = categorySteps.length > 0 ? (completedCategories.size / categorySteps.length) * 100 : 0
+
     return (
       <div className="min-h-screen bg-gray-50 pb-6">
-        <div className="bg-[#1b263b] text-white p-6 mb-6">
+        <div className="bg-[#1b263b] text-white px-6 pt-6 pb-8">
           <div className="max-w-4xl mx-auto">
-            <h1 className="text-xl font-bold mb-1">{service.client?.client_name}</h1>
-            <p className="text-white/70">{service.location?.location_name}</p>
+            <button
+              type="button"
+              onClick={() => router.back()}
+              className="flex items-center gap-1.5 text-white/70 hover:text-white text-sm mb-4 -ml-0.5 transition-colors"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Volver
+            </button>
+            <h1 className="text-xl font-bold mb-1 text-balance">{service.client?.client_name}</h1>
+            <p className="text-white/70 text-sm">{service.location?.location_name}</p>
+            <div className="mt-4">
+              <div className="flex items-center justify-between text-xs mb-1.5">
+                <span className="text-white/70">Progreso del servicio</span>
+                <span className="font-semibold">
+                  {completedCategories.size} de {categorySteps.length}
+                </span>
+              </div>
+              <Progress
+                value={progressPct}
+                className="h-2 bg-white/15 [&>div]:bg-[#52b788]"
+              />
+            </div>
           </div>
         </div>
-        <div className="max-w-4xl mx-auto px-4 space-y-4">
+        <div className="max-w-4xl mx-auto px-4 -mt-4 space-y-4">
           <Card className="border-0 shadow-md">
             <CardHeader>
-              <CardTitle>Selecciona el servicio a realizar</CardTitle>
-              <CardDescription>
-                {completedCategories.size} de {categorySteps.length} completados
-              </CardDescription>
+              <CardTitle className="text-base">Selecciona el servicio a realizar</CardTitle>
+              <CardDescription>Toca una categoría para registrar la inspección</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {categorySteps.map((step) => (
@@ -459,27 +480,29 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
                       setCurrentStep("inspecting")
                     }
                   }}
-                  className={`w-full flex items-center gap-4 p-4 rounded-xl border-2 text-left transition-all ${
+                  className={`group w-full flex items-center gap-4 p-4 rounded-xl border text-left transition-all ${
                     step.completed
-                      ? "border-green-300 bg-green-50/50"
-                      : "border-gray-200 hover:border-blue-300 hover:bg-blue-50/50"
+                      ? "border-[#52b788]/40 bg-[#52b788]/5"
+                      : "border-gray-200 hover:border-[#2d6a4f]/50 hover:bg-[#2d6a4f]/5 active:scale-[0.99]"
                   }`}
                 >
-                  <div className={`flex-shrink-0 h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold ${
-                    step.completed ? "bg-green-500 text-white" : "bg-blue-600 text-white"
+                  <div className={`flex-shrink-0 h-11 w-11 rounded-full flex items-center justify-center text-sm font-bold ${
+                    step.completed ? "bg-[#2d6a4f] text-white" : "bg-[#1b263b] text-white"
                   }`}>
                     {step.completed ? <CheckCircle2 className="h-5 w-5" /> : (step.deviceCount || "A")}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-sm">
+                    <p className="font-semibold text-sm text-[#1b263b]">
                       {SERVICE_CATEGORY_LABELS[step.category?.toLowerCase()] || step.name}
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {step.type === "device" ? `${step.deviceCount} dispositivos` : "Formulario de área"}
+                      {step.type === "device" ? `${step.deviceCount} dispositivo${step.deviceCount === 1 ? "" : "s"}` : "Formulario de área"}
                     </p>
                   </div>
-                  {step.completed && (
-                    <Badge className="bg-green-100 text-green-700 border-green-200">Completado</Badge>
+                  {step.completed ? (
+                    <Badge className="bg-[#52b788]/15 text-[#2d6a4f] border-[#52b788]/30 hover:bg-[#52b788]/15">Completado</Badge>
+                  ) : (
+                    <ChevronRight className="h-5 w-5 text-gray-300 group-hover:text-[#2d6a4f] transition-colors flex-shrink-0" />
                   )}
                 </button>
               ))}
@@ -589,7 +612,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   // ── START screen ─────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-gray-50 pb-6">
-      <div className="bg-[#1b263b] text-white p-6 mb-6">
+      <div className="bg-[#1b263b] text-white px-6 pt-6 pb-8">
         <div className="max-w-4xl mx-auto">
           <button
             type="button"
@@ -599,8 +622,8 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
             <ArrowLeft className="h-4 w-4" />
             Volver
           </button>
-          <h1 className="text-2xl font-bold mb-2">{service.client.client_name}</h1>
-          <p className="text-blue-100">{service.location.location_name}</p>
+          <h1 className="text-2xl font-bold mb-2 text-balance">{service.client.client_name}</h1>
+          <p className="text-white/70">{service.location.location_name}</p>
           <div className="flex items-center gap-2 mt-3 flex-wrap">
             {catTypes.map((st) => (
               <Badge key={st.id} className="bg-white/15 text-white border-white/20">
@@ -615,42 +638,44 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto px-4 space-y-4">
+      <div className="max-w-4xl mx-auto px-4 -mt-4 space-y-4">
         <Card className="border-0 shadow-md">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <MapPin className="h-5 w-5" />
+            <CardTitle className="flex items-center gap-2 text-base">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1b263b]/5 text-[#1b263b]">
+                <MapPin className="h-4 w-4" />
+              </span>
               Ubicación del Servicio
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <div>
-              <p className="text-sm text-gray-600 mb-1">Dirección</p>
-              <p className="font-medium">{service.location.address}</p>
+          <CardContent className="space-y-4">
+            <div className="rounded-lg bg-gray-50 p-3">
+              <p className="text-xs font-medium uppercase tracking-wide text-gray-500 mb-1">Dirección</p>
+              <p className="font-semibold text-[#1b263b] text-balance">{service.location.address}</p>
             </div>
             {service.location.access_instructions && (
-              <div>
-                <p className="text-sm text-gray-600 mb-1">Instrucciones de Acceso</p>
-                <p className="text-sm">{service.location.access_instructions}</p>
+              <div className="rounded-lg bg-gray-50 p-3">
+                <p className="text-xs font-medium uppercase tracking-wide text-gray-500 mb-1">Instrucciones de Acceso</p>
+                <p className="text-sm text-gray-700">{service.location.access_instructions}</p>
               </div>
             )}
             {service.location.special_instructions && (
-              <Alert>
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription className="text-sm">{service.location.special_instructions}</AlertDescription>
+              <Alert className="border-amber-200 bg-amber-50 text-amber-900">
+                <AlertTriangle className="h-4 w-4 text-amber-600" />
+                <AlertDescription className="text-sm text-amber-900">{service.location.special_instructions}</AlertDescription>
               </Alert>
             )}
             {service.location.latitude && service.location.longitude && (
               <Button
                 variant="outline"
-                className="w-full bg-transparent"
+                className="w-full bg-transparent border-[#1b263b]/15 text-[#1b263b] hover:bg-[#1b263b]/5"
                 onClick={() => {
                   const url = `https://www.google.com/maps/dir/?api=1&destination=${service.location.latitude},${service.location.longitude}`
                   window.open(url, "_blank")
                 }}
               >
-                <MapPin className="h-4 w-4 mr-2" />
-                Abrir en Google Maps
+                <Navigation className="h-4 w-4 mr-2" />
+                Cómo llegar (Google Maps)
               </Button>
             )}
           </CardContent>
@@ -658,26 +683,28 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
 
         <Card className="border-0 shadow-md">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <PlayCircle className="h-5 w-5" />
+            <CardTitle className="flex items-center gap-2 text-base">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2d6a4f]/10 text-[#2d6a4f]">
+                <PlayCircle className="h-4 w-4" />
+              </span>
               Iniciar Servicio
             </CardTitle>
             <CardDescription>Al iniciar se registrará tu ubicación y hora automáticamente</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
             {gpsWarning && (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription className="text-sm">{gpsWarning}</AlertDescription>
+              <Alert className="border-amber-200 bg-amber-50">
+                <AlertTriangle className="h-4 w-4 text-amber-600" />
+                <AlertDescription className="text-sm text-amber-900">{gpsWarning}</AlertDescription>
               </Alert>
             )}
             {startError && (
-              <Alert variant="destructive">
+              <Alert variant="destructive" className="border-red-200 bg-red-50">
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription className="text-sm">{startError}</AlertDescription>
               </Alert>
             )}
-            <Button onClick={handleStartService} disabled={isLoadingGPS} className="w-full bg-[#1b263b] hover:bg-[#0f172a] text-white" size="lg">
+            <Button onClick={handleStartService} disabled={isLoadingGPS} className="w-full bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold shadow-sm" size="lg">
               {isLoadingGPS ? (
                 <>
                   <div className="h-5 w-5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />
