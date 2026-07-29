@@ -149,7 +149,6 @@ export function TechnicianDashboard({
         <div className="max-w-lg mx-auto">
           <div className="flex items-start justify-between">
             <div>
-              <p className="text-white/50 text-xs uppercase tracking-widest mb-1">VeriPest Técnico</p>
               <h1 className="text-white text-2xl font-bold leading-tight">Hola, {firstName}</h1>
               <p className="text-white/50 text-sm mt-0.5 capitalize">
                 {new Date().toLocaleDateString("es-CL", {
