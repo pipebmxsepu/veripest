@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useMemo } from "react"
+import React, { useMemo, useState } from "react"
 import Link from "next/link"
 import {
   Clock,
@@ -13,7 +13,9 @@ import {
   Wrench,
   TrendingUp,
   Star,
+  X,
 } from "lucide-react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 
 interface TechnicianDashboardProps {
   technician: any
@@ -37,6 +39,13 @@ export function TechnicianDashboard({
   const completedServices = useMemo(() => todayServices.filter((s) => s.status === "completed"), [todayServices])
 
   const firstName = technician?.full_name?.split(" ")[0] || "Técnico"
+
+  // Selected day for week grid (defaults to today)
+  const [selectedDate, setSelectedDate] = useState<string>(() => {
+    const t = new Date()
+    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`
+  })
+  const [showDayDialog, setShowDayDialog] = useState(false)
 
   // Current date string for highlighting today in week grid
   const todayStr = useMemo(() => {
@@ -72,6 +81,18 @@ export function TechnicianDashboard({
       completedThisWeek: all.filter((s) => s.status === "completed").length,
     }
   }, [weekServices, todayServices, upcomingServices])
+
+  // Services for the selected day
+  const selectedDayServices = useMemo(() => {
+    return allWeekServices.filter((s) => s.scheduled_date?.slice(0, 10) === selectedDate)
+  }, [allWeekServices, selectedDate])
+
+  // Formatted label for selected day
+  const selectedDayLabel = useMemo(() => {
+    const [y, m, d] = selectedDate.split("-").map(Number)
+    const date = new Date(y, m - 1, d)
+    return date.toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" })
+  }, [selectedDate])
 
   const onTimeRate =
     metrics?.total_services_completed > 0
@@ -115,21 +136,29 @@ export function TechnicianDashboard({
                 const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
                 const count = countByDate[key] || 0
                 const isToday = key === todayStr
+                const isSelected = key === selectedDate
                 return (
-                  <div key={i} className="flex flex-col items-center gap-1">
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => { setSelectedDate(key); setShowDayDialog(true) }}
+                    className="flex flex-col items-center gap-1 focus:outline-none"
+                  >
                     <span className={`text-[10px] ${isToday ? "text-[#52b788] font-bold" : "text-white/40"}`}>
                       {DAY_LABELS[i]}
                     </span>
                     <div
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-semibold
-                        ${isToday ? "bg-[#52b788] text-white" : count > 0 ? "bg-white/15 text-white" : "bg-white/5 text-white/20"}`}
+                      className={`relative w-7 h-7 rounded-lg flex items-center justify-center text-xs font-semibold transition-all
+                        ${isToday ? "bg-[#52b788] text-white" : isSelected ? "bg-white/20 text-white ring-1 ring-white/40" : count > 0 ? "bg-white/15 text-white" : "bg-white/5 text-white/20"}`}
                     >
-                      {count > 0 ? count : d.getDate()}
+                      {d.getDate()}
+                      {count > 0 && (
+                        <span className="absolute -top-1 -right-1 min-w-[14px] h-[14px] rounded-full bg-amber-500 text-white text-[8px] font-bold flex items-center justify-center px-0.5 leading-none">
+                          {count}
+                        </span>
+                      )}
                     </div>
-                    {count > 0 && !isToday && (
-                      <span className="h-1 w-1 rounded-full bg-white/30" />
-                    )}
-                  </div>
+                  </button>
                 )
               })}
             </div>
@@ -159,21 +188,23 @@ export function TechnicianDashboard({
           </Link>
         ))}
 
-        {/* ── Servicios de hoy ─────────────────────────────────────────── */}
+        {/* ── Servicios del día seleccionado ──────────────────────────── */}
         <section>
           <div className="flex items-center justify-between mb-3">
-            <h2 className="text-[#1b263b] font-semibold text-base">Servicios de hoy</h2>
+            <h2 className="text-[#1b263b] font-semibold text-base capitalize">
+              {selectedDate === todayStr ? "Servicios de hoy" : `Servicios del ${selectedDayLabel}`}
+            </h2>
             <span className="text-xs text-[#1b263b]/40">
-              {todayServices.filter((s) => s.status !== "in_progress").length} servicio(s)
+              {selectedDayServices.filter((s) => s.status !== "in_progress").length} servicio(s)
             </span>
           </div>
 
-          {todayServices.filter((s) => s.status !== "in_progress").length === 0 &&
-          inProgressServices.length === 0 ? (
-            <EmptyServiceCard />
+          {selectedDayServices.filter((s) => s.status !== "in_progress").length === 0 &&
+          (selectedDate === todayStr ? inProgressServices.length === 0 : true) ? (
+            <EmptyServiceCard isToday={selectedDate === todayStr} />
           ) : (
             <div className="space-y-2">
-              {todayServices
+              {selectedDayServices
                 .filter((s) => s.status !== "in_progress")
                 .map((service) => (
                   <ServiceCard key={service.id} service={service} />
@@ -275,6 +306,45 @@ export function TechnicianDashboard({
           </div>
         </section>
       </div>
+
+      {/* ── Day services dialog ───────────────────────────────────────── */}
+      <Dialog open={showDayDialog} onOpenChange={setShowDayDialog}>
+        <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="capitalize">{selectedDayLabel}</DialogTitle>
+          </DialogHeader>
+          {selectedDayServices.length === 0 ? (
+            <div className="py-8 text-center">
+              <CheckCircle2 className="h-10 w-10 text-[#52b788]/50 mx-auto mb-2" />
+              <p className="text-sm text-[#1b263b]/50">Sin servicios programados</p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {selectedDayServices.map((service) => (
+                <Link key={service.id} href={`/tecnico/service/${service.id}`}>
+                  <div className="bg-[#f5f5f0] rounded-xl px-4 py-3 flex items-center gap-3 active:scale-[0.98] transition-transform">
+                    <span className={`flex-shrink-0 h-2.5 w-2.5 rounded-full ${
+                      service.status === "completed" ? "bg-[#52b788]" :
+                      service.status === "in_progress" ? "bg-amber-400" :
+                      service.status === "cancelled" ? "bg-red-400" : "bg-blue-400"
+                    }`} />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-[#1b263b] text-sm truncate">{service.client?.client_name}</p>
+                      <p className="text-xs text-[#1b263b]/50 truncate">{service.location?.location_name}</p>
+                      {service.scheduled_time && (
+                        <span className="flex items-center gap-1 text-[10px] text-[#1b263b]/40 mt-1">
+                          <Clock className="h-3 w-3" /> {service.scheduled_time}
+                        </span>
+                      )}
+                    </div>
+                    <ChevronRight className="h-4 w-4 text-[#1b263b]/30 flex-shrink-0" />
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -350,11 +420,13 @@ function ServiceCard({ service }: { service: any }) {
   )
 }
 
-function EmptyServiceCard() {
+function EmptyServiceCard({ isToday = true }: { isToday?: boolean }) {
   return (
     <div className="bg-white rounded-2xl px-4 py-8 text-center shadow-sm">
       <CheckCircle2 className="h-10 w-10 text-[#52b788]/50 mx-auto mb-2" />
-      <p className="text-sm font-medium text-[#1b263b]/50">Sin servicios programados para hoy</p>
+      <p className="text-sm font-medium text-[#1b263b]/50">
+        {isToday ? "Sin servicios programados para hoy" : "Sin servicios para este día"}
+      </p>
     </div>
   )
 }
