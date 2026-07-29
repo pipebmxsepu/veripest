@@ -95,7 +95,15 @@ export function TechnicianDashboard({
   }, [])
 
   const { allServices, countByDate, totalThisWeek, completedThisWeek } = useMemo(() => {
-    const all = [...weekServices, ...todayServices, ...upcomingServices]
+    const raw = [...weekServices, ...todayServices, ...upcomingServices]
+    const seen = new Set<string>()
+    const all: typeof raw = []
+    for (const s of raw) {
+      if (!seen.has(s.id)) {
+        seen.add(s.id)
+        all.push(s)
+      }
+    }
     const counts: Record<string, number> = {}
     for (const s of all) {
       const d = s.scheduled_date?.slice(0, 10)
