@@ -17,7 +17,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { Plus, X, Search, Package, AlertCircle, Calculator } from "lucide-react"
+import { Plus, X, Search, Package, AlertCircle, Calculator, Receipt, CreditCard, ShoppingCart, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 import { createExpense, getExpenseCategories, getSuppliers } from "@/actions/expenses"
 import { getInventoryProducts, createInventoryProduct } from "@/actions/inventory"
@@ -344,475 +344,510 @@ export function CreateExpenseDialog() {
             Registrar Gasto
           </Button>
         </DialogTrigger>
-        <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col">
-          <DialogHeader>
-            <DialogTitle>Registrar Nuevo Gasto</DialogTitle>
-            <DialogDescription className="text-sm">
-              Complete la información del gasto. Las categorías que actualizan inventario agregarán stock
-              automáticamente.
+        <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col gap-0 p-0 overflow-hidden">
+          {/* Header */}
+          <div className="px-6 py-4 border-b bg-muted/30">
+            <DialogTitle className="text-lg">Registrar Nuevo Gasto</DialogTitle>
+            <DialogDescription className="text-sm mt-1">
+              Complete la información del gasto. Las categorías de inventario agregarán stock automáticamente.
             </DialogDescription>
-          </DialogHeader>
+          </div>
 
-          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto space-y-5 pr-2">
-            {/* ── Sección: Información General ── */}
-            <div className="space-y-3">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Información General</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="category" className="text-sm font-medium">
-                    Categoría *
-                  </Label>
-                  <Select value={categoryId} onValueChange={setCategoryId}>
-                    <SelectTrigger className="h-9">
-                      <SelectValue placeholder="Seleccionar categoría" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {categories.map((category) => (
-                        <SelectItem key={category.id} value={category.id}>
-                          <div className="flex items-center gap-2">
-                            {category.category_name}
-                            {category.updates_inventory && (
-                              <Badge
-                                variant="outline"
-                                className="text-[10px] px-1 py-0 bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
-                              >
-                                Inventario
-                              </Badge>
-                            )}
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+          <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto">
+            <div className="px-6 py-5 space-y-6">
+              {/* ── Sección: Información General ── */}
+              <fieldset className="space-y-3">
+                <legend className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <ShoppingCart className="h-3.5 w-3.5" />
+                  Información General
+                </legend>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="category" className="text-xs font-medium text-muted-foreground">
+                      Categoría *
+                    </Label>
+                    <Select value={categoryId} onValueChange={setCategoryId}>
+                      <SelectTrigger className="h-10">
+                        <SelectValue placeholder="Seleccionar categoría" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categories.map((category) => (
+                          <SelectItem key={category.id} value={category.id}>
+                            <div className="flex items-center gap-2">
+                              {category.category_name}
+                              {category.updates_inventory && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] px-1.5 py-0 bg-emerald-500/10 text-emerald-600 border-emerald-500/30 font-medium"
+                                >
+                                  Inventario
+                                </Badge>
+                              )}
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor="supplier" className="text-xs font-medium text-muted-foreground">
+                      Proveedor
+                    </Label>
+                    <Select value={supplierId} onValueChange={setSupplierId}>
+                      <SelectTrigger className="h-10">
+                        <SelectValue placeholder="Seleccionar o crear nuevo" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="new">+ Crear nuevo proveedor</SelectItem>
+                        {suppliers.map((supplier) => (
+                          <SelectItem key={supplier.id} value={supplier.id}>
+                            {supplier.supplier_name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="supplier" className="text-sm font-medium">
-                    Proveedor
-                  </Label>
-                  <Select value={supplierId} onValueChange={setSupplierId}>
-                    <SelectTrigger className="h-9">
-                    <SelectValue placeholder="Seleccionar o crear nuevo" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="new">+ Crear nuevo proveedor</SelectItem>
-                    {suppliers.map((supplier) => (
-                      <SelectItem key={supplier.id} value={supplier.id}>
-                        {supplier.supplier_name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                  </Select>
-                </div>
-              </div>
-            </div>
+                {supplierId === "new" && (
+                  <div className="p-3 bg-muted/50 rounded-lg border border-dashed space-y-2">
+                    <Label htmlFor="newSupplierName" className="text-xs font-medium text-muted-foreground">
+                      Nombre del Nuevo Proveedor *
+                    </Label>
+                    <Input
+                      id="newSupplierName"
+                      value={newSupplierName}
+                      onChange={(e) => setNewSupplierName(e.target.value)}
+                      placeholder="Ingrese el nombre del proveedor"
+                      className="h-9"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Se creará un proveedor rápido. Podrás completar sus datos después en Gestionar Proveedores.
+                    </p>
+                  </div>
+                )}
+              </fieldset>
 
-            {supplierId === "new" && (
-              <div className="space-y-1.5">
-                <Label htmlFor="newSupplierName" className="text-sm font-medium">
-                  Nombre del Nuevo Proveedor *
-                </Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="newSupplierName"
-                    value={newSupplierName}
-                    onChange={(e) => setNewSupplierName(e.target.value)}
-                    placeholder="Ingrese el nombre del proveedor"
-                    className="h-9"
-                  />
-                  <Badge
-                    variant="outline"
-                    className="bg-emerald-500/20 text-emerald-400 border-emerald-500/30 whitespace-nowrap"
-                  >
-                    + Crear nuevo proveedor
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Se creará un proveedor rápido. Podrás completar sus datos después en Gestionar Proveedores.
-                </p>
-              </div>
-            )}
-
-            {updatesInventory && (
-              <div className="flex items-start gap-3 p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-lg">
-                <Package className="h-5 w-5 text-emerald-600 mt-0.5 shrink-0" />
-                <div className="text-sm">
-                  <p className="font-medium text-emerald-700 dark:text-emerald-400">
-                    Esta categoría actualiza el inventario
-                  </p>
-                  <p className="text-muted-foreground mt-0.5">
-                    Los productos agregados se sumarán automáticamente al stock. Si el producto no existe, puedes
-                    crearlo rápidamente.
-                  </p>
-                </div>
-              </div>
-            )}
-
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                  {updatesInventory ? "Productos del Inventario *" : "Items del Gasto *"}
-                </h3>
-                <Button type="button" variant="outline" size="sm" onClick={addItem} className="h-8 bg-transparent">
-                  <Plus className="mr-1 h-3.5 w-3.5" />
-                  {updatesInventory ? "Agregar Producto" : "Agregar Item"}
-                </Button>
-              </div>
-
-              {items.length === 0 && (
-                <div className="flex flex-col items-center justify-center py-8 border-2 border-dashed border-muted rounded-lg">
-                  <Package className="h-10 w-10 text-muted-foreground/50 mb-2" />
-                  <p className="text-sm text-muted-foreground">
-                    {updatesInventory
-                      ? "Agrega productos del inventario para registrar la compra"
-                      : "Agrega items para registrar el gasto"}
-                  </p>
-                  <Button type="button" variant="link" size="sm" onClick={addItem} className="mt-1">
-                    <Plus className="mr-1 h-3.5 w-3.5" />
-                    {updatesInventory ? "Agregar primer producto" : "Agregar primer item"}
-                  </Button>
+              {/* ── Banner inventario ── */}
+              {updatesInventory && (
+                <div className="flex items-start gap-3 p-4 bg-emerald-500/5 border border-emerald-500/20 rounded-xl">
+                  <div className="p-2 bg-emerald-500/10 rounded-lg shrink-0">
+                    <Package className="h-4 w-4 text-emerald-600" />
+                  </div>
+                  <div className="text-sm space-y-0.5">
+                    <p className="font-medium text-emerald-700 dark:text-emerald-400">
+                      Actualización automática de inventario
+                    </p>
+                    <p className="text-muted-foreground text-xs leading-relaxed">
+                      Los productos se sumarán al stock al registrar el gasto. Si el producto no existe, puedes
+                      crearlo desde el buscador.
+                    </p>
+                  </div>
                 </div>
               )}
 
-              <div className="space-y-3">
-                {items.map((item, index) => (
-                  <div key={index} className="p-4 bg-muted/50 rounded-lg border space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex-1">
-                        {updatesInventory ? (
-                          <ProductCombobox
-                            products={products}
-                            selectedProductId={item.product_id}
-                            onSelect={(productId) => selectProduct(index, productId)}
-                            onCreateNew={(searchTerm) => openQuickProductModal(index, searchTerm)}
-                          />
-                        ) : (
-                          <Input
-                            placeholder="Nombre del item"
-                            value={item.product_name}
-                            onChange={(e) => updateItem(index, "product_name", e.target.value)}
-                            className="h-9 text-sm"
-                          />
-                        )}
-                      </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => removeItem(index)}
-                        className="h-8 w-8 shrink-0"
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
+              {/* ── Sección: Productos ── */}
+              <fieldset className="space-y-3">
+                <legend className="flex items-center justify-between text-xs font-semibold text-muted-foreground uppercase tracking-wider w-full">
+                  <span className="flex items-center gap-2">
+                    <Package className="h-3.5 w-3.5" />
+                    {updatesInventory ? "Productos del Inventario" : "Items del Gasto"}
+                    <span className="text-[10px] font-normal normal-case tracking-normal text-muted-foreground/70">
+                      {items.length > 0 ? `(${items.length})` : ""}
+                    </span>
+                  </span>
+                  <Button type="button" variant="outline" size="sm" onClick={addItem} className="h-7 text-xs">
+                    <Plus className="mr-1 h-3 w-3" />
+                    Agregar
+                  </Button>
+                </legend>
+
+                {items.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-10 border border-dashed rounded-xl bg-muted/20">
+                    <div className="p-3 bg-muted/50 rounded-full mb-3">
+                      <Package className="h-8 w-8 text-muted-foreground/40" />
                     </div>
-
-                    {/* Show selected product info */}
-                    {updatesInventory && item.product_id && (
-                      <div className="flex items-center gap-2">
-                        <Badge variant="secondary" className="text-xs">
-                          Se almacena en: {item.storage_unit?.toUpperCase()}
-                        </Badge>
-                        {item.is_new_product && (
-                          <Badge
-                            variant="outline"
-                            className="text-xs bg-amber-500/10 text-amber-600 border-amber-500/30"
-                          >
-                            <AlertCircle className="h-3 w-3 mr-1" />
-                            Completar datos en Inventario
-                          </Badge>
-                        )}
-                      </div>
-                    )}
-
-                    {updatesInventory && item.product_id ? (
-                      <>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                          <div className="space-y-1">
-                            <Label className="text-xs font-medium">Unidad de Compra</Label>
-                            <Select
-                              value={item.purchase_unit}
-                              onValueChange={(value) => updateItem(index, "purchase_unit", value)}
-                            >
-                              <SelectTrigger className="h-8 text-sm">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {PURCHASE_UNITS.map((unit) => (
-                                  <SelectItem key={unit.value} value={unit.value}>
-                                    {unit.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-xs font-medium">
-                              Contenido por {item.purchase_unit || "unidad"} ({item.storage_unit})
-                            </Label>
-                            <Input
-                              type="number"
-                              placeholder="Ej: 5"
-                              value={item.content_per_unit || ""}
-                              onChange={(e) =>
-                                updateItem(index, "content_per_unit", Number.parseFloat(e.target.value) || 0)
-                              }
-                              min="0"
-                              step="0.01"
-                              className="h-8 text-sm"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-xs font-medium">Cantidad ({item.purchase_unit}s)</Label>
-                            <Input
-                              type="number"
-                              placeholder="Ej: 5"
-                              value={item.quantity_purchased || ""}
-                              onChange={(e) =>
-                                updateItem(index, "quantity_purchased", Number.parseFloat(e.target.value) || 0)
-                              }
-                              min="0"
-                              step="1"
-                              className="h-8 text-sm"
-                            />
-                          </div>
-                          <div className="space-y-1">
-                            <Label className="text-xs font-medium">Precio por {item.purchase_unit}</Label>
-                            <Input
-                              type="number"
-                              placeholder="$0"
-                              value={item.unit_price || ""}
-                              onChange={(e) => updateItem(index, "unit_price", Number.parseFloat(e.target.value) || 0)}
-                              min="0"
-                              step="1"
-                              className="h-8 text-sm"
-                            />
-                          </div>
-                        </div>
-
-                        {/* Calculated summary for this item */}
-                        {item.quantity_purchased > 0 && item.content_per_unit > 0 && (
-                          <div className="flex items-center gap-4 p-2 bg-background rounded border text-sm">
-                            <Calculator className="h-4 w-4 text-muted-foreground shrink-0" />
-                            <div className="flex flex-wrap gap-x-4 gap-y-1">
-                              <span className="text-muted-foreground">
-                                Subtotal:{" "}
-                                <span className="font-medium text-foreground">
-                                  ${item.subtotal.toLocaleString("es-CL")}
-                                </span>
-                              </span>
-                              <span className="text-muted-foreground">
-                                Se agregarán al inventario:{" "}
-                                <span className="font-medium text-emerald-600">
-                                  {item.total_to_inventory} {item.storage_unit}
-                                </span>
-                              </span>
-                            </div>
-                          </div>
-                        )}
-                      </>
-                    ) : (
-                      /* Non-inventory items - simple fields */
-                      <div className="grid grid-cols-3 gap-3">
-                        <div className="space-y-1">
-                          <Label className="text-xs font-medium">Cantidad</Label>
-                          <Input
-                            type="number"
-                            placeholder="0"
-                            value={item.quantity_purchased || ""}
-                            onChange={(e) => {
-                              const qty = Number.parseFloat(e.target.value) || 0
-                              updateItem(index, "quantity_purchased", qty)
-                              updateItem(index, "content_per_unit", 1) // For non-inventory, 1:1
-                            }}
-                            min="0"
-                            step="1"
-                            className="h-8 text-sm"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-xs font-medium">Precio Neto/Unidad</Label>
-                          <Input
-                            type="number"
-                            placeholder="$0"
-                            value={item.unit_price || ""}
-                            onChange={(e) => updateItem(index, "unit_price", Number.parseFloat(e.target.value) || 0)}
-                            min="0"
-                            step="1"
-                            className="h-8 text-sm"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <Label className="text-xs font-medium">Subtotal Neto</Label>
-                          <Input
-                            type="text"
-                            value={`$${item.subtotal.toLocaleString("es-CL")}`}
-                            readOnly
-                            className="h-8 text-sm bg-background"
-                          />
-                        </div>
-                      </div>
-                    )}
+                    <p className="text-sm text-muted-foreground font-medium">
+                      {updatesInventory
+                        ? "Sin productos agregados"
+                        : "Sin items agregados"}
+                    </p>
+                    <p className="text-xs text-muted-foreground/70 mt-1 mb-3">
+                      {updatesInventory
+                        ? "Busca y agrega productos del inventario"
+                        : "Agrega items para registrar el gasto"}
+                    </p>
+                    <Button type="button" variant="secondary" size="sm" onClick={addItem} className="h-8 text-xs">
+                      <Plus className="mr-1 h-3 w-3" />
+                      {updatesInventory ? "Agregar primer producto" : "Agregar primer item"}
+                    </Button>
                   </div>
-                ))}
-              </div>
+                ) : (
+                  <div className="space-y-2">
+                    {items.map((item, index) => (
+                      <div
+                        key={index}
+                        className="relative group rounded-xl border bg-card hover:border-primary/30 transition-colors"
+                      >
+                        {/* Item header */}
+                        <div className="flex items-start gap-2 p-3 pb-0">
+                          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                            <span className="flex items-center justify-center w-5 h-5 rounded-full bg-primary/10 text-primary text-[10px] font-bold">
+                              {index + 1}
+                            </span>
+                            <span>Producto {index + 1}</span>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeItem(index)}
+                            className="h-6 w-6 ml-auto opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
 
+                        <div className="p-3 pt-2 space-y-3">
+                          {updatesInventory ? (
+                            <ProductCombobox
+                              products={products}
+                              selectedProductId={item.product_id}
+                              onSelect={(productId) => selectProduct(index, productId)}
+                              onCreateNew={(searchTerm) => openQuickProductModal(index, searchTerm)}
+                            />
+                          ) : (
+                            <Input
+                              placeholder="Nombre del item"
+                              value={item.product_name}
+                              onChange={(e) => updateItem(index, "product_name", e.target.value)}
+                              className="h-9 text-sm"
+                            />
+                          )}
+
+                          {updatesInventory && item.product_id && (
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <Badge variant="secondary" className="text-[10px] font-normal">
+                                Almacén: {item.storage_unit?.toUpperCase()}
+                              </Badge>
+                              {item.is_new_product && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-[10px] font-normal bg-amber-500/10 text-amber-600 border-amber-500/30"
+                                >
+                                  <AlertCircle className="h-3 w-3 mr-1" />
+                                  Completar en Inventario
+                                </Badge>
+                              )}
+                            </div>
+                          )}
+
+                          {updatesInventory && item.product_id ? (
+                            <>
+                              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                                <div className="space-y-1">
+                                  <Label className="text-[11px] font-medium text-muted-foreground">Unidad de Compra</Label>
+                                  <Select
+                                    value={item.purchase_unit}
+                                    onValueChange={(value) => updateItem(index, "purchase_unit", value)}
+                                  >
+                                    <SelectTrigger className="h-8 text-sm">
+                                      <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {PURCHASE_UNITS.map((unit) => (
+                                        <SelectItem key={unit.value} value={unit.value}>
+                                          {unit.label}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="text-[11px] font-medium text-muted-foreground">
+                                    Contenido / {item.purchase_unit || "unidad"} ({item.storage_unit})
+                                  </Label>
+                                  <Input
+                                    type="number"
+                                    placeholder="Ej: 5"
+                                    value={item.content_per_unit || ""}
+                                    onChange={(e) =>
+                                      updateItem(index, "content_per_unit", Number.parseFloat(e.target.value) || 0)
+                                    }
+                                    min="0"
+                                    step="0.01"
+                                    className="h-8 text-sm"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="text-[11px] font-medium text-muted-foreground">Cantidad ({item.purchase_unit}s)</Label>
+                                  <Input
+                                    type="number"
+                                    placeholder="Ej: 5"
+                                    value={item.quantity_purchased || ""}
+                                    onChange={(e) =>
+                                      updateItem(index, "quantity_purchased", Number.parseFloat(e.target.value) || 0)
+                                    }
+                                    min="0"
+                                    step="1"
+                                    className="h-8 text-sm"
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="text-[11px] font-medium text-muted-foreground">Precio / {item.purchase_unit}</Label>
+                                  <Input
+                                    type="number"
+                                    placeholder="$0"
+                                    value={item.unit_price || ""}
+                                    onChange={(e) => updateItem(index, "unit_price", Number.parseFloat(e.target.value) || 0)}
+                                    min="0"
+                                    step="1"
+                                    className="h-8 text-sm"
+                                  />
+                                </div>
+                              </div>
+
+                              {item.quantity_purchased > 0 && item.content_per_unit > 0 && (
+                                <div className="flex items-center gap-3 p-2.5 bg-emerald-500/5 border border-emerald-500/15 rounded-lg text-xs">
+                                  <Calculator className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                                  <span className="text-muted-foreground">
+                                    Subtotal: <span className="font-semibold text-foreground">${item.subtotal.toLocaleString("es-CL")}</span>
+                                  </span>
+                                  <span className="text-muted-foreground">·</span>
+                                  <span className="text-muted-foreground">
+                                    +Inventario: <span className="font-semibold text-emerald-600">{item.total_to_inventory} {item.storage_unit}</span>
+                                  </span>
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <div className="grid grid-cols-3 gap-3">
+                              <div className="space-y-1">
+                                <Label className="text-[11px] font-medium text-muted-foreground">Cantidad</Label>
+                                <Input
+                                  type="number"
+                                  placeholder="0"
+                                  value={item.quantity_purchased || ""}
+                                  onChange={(e) => {
+                                    const qty = Number.parseFloat(e.target.value) || 0
+                                    updateItem(index, "quantity_purchased", qty)
+                                    updateItem(index, "content_per_unit", 1)
+                                  }}
+                                  min="0"
+                                  step="1"
+                                  className="h-8 text-sm"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <Label className="text-[11px] font-medium text-muted-foreground">Precio Neto/Unidad</Label>
+                                <Input
+                                  type="number"
+                                  placeholder="$0"
+                                  value={item.unit_price || ""}
+                                  onChange={(e) => updateItem(index, "unit_price", Number.parseFloat(e.target.value) || 0)}
+                                  min="0"
+                                  step="1"
+                                  className="h-8 text-sm"
+                                />
+                              </div>
+                              <div className="space-y-1">
+                                <Label className="text-[11px] font-medium text-muted-foreground">Subtotal</Label>
+                                <div className="h-8 flex items-center px-3 text-sm font-medium bg-muted/50 rounded-md border">
+                                  ${item.subtotal.toLocaleString("es-CL")}
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
+
+              {/* ── Resumen de Totales ── */}
               {items.length > 0 && (
-                <div className="space-y-2 p-4 bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg border border-primary/20">
+                <div className="rounded-xl border bg-gradient-to-br from-primary/5 via-primary/[0.03] to-transparent p-4 space-y-2.5">
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Subtotal Neto:</span>
-                    <span className="font-medium">
+                    <span className="text-muted-foreground">Subtotal Neto</span>
+                    <span className="font-medium tabular-nums">
                       ${subtotal.toLocaleString("es-CL", { minimumFractionDigits: 0 })}
                     </span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">IVA (19%):</span>
-                    <span className="font-medium">
+                    <span className="text-muted-foreground">IVA (19%)</span>
+                    <span className="font-medium tabular-nums">
                       ${ivaAmount.toLocaleString("es-CL", { minimumFractionDigits: 0 })}
                     </span>
                   </div>
-                  <div className="flex justify-between border-t border-primary/20 pt-2">
-                    <span className="font-semibold">Total con IVA:</span>
-                    <span className="text-2xl font-bold text-primary">
+                  <div className="flex justify-between items-baseline pt-2 border-t border-primary/15">
+                    <span className="text-sm font-semibold">Total con IVA</span>
+                    <span className="text-2xl font-bold text-primary tabular-nums">
                       ${totalAmount.toLocaleString("es-CL", { minimumFractionDigits: 0 })}
                     </span>
                   </div>
                   {updatesInventory && items.some((i) => i.total_to_inventory > 0) && (
-                    <div className="flex justify-between border-t border-primary/20 pt-2 mt-2">
-                      <span className="text-sm text-muted-foreground">Total a inventario:</span>
-                      <div className="text-right">
-                        {items
-                          .filter((i) => i.total_to_inventory > 0)
-                          .map((item, idx) => (
-                            <div key={idx} className="text-sm">
-                              <span className="text-emerald-600 font-medium">
-                                +{item.total_to_inventory} {item.storage_unit}
-                              </span>
-                              <span className="text-muted-foreground ml-1">({item.product_name})</span>
-                            </div>
-                          ))}
+                    <div className="pt-2 border-t border-primary/10">
+                      <div className="flex justify-between items-start">
+                        <span className="text-xs text-muted-foreground">Ingreso a inventario</span>
+                        <div className="text-right space-y-0.5">
+                          {items
+                            .filter((i) => i.total_to_inventory > 0)
+                            .map((item, idx) => (
+                              <div key={idx} className="text-xs">
+                                <span className="text-emerald-600 font-medium">
+                                  +{item.total_to_inventory} {item.storage_unit}
+                                </span>
+                                <span className="text-muted-foreground ml-1">({item.product_name})</span>
+                              </div>
+                            ))}
+                        </div>
                       </div>
                     </div>
                   )}
                 </div>
               )}
-            </div>
 
-            {/* ── Sección: Factura y Fechas ── */}
-            <div className="space-y-3">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Factura y Fechas</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="invoiceNumber" className="text-sm font-medium">
-                    N° Factura *
-                  </Label>
-                  <Input
-                    id="invoiceNumber"
-                    value={invoiceNumber}
-                    onChange={(e) => setInvoiceNumber(e.target.value)}
-                    className="h-9"
-                    placeholder="Ej: 12345"
-                    required
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="purchaseDate" className="text-sm font-medium">
-                    Fecha de Compra *
-                  </Label>
-                  <Input
-                    id="purchaseDate"
-                    type="date"
-                    value={purchaseDate}
-                    onChange={(e) => setPurchaseDate(e.target.value)}
-                    className="h-9"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="dueDate" className="text-sm font-medium">
-                  Fecha de Vencimiento del Pago (opcional)
-                </Label>
-                <Input
-                  id="dueDate"
-                  type="date"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="h-9"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="description" className="text-sm font-medium">
-                  Descripción (opcional)
-                </Label>
-                <Textarea
-                  id="description"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Detalles adicionales del gasto"
-                  rows={2}
-                  className="text-sm resize-none"
-                />
-              </div>
-            </div>
-
-            {/* ── Sección: Pago ── */}
-            <div className="space-y-3">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Estado de Pago</h3>
-              <div className="flex items-center space-x-2">
-                <Checkbox id="isPaid" checked={isPaid} onCheckedChange={(checked) => setIsPaid(checked as boolean)} />
-                <Label htmlFor="isPaid" className="cursor-pointer text-sm font-medium">
-                  Gasto ya pagado
-                </Label>
-              </div>
-
-              {isPaid && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pl-6 border-l-2 border-primary/20 ml-1">
+              {/* ── Sección: Factura y Fechas ── */}
+              <fieldset className="space-y-3">
+                <legend className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <Receipt className="h-3.5 w-3.5" />
+                  Factura y Fechas
+                </legend>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="paymentDate" className="text-sm font-medium">
-                      Fecha de Pago
+                    <Label htmlFor="invoiceNumber" className="text-xs font-medium text-muted-foreground">
+                      N° Factura *
                     </Label>
                     <Input
-                      id="paymentDate"
-                      type="date"
-                      value={paymentDate}
-                      onChange={(e) => setPaymentDate(e.target.value)}
-                      className="h-9"
+                      id="invoiceNumber"
+                      value={invoiceNumber}
+                      onChange={(e) => setInvoiceNumber(e.target.value)}
+                      className="h-10"
+                      placeholder="Ej: 12345"
+                      required
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="paymentMethod" className="text-sm font-medium">
-                      Método de Pago
+                    <Label htmlFor="purchaseDate" className="text-xs font-medium text-muted-foreground">
+                      Fecha de Compra *
                     </Label>
-                    <Select value={paymentMethod} onValueChange={setPaymentMethod}>
-                      <SelectTrigger className="h-9">
-                        <SelectValue placeholder="Seleccionar" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="efectivo">Efectivo</SelectItem>
-                        <SelectItem value="transferencia">Transferencia</SelectItem>
-                        <SelectItem value="tarjeta_credito">Tarjeta Crédito</SelectItem>
-                        <SelectItem value="tarjeta_debito">Tarjeta Débito</SelectItem>
-                        <SelectItem value="cheque">Cheque</SelectItem>
-                        <SelectItem value="otro">Otro</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <Input
+                      id="purchaseDate"
+                      type="date"
+                      value={purchaseDate}
+                      onChange={(e) => setPurchaseDate(e.target.value)}
+                      className="h-10"
+                      required
+                    />
                   </div>
                 </div>
-              )}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="dueDate" className="text-xs font-medium text-muted-foreground">
+                      Fecha de Vencimiento
+                    </Label>
+                    <Input
+                      id="dueDate"
+                      type="date"
+                      value={dueDate}
+                      onChange={(e) => setDueDate(e.target.value)}
+                      className="h-10"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="description" className="text-xs font-medium text-muted-foreground">
+                      Descripción
+                    </Label>
+                    <Input
+                      id="description"
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Detalles del gasto"
+                      className="h-10"
+                    />
+                  </div>
+                </div>
+              </fieldset>
+
+              {/* ── Sección: Pago ── */}
+              <fieldset className="space-y-3">
+                <legend className="flex items-center gap-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  <CreditCard className="h-3.5 w-3.5" />
+                  Estado de Pago
+                </legend>
+                <div className="flex items-center gap-3 p-3 rounded-lg border bg-muted/20 hover:bg-muted/30 transition-colors">
+                  <Checkbox
+                    id="isPaid"
+                    checked={isPaid}
+                    onCheckedChange={(checked) => setIsPaid(checked as boolean)}
+                    className="data-[state=checked]:bg-primary"
+                  />
+                  <Label htmlFor="isPaid" className="cursor-pointer text-sm font-medium flex-1">
+                    Marcar como pagado
+                  </Label>
+                  {isPaid && (
+                    <Badge variant="secondary" className="text-[10px]">
+                      Pagado
+                    </Badge>
+                  )}
+                </div>
+
+                {isPaid && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pl-2 border-l-2 border-primary/20 ml-4">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="paymentDate" className="text-xs font-medium text-muted-foreground">
+                        Fecha de Pago
+                      </Label>
+                      <Input
+                        id="paymentDate"
+                        type="date"
+                        value={paymentDate}
+                        onChange={(e) => setPaymentDate(e.target.value)}
+                        className="h-10"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="paymentMethod" className="text-xs font-medium text-muted-foreground">
+                        Método de Pago
+                      </Label>
+                      <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+                        <SelectTrigger className="h-10">
+                          <SelectValue placeholder="Seleccionar método" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="efectivo">Efectivo</SelectItem>
+                          <SelectItem value="transferencia">Transferencia</SelectItem>
+                          <SelectItem value="tarjeta_credito">Tarjeta Crédito</SelectItem>
+                          <SelectItem value="tarjeta_debito">Tarjeta Débito</SelectItem>
+                          <SelectItem value="cheque">Cheque</SelectItem>
+                          <SelectItem value="otro">Otro</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                )}
+              </fieldset>
             </div>
           </form>
 
-          <DialogFooter className="border-t pt-4 mt-4">
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+          {/* Footer */}
+          <div className="px-6 py-4 border-t bg-muted/20 flex items-center justify-between">
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)} className="text-muted-foreground">
               Cancelar
             </Button>
-            <Button onClick={handleSubmit} disabled={loading}>
-              {loading ? "Registrando..." : "Registrar Gasto"}
+            <Button onClick={handleSubmit} disabled={loading} className="px-6">
+              {loading ? (
+                <>
+                  <span className="animate-spin mr-2 h-4 w-4 border-2 border-current border-t-transparent rounded-full" />
+                  Registrando...
+                </>
+              ) : (
+                "Registrar Gasto"
+              )}
             </Button>
-          </DialogFooter>
+          </div>
         </DialogContent>
       </Dialog>
 
@@ -829,7 +864,7 @@ export function CreateExpenseDialog() {
 
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="productName" className="text-sm font-medium">
+              <Label htmlFor="productName" className="text-xs font-medium text-muted-foreground">
                 Nombre del Producto *
               </Label>
               <Input
@@ -837,18 +872,18 @@ export function CreateExpenseDialog() {
                 value={quickProduct.name}
                 onChange={(e) => setQuickProduct({ ...quickProduct, name: e.target.value })}
                 placeholder="Ej: Rodenticida Brodifacouma"
-                className="h-9"
+                className="h-10"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-sm font-medium">Unidad de Almacenamiento *</Label>
+                <Label className="text-xs font-medium text-muted-foreground">Unidad de Almacenamiento *</Label>
                 <Select
                   value={quickProduct.storage_unit}
                   onValueChange={(value) => setQuickProduct({ ...quickProduct, storage_unit: value })}
                 >
-                  <SelectTrigger className="h-9">
+                  <SelectTrigger className="h-10">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -862,12 +897,12 @@ export function CreateExpenseDialog() {
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-sm font-medium">Unidad de Aplicación *</Label>
+                <Label className="text-xs font-medium text-muted-foreground">Unidad de Aplicación *</Label>
                 <Select
                   value={quickProduct.application_unit}
                   onValueChange={(value) => setQuickProduct({ ...quickProduct, application_unit: value })}
                 >
-                  <SelectTrigger className="h-9">
+                  <SelectTrigger className="h-10">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -881,17 +916,17 @@ export function CreateExpenseDialog() {
               </div>
             </div>
 
-            <div className="flex items-start gap-2 p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg">
+            <div className="flex items-start gap-2.5 p-3 bg-amber-500/5 border border-amber-500/20 rounded-lg">
               <AlertCircle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
-              <p className="text-xs text-muted-foreground">
-                El producto quedará marcado como "incompleto". Verás un recordatorio en el módulo de Inventario para
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                El producto quedará marcado como "incompleto". Verás un recordatorio en Inventario para
                 completar los datos (registro ISP/SAG, toxicidad, etc.).
               </p>
             </div>
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setShowQuickProductModal(false)}>
+            <Button type="button" variant="ghost" onClick={() => setShowQuickProductModal(false)}>
               Cancelar
             </Button>
             <Button onClick={handleCreateQuickProduct} disabled={creatingProduct}>
