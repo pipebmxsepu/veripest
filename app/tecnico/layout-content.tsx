@@ -53,10 +53,10 @@ export default function TechnicianLayoutContent({ children }: { children: React.
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="text-center">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent mx-auto mb-4" />
-          <p className="text-muted-foreground">Verificando credenciales...</p>
+      <div className="flex min-h-screen items-center justify-center bg-[#f5f5f0]">
+        <div className="flex flex-col items-center gap-4">
+          <img src="/logo-icon.svg" alt="VeriPest" className="h-16 w-16 animate-pulse" />
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#1b263b] border-t-transparent" />
         </div>
       </div>
     )

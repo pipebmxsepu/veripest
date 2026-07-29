@@ -81,19 +81,11 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
 
   if (isLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-gradient-to-br from-slate-50 via-white to-slate-100 p-4">
-        <Card className="w-full max-w-md bg-white/80 backdrop-blur-xl border-0 shadow-2xl rounded-2xl">
-          <CardContent className="p-8 text-center">
-            <div className="mx-auto mb-6 relative">
-              <Image src="/images/logo-icon.png" alt="VeriPest" width={80} height={80} className="w-20 h-20 mx-auto animate-pulse object-contain" />
-            </div>
-            <h2 className="text-xl font-semibold text-[#2c3e50] mb-2">Verificando credenciales</h2>
-            <p className="text-slate-600">Iniciando sesión...</p>
-            <div className="mt-4">
-              <div className="w-8 h-8 border-2 border-[#2c3e50]/20 border-t-[#2c3e50] rounded-full animate-spin mx-auto"></div>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="flex min-h-screen items-center justify-center bg-[#f5f5f0]">
+        <div className="flex flex-col items-center gap-4">
+          <img src="/logo-icon.svg" alt="VeriPest" className="h-16 w-16 animate-pulse" />
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#1b263b] border-t-transparent" />
+        </div>
       </div>
     )
   }
