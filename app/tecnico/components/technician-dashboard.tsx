@@ -261,17 +261,16 @@ export function TechnicianDashboard({
               {selectedDate === todayStr ? "Servicios de hoy" : `Servicios del ${selectedDayLabel}`}
             </h2>
             <span className="text-xs text-[#1b263b]/40">
-              {selectedDayServices.filter((s) => s.status !== "in_progress").length} servicio(s)
+              {selectedDayServices.length} servicio(s)
             </span>
           </div>
 
-          {selectedDayServices.filter((s) => s.status !== "in_progress").length === 0 &&
-          (selectedDate === todayStr ? inProgressServices.length === 0 : true) ? (
+          {selectedDayServices.length === 0 ? (
             <EmptyServiceCard isToday={selectedDate === todayStr} />
           ) : (
             <div className="space-y-2">
               {selectedDayServices
-                .filter((s) => s.status !== "in_progress")
+                .filter((s) => !(selectedDate === todayStr && s.status === "in_progress"))
                 .map((service) => (
                   <ServiceCard key={service.id} service={service} />
                 ))}
