@@ -160,7 +160,7 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
 
   return (
     <div
-      className="min-h-screen bg-[#f5f5f0] pb-20"
+      className="min-h-screen bg-[#f5f5f0]"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}

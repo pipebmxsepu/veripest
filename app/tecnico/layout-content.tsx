@@ -3,16 +3,17 @@
 import type React from "react"
 import { useEffect, useState } from "react"
 import { createBrowserClient } from "@supabase/ssr"
-import { useRouter } from "next/navigation"
+import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
+import { Home, Package, User } from "lucide-react"
 
 export default function TechnicianLayoutContent({ children }: { children: React.ReactNode }) {
   const router = useRouter()
+  const pathname = usePathname()
   const [isLoading, setIsLoading] = useState(true)
   const [isAuthorized, setIsAuthorized] = useState(false)
 
   useEffect(() => {
-    // Middleware already verified auth. Check role (cached in localStorage).
     const cachedRole = localStorage.getItem("__techRole")
     if (cachedRole === "technician") {
       setIsAuthorized(true)
@@ -66,6 +67,17 @@ export default function TechnicianLayoutContent({ children }: { children: React.
     return null
   }
 
+  const isActive = (path: string) => {
+    if (path === "/tecnico") return pathname === "/tecnico"
+    return pathname.startsWith(path)
+  }
+
+  const tabs = [
+    { href: "/tecnico", icon: Home, label: "Inicio" },
+    { href: "/tecnico/stock", icon: Package, label: "Bodega" },
+    { href: "/tecnico/profile", icon: User, label: "Perfil" },
+  ]
+
   return (
     <>
       <div className="flex min-h-screen flex-col">
@@ -77,8 +89,25 @@ export default function TechnicianLayoutContent({ children }: { children: React.
             </Link>
           </div>
         </header>
-        <main className="flex-1">{children}</main>
+        <main className="flex-1 pb-20">{children}</main>
       </div>
+
+      {/* ── Bottom Navigation ────────────────────────────────────────────── */}
+      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#1b263b]/10 px-6 py-2 flex justify-around items-center z-50">
+        {tabs.map(({ href, icon: Icon, label }) => {
+          const active = isActive(href)
+          return (
+            <Link key={href} href={href} className="flex flex-col items-center gap-0.5 py-1">
+              <div className={`p-1.5 rounded-full transition-colors ${active ? "bg-[#3b82f6]" : ""}`}>
+                <Icon className={`h-5 w-5 ${active ? "text-white" : "text-[#1b263b]/40"}`} />
+              </div>
+              <span className={`text-[10px] ${active ? "font-semibold text-[#3b82f6]" : "text-[#1b263b]/40"}`}>
+                {label}
+              </span>
+            </Link>
+          )
+        })}
+      </nav>
     </>
   )
 }

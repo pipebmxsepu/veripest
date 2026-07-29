@@ -28,7 +28,7 @@ export function ProfileContent({ name, email, phone, company }: ProfileContentPr
   const initials = name.split(" ").map((n) => n[0]).join("").slice(0, 2).toUpperCase()
 
   return (
-    <div className="min-h-screen bg-[#f5f5f0] pb-20">
+    <div className="min-h-screen bg-[#f5f5f0]">
       <div className="max-w-lg mx-auto px-4 pt-6 space-y-4">
         {/* Back + title */}
         <div className="flex items-center gap-3">

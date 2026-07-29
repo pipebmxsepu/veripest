@@ -13,8 +13,6 @@ import {
   CheckCircle2,
   TrendingUp,
   Star,
-  Home,
-  User,
 } from "lucide-react"
 
 interface TechnicianDashboardProps {
@@ -142,7 +140,7 @@ export function TechnicianDashboard({
       : null
 
   return (
-    <div className="min-h-screen bg-[#f5f5f0] pb-20">
+    <div className="min-h-screen bg-[#f5f5f0]">
       {/* ── Header ─────────────────────────────────────────────────────── */}
       <div className="bg-[#1b263b] px-5 pt-8 pb-5">
         <div className="max-w-lg mx-auto">
@@ -319,21 +317,7 @@ export function TechnicianDashboard({
         </Link>
       </div>
 
-      {/* ── Bottom Navigation ────────────────────────────────────────────── */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#1b263b]/10 px-6 py-2 flex justify-around items-center z-50">
-        <Link href="/tecnico" className="flex flex-col items-center gap-0.5 py-1">
-          <Home className="h-5 w-5 text-[#1b263b]" />
-          <span className="text-[10px] font-semibold text-[#1b263b]">Inicio</span>
-        </Link>
-        <Link href="/tecnico/stock" className="flex flex-col items-center gap-0.5 py-1">
-          <Package className="h-5 w-5 text-[#1b263b]/40" />
-          <span className="text-[10px] text-[#1b263b]/40">Bodega</span>
-        </Link>
-        <Link href="/tecnico/profile" className="flex flex-col items-center gap-0.5 py-1">
-          <User className="h-5 w-5 text-[#1b263b]/40" />
-          <span className="text-[10px] text-[#1b263b]/40">Perfil</span>
-        </Link>
-      </nav>
+
     </div>
   )
 }
