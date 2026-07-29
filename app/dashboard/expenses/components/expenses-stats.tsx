@@ -29,54 +29,88 @@ export function ExpensesStats({ expenses }: ExpensesStatsProps) {
     })
     .reduce((sum, expense) => sum + Number(expense.total_amount), 0)
 
+  const paidPercent = totalGastos > 0 ? (gastosPagados / totalGastos) * 100 : 0
+
   const stats = [
     {
       title: "Total Gastado",
       value: formatCLP(totalGastos),
       icon: DollarSign,
-      description: "Total de gastos registrados",
-      color: "text-blue-600",
-      bgColor: "bg-blue-100",
+      description: `${expensesList.length} gasto${expensesList.length !== 1 ? "s" : ""} registrado${expensesList.length !== 1 ? "s" : ""}`,
+      gradient: "from-blue-500 to-blue-600",
+      lightBg: "bg-blue-50 dark:bg-blue-950/30",
+      iconBg: "bg-blue-100 dark:bg-blue-900/50",
+      iconColor: "text-blue-600 dark:text-blue-400",
+      valueColor: "text-blue-700 dark:text-blue-300",
     },
     {
       title: "Pagado",
       value: formatCLP(gastosPagados),
       icon: CheckCircle,
-      description: "Gastos pagados",
-      color: "text-green-600",
-      bgColor: "bg-green-100",
+      description: `${Math.round(paidPercent)}% del total`,
+      gradient: "from-emerald-500 to-emerald-600",
+      lightBg: "bg-emerald-50 dark:bg-emerald-950/30",
+      iconBg: "bg-emerald-100 dark:bg-emerald-900/50",
+      iconColor: "text-emerald-600 dark:text-emerald-400",
+      valueColor: "text-emerald-700 dark:text-emerald-300",
     },
     {
       title: "Por Pagar",
       value: formatCLP(gastosPendientes),
       icon: Clock,
-      description: "Gastos pendientes",
-      color: "text-yellow-600",
-      bgColor: "bg-yellow-100",
+      description: `${expensesList.filter((e) => e.payment_status === "pending").length} pendientes`,
+      gradient: "from-amber-500 to-orange-500",
+      lightBg: "bg-amber-50 dark:bg-amber-950/30",
+      iconBg: "bg-amber-100 dark:bg-amber-900/50",
+      iconColor: "text-amber-600 dark:text-amber-400",
+      valueColor: "text-amber-700 dark:text-amber-300",
     },
     {
       title: "Vencido",
       value: formatCLP(gastosVencidos),
       icon: TrendingDown,
-      description: "Gastos vencidos",
-      color: "text-red-600",
-      bgColor: "bg-red-100",
+      description: gastosVencidos > 0 ? "Requiere atención urgente" : "Sin vencimientos",
+      gradient: "from-red-500 to-rose-500",
+      lightBg: "bg-red-50 dark:bg-red-950/30",
+      iconBg: "bg-red-100 dark:bg-red-900/50",
+      iconColor: "text-red-600 dark:text-red-400",
+      valueColor: "text-red-700 dark:text-red-300",
     },
   ]
 
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
       {stats.map((stat) => (
-        <Card key={stat.title} className="p-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-muted-foreground">{stat.title}</p>
-              <p className="text-2xl font-bold">{stat.value}</p>
-              <p className="text-xs text-muted-foreground">{stat.description}</p>
+        <Card key={stat.title} className="relative overflow-hidden border-0 shadow-sm hover:shadow-md transition-shadow">
+          <div className={`absolute inset-0 bg-gradient-to-br ${stat.gradient} opacity-[0.03]`} />
+          <div className="relative p-5">
+            <div className="flex items-start justify-between">
+              <div className="space-y-2 flex-1 min-w-0">
+                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{stat.title}</p>
+                <p className={`text-2xl lg:text-3xl font-bold tracking-tight ${stat.valueColor}`}>
+                  {stat.value}
+                </p>
+                <p className="text-xs text-muted-foreground">{stat.description}</p>
+              </div>
+              <div className={`${stat.iconBg} rounded-xl p-2.5 shrink-0`}>
+                <stat.icon className={`h-5 w-5 ${stat.iconColor}`} />
+              </div>
             </div>
-            <div className={`rounded-full p-3 ${stat.bgColor}`}>
-              <stat.icon className={`h-5 w-5 ${stat.color}`} />
-            </div>
+            {/* Progress bar for paid vs total */}
+            {stat.title === "Total Gastado" && totalGastos > 0 && (
+              <div className="mt-4">
+                <div className="flex items-center justify-between text-[10px] text-muted-foreground mb-1.5">
+                  <span>Pagado</span>
+                  <span>{Math.round(paidPercent)}%</span>
+                </div>
+                <div className="h-1.5 bg-blue-100 dark:bg-blue-900/30 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-emerald-500 to-emerald-400 rounded-full transition-all duration-500"
+                    style={{ width: `${paidPercent}%` }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </Card>
       ))}

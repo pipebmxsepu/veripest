@@ -22,7 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { Search, CheckCircle2, MoreHorizontal, Eye, CreditCard, FileText, Trash2, Pencil } from "lucide-react"
+import { Search, CheckCircle2, MoreHorizontal, Eye, CreditCard, FileText, Trash2, Pencil, Receipt, X, Clock } from "lucide-react"
 import { RegisterPaymentDialog } from "./register-payment-dialog"
 import { ViewExpenseDialog } from "./view-expense-dialog"
 import { EditExpenseDialog } from "./edit-expense-dialog"
@@ -36,6 +36,31 @@ interface ExpensesTableProps {
 
 function formatCLP(value: number): string {
   return "$" + Math.round(value).toLocaleString("es-CL")
+}
+
+function getRelativeDate(dateStr: string | null): string {
+  if (!dateStr) return "-"
+  const date = new Date(dateStr)
+  const today = new Date()
+  const diffTime = today.getTime() - date.getTime()
+  const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24))
+  if (diffDays === 0) return "Hoy"
+  if (diffDays === 1) return "Ayer"
+  if (diffDays < 7) return `Hace ${diffDays} días`
+  if (diffDays < 30) return `Hace ${Math.floor(diffDays / 7)} sem`
+  return date.toLocaleDateString("es-CL", { day: "2-digit", month: "short" })
+}
+
+function getDueDateLabel(dateStr: string | null): { text: string; urgent: boolean; overdue: number } {
+  if (!dateStr) return { text: "-", urgent: false, overdue: 0 }
+  const due = new Date(dateStr)
+  const today = new Date()
+  const diffTime = due.getTime() - today.getTime()
+  const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
+  if (diffDays < 0) return { text: `Venció hace ${Math.abs(diffDays)}d`, urgent: true, overdue: Math.abs(diffDays) }
+  if (diffDays === 0) return { text: "Vence hoy", urgent: true, overdue: 0 }
+  if (diffDays <= 7) return { text: `Vence en ${diffDays}d`, urgent: false, overdue: 0 }
+  return { text: due.toLocaleDateString("es-CL", { day: "2-digit", month: "short" }), urgent: false, overdue: 0 }
 }
 
 export function ExpensesTable({ expenses: initialExpenses }: ExpensesTableProps) {
@@ -76,15 +101,6 @@ export function ExpensesTable({ expenses: initialExpenses }: ExpensesTableProps)
     new Set(safeExpenses.filter((e) => e.expense_categories).map((e) => e.expense_categories.id)),
   ).map((id) => safeExpenses.find((e) => e.expense_categories?.id === id)!.expense_categories)
 
-  const getDaysOverdue = (dueDate: string | null) => {
-    if (!dueDate) return null
-    const today = new Date()
-    const due = new Date(dueDate)
-    const diffTime = today.getTime() - due.getTime()
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-    return diffDays > 0 ? diffDays : null
-  }
-
   const handleDelete = async () => {
     if (!deleteExpenseId) return
 
@@ -92,9 +108,7 @@ export function ExpensesTable({ expenses: initialExpenses }: ExpensesTableProps)
     const expenseIdToDelete = deleteExpenseId
 
     try {
-      console.log("[v0] Calling deleteExpense with ID:", expenseIdToDelete)
       const result = await deleteExpense(expenseIdToDelete)
-      console.log("[v0] deleteExpense result:", result)
 
       if (result.success) {
         toast.success("Gasto eliminado exitosamente")
@@ -104,7 +118,6 @@ export function ExpensesTable({ expenses: initialExpenses }: ExpensesTableProps)
         toast.error(result.message || "Error al eliminar el gasto")
       }
     } catch (error) {
-      console.error("[v0] Error in handleDelete:", error)
       toast.error("Error al eliminar el gasto")
     } finally {
       setDeleting(false)
@@ -112,136 +125,204 @@ export function ExpensesTable({ expenses: initialExpenses }: ExpensesTableProps)
     }
   }
 
+  const activeFilters = (statusFilter !== "all" ? 1 : 0) + (categoryFilter !== "all" ? 1 : 0) + (searchTerm ? 1 : 0)
+
   return (
-    <div className="space-y-4 p-6">
-      <div className="flex flex-col gap-4 sm:flex-row">
+    <div className="space-y-4 p-4 sm:p-6">
+      {/* Search and Filters */}
+      <div className="flex flex-col gap-3">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Buscar por N° factura, proveedor..."
+            placeholder="Buscar por factura, proveedor o notas..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-9"
+            className="pl-9 h-10 bg-background"
           />
+          {searchTerm && (
+            <button
+              onClick={() => setSearchTerm("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
-        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-          <SelectTrigger className="w-full sm:w-[200px]">
-            <SelectValue placeholder="Categoría" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas las categorías</SelectItem>
-            {uniqueCategories.map((cat) => (
-              <SelectItem key={cat.id} value={cat.id}>
-                {cat.category_name}
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <SelectTrigger className="w-full sm:w-[200px] h-9">
+              <SelectValue placeholder="Categoría" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todas las categorías</SelectItem>
+              {uniqueCategories.map((cat) => (
+                <SelectItem key={cat.id} value={cat.id}>
+                  {cat.category_name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-full sm:w-[160px] h-9">
+              <SelectValue placeholder="Estado" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos</SelectItem>
+              <SelectItem value="pending">
+                <span className="flex items-center gap-1.5">
+                  <Clock className="h-3 w-3" />
+                  Pendiente
+                </span>
               </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-[180px]">
-            <SelectValue placeholder="Estado" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todos</SelectItem>
-            <SelectItem value="pending">Pendiente</SelectItem>
-            <SelectItem value="paid">Pagado</SelectItem>
-          </SelectContent>
-        </Select>
+              <SelectItem value="paid">
+                <span className="flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Pagado
+                </span>
+              </SelectItem>
+            </SelectContent>
+          </Select>
+          {activeFilters > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setSearchTerm("")
+                setStatusFilter("all")
+                setCategoryFilter("all")
+              }}
+              className="h-9 text-xs text-muted-foreground"
+            >
+              <X className="h-3 w-3 mr-1" />
+              Limpiar ({activeFilters})
+            </Button>
+          )}
+          <span className="text-xs text-muted-foreground ml-auto hidden sm:block">
+            {filteredExpenses.length} resultado{filteredExpenses.length !== 1 ? "s" : ""}
+          </span>
+        </div>
       </div>
 
-      <div className="rounded-md border">
+      {/* Table */}
+      <div className="rounded-xl border bg-card overflow-hidden">
         <Table>
           <TableHeader>
-            <TableRow>
-              <TableHead>Fecha</TableHead>
-              <TableHead>N° Factura</TableHead>
-              <TableHead>Proveedor</TableHead>
-              <TableHead>Categoría</TableHead>
-              <TableHead>Monto</TableHead>
-              <TableHead>Vencimiento</TableHead>
-              <TableHead>Estado</TableHead>
-              <TableHead className="text-right">Acciones</TableHead>
+            <TableRow className="bg-muted/30 hover:bg-muted/30">
+              <TableHead className="text-xs font-semibold">Fecha</TableHead>
+              <TableHead className="text-xs font-semibold">N° Factura</TableHead>
+              <TableHead className="text-xs font-semibold">Proveedor</TableHead>
+              <TableHead className="text-xs font-semibold hidden md:table-cell">Categoría</TableHead>
+              <TableHead className="text-xs font-semibold text-right">Monto</TableHead>
+              <TableHead className="text-xs font-semibold hidden lg:table-cell">Vencimiento</TableHead>
+              <TableHead className="text-xs font-semibold">Estado</TableHead>
+              <TableHead className="text-xs font-semibold text-right w-10"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filteredExpenses.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                  No hay gastos registrados
+                <TableCell colSpan={8} className="py-16">
+                  <div className="flex flex-col items-center justify-center text-center">
+                    <div className="rounded-full bg-muted p-4 mb-4">
+                      <Receipt className="h-8 w-8 text-muted-foreground" />
+                    </div>
+                    <p className="text-sm font-medium text-foreground mb-1">
+                      {searchTerm || activeFilters > 0 ? "No se encontraron gastos" : "No hay gastos registrados"}
+                    </p>
+                    <p className="text-xs text-muted-foreground max-w-[280px]">
+                      {searchTerm || activeFilters > 0
+                        ? "Intenta con otros filtros o términos de búsqueda"
+                        : "Registra tu primer gasto haciendo clic en el botón de arriba"}
+                    </p>
+                  </div>
                 </TableCell>
               </TableRow>
             ) : (
               filteredExpenses.map((expense) => {
-                const daysOverdue = getDaysOverdue(expense.due_date)
+                const due = getDueDateLabel(expense.due_date)
                 const isPending = expense.payment_status === "pending"
                 return (
-                  <TableRow key={expense.id}>
-                    <TableCell>
-                      {expense.invoice_date ? new Date(expense.invoice_date).toLocaleDateString("es-CL") : "-"}
+                  <TableRow
+                    key={expense.id}
+                    className="group cursor-pointer hover:bg-muted/40 transition-colors"
+                    onClick={() => setViewExpense(expense)}
+                  >
+                    <TableCell className="text-sm">
+                      <span className="text-muted-foreground">{getRelativeDate(expense.invoice_date)}</span>
                     </TableCell>
-                    <TableCell className="font-medium">{expense.invoice_number || "-"}</TableCell>
-                    <TableCell>{expense.suppliers?.supplier_name || "-"}</TableCell>
-                    <TableCell>
+                    <TableCell className="font-medium text-sm">{expense.invoice_number || "-"}</TableCell>
+                    <TableCell className="text-sm">
+                      <span className="truncate max-w-[150px] block">{expense.suppliers?.supplier_name || "-"}</span>
+                    </TableCell>
+                    <TableCell className="hidden md:table-cell">
                       {expense.expense_categories ? (
-                        <Badge variant="outline">{expense.expense_categories.category_name}</Badge>
+                        <Badge variant="outline" className="text-[10px] font-normal">
+                          {expense.expense_categories.category_name}
+                        </Badge>
                       ) : (
-                        "-"
+                        <span className="text-muted-foreground text-xs">-</span>
                       )}
                     </TableCell>
-                    <TableCell className="font-semibold">
-                      {formatCLP(Number(expense.total_amount))}
+                    <TableCell className="text-right">
+                      <span className="text-sm font-bold tabular-nums">{formatCLP(Number(expense.total_amount))}</span>
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden lg:table-cell">
                       {expense.due_date ? (
                         <div className="flex flex-col">
-                          <span>{new Date(expense.due_date).toLocaleDateString("es-CL")}</span>
-                          {daysOverdue && isPending && (
-                            <Badge variant="destructive" className="mt-1 w-fit text-xs">
-                              {daysOverdue} días vencido
+                          <span className={`text-xs ${due.urgent && isPending ? "text-red-600 font-medium" : "text-muted-foreground"}`}>
+                            {due.text}
+                          </span>
+                          {due.overdue > 0 && isPending && (
+                            <Badge variant="destructive" className="mt-1 w-fit text-[10px] px-1.5 py-0">
+                              {due.overdue}d vencido
                             </Badge>
                           )}
                         </div>
                       ) : (
-                        "-"
+                        <span className="text-muted-foreground text-xs">-</span>
                       )}
                     </TableCell>
                     <TableCell>
                       {expense.payment_status === "paid" ? (
-                        <Badge className="bg-green-500/20 text-green-500 hover:bg-green-500/30">
+                        <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/25 border-0 px-2 py-0.5 text-[10px] font-medium">
                           <CheckCircle2 className="mr-1 h-3 w-3" />
                           Pagado
                         </Badge>
-                      ) : daysOverdue ? (
-                        <Badge variant="destructive">Vencido</Badge>
+                      ) : due.overdue > 0 ? (
+                        <Badge variant="destructive" className="px-2 py-0.5 text-[10px] font-medium">
+                          Vencido
+                        </Badge>
                       ) : (
-                        <Badge variant="secondary">Pendiente</Badge>
+                        <Badge variant="secondary" className="bg-amber-500/10 text-amber-700 dark:text-amber-400 hover:bg-amber-500/20 border-0 px-2 py-0.5 text-[10px] font-medium">
+                          Pendiente
+                        </Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-right">
                       <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <DropdownMenuTrigger asChild onClick={(e) => e.stopPropagation()}>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity">
                             <MoreHorizontal className="h-4 w-4" />
                             <span className="sr-only">Abrir menú</span>
                           </Button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => setViewExpense(expense)}>
+                        <DropdownMenuContent align="end" className="w-48">
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setViewExpense(expense) }}>
                             <Eye className="mr-2 h-4 w-4" />
                             Ver detalle
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => setEditExpenseId(expense.id)}>
+                          <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setEditExpenseId(expense.id) }}>
                             <Pencil className="mr-2 h-4 w-4" />
                             Editar
                           </DropdownMenuItem>
                           {isPending && (
-                            <DropdownMenuItem onClick={() => setPaymentExpenseId(expense.id)}>
+                            <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setPaymentExpenseId(expense.id) }}>
                               <CreditCard className="mr-2 h-4 w-4" />
                               Registrar pago
                             </DropdownMenuItem>
                           )}
                           {expense.invoice_document_url && (
-                            <DropdownMenuItem asChild>
+                            <DropdownMenuItem asChild onClick={(e) => e.stopPropagation()}>
                               <a href={expense.invoice_document_url} target="_blank" rel="noopener noreferrer">
                                 <FileText className="mr-2 h-4 w-4" />
                                 Ver factura
@@ -249,7 +330,10 @@ export function ExpensesTable({ expenses: initialExpenses }: ExpensesTableProps)
                             </DropdownMenuItem>
                           )}
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem className="text-destructive" onClick={() => setDeleteExpenseId(expense.id)}>
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onClick={(e) => { e.stopPropagation(); setDeleteExpenseId(expense.id) }}
+                          >
                             <Trash2 className="mr-2 h-4 w-4" />
                             Eliminar
                           </DropdownMenuItem>
