@@ -177,7 +177,7 @@ export function RegisterPaymentDialog({ expenseId, open, onOpenChange }: Registe
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg p-0">
+      <DialogContent className="max-w-lg p-0 max-h-[90vh] overflow-y-auto">
         {/* ── Header with amount ── */}
         <div className="px-6 pt-6 pb-4 bg-emerald-500/[0.04]">
           <DialogHeader className="space-y-3">
@@ -221,19 +221,19 @@ export function RegisterPaymentDialog({ expenseId, open, onOpenChange }: Registe
           {/* Payment method */}
           <div>
             <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Método de Pago *</Label>
-            <div className="grid grid-cols-3 gap-2 mt-2">
+            <div className="grid grid-cols-3 gap-1.5 mt-2">
               {PAYMENT_METHODS.map((method) => (
                 <button
                   key={method.value}
                   type="button"
                   onClick={() => setPaymentMethod(method.value)}
-                  className={`flex flex-col items-center gap-1 p-2.5 rounded-lg border-2 transition-all text-center ${
+                  className={`flex flex-col items-center gap-0.5 p-2 rounded-lg border-2 transition-all text-center ${
                     paymentMethod === method.value
                       ? "border-emerald-500 bg-emerald-500/5"
                       : "border-muted hover:border-muted-foreground/30"
                   }`}
                 >
-                  <span className="text-lg">{method.icon}</span>
+                  <span className="text-base">{method.icon}</span>
                   <span className="text-[10px] font-medium leading-tight">{method.label}</span>
                 </button>
               ))}
@@ -289,7 +289,7 @@ export function RegisterPaymentDialog({ expenseId, open, onOpenChange }: Registe
 
             {!paymentReceipt ? (
               <div
-                className={`mt-2 relative border-2 border-dashed rounded-xl p-6 text-center transition-colors cursor-pointer ${
+                className={`mt-2 relative border-2 border-dashed rounded-xl p-4 text-center transition-colors cursor-pointer ${
                   dragActive ? "border-emerald-500 bg-emerald-500/5" : "border-muted-foreground/25 hover:border-muted-foreground/40 hover:bg-muted/30"
                 }`}
                 onDragOver={(e) => { e.preventDefault(); setDragActive(true) }}
@@ -297,9 +297,9 @@ export function RegisterPaymentDialog({ expenseId, open, onOpenChange }: Registe
                 onDrop={handleDrop}
                 onClick={() => document.getElementById("payment_receipt")?.click()}
               >
-                <Upload className="h-8 w-8 mx-auto mb-2 text-muted-foreground" />
-                <p className="text-sm text-muted-foreground">Arrastra el comprobante o haz clic para subir</p>
-                <p className="text-xs text-muted-foreground/70 mt-1">PDF, JPG, PNG (máx. 5MB)</p>
+                <Upload className="h-6 w-6 mx-auto mb-1.5 text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">Arrastra o haz clic para subir</p>
+                <p className="text-[10px] text-muted-foreground/70 mt-0.5">PDF, JPG, PNG (máx. 5MB)</p>
                 <input
                   id="payment_receipt"
                   type="file"
