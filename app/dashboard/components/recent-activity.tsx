@@ -49,30 +49,34 @@ export async function RecentActivity({ companyId }: RecentActivityProps) {
     })
   }
 
-  // Get recent inventory movements
-  const { data: recentMovements } = await supabase
-    .from("inventory_movements")
-    .select("id, movement_type, quantity, created_at, product:inventory_products(name)")
-    .order("created_at", { ascending: false })
-    .limit(3)
+  // Get recent inventory movements (table may not exist)
+  try {
+    const { data: recentMovements } = await supabase
+      .from("inventory_movements")
+      .select("id, movement_type, quantity, created_at, product:inventory_products(name)")
+      .order("created_at", { ascending: false })
+      .limit(3)
 
-  for (const mov of recentMovements || []) {
-    const productName = (mov as any).product?.name || "Producto"
-    const typeLabels: Record<string, string> = {
-      purchase: "Compra",
-      transfer_out: "Transferencia saliente",
-      transfer_in: "Transferencia entrante",
-      adjustment: "Ajuste",
-      waste: "Merma",
+    for (const mov of recentMovements || []) {
+      const productName = (mov as any).product?.name || "Producto"
+      const typeLabels: Record<string, string> = {
+        purchase: "Compra",
+        transfer_out: "Transferencia saliente",
+        transfer_in: "Transferencia entrante",
+        adjustment: "Ajuste",
+        waste: "Merma",
+      }
+      activities.push({
+        id: mov.id,
+        type: "inventory",
+        title: typeLabels[mov.movement_type] || mov.movement_type,
+        description: `${productName} (${mov.quantity} uds)`,
+        time: mov.created_at,
+        icon: Package,
+      })
     }
-    activities.push({
-      id: mov.id,
-      type: "inventory",
-      title: typeLabels[mov.movement_type] || mov.movement_type,
-      description: `${productName} (${mov.quantity} uds)`,
-      time: mov.created_at,
-      icon: Package,
-    })
+  } catch {
+    // inventory_movements table may not exist
   }
 
   // Get recent clients

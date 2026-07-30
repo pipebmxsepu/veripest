@@ -11,25 +11,33 @@ interface UpcomingServicesProps {
 export async function UpcomingServices({ companyId }: UpcomingServicesProps) {
   const supabase = await createClient()
 
-  const { data: services } = await supabase
-    .from("client_services")
-    .select(
-      `
-      id,
-      next_service_date,
-      clients (
-        client_name
-      ),
-      client_locations (
-        location_name
+  let services: any[] | null = null
+
+  try {
+    const result = await supabase
+      .from("client_services")
+      .select(
+        `
+        id,
+        next_service_date,
+        clients (
+          client_name
+        ),
+        client_locations (
+          location_name
+        )
+      `,
       )
-    `,
-    )
-    .eq("company_id", companyId)
-    .eq("status", "active")
-    .not("next_service_date", "is", null)
-    .order("next_service_date", { ascending: true })
-    .limit(5)
+      .eq("company_id", companyId)
+      .eq("status", "active")
+      .not("next_service_date", "is", null)
+      .order("next_service_date", { ascending: true })
+      .limit(5)
+
+    services = result.data
+  } catch {
+    return null
+  }
 
   return (
     <Card>

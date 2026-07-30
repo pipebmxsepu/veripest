@@ -17,22 +17,28 @@ export async function ActiveRoutes({ companyId }: { companyId: string }) {
   const todayDow = today.getDay()
   const todayStr = today.toISOString().slice(0, 10)
 
-  // Get routes for today (flexible or matching day_of_week)
-  const { data: routes } = await supabase
-    .from("routes")
-    .select(`
-      *,
-      technician:technician_id (full_name),
-      route_locations (count)
-    `)
-    .eq("company_id", companyId)
-    .eq("is_active", true)
-    .or(`day_of_week.eq.${todayDow},day_of_week.is.null`)
-    .order("name")
+  let routes: any[] | null = null
+
+  try {
+    const result = await supabase
+      .from("routes")
+      .select(`
+        *,
+        technician:technician_id (full_name),
+        route_locations (count)
+      `)
+      .eq("company_id", companyId)
+      .eq("is_active", true)
+      .or(`day_of_week.eq.${todayDow},day_of_week.is.null`)
+      .order("name")
+
+    routes = result.data
+  } catch {
+    return null
+  }
 
   if (!routes?.length) return null
 
-  // For each route, count services scheduled today
   const routeIds = routes.map((r: any) => r.id)
   const { data: todayServices } = await supabase
     .from("scheduled_services")

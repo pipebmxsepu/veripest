@@ -12,7 +12,15 @@ export async function DashboardMetrics({ companyId }: DashboardMetricsProps) {
   const today = new Date().toISOString().split("T")[0]
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split("T")[0]
 
-  // Parallel queries for all metrics
+  // Parallel queries for all metrics (each wrapped to handle missing tables)
+  const safeQuery = async (promise: Promise<any>) => {
+    try {
+      return await promise
+    } catch {
+      return { data: null, count: 0, error: true }
+    }
+  }
+
   const [
     clientsResult,
     locationsResult,
@@ -23,50 +31,66 @@ export async function DashboardMetrics({ companyId }: DashboardMetricsProps) {
     pendingServicesResult,
     pendingPayResult,
   ] = await Promise.all([
-    supabase
-      .from("clients")
-      .select("id", { count: "exact", head: true })
-      .eq("company_id", companyId)
-      .eq("is_active", true),
-    supabase
-      .from("client_locations")
-      .select("id", { count: "exact", head: true })
-      .eq("company_id", companyId)
-      .eq("is_active", true),
-    supabase
-      .from("scheduled_services")
-      .select("id", { count: "exact", head: true })
-      .eq("company_id", companyId)
-      .in("status", ["scheduled", "confirmed", "in_progress"]),
-    supabase
-      .from("inventory_products")
-      .select("id", { count: "exact", head: true })
-      .eq("company_id", companyId)
-      .eq("is_active", true),
+    safeQuery(
+      supabase
+        .from("clients")
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", companyId)
+        .eq("is_active", true)
+    ),
+    safeQuery(
+      supabase
+        .from("client_locations")
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", companyId)
+        .eq("is_active", true)
+    ),
+    safeQuery(
+      supabase
+        .from("scheduled_services")
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", companyId)
+        .in("status", ["scheduled", "confirmed", "in_progress"])
+    ),
+    safeQuery(
+      supabase
+        .from("inventory_products")
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", companyId)
+        .eq("is_active", true)
+    ),
     // Income this month
-    supabase
-      .from("financial_incomes")
-      .select("amount")
-      .eq("company_id", companyId)
-      .eq("payment_status", "paid")
-      .gte("payment_date", monthStart),
+    safeQuery(
+      supabase
+        .from("financial_incomes")
+        .select("amount")
+        .eq("company_id", companyId)
+        .eq("payment_status", "paid")
+        .gte("payment_date", monthStart)
+    ),
     // Expenses this month
-    supabase
-      .from("expenses")
-      .select("total_amount")
-      .eq("company_id", companyId)
-      .gte("expense_date", monthStart),
+    safeQuery(
+      supabase
+        .from("expenses")
+        .select("total_amount")
+        .eq("company_id", companyId)
+        .gte("expense_date", monthStart)
+    ),
     // Services pending validation
-    supabase
-      .from("scheduled_services")
-      .select("id", { count: "exact", head: true })
-      .eq("company_id", companyId)
-      .eq("status", "pending_validation"),
+    safeQuery(
+      supabase
+        .from("scheduled_services")
+        .select("id", { count: "exact", head: true })
+        .eq("company_id", companyId)
+        .eq("status", "pending_validation")
+    ),
     // Pending payments (invoiced but not paid)
-    supabase
-      .from("service_executions")
-      .select("id", { count: "exact", head: true })
-      .eq("payment_status", "invoiced"),
+    safeQuery(
+      supabase
+        .from("service_executions")
+        .select("id", { count: "exact", head: true })
+        .eq("payment_status", "invoiced")
+    ),
   ])
 
   const totalIncome = incomeResult.data?.reduce((sum, r) => sum + (Number(r.amount) || 0), 0) || 0
