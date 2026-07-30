@@ -127,9 +127,15 @@ export function AdminSidebar({ ...props }: React.ComponentProps<typeof Sidebar>)
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href="/admin">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Image src="/images/3.png" alt="VeriPest Logo" width={20} height={20} className="object-contain" />
-                </div>
+                  <div className="flex aspect-square size-9 items-center justify-center overflow-hidden rounded-lg bg-primary text-primary-foreground">
+                    <Image
+                      src="/images/3.png"
+                      alt="VeriPest Logo"
+                      width={40}
+                      height={40}
+                      className="h-full w-full object-contain p-1"
+                    />
+                  </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">VeriPest</span>
                   <span className="truncate text-xs">Admin Panel</span>
