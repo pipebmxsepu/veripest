@@ -18,6 +18,7 @@ import {
   Sun,
   Moon,
   PieChart,
+  Clock,
 } from "lucide-react"
 
 import {
@@ -64,6 +65,7 @@ const navMain = [
       { title: "Planes", url: "/admin/plans", icon: Package },
       { title: "Dispositivos", url: "/admin/device-types", icon: Boxes },
       { title: "Facturación", url: "/admin/billing", icon: CreditCard },
+      { title: "Asistencia", url: "/admin/attendance", icon: Clock },
     ],
   },
   {

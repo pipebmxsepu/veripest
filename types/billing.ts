@@ -9,6 +9,7 @@ export type InvoiceStatus = "pending" | "paid" | "overdue" | "cancelled"
 export interface PlanLimits {
   max_admins: number | null // null = ilimitado
   max_technicians: number | null // null = ilimitado
+  attendance_enabled?: boolean // control de jornada laboral
 }
 
 export interface Plan {

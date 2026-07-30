@@ -14,6 +14,8 @@ import {
   TrendingUp,
   Star,
 } from "lucide-react"
+import { ClockControlButton } from "./clock-control-button"
+import { PermissionRequestDialog } from "./permission-request-dialog"
 
 interface TechnicianDashboardProps {
   technician: any
@@ -163,6 +165,7 @@ export function TechnicianDashboard({
                 })}
               </p>
             </div>
+            <ClockControlButton />
           </div>
 
           {/* Stat pills */}
@@ -253,6 +256,11 @@ export function TechnicianDashboard({
             </div>
           </Link>
         ))}
+
+        {/* Permission request button */}
+        <div className="flex justify-end">
+          <PermissionRequestDialog />
+        </div>
 
         {/* Selected day services */}
         <section>
