@@ -3,8 +3,16 @@
 import { useState, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
+import { Switch } from "@/components/ui/switch"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { useToast } from "@/components/ui/use-toast"
 import {
   Users,
@@ -15,24 +23,54 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
   Mail,
   Phone,
   Eye,
   Edit,
-  Award,
+  CalendarClock,
+  Save,
   Briefcase,
 } from "lucide-react"
 import Link from "next/link"
 import { getTechnicians } from "@/actions/users"
-import { CreateUserDialog } from "@/components/users/create-user-dialog"
+import { getCompanySchedules, upsertWorkSchedule } from "@/actions/work-schedules"
 import { EditUserDialog } from "@/components/users/edit-user-dialog"
-import { DeleteUserDialog } from "@/components/users/delete-user-dialog"
-import { createUser, updateUser, toggleUserStatus, deleteUser } from "@/actions/users"
+import { updateUser, toggleUserStatus } from "@/actions/users"
 import type { UserWithDetails } from "@/types/users"
 
 interface TeamTabProps {
   companyId: string
 }
+
+interface ScheduleInfo {
+  technician_id: string
+  schedule: {
+    start_time: string
+    end_time: string
+    lunch_start: string
+    lunch_end: string
+    work_monday: boolean
+    work_tuesday: boolean
+    work_wednesday: boolean
+    work_thursday: boolean
+    work_friday: boolean
+    work_saturday: boolean
+    work_sunday: boolean
+  } | null
+}
+
+const DAY_LABELS = ["D", "L", "M", "X", "J", "V", "S"]
+const DAYS = [
+  { key: "monday", label: "Lunes" },
+  { key: "tuesday", label: "Martes" },
+  { key: "wednesday", label: "Miércoles" },
+  { key: "thursday", label: "Jueves" },
+  { key: "friday", label: "Viernes" },
+  { key: "saturday", label: "Sábado" },
+  { key: "sunday", label: "Domingo" },
+] as const
 
 const PAGE_SIZE = 20
 
@@ -41,6 +79,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
   const [dataLoading, setDataLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [technicians, setTechnicians] = useState<UserWithDetails[]>([])
+  const [schedules, setSchedules] = useState<Map<string, ScheduleInfo>>(new Map())
 
   const [searchTerm, setSearchTerm] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
@@ -51,8 +90,24 @@ export function TeamTab({ companyId }: TeamTabProps) {
   const [editingUser, setEditingUser] = useState<UserWithDetails | null>(null)
   const [isEditUserOpen, setIsEditUserOpen] = useState(false)
   const [isUpdatingUser, setIsUpdatingUser] = useState(false)
-  const [deletingUser, setDeletingUser] = useState<UserWithDetails | null>(null)
-  const [isDeleteOpen, setIsDeleteOpen] = useState(false)
+
+  // Schedule editor state
+  const [editingSchedule, setEditingSchedule] = useState<UserWithDetails | null>(null)
+  const [scheduleForm, setScheduleForm] = useState({
+    start_time: "08:00",
+    end_time: "17:00",
+    lunch_start: "12:00",
+    lunch_end: "13:00",
+    work_monday: true,
+    work_tuesday: true,
+    work_wednesday: true,
+    work_thursday: true,
+    work_friday: true,
+    work_saturday: false,
+    work_sunday: false,
+  })
+  const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set())
+  const [isSavingSchedule, setIsSavingSchedule] = useState(false)
 
   const { toast } = useToast()
 
@@ -61,13 +116,17 @@ export function TeamTab({ companyId }: TeamTabProps) {
     return () => clearTimeout(timer)
   }, [searchTerm])
 
-  const fetchTechnicians = useCallback(async () => {
+  const fetchData = useCallback(async () => {
     setDataLoading(true)
     setError(null)
     try {
-      const result = await getTechnicians()
-      if (result.success) {
-        let filtered = result.data || []
+      const [techResult, schedulesResult] = await Promise.all([
+        getTechnicians(),
+        getCompanySchedules(),
+      ])
+
+      if (techResult.success) {
+        let filtered = techResult.data || []
         if (debouncedSearch) {
           const search = debouncedSearch.toLowerCase()
           filtered = filtered.filter(
@@ -80,8 +139,19 @@ export function TeamTab({ companyId }: TeamTabProps) {
         if (statusFilter === "inactive") filtered = filtered.filter((t) => !t.is_active)
         setTechnicians(filtered)
       }
+
+      if (schedulesResult.success && schedulesResult.data) {
+        const scheduleMap = new Map<string, ScheduleInfo>()
+        for (const item of schedulesResult.data) {
+          scheduleMap.set(item.technician.id, {
+            technician_id: item.technician.id,
+            schedule: item.schedule,
+          })
+        }
+        setSchedules(scheduleMap)
+      }
     } catch {
-      setError("No se pudo cargar la información de técnicos.")
+      setError("No se pudo cargar la información.")
     } finally {
       setDataLoading(false)
       setLoading(false)
@@ -89,8 +159,8 @@ export function TeamTab({ companyId }: TeamTabProps) {
   }, [debouncedSearch, statusFilter])
 
   useEffect(() => {
-    fetchTechnicians()
-  }, [fetchTechnicians])
+    fetchData()
+  }, [fetchData])
 
   useEffect(() => {
     setCurrentPage(1)
@@ -111,7 +181,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
         setIsEditUserOpen(false)
         setEditingUser(null)
         toast({ title: "Técnico actualizado", description: result.message })
-        fetchTechnicians()
+        fetchData()
       } else {
         toast({ title: "Error", description: result.message, variant: "destructive" })
       }
@@ -130,7 +200,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
       const result = await toggleUserStatus(formData)
       if (result.success) {
         toast({ title: "Estado actualizado", description: result.message })
-        fetchTechnicians()
+        fetchData()
       } else {
         toast({ title: "Error", description: result.message, variant: "destructive" })
       }
@@ -139,20 +209,83 @@ export function TeamTab({ companyId }: TeamTabProps) {
     }
   }
 
-  const handleDeleteUser = async (user: UserWithDetails) => {
-    try {
-      const formData = new FormData()
-      formData.append("user_id", user.id)
-      const result = await deleteUser(formData)
-      if (result.success) {
-        toast({ title: "Técnico eliminado", description: result.message })
-        fetchTechnicians()
-      } else {
-        toast({ title: "Error", description: result.message, variant: "destructive" })
-      }
-    } catch {
-      toast({ title: "Error", description: "No se pudo eliminar.", variant: "destructive" })
+  const openScheduleEditor = (tech: UserWithDetails) => {
+    setEditingSchedule(tech)
+    setExpandedDays(new Set())
+    const existing = schedules.get(tech.id)
+    if (existing?.schedule) {
+      const s = existing.schedule
+      setScheduleForm({
+        start_time: s.start_time,
+        end_time: s.end_time,
+        lunch_start: s.lunch_start,
+        lunch_end: s.lunch_end,
+        work_monday: s.work_monday,
+        work_tuesday: s.work_tuesday,
+        work_wednesday: s.work_wednesday,
+        work_thursday: s.work_thursday,
+        work_friday: s.work_friday,
+        work_saturday: s.work_saturday,
+        work_sunday: s.work_sunday,
+      })
+    } else {
+      setScheduleForm({
+        start_time: "08:00",
+        end_time: "17:00",
+        lunch_start: "12:00",
+        lunch_end: "13:00",
+        work_monday: true,
+        work_tuesday: true,
+        work_wednesday: true,
+        work_thursday: true,
+        work_friday: true,
+        work_saturday: false,
+        work_sunday: false,
+      })
     }
+  }
+
+  const handleSaveSchedule = async () => {
+    if (!editingSchedule) return
+    setIsSavingSchedule(true)
+    const result = await upsertWorkSchedule({
+      technician_id: editingSchedule.id,
+      ...scheduleForm,
+    })
+    setIsSavingSchedule(false)
+
+    if (result.success) {
+      toast.success("Horario guardado")
+      setEditingSchedule(null)
+      fetchData()
+    } else {
+      toast.error(result.error || "Error al guardar")
+    }
+  }
+
+  const toggleDayExpand = (dayKey: string) => {
+    setExpandedDays((prev) => {
+      const next = new Set(prev)
+      if (next.has(dayKey)) next.delete(dayKey)
+      else next.add(dayKey)
+      return next
+    })
+  }
+
+  const getScheduleSummary = (techId: string) => {
+    const info = schedules.get(techId)
+    if (!info?.schedule) return null
+    const s = info.schedule
+    const workDays = [s.work_monday, s.work_tuesday, s.work_wednesday, s.work_thursday, s.work_friday, s.work_saturday, s.work_sunday]
+    const dayCount = workDays.filter(Boolean).length
+    return `${dayCount} días · ${s.start_time}-${s.end_time}`
+  }
+
+  const getDayLabels = (techId: string) => {
+    const info = schedules.get(techId)
+    if (!info?.schedule) return null
+    const s = info.schedule
+    return [s.work_sunday, s.work_monday, s.work_tuesday, s.work_wednesday, s.work_thursday, s.work_friday, s.work_saturday]
   }
 
   if (loading) {
@@ -173,7 +306,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
           <AlertCircle className="h-12 w-12 text-destructive mx-auto mb-3" />
           <p className="font-medium mb-2">Error al cargar datos</p>
           <p className="text-sm text-muted-foreground mb-4">{error}</p>
-          <Button onClick={fetchTechnicians} size="sm">
+          <Button onClick={fetchData} size="sm">
             <RefreshCw className="h-4 w-4 mr-2" /> Reintentar
           </Button>
         </div>
@@ -184,7 +317,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
   return (
     <div className="space-y-4">
       {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-3">
         <div className="rounded-xl border border-border bg-card p-3">
           <div className="flex items-center justify-between mb-1">
             <p className="text-xs font-medium text-muted-foreground">Total</p>
@@ -201,10 +334,21 @@ export function TeamTab({ companyId }: TeamTabProps) {
         </div>
         <div className="rounded-xl border border-border bg-card p-3">
           <div className="flex items-center justify-between mb-1">
-            <p className="text-xs font-medium text-muted-foreground">Inactivos</p>
-            <Briefcase className="h-4 w-4 text-muted-foreground" />
+            <p className="text-xs font-medium text-muted-foreground">Con horario</p>
+            <CalendarClock className="h-4 w-4 text-blue-500" />
           </div>
-          <p className="text-xl font-bold">{technicians.filter((t) => !t.is_active).length}</p>
+          <p className="text-xl font-bold text-blue-600">
+            {technicians.filter((t) => schedules.get(t.id)?.schedule).length}
+          </p>
+        </div>
+        <div className="rounded-xl border border-border bg-card p-3">
+          <div className="flex items-center justify-between mb-1">
+            <p className="text-xs font-medium text-muted-foreground">Sin horario</p>
+            <CalendarClock className="h-4 w-4 text-orange-500" />
+          </div>
+          <p className="text-xl font-bold text-orange-600">
+            {technicians.filter((t) => !schedules.get(t.id)?.schedule).length}
+          </p>
         </div>
       </div>
 
@@ -236,7 +380,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
               <SelectItem value="inactive">Inactivos</SelectItem>
             </SelectContent>
           </Select>
-          <Button onClick={fetchTechnicians} variant="outline" size="sm" className="h-9" disabled={dataLoading}>
+          <Button onClick={fetchData} variant="outline" size="sm" className="h-9" disabled={dataLoading}>
             {dataLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           </Button>
         </div>
@@ -263,51 +407,97 @@ export function TeamTab({ companyId }: TeamTabProps) {
         </div>
       ) : (
         <div className="space-y-2">
-          {paginatedTechnicians.map((tech) => (
-            <div
-              key={tech.id}
-              className="flex items-center gap-4 p-3 rounded-xl bg-card border border-border hover:bg-muted/50 transition-colors"
-            >
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-semibold truncate">{tech.full_name}</p>
-                  <Badge
-                    variant={tech.is_active ? "default" : "secondary"}
-                    className="rounded-full text-[10px] px-2 py-0"
-                  >
-                    {tech.is_active ? "Activo" : "Inactivo"}
-                  </Badge>
-                </div>
-                <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
-                  <span className="flex items-center gap-1">
-                    <Mail className="h-3 w-3" />
-                    {tech.email}
-                  </span>
-                  {tech.phone && (
-                    <span className="flex items-center gap-1">
-                      <Phone className="h-3 w-3" />
-                      {tech.phone}
-                    </span>
-                  )}
+          {paginatedTechnicians.map((tech) => {
+            const scheduleSummary = getScheduleSummary(tech.id)
+            const dayLabels = getDayLabels(tech.id)
+
+            return (
+              <div
+                key={tech.id}
+                className="rounded-xl border border-border bg-card hover:bg-muted/30 transition-colors overflow-hidden"
+              >
+                <div className="flex items-center gap-4 p-3">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="text-sm font-semibold truncate">{tech.full_name}</p>
+                      <Badge
+                        variant={tech.is_active ? "default" : "secondary"}
+                        className="rounded-full text-[10px] px-2 py-0"
+                      >
+                        {tech.is_active ? "Activo" : "Inactivo"}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <Mail className="h-3 w-3" />
+                        {tech.email}
+                      </span>
+                      {tech.phone && (
+                        <span className="flex items-center gap-1">
+                          <Phone className="h-3 w-3" />
+                          {tech.phone}
+                        </span>
+                      )}
+                    </div>
+                    {/* Schedule summary */}
+                    <div className="flex items-center gap-2 mt-2">
+                      {scheduleSummary ? (
+                        <>
+                          <span className="text-xs text-muted-foreground flex items-center gap-1">
+                            <CalendarClock className="h-3 w-3" />
+                            {scheduleSummary}
+                          </span>
+                          <div className="flex gap-0.5">
+                            {dayLabels?.map((active, i) => (
+                              <span
+                                key={i}
+                                className={`w-4 h-4 rounded text-[8px] flex items-center justify-center ${
+                                  active
+                                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+                                    : "bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-600"
+                                }`}
+                              >
+                                {DAY_LABELS[i]}
+                              </span>
+                            ))}
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-xs text-orange-500 flex items-center gap-1">
+                          <CalendarClock className="h-3 w-3" />
+                          Sin horario asignado
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() => openScheduleEditor(tech)}
+                      title="Editar horario"
+                    >
+                      <CalendarClock className="h-4 w-4" />
+                    </Button>
+                    <Link href={`/dashboard/technicians/${tech.id}`}>
+                      <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                    </Link>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8"
+                      onClick={() => { setEditingUser(tech); setIsEditUserOpen(true) }}
+                    >
+                      <Edit className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               </div>
-              <div className="flex items-center gap-1">
-                <Link href={`/dashboard/technicians/${tech.id}`}>
-                  <Button variant="ghost" size="icon" className="h-8 w-8">
-                    <Eye className="h-4 w-4" />
-                  </Button>
-                </Link>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8"
-                  onClick={() => { setEditingUser(tech); setIsEditUserOpen(true) }}
-                >
-                  <Edit className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 
@@ -340,7 +530,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
         </div>
       )}
 
-      {/* Dialogs */}
+      {/* Edit User Dialog */}
       {editingUser && (
         <EditUserDialog
           user={editingUser}
@@ -351,12 +541,95 @@ export function TeamTab({ companyId }: TeamTabProps) {
           isUpdating={isUpdatingUser}
         />
       )}
-      <DeleteUserDialog
-        user={deletingUser}
-        open={isDeleteOpen}
-        onOpenChange={setIsDeleteOpen}
-        onDelete={handleDeleteUser}
-      />
+
+      {/* Schedule Editor Dialog */}
+      <Dialog open={!!editingSchedule} onOpenChange={() => setEditingSchedule(null)}>
+        <DialogContent className="sm:max-w-lg rounded-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CalendarClock className="h-5 w-5" />
+              Horario — {editingSchedule?.full_name}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 mt-4">
+            {/* Global schedule */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Inicio jornada</Label>
+                <Input
+                  type="time"
+                  value={scheduleForm.start_time}
+                  onChange={(e) => setScheduleForm({ ...scheduleForm, start_time: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Fin jornada</Label>
+                <Input
+                  type="time"
+                  value={scheduleForm.end_time}
+                  onChange={(e) => setScheduleForm({ ...scheduleForm, end_time: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Inicio colación</Label>
+                <Input
+                  type="time"
+                  value={scheduleForm.lunch_start}
+                  onChange={(e) => setScheduleForm({ ...scheduleForm, lunch_start: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Fin colación</Label>
+                <Input
+                  type="time"
+                  value={scheduleForm.lunch_end}
+                  onChange={(e) => setScheduleForm({ ...scheduleForm, lunch_end: e.target.value })}
+                />
+              </div>
+            </div>
+
+            {/* Day toggles */}
+            <div className="space-y-2">
+              <Label className="text-sm font-semibold">Días laborales</Label>
+              <div className="flex gap-1">
+                {["L", "M", "X", "J", "V", "S", "D"].map((label, i) => {
+                  const dayKeys = ["work_monday", "work_tuesday", "work_wednesday", "work_thursday", "work_friday", "work_saturday", "work_sunday"] as const
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => setScheduleForm({ ...scheduleForm, [dayKeys[i]]: !scheduleForm[dayKeys[i]] })}
+                      className={`w-9 h-9 rounded-lg text-xs font-medium transition-colors ${
+                        scheduleForm[dayKeys[i]]
+                          ? "bg-emerald-500 text-white"
+                          : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <Button
+              onClick={handleSaveSchedule}
+              disabled={isSavingSchedule}
+              className="w-full rounded-xl"
+            >
+              {isSavingSchedule ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <Save className="h-4 w-4 mr-2" />
+              )}
+              Guardar Horario
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

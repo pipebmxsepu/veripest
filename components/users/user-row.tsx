@@ -11,8 +11,22 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { MoreHorizontalIcon, PencilIcon, PowerIcon, KeyIcon, TrashIcon, ClockIcon, PhoneIcon } from "lucide-react"
+import { MoreHorizontalIcon, PencilIcon, PowerIcon, KeyIcon, TrashIcon, ClockIcon, PhoneIcon, CalendarClockIcon } from "lucide-react"
 import type { UserWithDetails } from "@/types/users"
+
+const DAY_LABELS = ["D", "L", "M", "X", "J", "V", "S"]
+
+interface ScheduleSummary {
+  start_time: string
+  end_time: string
+  work_monday: boolean
+  work_tuesday: boolean
+  work_wednesday: boolean
+  work_thursday: boolean
+  work_friday: boolean
+  work_saturday: boolean
+  work_sunday: boolean
+}
 
 interface UserRowProps {
   user: UserWithDetails
@@ -20,6 +34,8 @@ interface UserRowProps {
   onToggleStatus: (user: UserWithDetails) => void
   onResetPassword: (user: UserWithDetails) => void
   onDelete: (user: UserWithDetails) => void
+  schedule?: ScheduleSummary | null
+  onEditSchedule?: (user: UserWithDetails) => void
 }
 
 function getInitials(name: string | null, email: string): string {
@@ -84,7 +100,7 @@ function formatLastSignIn(lastSignIn: string | null): { text: string; color: str
   return { text: `Hace ${diffDays}d`, color: "text-red-500" }
 }
 
-export function UserRow({ user, onEdit, onToggleStatus, onResetPassword, onDelete }: UserRowProps) {
+export function UserRow({ user, onEdit, onToggleStatus, onResetPassword, onDelete, schedule, onEditSchedule }: UserRowProps) {
   const initials = getInitials(user.full_name, user.email)
   const roleBadge = getRoleBadge(user.role)
   const status = getStatusInfo(user)
@@ -94,6 +110,13 @@ export function UserRow({ user, onEdit, onToggleStatus, onResetPassword, onDelet
       ? "ring-green-500/30"
       : "ring-orange-500/30"
     : "ring-red-500/30"
+
+  const dayLabels = schedule
+    ? [schedule.work_sunday, schedule.work_monday, schedule.work_tuesday, schedule.work_wednesday, schedule.work_thursday, schedule.work_friday, schedule.work_saturday]
+    : null
+  const workDays = schedule
+    ? [schedule.work_sunday, schedule.work_monday, schedule.work_tuesday, schedule.work_wednesday, schedule.work_thursday, schedule.work_friday, schedule.work_saturday].filter(Boolean).length
+    : 0
 
   return (
     <div className="group flex items-center gap-3 px-4 py-2.5 hover:bg-muted/50 transition-colors border-b border-border/50 last:border-b-0">
@@ -105,10 +128,41 @@ export function UserRow({ user, onEdit, onToggleStatus, onResetPassword, onDelet
         </AvatarFallback>
       </Avatar>
 
-      {/* Name + Email */}
+      {/* Name + Email + Schedule */}
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate">{user.full_name || "Sin nombre"}</p>
         <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+        {/* Schedule inline */}
+        {schedule && (
+          <div className="flex items-center gap-2 mt-1">
+            <span className="text-[10px] text-muted-foreground flex items-center gap-0.5">
+              <CalendarClockIcon className="h-2.5 w-2.5" />
+              {workDays}d · {schedule.start_time}-{schedule.end_time}
+            </span>
+            <div className="flex gap-0.5">
+              {dayLabels?.map((active, i) => (
+                <span
+                  key={i}
+                  className={`w-3.5 h-3.5 rounded text-[7px] flex items-center justify-center ${
+                    active
+                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+                      : "bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-600"
+                  }`}
+                >
+                  {DAY_LABELS[i]}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+        {!schedule && user.role === "technician" && (
+          <div className="flex items-center gap-1 mt-1">
+            <span className="text-[10px] text-orange-500 flex items-center gap-0.5">
+              <CalendarClockIcon className="h-2.5 w-2.5" />
+              Sin horario
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Phone (hidden on mobile) */}
@@ -148,6 +202,11 @@ export function UserRow({ user, onEdit, onToggleStatus, onResetPassword, onDelet
           <DropdownMenuItem onClick={() => onEdit(user)} className="rounded-lg cursor-pointer">
             <PencilIcon className="h-4 w-4 mr-2" /> Editar
           </DropdownMenuItem>
+          {onEditSchedule && (
+            <DropdownMenuItem onClick={() => onEditSchedule(user)} className="rounded-lg cursor-pointer">
+              <CalendarClockIcon className="h-4 w-4 mr-2" /> Horario
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onClick={() => onToggleStatus(user)} className="rounded-lg cursor-pointer">
             <PowerIcon className="h-4 w-4 mr-2" />
             {user.is_active ? "Desactivar" : "Activar"}

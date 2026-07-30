@@ -3,8 +3,15 @@
 import { useState, useEffect, useCallback, useMemo } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { useToast } from "@/components/ui/use-toast"
 import {
   Users,
@@ -33,6 +40,8 @@ import {
   KeyRound,
   UserCheck,
   Briefcase,
+  CalendarClock,
+  Save,
 } from "lucide-react"
 import {
   getAllUsers,
@@ -45,6 +54,7 @@ import {
   deleteUser,
   getTechnicianById,
 } from "@/actions/users"
+import { getCompanySchedules, upsertWorkSchedule } from "@/actions/work-schedules"
 import { UserRow } from "@/components/users/user-row"
 import { CreateUserDialog } from "@/components/users/create-user-dialog"
 import { EditUserDialog } from "@/components/users/edit-user-dialog"
@@ -85,6 +95,24 @@ export function PersonnelTab({ companyId }: PersonnelTabProps) {
   const [resetPasswordUser, setResetPasswordUser] = useState<UserWithDetails | null>(null)
   const [isResetOpen, setIsResetOpen] = useState(false)
 
+  // Schedule state
+  const [schedules, setSchedules] = useState<Map<string, { start_time: string; end_time: string; lunch_start: string; lunch_end: string; work_monday: boolean; work_tuesday: boolean; work_wednesday: boolean; work_thursday: boolean; work_friday: boolean; work_saturday: boolean; work_sunday: boolean }>>(new Map())
+  const [editingSchedule, setEditingSchedule] = useState<UserWithDetails | null>(null)
+  const [scheduleForm, setScheduleForm] = useState({
+    start_time: "08:00",
+    end_time: "17:00",
+    lunch_start: "12:00",
+    lunch_end: "13:00",
+    work_monday: true,
+    work_tuesday: true,
+    work_wednesday: true,
+    work_thursday: true,
+    work_friday: true,
+    work_saturday: false,
+    work_sunday: false,
+  })
+  const [isSavingSchedule, setIsSavingSchedule] = useState(false)
+
   const { toast } = useToast()
 
   useEffect(() => {
@@ -111,9 +139,20 @@ export function PersonnelTab({ companyId }: PersonnelTabProps) {
           activity: "all",
           company: companyId || "all",
         }
-        const [usersData, statsData] = await Promise.all([getAllUsers(filters), getUserStats()])
+        const [usersData, statsData, schedulesResult] = await Promise.all([
+          getAllUsers(filters),
+          getUserStats(),
+          getCompanySchedules(),
+        ])
         setAllUsers(usersData)
         setStats(statsData)
+        if (schedulesResult.success && schedulesResult.data) {
+          const scheduleMap = new Map()
+          for (const item of schedulesResult.data) {
+            if (item.schedule) scheduleMap.set(item.technician.id, item.schedule)
+          }
+          setSchedules(scheduleMap)
+        }
         if (showToast) toast({ title: "Datos actualizados", description: "Información de personal actualizada." })
       } catch {
         setError("No se pudo cargar la información de personal.")
@@ -217,6 +256,58 @@ export function PersonnelTab({ companyId }: PersonnelTabProps) {
 
   const clearFilters = () => { setSearchTerm(""); setRoleFilter("all"); setStatusFilter("all") }
   const hasFilters = debouncedSearch || roleFilter !== "all" || statusFilter !== "all"
+
+  // Schedule editor functions
+  const openScheduleEditor = (user: UserWithDetails) => {
+    setEditingSchedule(user)
+    const existing = schedules.get(user.id)
+    if (existing) {
+      setScheduleForm({
+        start_time: existing.start_time,
+        end_time: existing.end_time,
+        lunch_start: existing.lunch_start,
+        lunch_end: existing.lunch_end,
+        work_monday: existing.work_monday,
+        work_tuesday: existing.work_tuesday,
+        work_wednesday: existing.work_wednesday,
+        work_thursday: existing.work_thursday,
+        work_friday: existing.work_friday,
+        work_saturday: existing.work_saturday,
+        work_sunday: existing.work_sunday,
+      })
+    } else {
+      setScheduleForm({
+        start_time: "08:00",
+        end_time: "17:00",
+        lunch_start: "12:00",
+        lunch_end: "13:00",
+        work_monday: true,
+        work_tuesday: true,
+        work_wednesday: true,
+        work_thursday: true,
+        work_friday: true,
+        work_saturday: false,
+        work_sunday: false,
+      })
+    }
+  }
+
+  const handleSaveSchedule = async () => {
+    if (!editingSchedule) return
+    setIsSavingSchedule(true)
+    const result = await upsertWorkSchedule({
+      technician_id: editingSchedule.id,
+      ...scheduleForm,
+    })
+    setIsSavingSchedule(false)
+    if (result.success) {
+      toast({ title: "Horario guardado", description: `Horario de ${editingSchedule.full_name} actualizado.` })
+      setEditingSchedule(null)
+      fetchUsersData()
+    } else {
+      toast({ title: "Error", description: result.error || "No se pudo guardar.", variant: "destructive" })
+    }
+  }
 
   const toggleGroup = (key: string) => {
     setCollapsedGroups((prev) => {
@@ -355,6 +446,8 @@ export function PersonnelTab({ companyId }: PersonnelTabProps) {
               onToggleStatus={handleToggleStatus}
               onResetPassword={(u) => { setResetPasswordUser(u); setIsResetOpen(true) }}
               onDelete={(u) => { setDeletingUser(u); setIsDeleteOpen(true) }}
+              schedule={schedules.get(user.id) || null}
+              onEditSchedule={user.role === "technician" ? openScheduleEditor : undefined}
             />
           ))}
         </div>
@@ -370,6 +463,7 @@ export function PersonnelTab({ companyId }: PersonnelTabProps) {
               collapsed={collapsedGroups.has("admins")}
               onToggle={() => toggleGroup("admins")}
               users={groupedUsers.admins}
+              schedules={schedules}
               onEdit={(u) => { setEditingUser(u); setIsEditUserOpen(true) }}
               onToggleStatus={handleToggleStatus}
               onResetPassword={(u) => { setResetPasswordUser(u); setIsResetOpen(true) }}
@@ -387,10 +481,12 @@ export function PersonnelTab({ companyId }: PersonnelTabProps) {
               collapsed={collapsedGroups.has("techs")}
               onToggle={() => toggleGroup("techs")}
               users={groupedUsers.techs}
+              schedules={schedules}
               onEdit={(u) => { setEditingUser(u); setIsEditUserOpen(true) }}
               onToggleStatus={handleToggleStatus}
               onResetPassword={(u) => { setResetPasswordUser(u); setIsResetOpen(true) }}
               onDelete={(u) => { setDeletingUser(u); setIsDeleteOpen(true) }}
+              onEditSchedule={openScheduleEditor}
             />
           )}
         </div>
@@ -431,6 +527,69 @@ export function PersonnelTab({ companyId }: PersonnelTabProps) {
       )}
       <DeleteUserDialog user={deletingUser} open={isDeleteOpen} onOpenChange={setIsDeleteOpen} onDelete={handleDeleteUser} />
       <ResetPasswordDialog user={resetPasswordUser} open={isResetOpen} onOpenChange={setIsResetOpen} onReset={handleResetPassword} />
+
+      {/* Schedule Editor Dialog */}
+      <Dialog open={!!editingSchedule} onOpenChange={() => setEditingSchedule(null)}>
+        <DialogContent className="sm:max-w-lg rounded-2xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <CalendarClock className="h-5 w-5" />
+              Horario — {editingSchedule?.full_name}
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4 mt-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Inicio jornada</Label>
+                <Input type="time" value={scheduleForm.start_time} onChange={(e) => setScheduleForm({ ...scheduleForm, start_time: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Fin jornada</Label>
+                <Input type="time" value={scheduleForm.end_time} onChange={(e) => setScheduleForm({ ...scheduleForm, end_time: e.target.value })} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Inicio colación</Label>
+                <Input type="time" value={scheduleForm.lunch_start} onChange={(e) => setScheduleForm({ ...scheduleForm, lunch_start: e.target.value })} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Fin colación</Label>
+                <Input type="time" value={scheduleForm.lunch_end} onChange={(e) => setScheduleForm({ ...scheduleForm, lunch_end: e.target.value })} />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-sm font-semibold">Días laborales</Label>
+              <div className="flex gap-1">
+                {["L", "M", "X", "J", "V", "S", "D"].map((label, i) => {
+                  const dayKeys = ["work_monday", "work_tuesday", "work_wednesday", "work_thursday", "work_friday", "work_saturday", "work_sunday"] as const
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => setScheduleForm({ ...scheduleForm, [dayKeys[i]]: !scheduleForm[dayKeys[i]] })}
+                      className={`w-9 h-9 rounded-lg text-xs font-medium transition-colors ${
+                        scheduleForm[dayKeys[i]]
+                          ? "bg-emerald-500 text-white"
+                          : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <Button onClick={handleSaveSchedule} disabled={isSavingSchedule} className="w-full rounded-xl">
+              {isSavingSchedule ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+              Guardar Horario
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
@@ -445,13 +604,15 @@ interface GroupSectionProps {
   collapsed: boolean
   onToggle: () => void
   users: UserWithDetails[]
+  schedules: Map<string, { start_time: string; end_time: string; work_monday: boolean; work_tuesday: boolean; work_wednesday: boolean; work_thursday: boolean; work_friday: boolean; work_saturday: boolean; work_sunday: boolean }>
   onEdit: (user: UserWithDetails) => void
   onToggleStatus: (user: UserWithDetails) => void
   onResetPassword: (user: UserWithDetails) => void
   onDelete: (user: UserWithDetails) => void
+  onEditSchedule?: (user: UserWithDetails) => void
 }
 
-function GroupSection({ title, count, icon: Icon, color, collapsed, onToggle, users, onEdit, onToggleStatus, onResetPassword, onDelete }: GroupSectionProps) {
+function GroupSection({ title, count, icon: Icon, color, collapsed, onToggle, users, schedules, onEdit, onToggleStatus, onResetPassword, onDelete, onEditSchedule }: GroupSectionProps) {
   const colorMap: Record<string, string> = {
     purple: "bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-200",
     emerald: "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-200",
@@ -493,6 +654,8 @@ function GroupSection({ title, count, icon: Icon, color, collapsed, onToggle, us
                 onToggleStatus={onToggleStatus}
                 onResetPassword={onResetPassword}
                 onDelete={onDelete}
+                schedule={schedules.get(user.id) || null}
+                onEditSchedule={user.role === "technician" ? onEditSchedule : undefined}
               />
             ))
           )}
