@@ -47,15 +47,19 @@
 
   --radius: 0.625rem;
 
-  /* Sidebar: dark permanente (mismo tono en light y dark) */
-  --sidebar: oklch(0.17 0.015 250);
-  --sidebar-foreground: oklch(0.92 0 0);
-  --sidebar-primary: oklch(0.62 0.12 165);
+  /* Sidebar: dual-mode — abierto = blanco, cerrado = dark */
+  --sidebar: oklch(0.99 0 0);
+  --sidebar-foreground: oklch(0.25 0.02 240);
+  --sidebar-primary: oklch(0.33 0.07 165);
   --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.22 0.015 250);
-  --sidebar-accent-foreground: oklch(0.92 0 0);
-  --sidebar-border: oklch(0.22 0.015 250);
+  --sidebar-accent: oklch(0.96 0.005 165);
+  --sidebar-accent-foreground: oklch(0.25 0.02 240);
+  --sidebar-border: oklch(0.92 0.005 240);
   --sidebar-ring: oklch(0.56 0.10 165);
+
+  /* Sidebar dark (cerrado) */
+  --sidebar-dark: oklch(0.17 0.015 250);
+  --sidebar-dark-foreground: oklch(0.92 0 0);
 }
 
 .dark {
@@ -100,15 +104,19 @@
   --chart-4: oklch(0.42 0.07 165);
   --chart-5: oklch(0.78 0.08 165);
 
-  /* Sidebar dark: aún más oscuro que el sidebar de light mode */
-  --sidebar: oklch(0.12 0.012 250);
+  /* Sidebar dark: dual-mode — abierto = card dark, cerrado = más oscuro */
+  --sidebar: oklch(0.17 0.012 240);
   --sidebar-foreground: oklch(0.92 0 0);
   --sidebar-primary: oklch(0.62 0.12 165);
   --sidebar-primary-foreground: oklch(0.99 0 0);
-  --sidebar-accent: oklch(0.18 0.015 250);
+  --sidebar-accent: oklch(0.22 0.015 240);
   --sidebar-accent-foreground: oklch(0.92 0 0);
-  --sidebar-border: oklch(0.18 0.015 250);
+  --sidebar-border: oklch(0.24 0.015 240);
   --sidebar-ring: oklch(0.62 0.12 165);
+
+  /* Sidebar dark (cerrado) */
+  --sidebar-dark: oklch(0.10 0.012 250);
+  --sidebar-dark-foreground: oklch(0.92 0 0);
 }
 
 @theme inline {
