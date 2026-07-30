@@ -6,6 +6,7 @@ import { createBrowserClient } from "@supabase/ssr"
 import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
 import { Home, Package, User } from "lucide-react"
+import { ClockControlButton } from "./components/clock-control-button"
 
 export default function TechnicianLayoutContent({ children }: { children: React.ReactNode }) {
   const router = useRouter()
@@ -111,6 +112,11 @@ export default function TechnicianLayoutContent({ children }: { children: React.
           </div>
         </header>
         <main className="flex-1 pb-20">{children}</main>
+      </div>
+
+      {/* ── Clock Control FAB ──────────────────────────────────────────── */}
+      <div className="fixed bottom-20 right-4 z-50">
+        <ClockControlButton />
       </div>
 
       {/* ── Bottom Navigation ────────────────────────────────────────────── */}

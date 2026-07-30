@@ -14,7 +14,6 @@ import {
   TrendingUp,
   Star,
 } from "lucide-react"
-import { ClockControlButton } from "./clock-control-button"
 import { PermissionRequestDialog } from "./permission-request-dialog"
 
 interface TechnicianDashboardProps {
@@ -165,7 +164,6 @@ export function TechnicianDashboard({
                 })}
               </p>
             </div>
-            <ClockControlButton />
           </div>
 
           {/* Stat pills */}
