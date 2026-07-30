@@ -46,6 +46,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarSeparator,
+  SidebarInset,
   useSidebar,
 } from "@/components/ui/sidebar"
 import { createClient } from "@/lib/supabase/client"
@@ -134,6 +135,7 @@ export function DashboardLayoutClient({
   }
 
   return (
+    <>
     <Sidebar variant="inset">
       <SidebarHeader>
         <SidebarMenu>
@@ -285,5 +287,12 @@ export function DashboardLayoutClient({
         </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
+
+    <SidebarInset>
+      <div className="flex flex-1 flex-col">
+        {children}
+      </div>
+    </SidebarInset>
+    </>
   )
 }
