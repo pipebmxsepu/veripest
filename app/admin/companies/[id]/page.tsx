@@ -2,6 +2,7 @@
 
 import { useState, useEffect, use } from "react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { getCompanyDetails, toggleCompanyStatus } from "@/actions/company-details"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -9,7 +10,7 @@ import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Separator } from "@/components/ui/separator"
 import { ScrollArea } from "@/components/ui/scroll-area"
-import { Building2Icon, ArrowLeftIcon, EditIcon, PowerIcon, CreditCardIcon, FileTextIcon, UsersIcon, AwardIcon, ActivityIcon, CalendarIcon, DollarSignIcon, CheckCircleIcon, ClockIcon, MapPinIcon, PhoneIcon, MailIcon, Loader2Icon, PlusIcon, PackageIcon, RefreshCwIcon, BarChart3Icon } from "lucide-react"
+import { Building2Icon, ArrowLeftIcon, EditIcon, PowerIcon, CreditCardIcon, FileTextIcon, UsersIcon, AwardIcon, ActivityIcon, CalendarIcon, DollarSignIcon, CheckCircleIcon, ClockIcon, MapPinIcon, PhoneIcon, MailIcon, Loader2Icon, PlusIcon, PackageIcon, RefreshCwIcon, BarChart3Icon, ExternalLinkIcon } from "lucide-react"
 import { CompanyStatusBadge } from "@/components/companies/company-status-badge"
 import { EditCompanyDialog } from "@/components/companies/edit-company-dialog"
 import type { Company } from "@/types/company"
@@ -119,12 +120,12 @@ export default function CompanyDetailsPage({ params }: { params: Promise<{ id: s
           {[
             { label: "Facturas", value: invoices.length, sub: `${paidInvoices} pagadas`, icon: FileTextIcon, color: "blue" },
             { label: "Ingresos", value: formatCurrency(totalRevenue), sub: "Total", icon: DollarSignIcon, color: "emerald" },
-            { label: "Técnicos", value: operationalStats.total_technicians, sub: `${operationalStats.active_technicians} activos`, icon: UsersIcon, color: "purple" },
+            { label: "Técnicos", value: operationalStats.total_technicians, sub: `${operationalStats.active_technicians} activos`, icon: UsersIcon, color: "purple", href: `/admin/users?company=${companyId}` },
             { label: "Servicios", value: operationalStats.total_services, sub: `${operationalStats.total_certificates} completados`, icon: ActivityIcon, color: "amber" },
           ].map((stat) => {
             const Icon = stat.icon
-            return (
-              <Card key={stat.label} className={`bg-gradient-to-br from-${stat.color}-50 to-${stat.color}-100 dark:from-${stat.color}-950/50 dark:to-${stat.color}-900/50 border-${stat.color}-200 dark:border-${stat.color}-800`}>
+            const content = (
+              <Card key={stat.label} className={`bg-gradient-to-br from-${stat.color}-50 to-${stat.color}-100 dark:from-${stat.color}-950/50 dark:to-${stat.color}-900/50 border-${stat.color}-200 dark:border-${stat.color}-800 ${stat.href ? "cursor-pointer hover:shadow-md transition-shadow" : ""}`}>
                 <CardContent className="p-3">
                   <div className="flex items-center justify-between">
                     <div>
@@ -132,11 +133,17 @@ export default function CompanyDetailsPage({ params }: { params: Promise<{ id: s
                       <p className={`text-lg font-bold text-${stat.color}-900 dark:text-${stat.color}-100`}>{stat.value}</p>
                       <p className={`text-[10px] text-${stat.color}-600 dark:text-${stat.color}-300`}>{stat.sub}</p>
                     </div>
-                    <Icon className={`h-5 w-5 text-${stat.color}-600`} />
+                    <div className="flex items-center gap-1">
+                      <Icon className={`h-5 w-5 text-${stat.color}-600`} />
+                      {stat.href && <ExternalLinkIcon className={`h-3 w-3 text-${stat.color}-400`} />}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
             )
+            return stat.href ? (
+              <Link key={stat.label} href={stat.href} className="block">{content}</Link>
+            ) : content
           })}
         </div>
 

@@ -14,7 +14,7 @@ import type { UserWithDetails } from "@/types/users"
 interface Company { id: string; name: string; status: string }
 
 interface EditUserDialogProps {
-  user: UserWithDetails
+  user: UserWithDetails | null
   companies: Company[]
   isOpen: boolean
   onOpenChange: (open: boolean) => void
@@ -23,15 +23,19 @@ interface EditUserDialogProps {
 }
 
 export function EditUserDialog({ user, companies, isOpen, onOpenChange, onUpdateUser, isUpdating }: EditUserDialogProps) {
-  const [role, setRole] = useState(user.role)
-  const [isActive, setIsActive] = useState(user.is_active)
-  const [companyId, setCompanyId] = useState(user.company_id || "")
+  const [role, setRole] = useState(user?.role || "company_admin")
+  const [isActive, setIsActive] = useState(user?.is_active ?? true)
+  const [companyId, setCompanyId] = useState(user?.company_id || "")
 
   useEffect(() => {
-    setRole(user.role)
-    setIsActive(user.is_active)
-    setCompanyId(user.company_id || "")
+    if (user) {
+      setRole(user.role)
+      setIsActive(user.is_active)
+      setCompanyId(user.company_id || "")
+    }
   }, [user])
+
+  if (!user) return null
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()

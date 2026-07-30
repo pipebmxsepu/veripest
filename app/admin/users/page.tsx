@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
+import { useSearchParams } from "next/navigation"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -20,6 +21,9 @@ interface Company { id: string; name: string; status: string }
 const REGIONS: Record<string, string> = {}
 
 export default function UsersPage() {
+  const searchParams = useSearchParams()
+  const initialCompany = searchParams.get("company") || "all"
+
   const [loading, setLoading] = useState(true)
   const [dataLoading, setDataLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -30,7 +34,7 @@ export default function UsersPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [roleFilter, setRoleFilter] = useState("all")
   const [statusFilter, setStatusFilter] = useState("all")
-  const [companyFilter, setCompanyFilter] = useState("all")
+  const [companyFilter, setCompanyFilter] = useState(initialCompany)
 
   const [isCreatingUser, setIsCreatingUser] = useState(false)
   const [editingUser, setEditingUser] = useState<UserWithDetails | null>(null)
@@ -279,7 +283,9 @@ export default function UsersPage() {
         )}
       </div>
 
-      <EditUserDialog user={editingUser!} companies={companies} isOpen={isEditUserOpen} onOpenChange={setIsEditUserOpen} onUpdateUser={handleUpdateUser} isUpdating={isUpdatingUser} />
+      {editingUser && (
+        <EditUserDialog user={editingUser} companies={companies} isOpen={isEditUserOpen} onOpenChange={setIsEditUserOpen} onUpdateUser={handleUpdateUser} isUpdating={isUpdatingUser} />
+      )}
       <DeleteUserDialog user={deletingUser} open={isDeleteOpen} onOpenChange={setIsDeleteOpen} onDelete={handleDeleteUser} />
       <ResetPasswordDialog user={resetPasswordUser} open={isResetOpen} onOpenChange={setIsResetOpen} onReset={handleResetPassword} />
     </div>

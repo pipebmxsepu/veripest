@@ -51,6 +51,29 @@ async function checkGlobalAdminRole() {
   }
 }
 
+export async function getCompanies(): Promise<{ data: Company[] | null; error?: string }> {
+  try {
+    const authCheck = await checkGlobalAdminRole()
+    if (!authCheck.success) return { data: null, error: authCheck.message }
+
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from("companies")
+      .select("*")
+      .order("created_at", { ascending: false })
+
+    if (error) {
+      console.error("Error fetching companies:", error)
+      return { data: null, error: "No se pudieron cargar las empresas." }
+    }
+
+    return { data: (data as Company[]) || [] }
+  } catch (error) {
+    console.error("Unexpected error fetching companies:", error)
+    return { data: null, error: "Error interno al cargar empresas." }
+  }
+}
+
 // Función auxiliar para validar datos de empresa
 function validateCompanyData(formData: FormData) {
   const name = formData.get("name") as string

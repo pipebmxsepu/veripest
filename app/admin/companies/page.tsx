@@ -13,6 +13,7 @@ import { CreateCompanyDialog } from "@/components/companies/create-company-dialo
 import { EditCompanyDialog } from "@/components/companies/edit-company-dialog"
 import { DeleteCompanyDialog } from "@/components/companies/delete-company-dialog"
 import { CompanyMetricsDialog } from "@/components/companies/company-metrics-dialog"
+import { getCompanies } from "@/actions/company"
 import { getCompanyMetrics, getAllCompaniesMetrics } from "@/actions/company-metrics"
 import type { Company } from "@/types/company"
 import type { CompanyMetrics } from "@/actions/company-metrics"
@@ -40,19 +41,16 @@ export default function CompaniesPage() {
   const fetchCompanies = async () => {
     setLoading(true)
     try {
-      const { createClient } = await import("@/lib/supabase/client")
-      const supabase = createClient()
-      const { data } = await supabase.from("companies").select("*").order("created_at", { ascending: false })
-      setCompanies((data as Company[]) || [])
-
-      const channel = supabase
-        .channel("companies_changes")
-        .on("postgres_changes", { event: "*", schema: "public", table: "companies" }, () => fetchCompanies())
-        .subscribe()
-
-      return () => { supabase.removeChannel(channel) }
-    } catch {
-      toast({ title: "Error", description: "No se pudieron cargar las empresas.", variant: "destructive" })
+      const result = await getCompanies()
+      if (result.data) {
+        setCompanies(result.data)
+      } else {
+        console.error("Companies fetch error:", result.error)
+        toast({ title: "Error", description: result.error || "No se pudieron cargar las empresas.", variant: "destructive" })
+      }
+    } catch (error) {
+      console.error("Unexpected error fetching companies:", error)
+      toast({ title: "Error", description: "Error inesperado al cargar empresas.", variant: "destructive" })
     } finally {
       setLoading(false)
     }
@@ -114,8 +112,9 @@ export default function CompaniesPage() {
             </div>
           </div>
           <div className="flex gap-2">
-            <Button onClick={fetchCompanies} variant="outline" size="sm">
-              <RefreshCwIcon className="h-4 w-4 mr-2" /> Actualizar
+            <Button onClick={fetchCompanies} variant="outline" size="sm" disabled={loading}>
+              {loading ? <RefreshCwIcon className="h-4 w-4 animate-spin" /> : <RefreshCwIcon className="h-4 w-4 mr-2" />}
+              {loading ? "" : "Actualizar"}
             </Button>
             <Button onClick={() => setIsCreateOpen(true)} size="sm" className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white">
               <PlusIcon className="h-4 w-4 mr-2" /> Nueva Empresa
