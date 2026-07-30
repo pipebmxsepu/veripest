@@ -304,9 +304,7 @@ export function DashboardLayoutClient({
           onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
           className={`absolute -right-3.5 top-20 z-50 flex h-7 w-7 items-center justify-center rounded-full bg-white dark:bg-[#1a1a2e] shadow-md border border-gray-200 dark:border-white/10 transition-all duration-200 ease-out hover:scale-110 ${
             collapsed
-              ? showCollapseButton
-                ? "opacity-100 translate-x-0"
-                : "opacity-0 translate-x-1 pointer-events-none"
+              ? "opacity-100"
               : "opacity-100"
           }`}
         >
