@@ -58,9 +58,8 @@ export async function getAdvancedMetrics(): Promise<{ success: boolean; data?: A
       invoicesResult,
       companiesResult,
       subscriptionsResult,
-      // TODO: Cuando tengamos las tablas de servicios y técnicos
-      // techniciansResult,
-      // servicesResult
+      techniciansResult,
+      servicesResult,
     ] = await Promise.all([
       // Facturas pagadas
       supabase
@@ -85,6 +84,18 @@ export async function getAdvancedMetrics(): Promise<{ success: boolean; data?: A
           created_at,
           company:company_id (name)
         `),
+
+      // Técnicos (user_profiles con role = technician)
+      supabase
+        .from("user_profiles")
+        .select("id, company_id", { count: "exact", head: true })
+        .eq("role", "technician"),
+
+      // Servicios completados
+      supabase
+        .from("service_executions")
+        .select("id, scheduled_service_id", { count: "exact", head: true })
+        .eq("execution_status", "completado"),
     ])
 
     if (invoicesResult.error) throw invoicesResult.error
@@ -94,6 +105,8 @@ export async function getAdvancedMetrics(): Promise<{ success: boolean; data?: A
     const invoices = invoicesResult.data || []
     const companies = companiesResult.data || []
     const subscriptions = subscriptionsResult.data || []
+    const totalTechnicians = techniciansResult.count || 0
+    const totalServices = servicesResult.count || 0
 
     // Calcular métricas de ingresos
     const thisMonthRevenue = invoices
@@ -180,10 +193,9 @@ export async function getAdvancedMetrics(): Promise<{ success: boolean; data?: A
         averageRevenue,
       },
       usage: {
-        // TODO: Implementar cuando tengamos las tablas
-        totalTechnicians: 0,
-        totalServices: 0,
-        averageServicesPerCompany: 0,
+        totalTechnicians,
+        totalServices,
+        averageServicesPerCompany: activeCompanies > 0 ? totalServices / activeCompanies : 0,
         mostActiveCompany: {
           name: "N/A",
           services: 0,
@@ -228,12 +240,36 @@ export async function getCompanyUsageStats(): Promise<{
 
     if (error) throw error
 
+    // Obtener conteo de técnicos por empresa
+    const { data: techCounts } = await supabase
+      .from("user_profiles")
+      .select("company_id")
+      .eq("role", "technician")
+
+    const techCountByCompany = new Map<string, number>()
+    techCounts?.forEach((t) => {
+      techCountByCompany.set(t.company_id, (techCountByCompany.get(t.company_id) || 0) + 1)
+    })
+
+    // Obtener conteo de servicios por empresa (a través de scheduled_services)
+    const { data: serviceCounts } = await supabase
+      .from("scheduled_services")
+      .select("company_id, service_executions(id)")
+      .not("service_executions", "is", null)
+
+    const serviceCountByCompany = new Map<string, number>()
+    serviceCounts?.forEach((s: any) => {
+      if (s.company_id) {
+        serviceCountByCompany.set(s.company_id, (serviceCountByCompany.get(s.company_id) || 0) + (s.service_executions?.length || 0))
+      }
+    })
+
     const stats: CompanyUsageStats[] = companies.map((company) => ({
       company_id: company.id,
       company_name: company.name,
-      technicians_count: 0, // TODO: Implementar cuando tengamos la tabla
-      services_count: 0, // TODO: Implementar cuando tengamos la tabla
-      last_activity: company.created_at, // TODO: Implementar actividad real
+      technicians_count: techCountByCompany.get(company.id) || 0,
+      services_count: serviceCountByCompany.get(company.id) || 0,
+      last_activity: company.created_at,
       subscription_status: company.company_subscriptions[0]?.status || "none",
       monthly_revenue: company.company_subscriptions[0]?.monthly_price || 0,
     }))

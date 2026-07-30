@@ -17,6 +17,7 @@ import {
   Boxes,
   Sun,
   Moon,
+  PieChart,
 } from "lucide-react"
 
 import {
@@ -59,6 +60,11 @@ const data = {
           title: "Analytics",
           url: "/admin/analytics",
           icon: BarChart3,
+        },
+        {
+          title: "Estadísticas",
+          url: "/admin/stats",
+          icon: PieChart,
         },
       ],
     },
