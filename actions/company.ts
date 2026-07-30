@@ -187,7 +187,7 @@ export async function createCompany(formData: FormData) {
     }
 
     // Crear la empresa
-    const { error } = await supabase.from("companies").insert({
+    const { data: newCompany, error } = await supabase.from("companies").insert({
       // Información básica
       name,
       rut,
@@ -241,6 +241,33 @@ export async function createCompany(formData: FormData) {
     }
 
     revalidatePath("/admin/companies")
+
+    // Enviar email de bienvenida si hay email de contacto
+    if (contact_email) {
+      try {
+        const { sendEmail, buildWelcomeEmail } = await import("@/lib/email")
+        const planName = plan_type === "trial" ? "Prueba" : "Activo"
+        await sendEmail({
+          to: contact_email,
+          subject: "Bienvenido a VeriPest",
+          html: buildWelcomeEmail({
+            companyName: name,
+            planName,
+            contactName: contact_name || "Administrador",
+            adminUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://veripest.cl"}/login`,
+          }),
+        })
+      } catch {
+        // No fallar la creación si el email falla
+      }
+    }
+
+    // Audit trail
+    try {
+      const { auditCompanyCreated } = await import("@/lib/audit")
+      if (newCompany?.id) await auditCompanyCreated(newCompany.id, name)
+    } catch {}
+
     return {
       success: true,
       message: `La empresa ${name} ha sido creada exitosamente y está en período de prueba por 30 días.`,
@@ -386,6 +413,13 @@ export async function deleteCompany(formData: FormData) {
     }
 
     revalidatePath("/admin/companies")
+
+    // Audit trail
+    try {
+      const { auditCompanyDeleted } = await import("@/lib/audit")
+      await auditCompanyDeleted(id, existingCompany.name)
+    } catch {}
+
     return { success: true, message: `La empresa "${existingCompany.name}" ha sido eliminada.` }
   } catch (error) {
     console.error("Unexpected error in deleteCompany:", error)

@@ -32,6 +32,7 @@ import {
   BarChart3,
   ClipboardList,
   Boxes,
+  LifeBuoy,
 } from "lucide-react"
 import {
   Sidebar,
@@ -99,6 +100,7 @@ const navSections = [
     title: "Sistema",
     items: [
       { name: "Configuración", href: "/dashboard/settings", icon: Settings },
+      { name: "Soporte", href: "/dashboard/support", icon: LifeBuoy },
     ],
   },
 ]

@@ -779,6 +779,25 @@ export async function createTechnician(data: {
       return { success: false, message: "Error al crear el perfil: " + profileError.message }
     }
 
+    // Sync to technicians table (non-blocking)
+    if (profile.company_id) {
+      const { error: techError } = await supabase
+        .from("technicians")
+        .insert({
+          user_profile_id: authUser.user.id,
+          company_id: profile.company_id,
+          full_name: data.full_name || null,
+          email: data.email || null,
+          phone: data.phone || null,
+          rut: `PEND-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+          is_active: data.is_active,
+        })
+
+      if (techError) {
+        console.error("Error creating technician record (user created OK):", techError)
+      }
+    }
+
     revalidatePath("/dashboard/technicians")
 
     return {
@@ -1108,6 +1127,25 @@ export async function createTechnicianWithValidation(data: {
       console.error("Error creating user profile:", profileError)
       await adminClient.auth.admin.deleteUser(authUser.user.id)
       return { success: false, message: "Error al crear el perfil: " + profileError.message }
+    }
+
+    // Sync to technicians table (non-blocking)
+    if (profile.company_id) {
+      const { error: techError } = await supabase
+        .from("technicians")
+        .insert({
+          user_profile_id: authUser.user.id,
+          company_id: profile.company_id,
+          full_name: data.full_name || null,
+          email: data.email || null,
+          phone: data.phone || null,
+          rut: data.rut || `PEND-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
+          is_active: data.is_active,
+        })
+
+      if (techError) {
+        console.error("Error creating technician record (user created OK):", techError)
+      }
     }
 
     revalidatePath("/dashboard/technicians")

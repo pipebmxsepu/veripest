@@ -120,3 +120,130 @@ export function buildReminderEmail(opts: {
     </html>
   `
 }
+
+export function buildWelcomeEmail(opts: {
+  companyName: string
+  planName: string
+  contactName: string
+  adminUrl: string
+}): string {
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: #f8f9fa; border-radius: 8px; padding: 24px; border: 1px solid #e9ecef;">
+        <h2 style="color: #2d6a4f; margin-top: 0;">Bienvenido a VeriPest</h2>
+        <p>Hola <strong>${opts.contactName}</strong>,</p>
+        <p>Tu empresa <strong>${opts.companyName}</strong> ha sido registrada exitosamente en el plan <strong>${opts.planName}</strong>.</p>
+        <p>Ya puedes acceder al portal de administración para comenzar a gestionar tus servicios:</p>
+        <a href="${opts.adminUrl}" style="display: inline-block; background: #2d6a4f; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; margin: 16px 0;">Acceder al Portal</a>
+        <h3 style="margin-top: 24px;">Próximos pasos:</h3>
+        <ol style="padding-left: 20px;">
+          <li style="margin-bottom: 8px;">Crea los usuarios administradores de tu empresa</li>
+          <li style="margin-bottom: 8px;">Registra tus técnicos con sus credenciales</li>
+          <li style="margin-bottom: 8px;">Agrega tus clientes y sedes</li>
+          <li style="margin-bottom: 8px;">Programa tu primer servicio</li>
+        </ol>
+        <hr style="border: none; border-top: 1px solid #e9ecef; margin: 24px 0;">
+        <p style="color: #666; font-size: 12px;">Si tienes dudas, responde a este correo o contacta a soporte.</p>
+      </div>
+    </body>
+    </html>
+  `
+}
+
+export function buildInvoiceEmail(opts: {
+  companyName: string
+  contactName: string
+  invoiceNumber: string
+  amount: number
+  dueDate: string
+  periodStart: string
+  periodEnd: string
+  pdfUrl?: string
+}): string {
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: #f8f9fa; border-radius: 8px; padding: 24px; border: 1px solid #e9ecef;">
+        <h2 style="color: #1a56db; margin-top: 0;">Nueva Factura - ${opts.companyName}</h2>
+        <p>Estimado/a <strong>${opts.contactName}</strong>,</p>
+        <p>Se ha generado una nueva factura para tu empresa:</p>
+        <table style="width: 100%; border-collapse: collapse; margin: 16px 0; background: white; border-radius: 6px;">
+          <tr><td style="padding: 10px; color: #666; border-bottom: 1px solid #e9ecef;">N° Factura:</td><td style="padding: 10px; font-weight: bold; border-bottom: 1px solid #e9ecef;">${opts.invoiceNumber || "Sin número"}</td></tr>
+          <tr><td style="padding: 10px; color: #666; border-bottom: 1px solid #e9ecef;">Período:</td><td style="padding: 10px; border-bottom: 1px solid #e9ecef;">${opts.periodStart} al ${opts.periodEnd}</td></tr>
+          <tr><td style="padding: 10px; color: #666; border-bottom: 1px solid #e9ecef;">Monto:</td><td style="padding: 10px; font-weight: bold; color: #1a56db; border-bottom: 1px solid #e9ecef;">$${opts.amount.toLocaleString("es-CL")}</td></tr>
+          <tr><td style="padding: 10px; color: #666;">Vencimiento:</td><td style="padding: 10px; font-weight: bold;">${opts.dueDate}</td></tr>
+        </table>
+        ${opts.pdfUrl ? `<a href="${opts.pdfUrl}" style="display: inline-block; background: #1a56db; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Descargar Factura</a>` : ""}
+        <hr style="border: none; border-top: 1px solid #e9ecef; margin: 24px 0;">
+        <p style="color: #666; font-size: 12px;">Este es un correo automático de ${opts.companyName}. Si tienes dudas, responde a este correo.</p>
+      </div>
+    </body>
+    </html>
+  `
+}
+
+export function buildPaymentReminderEmail(opts: {
+  companyName: string
+  contactName: string
+  invoiceNumber: string
+  amount: number
+  dueDate: string
+  daysOverdue: boolean
+}): string {
+  const color = opts.daysOverdue ? "#dc2626" : "#e67e22"
+  const title = opts.daysOverdue ? "Factura Vencida" : "Recordatorio de Pago"
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: #f8f9fa; border-radius: 8px; padding: 24px; border: 1px solid #e9ecef;">
+        <h2 style="color: ${color}; margin-top: 0;">${title} - ${opts.companyName}</h2>
+        <p>Estimado/a <strong>${opts.contactName}</strong>,</p>
+        <p>${opts.daysOverdue ? "Tu factura se encuentra vencida. Por favor regulariza tu pago lo antes posible." : "Te recordamos que tienes una factura próxima a vencer."}</p>
+        <table style="width: 100%; border-collapse: collapse; margin: 16px 0; background: white; border-radius: 6px;">
+          <tr><td style="padding: 10px; color: #666; border-bottom: 1px solid #e9ecef;">N° Factura:</td><td style="padding: 10px; font-weight: bold; border-bottom: 1px solid #e9ecef;">${opts.invoiceNumber || "Sin número"}</td></tr>
+          <tr><td style="padding: 10px; color: #666; border-bottom: 1px solid #e9ecef;">Monto:</td><td style="padding: 10px; font-weight: bold; color: ${color}; border-bottom: 1px solid #e9ecef;">$${opts.amount.toLocaleString("es-CL")}</td></tr>
+          <tr><td style="padding: 10px; color: #666;">Vencimiento:</td><td style="padding: 10px; font-weight: bold; color: ${color};">${opts.dueDate}</td></tr>
+        </table>
+        <p>Si ya realizaste el pago, puedes ignorar este mensaje.</p>
+        <hr style="border: none; border-top: 1px solid #e9ecef; margin: 24px 0;">
+        <p style="color: #666; font-size: 12px;">Correo automático de ${opts.companyName}. Si tienes dudas, responde a este correo.</p>
+      </div>
+    </body>
+    </html>
+  `
+}
+
+export function buildTicketResponseEmail(opts: {
+  ticketNumber: string
+  subject: string
+  recipientName: string
+  message: string
+  authorName: string
+  companyName: string
+}): string {
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: #f8f9fa; border-radius: 8px; padding: 24px; border: 1px solid #e9ecef;">
+        <h2 style="color: #2d6a4f; margin-top: 0;">Nueva Respuesta en Ticket #${opts.ticketNumber}</h2>
+        <p>Hola <strong>${opts.recipientName}</strong>,</p>
+        <p><strong>${opts.authorName}</strong> ha respondido al ticket <strong>${opts.subject}</strong>:</p>
+        <div style="background: white; border-left: 4px solid #2d6a4f; padding: 12px 16px; margin: 16px 0; border-radius: 0 6px 6px 0;">
+          ${opts.message.replace(/\n/g, "<br>")}
+        </div>
+        <hr style="border: none; border-top: 1px solid #e9ecef; margin: 24px 0;">
+        <p style="color: #666; font-size: 12px;">Correo automático de ${opts.companyName}.</p>
+      </div>
+    </body>
+    </html>
+  `
+}

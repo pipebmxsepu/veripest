@@ -370,7 +370,47 @@ export async function addTicketResponse(
     // Actualizar el timestamp del ticket
     await supabase.from("support_tickets").update({ updated_at: new Date().toISOString() }).eq("id", ticketId)
 
+    // Enviar email de notificación
+    try {
+      const { data: ticket } = await supabase
+        .from("support_tickets")
+        .select("subject, ticket_number, company_id, user_email, user_name")
+        .eq("id", ticketId)
+        .single()
+
+      if (ticket) {
+        const { data: company } = await supabase
+          .from("companies")
+          .select("name")
+          .eq("id", ticket.company_id)
+          .single()
+
+        const isFromAdmin = data.response_type === "admin_response"
+        const recipientEmail = isFromAdmin ? ticket.user_email : null
+        const recipientName = isFromAdmin ? ticket.user_name : "Administrador"
+
+        if (recipientEmail) {
+          const { sendEmail, buildTicketResponseEmail } = await import("@/lib/email")
+          await sendEmail({
+            to: recipientEmail,
+            subject: `Re: Ticket #${ticket.ticket_number} - ${ticket.subject}`,
+            html: buildTicketResponseEmail({
+              ticketNumber: ticket.ticket_number,
+              subject: ticket.subject,
+              recipientName,
+              message: data.message,
+              authorName: data.author_name || (isFromAdmin ? "Soporte VeriPest" : "Usuario"),
+              companyName: company?.name || "VeriPest",
+            }),
+          })
+        }
+      }
+    } catch {
+      // No fallar la respuesta si el email falla
+    }
+
     revalidatePath("/admin/support")
+    revalidatePath("/dashboard/support")
     return { success: true, data: response }
   } catch (error) {
     console.error("Error crítico en addTicketResponse:", error)
@@ -523,6 +563,137 @@ export async function updateTicketStatus(id: string, status: SupportTicket["stat
     return { success: true }
   } catch (error) {
     console.error("Error crítico en updateTicketStatus:", error)
+    return { success: false, error: "Error interno del servidor" }
+  }
+}
+
+// CREAR TICKET DESDE EMPRESA (company_admin)
+export async function createCompanyTicket(data: {
+  subject: string
+  description: string
+  priority: "low" | "medium" | "high" | "urgent"
+  category: string
+}) {
+  const supabase = await createClient()
+
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (!user) {
+      return { success: false, error: "Usuario no autenticado" }
+    }
+
+    const { data: profile } = await supabase
+      .from("user_profiles")
+      .select("company_id, full_name")
+      .eq("id", user.id)
+      .single()
+
+    if (!profile || !profile.company_id) {
+      return { success: false, error: "No se pudo obtener la empresa" }
+    }
+
+    const { data: company } = await supabase
+      .from("companies")
+      .select("name")
+      .eq("id", profile.company_id)
+      .single()
+
+    const ticketData = {
+      subject: data.subject,
+      description: data.description,
+      priority: data.priority,
+      category: data.category,
+      status: "open" as const,
+      company_id: profile.company_id,
+      user_name: profile.full_name || user.email || "Usuario",
+      user_email: user.email || "",
+      company_name: company?.name || "",
+    }
+
+    const { data: ticket, error } = await supabase.from("support_tickets").insert([ticketData]).select().single()
+
+    if (error) {
+      return { success: false, error: error.message }
+    }
+
+    revalidatePath("/dashboard/support")
+    return { success: true, data: ticket }
+  } catch (error) {
+    return { success: false, error: "Error interno del servidor" }
+  }
+}
+
+// ASIGNAR TICKET (admin global)
+export async function assignTicket(ticketId: string, assignedTo: string | null) {
+  const supabase = await createClient()
+
+  try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+
+    if (!user) return { success: false, error: "Usuario no autenticado" }
+
+    const { data: profile } = await supabase
+      .from("user_profiles")
+      .select("role")
+      .eq("id", user.id)
+      .single()
+
+    if (!profile || profile.role !== "global_admin") {
+      return { success: false, error: "No tienes permisos" }
+    }
+
+    const { error } = await supabase
+      .from("support_tickets")
+      .update({ assigned_to: assignedTo, updated_at: new Date().toISOString() })
+      .eq("id", ticketId)
+
+    if (error) return { success: false, error: error.message }
+
+    revalidatePath("/admin/support")
+    return { success: true }
+  } catch (error) {
+    return { success: false, error: "Error interno del servidor" }
+  }
+}
+
+// ELIMINAR TICKET CON CASCADE (respuestas + archivos)
+export async function deleteSupportTicketCascade(id: string) {
+  const supabase = await createClient()
+
+  try {
+    // Eliminar respuestas asociadas
+    await supabase.from("support_ticket_responses").delete().eq("ticket_id", id)
+
+    // Eliminar archivos adjuntos
+    const { data: attachments } = await supabase
+      .from("support_attachments")
+      .select("file_url")
+      .eq("ticket_id", id)
+
+    if (attachments) {
+      for (const att of attachments) {
+        if (att.file_url) {
+          const path = att.file_url.split("/").slice(-2).join("/")
+          await supabase.storage.from("support-attachments").remove([path])
+        }
+      }
+    }
+
+    await supabase.from("support_attachments").delete().eq("ticket_id", id)
+
+    // Eliminar ticket
+    const { error } = await supabase.from("support_tickets").delete().eq("id", id)
+
+    if (error) return { success: false, error: error.message }
+
+    revalidatePath("/admin/support")
+    return { success: true }
+  } catch (error) {
     return { success: false, error: "Error interno del servidor" }
   }
 }

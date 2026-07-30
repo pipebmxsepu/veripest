@@ -431,6 +431,37 @@ export async function activateCompanySubscription(formData: FormData) {
     revalidatePath("/admin/companies")
     revalidatePath("/admin/plans")
 
+    // Enviar email de bienvenida cuando se activa suscripción
+    try {
+      const { data: fullCompany } = await supabase
+        .from("companies")
+        .select("name, contact_email, contact_name")
+        .eq("id", company_id)
+        .single()
+
+      if (fullCompany?.contact_email) {
+        const { sendEmail, buildWelcomeEmail } = await import("@/lib/email")
+        await sendEmail({
+          to: fullCompany.contact_email,
+          subject: "Bienvenido a VeriPest",
+          html: buildWelcomeEmail({
+            companyName: fullCompany.name,
+            planName: plan.name,
+            contactName: fullCompany.contact_name || "Administrador",
+            adminUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://veripest.cl"}/login`,
+          }),
+        })
+      }
+    } catch {
+      // No fallar la operación si el email falla
+    }
+
+    // Audit trail
+    try {
+      const { auditSubscriptionActivated } = await import("@/lib/audit")
+      await auditSubscriptionActivated(subscription.id, company_id, plan.name)
+    } catch {}
+
     return {
       success: true,
       message: `🎉 Suscripción activada exitosamente para ${company.name}. La empresa ahora tiene una suscripción activa y puede ser facturada.`,
@@ -958,6 +989,14 @@ export async function createInvoice(formData: FormData) {
 
     revalidatePath("/admin/billing")
 
+    const companyName = company?.name || "empresa desconocida"
+
+    // Audit trail
+    try {
+      const { auditInvoiceCreated } = await import("@/lib/audit")
+      await auditInvoiceCreated(invoice.id, company_id, total_amount)
+    } catch {}
+
     return {
       success: true,
       message: `✅ Factura creada exitosamente para ${company.name}${pdfMessage}`,
@@ -1170,6 +1209,13 @@ export async function markInvoiceAsPaid(formData: FormData) {
     revalidatePath("/admin/billing")
 
     const companyName = company?.name || "empresa desconocida"
+
+    // Audit trail
+    try {
+      const { auditInvoicePaid } = await import("@/lib/audit")
+      await auditInvoicePaid(invoice_id, invoice.company_id, invoice.total_amount)
+    } catch {}
+
     return {
       success: true,
       message: `✅ Factura de ${companyName} marcada como pagada`,
@@ -1297,5 +1343,207 @@ export async function deleteInvoice(formData: FormData) {
   } catch (error) {
     console.error("Error in deleteInvoice:", error)
     return { success: false, message: "Error inesperado al eliminar la factura." }
+  }
+}
+
+// =============================================================================
+// FACTURACIÓN AUTOMÁTICA + RECORDATORIOS
+// =============================================================================
+
+export async function runAutomaticBilling() {
+  try {
+    const supabase = await createClient()
+
+    // Buscar suscripciones activas con next_billing_date <= hoy
+    const today = new Date().toISOString().split("T")[0]
+    const { data: subscriptions, error: subError } = await supabase
+      .from("company_subscriptions")
+      .select(`
+        id, company_id, plan_id, monthly_price, next_billing_date, end_date
+      `)
+      .eq("status", "active")
+      .lte("next_billing_date", today)
+
+    if (subError) {
+      return { success: false, message: "Error al buscar suscripciones: " + subError.message }
+    }
+
+    if (!subscriptions || subscriptions.length === 0) {
+      return { success: true, message: "No hay suscripciones pendientes de facturación.", data: { created: 0 } }
+    }
+
+    let createdCount = 0
+    const errors: string[] = []
+
+    for (const sub of subscriptions) {
+      // Saltar si la suscripción ya expiró
+      if (sub.end_date && new Date(sub.end_date) < new Date()) {
+        continue
+      }
+
+      // Verificar que no exista ya una factura para este período
+      const periodStart = sub.next_billing_date
+      const periodEnd = new Date(new Date(sub.next_billing_date).setMonth(new Date(sub.next_billing_date).getMonth() + 1))
+        .toISOString()
+        .split("T")[0]
+
+      const { data: existingInvoice } = await supabase
+        .from("invoices")
+        .select("id")
+        .eq("subscription_id", sub.id)
+        .eq("period_start", periodStart)
+        .limit(1)
+
+      if (existingInvoice && existingInvoice.length > 0) {
+        // Ya existe factura para este período, avanzar next_billing_date
+        const nextDate = new Date(sub.next_billing_date)
+        nextDate.setMonth(nextDate.getMonth() + 1)
+        await supabase
+          .from("company_subscriptions")
+          .update({ next_billing_date: nextDate.toISOString().split("T")[0] })
+          .eq("id", sub.id)
+        continue
+      }
+
+      // Obtener empresa
+      const { data: company } = await supabase
+        .from("companies")
+        .select("name, contact_email, contact_name")
+        .eq("id", sub.company_id)
+        .single()
+
+      // Calcular montos
+      const amount = sub.monthly_price
+      const taxAmount = Math.round(amount * 0.19)
+      const totalAmount = amount + taxAmount
+
+      // Calcular vencimiento (+30 días)
+      const dueDate = new Date(sub.next_billing_date)
+      dueDate.setDate(dueDate.getDate() + 30)
+
+      // Crear factura
+      const { data: invoice, error: invError } = await supabase
+        .from("invoices")
+        .insert({
+          company_id: sub.company_id,
+          subscription_id: sub.id,
+          amount,
+          tax_amount: taxAmount,
+          total_amount: totalAmount,
+          period_start: periodStart,
+          period_end: periodEnd,
+          issue_date: sub.next_billing_date,
+          due_date: dueDate.toISOString().split("T")[0],
+          status: "pending",
+        })
+        .select("id")
+        .single()
+
+      if (invError) {
+        errors.push(`Empresa ${sub.company_id}: ${invError.message}`)
+        continue
+      }
+
+      // Avanzar next_billing_date
+      const nextDate = new Date(sub.next_billing_date)
+      nextDate.setMonth(nextDate.getMonth() + 1)
+      await supabase
+        .from("company_subscriptions")
+        .update({ next_billing_date: nextDate.toISOString().split("T")[0] })
+        .eq("id", sub.id)
+
+      // Enviar email de factura si hay email de contacto
+      if (company?.contact_email) {
+        const { sendEmail, buildInvoiceEmail } = await import("@/lib/email")
+        await sendEmail({
+          to: company.contact_email,
+          subject: `Nueva Factura VeriPest - ${company.name}`,
+          html: buildInvoiceEmail({
+            companyName: "VeriPest",
+            contactName: company.contact_name || "Administrador",
+            invoiceNumber: invoice.id.slice(0, 8).toUpperCase(),
+            amount: totalAmount,
+            dueDate: dueDate.toLocaleDateString("es-CL"),
+            periodStart,
+            periodEnd,
+          }),
+        })
+      }
+
+      createdCount++
+    }
+
+    return {
+      success: true,
+      message: `Facturación automática completada. ${createdCount} factura(s) creada(s).`,
+      data: { created: createdCount, errors },
+    }
+  } catch (error) {
+    console.error("Error in runAutomaticBilling:", error)
+    return { success: false, message: "Error inesperado en facturación automática." }
+  }
+}
+
+export async function runPaymentReminders() {
+  try {
+    const supabase = await createClient()
+
+    const today = new Date()
+    const reminderDate = new Date()
+    reminderDate.setDate(reminderDate.getDate() + 3)
+
+    // Buscar facturas pendientes vencidas o por vencer en 3 días
+    const { data: invoices, error: invError } = await supabase
+      .from("invoices")
+      .select(`
+        id, invoice_number, amount, total_amount, due_date, company_id,
+        company:company_id ( name, contact_email, contact_name )
+      `)
+      .eq("status", "pending")
+      .lte("due_date", reminderDate.toISOString().split("T")[0])
+
+    if (invError) {
+      return { success: false, message: "Error al buscar facturas: " + invError.message }
+    }
+
+    if (!invoices || invoices.length === 0) {
+      return { success: true, message: "No hay facturas pendientes de recordatorio.", data: { sent: 0 } }
+    }
+
+    let sentCount = 0
+
+    for (const invoice of invoices) {
+      const company = invoice.company as any
+      if (!company?.contact_email) continue
+
+      const isOverdue = new Date(invoice.due_date) < today
+      const { sendEmail, buildPaymentReminderEmail } = await import("@/lib/email")
+
+      await sendEmail({
+        to: company.contact_email,
+        subject: isOverdue
+          ? `Factura Vencida VeriPest - ${company.name}`
+          : `Recordatorio de Pago VeriPest - ${company.name}`,
+        html: buildPaymentReminderEmail({
+          companyName: "VeriPest",
+          contactName: company.contact_name || "Administrador",
+          invoiceNumber: invoice.invoice_number || invoice.id.slice(0, 8).toUpperCase(),
+          amount: invoice.total_amount,
+          dueDate: new Date(invoice.due_date).toLocaleDateString("es-CL"),
+          daysOverdue: isOverdue,
+        }),
+      })
+
+      sentCount++
+    }
+
+    return {
+      success: true,
+      message: `Recordatorios enviados. ${sentCount} correo(s) enviado(s).`,
+      data: { sent: sentCount },
+    }
+  } catch (error) {
+    console.error("Error in runPaymentReminders:", error)
+    return { success: false, message: "Error inesperado al enviar recordatorios." }
   }
 }
