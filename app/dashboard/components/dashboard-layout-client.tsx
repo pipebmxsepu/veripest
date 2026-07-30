@@ -193,38 +193,36 @@ export function DashboardLayoutClient({
       <div className="border-b border-sidebar-border px-3 py-3">
           <div className={`flex items-center mb-3 ${collapsed ? "justify-center" : "justify-center"}`}>
             {collapsed ? (
-              <div className="w-10 h-10 overflow-hidden rounded-lg flex items-center justify-center">
+              <div className="w-9 h-9 overflow-hidden rounded-lg flex items-center justify-center">
                 <Image
                   src="/images/logo-icon.png"
                   alt="VeriPest"
-                  width={200}
-                  height={200}
-                  className="w-20 h-20 object-cover"
+                  width={100}
+                  height={100}
+                  className="w-[100px] h-[100px] object-cover object-center"
                   priority
                 />
               </div>
             ) : (
               <>
-                {/* Light mode: 3.png with cover to crop dead space */}
-                <div className="h-12 w-full overflow-hidden dark:hidden">
-                  <Image
-                    src="/images/3.png"
-                    alt="VeriPest"
-                    width={400}
-                    height={400}
-                    className="w-full h-full object-cover object-center"
-                    priority
-                  />
-                </div>
+                {/* Light mode: logo-horizontal.png */}
+                <Image
+                  src="/images/logo-horizontal.png"
+                  alt="VeriPest"
+                  width={200}
+                  height={40}
+                  className="h-9 w-auto object-contain dark:hidden"
+                  priority
+                />
                 {/* Dark mode: logo-icon.png + texto */}
-                <div className="hidden dark:flex items-center gap-2.5">
-                  <div className="w-10 h-10 overflow-hidden rounded-lg flex items-center justify-center">
+                <div className="hidden dark:flex items-center gap-2">
+                  <div className="w-9 h-9 overflow-hidden rounded-lg flex items-center justify-center">
                     <Image
                       src="/images/logo-icon.png"
                       alt="VeriPest"
-                      width={200}
-                      height={200}
-                      className="w-20 h-20 object-cover"
+                      width={100}
+                      height={100}
+                      className="w-[100px] h-[100px] object-cover object-center"
                       priority
                     />
                   </div>
