@@ -116,6 +116,22 @@ export function DashboardLayoutClient({
   company,
   pendingStockRequests = 0,
 }: DashboardLayoutClientProps) {
+  return (
+    <SidebarProvider>
+      <DashboardLayoutInner user={user} profile={profile} company={company} pendingStockRequests={pendingStockRequests}>
+        {children}
+      </DashboardLayoutInner>
+    </SidebarProvider>
+  )
+}
+
+function DashboardLayoutInner({
+  children,
+  user,
+  profile,
+  company,
+  pendingStockRequests = 0,
+}: DashboardLayoutClientProps) {
   const pathname = usePathname()
   const router = useRouter()
   const { theme, setTheme } = useTheme()
@@ -138,7 +154,7 @@ export function DashboardLayoutClient({
   }
 
   return (
-    <SidebarProvider>
+    <>
     <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
@@ -310,6 +326,6 @@ export function DashboardLayoutClient({
         {children}
       </div>
     </SidebarInset>
-    </SidebarProvider>
+    </>
   )
 }
