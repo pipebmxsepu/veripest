@@ -204,33 +204,21 @@ export function DashboardLayoutClient({
                 />
               </div>
             ) : (
-              <>
-                {/* Light mode: logo-horizontal.png */}
-                <Image
-                  src="/images/logo-horizontal.png"
-                  alt="VeriPest"
-                  width={200}
-                  height={40}
-                  className="h-9 w-auto object-contain dark:hidden"
-                  priority
-                />
-                {/* Dark mode: logo-icon.png + texto */}
-                <div className="hidden dark:flex items-center gap-2">
-                  <div className="w-9 h-9 overflow-hidden rounded-lg flex items-center justify-center">
-                    <Image
-                      src="/images/logo-icon.png"
-                      alt="VeriPest"
-                      width={100}
-                      height={100}
-                      className="w-[100px] h-[100px] object-cover object-center"
-                      priority
-                    />
-                  </div>
-                  <span className="text-lg font-bold tracking-tight text-white">
-                    Veri<span className="font-extrabold">Pest</span>
-                  </span>
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 overflow-hidden rounded-lg flex items-center justify-center">
+                  <Image
+                    src="/images/logo-icon.png"
+                    alt="VeriPest"
+                    width={100}
+                    height={100}
+                    className="w-[100px] h-[100px] object-cover object-center"
+                    priority
+                  />
                 </div>
-              </>
+                <span className="text-lg font-bold tracking-tight text-foreground dark:text-white">
+                  Veri<span className="font-extrabold">Pest</span>
+                </span>
+              </div>
             )}
           </div>
         {company && !collapsed && (
