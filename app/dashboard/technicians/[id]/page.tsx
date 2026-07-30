@@ -5,6 +5,7 @@ import {
   getTechnicianAbsences,
   getTechnicianPerformance,
 } from "@/actions/technicians"
+import { getCompanySchedules } from "@/actions/work-schedules"
 import { TechnicianProfile } from "../components/technician-profile"
 import { redirect } from "next/navigation"
 
@@ -22,13 +23,18 @@ export default async function TechnicianDetailPage({ params }: { params: Promise
 
   const technician = techResult.data
 
-  const [specialtiesResult, certificationsResult, absencesResult, performanceResult] =
+  const [specialtiesResult, certificationsResult, absencesResult, performanceResult, schedulesResult] =
     await Promise.all([
       getTechnicianSpecialties(id),
       getTechnicianCertifications(id),
       getTechnicianAbsences(id),
       getTechnicianPerformance(id),
+      getCompanySchedules(),
     ])
+
+  const schedule = schedulesResult.success && schedulesResult.data
+    ? schedulesResult.data.find((s) => s.technician.id === id)?.schedule || null
+    : null
 
   return (
     <TechnicianProfile
@@ -37,6 +43,7 @@ export default async function TechnicianDetailPage({ params }: { params: Promise
       certifications={certificationsResult.success ? certificationsResult.data : []}
       absences={absencesResult.success ? absencesResult.data : []}
       performance={performanceResult.success ? performanceResult.data : null}
+      schedule={schedule}
     />
   )
 }
