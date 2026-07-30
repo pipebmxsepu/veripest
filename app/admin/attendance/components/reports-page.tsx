@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useCallback } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -14,20 +14,96 @@ import {
 } from "@/components/ui/select"
 import {
   BarChart3,
-  Download,
+  Loader2,
   FileText,
   FileSpreadsheet,
 } from "lucide-react"
+import { toast } from "sonner"
+import { getTechnicianAttendance, getAllTechniciansAttendance } from "@/actions/attendance"
+import { getCompanySchedules } from "@/actions/work-schedules"
+import { exportAttendanceToExcel } from "@/lib/export-attendance"
+import { format, subDays, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns"
 
-export function ReportsPage({ companyId }: { companyId: string }) {
+interface ReportsPageProps {
+  companyId: string
+}
+
+export function ReportsPage({ companyId }: ReportsPageProps) {
   const [reportType, setReportType] = useState("daily")
-  const [startDate, setStartDate] = useState("")
-  const [endDate, setEndDate] = useState("")
+  const [startDate, setStartDate] = useState(format(new Date(), "yyyy-MM-dd"))
+  const [endDate, setEndDate] = useState(format(new Date(), "yyyy-MM-dd"))
   const [selectedTech, setSelectedTech] = useState("all")
+  const [technicians, setTechnicians] = useState<{ id: string; full_name: string }[]>([])
+  const [isLoading, setIsLoading] = useState(false)
 
-  const handleExport = (format: "pdf" | "excel") => {
-    // TODO: implement export
-    console.log("Exporting", format, reportType, startDate, endDate, selectedTech)
+  const fetchTechnicians = useCallback(async () => {
+    const result = await getCompanySchedules()
+    if (result.success && result.data) {
+      setTechnicians(result.data.map((item: any) => item.technician))
+    }
+  }, [])
+
+  useState(() => { fetchTechnicians() })
+
+  const handleReportTypeChange = (type: string) => {
+    setReportType(type)
+    const today = new Date()
+
+    switch (type) {
+      case "daily":
+        setStartDate(format(today, "yyyy-MM-dd"))
+        setEndDate(format(today, "yyyy-MM-dd"))
+        break
+      case "weekly":
+        setStartDate(format(startOfWeek(today, { weekStartsOn: 1 }), "yyyy-MM-dd"))
+        setEndDate(format(endOfWeek(today, { weekStartsOn: 1 }), "yyyy-MM-dd"))
+        break
+      case "monthly":
+        setStartDate(format(startOfMonth(today), "yyyy-MM-dd"))
+        setEndDate(format(endOfMonth(today), "yyyy-MM-dd"))
+        break
+    }
+  }
+
+  const fetchData = async () => {
+    setIsLoading(true)
+    try {
+      let data: { technician: any; summary: any }[] = []
+
+      if (selectedTech === "all") {
+        const result = await getAllTechniciansAttendance(startDate)
+        if (result.success && result.data) {
+          data = result.data
+        }
+      } else {
+        const result = await getTechnicianAttendance(selectedTech, startDate, endDate)
+        if (result.success && result.data) {
+          const tech = technicians.find((t) => t.id === selectedTech)
+          data = result.data.map((summary) => ({
+            technician: tech || { id: selectedTech, full_name: "Técnico" },
+            summary,
+          }))
+        }
+      }
+
+      return data
+    } catch {
+      toast.error("Error al obtener datos")
+      return []
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleExportExcel = async () => {
+    const data = await fetchData()
+    if (data.length === 0) {
+      toast.error("No hay datos para exportar")
+      return
+    }
+    const filename = `asistencia_${startDate}${startDate !== endDate ? `_hasta_${endDate}` : ""}`
+    exportAttendanceToExcel(data, filename)
+    toast.success("Excel exportado correctamente")
   }
 
   return (
@@ -43,7 +119,7 @@ export function ReportsPage({ companyId }: { companyId: string }) {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
             <div className="space-y-2">
               <Label>Tipo de reporte</Label>
-              <Select value={reportType} onValueChange={setReportType}>
+              <Select value={reportType} onValueChange={handleReportTypeChange}>
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -65,7 +141,7 @@ export function ReportsPage({ companyId }: { companyId: string }) {
               />
             </div>
 
-            {(reportType === "custom" || reportType === "weekly") && (
+            {reportType === "custom" && (
               <div className="space-y-2">
                 <Label>Fecha término</Label>
                 <Input
@@ -84,6 +160,11 @@ export function ReportsPage({ companyId }: { companyId: string }) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Todos</SelectItem>
+                  {technicians.map((tech) => (
+                    <SelectItem key={tech.id} value={tech.id}>
+                      {tech.full_name}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -93,28 +174,17 @@ export function ReportsPage({ companyId }: { companyId: string }) {
             <Button
               variant="outline"
               className="rounded-xl gap-2"
-              onClick={() => handleExport("pdf")}
+              onClick={handleExportExcel}
+              disabled={isLoading}
             >
-              <FileText className="h-4 w-4" />
-              Exportar PDF
-            </Button>
-            <Button
-              variant="outline"
-              className="rounded-xl gap-2"
-              onClick={() => handleExport("excel")}
-            >
-              <FileSpreadsheet className="h-4 w-4" />
+              {isLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <FileSpreadsheet className="h-4 w-4" />
+              )}
               Exportar Excel
             </Button>
           </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="p-8 text-center text-muted-foreground">
-          <BarChart3 className="h-12 w-12 mx-auto mb-3 opacity-50" />
-          <p className="text-sm">Selecciona los filtros y exporta el reporte</p>
-          <p className="text-xs mt-1">Los reportes incluyen horas ordinarias, extras, retrasos y permisos</p>
         </CardContent>
       </Card>
     </div>
