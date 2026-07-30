@@ -358,8 +358,7 @@ export default function UsersPage() {
                   <SelectContent className="rounded-xl bg-background border shadow-lg">
                     <SelectItem value="all">Todos los roles</SelectItem>
                     <SelectItem value="global_admin">Global Admin</SelectItem>
-                    <SelectItem value="admin">Admin Empresa</SelectItem>
-                    <SelectItem value="manager">Manager</SelectItem>
+                    <SelectItem value="company_admin">Admin Empresa</SelectItem>
                     <SelectItem value="technician">Técnico</SelectItem>
                   </SelectContent>
                 </Select>

@@ -495,9 +495,9 @@ export async function createUser(formData: FormData): Promise<UserActionResult> 
       return { success: false, message: "Email, contraseña y rol son obligatorios." }
     }
 
-    // Validar que si el rol es admin o manager, debe tener company_id
-    if ((role === "admin" || role === "manager") && !company_id) {
-      return { success: false, message: "Los usuarios admin y manager deben estar asociados a una empresa." }
+    // Validar que si el rol es company_admin, debe tener company_id
+    if (role === "company_admin" && !company_id) {
+      return { success: false, message: "Los administradores de empresa deben estar asociados a una empresa." }
     }
 
     // Validar que si el rol es global_admin, NO debe tener company_id
