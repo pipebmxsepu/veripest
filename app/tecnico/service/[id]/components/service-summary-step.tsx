@@ -39,7 +39,7 @@ interface ServiceSummaryStepProps {
 }
 
 interface ProductAssignment {
-  material_type: "bait" | "unit" | "plate" | "tube" | "chemical"
+  material_type: "bait" | "unit" | "plate" | "cv_plate" | "tube" | "chemical"
   device_type_name: string
   service_category: string
   total_quantity: number
@@ -437,26 +437,28 @@ export function ServiceSummaryStep({
       }
     })
 
+    // TUV adhesive plates (desinsectacion)
     if (accumulatedMaterials.adhesive_plates > 0) {
-      // Determine category from device types: find first device type with desinsect or desrat category
-      const plateCategories = ["desinsectacion", "desratizacion"]
-      let plateCategory = "desinsectacion"
-      for (const [typeName, cat] of deviceTypeCategoryMap.entries()) {
-        const catLower = cat.toLowerCase()
-        if (catLower.includes("desinsect")) { plateCategory = "desinsectacion"; break }
-        if (catLower.includes("desrat")) { plateCategory = "desratizacion"; break }
-      }
-      // Fallback: check if any device in the service is desratizacion
-      if (plateCategory === "desinsectacion") {
-        const hasDesrat = devices.some(d => (d.device_type?.service_category || "").toLowerCase().includes("desrat"))
-        if (hasDesrat) plateCategory = "desratizacion"
-      }
-
       initial.push({
         material_type: "plate",
-        device_type_name: "Lámina adhesiva",
-        service_category: plateCategory,
+        device_type_name: "Placa adhesiva TUV",
+        service_category: "desinsectacion",
         total_quantity: accumulatedMaterials.adhesive_plates,
+        unit: "u",
+        product_id: null,
+        split: false,
+        product_id_2: null,
+        quantity_2: 0,
+      })
+    }
+
+    // Captura Viva con Lámina plates (desratizacion)
+    if (accumulatedMaterials.cv_plates > 0) {
+      initial.push({
+        material_type: "cv_plate",
+        device_type_name: "Lámina Captura Viva",
+        service_category: "desratizacion",
+        total_quantity: accumulatedMaterials.cv_plates,
         unit: "u",
         product_id: null,
         split: false,

@@ -307,6 +307,7 @@ export function DeviceInspectionStep({
       units_by_type: {},
       total_bait_grams: 0,
       adhesive_plates: 0,
+      cv_plates: 0,
       uv_tubes: 0,
     }
   )
@@ -653,15 +654,17 @@ export function DeviceInspectionStep({
     const grams1Current = Number(formData["cantidad_cebo"] ?? formData["cantidad_cebo_gr"] ?? formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
     const grams2Current = Number(formData["cantidad_cebo_ausente"] ?? formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
     const unitReplacedCurrent = formData["repone_unidad"] === true
-    const platesCurrent = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["cambio_lamina"] === true || formData["reemplazo_lamina"] === true
-      ? Number(formData["cantidad_placas"] ?? formData["cantidad_laminas_usadas"]) || 1
-      : 0
+    const isTuvPlateCurrent = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["cambio_lamina"] === true
+    const isCvPlateCurrent = formData["reemplazo_lamina"] === true
+    const tuvPlatesCurrent = isTuvPlateCurrent ? Number(formData["cantidad_placas"] ?? formData["cantidad_laminas_usadas"]) || 1 : 0
+    const cvPlatesCurrent = isCvPlateCurrent ? Number(formData["cantidad_laminas_usadas"] ?? formData["cantidad_placas"]) || 1 : 0
     const tubesCurrent = formData["cambio_tubo"] === true ? 1 : 0
 
     // 2. Save each replicated device
     let totalBaitAdded = grams1Current + grams2Current
     let totalUnitsAdded = unitReplacedCurrent ? 1 : 0
-    let totalPlatesAdded = platesCurrent
+    let totalTuvPlatesAdded = tuvPlatesCurrent
+    let totalCvPlatesAdded = cvPlatesCurrent
     let totalTubesAdded = tubesCurrent
 
     for (const targetDeviceId of Array.from(replicateTargets)) {
@@ -683,7 +686,8 @@ export function DeviceInspectionStep({
 
       totalBaitAdded += grams1Current + grams2Current
       totalUnitsAdded += unitReplacedCurrent ? 1 : 0
-      totalPlatesAdded += platesCurrent
+      totalTuvPlatesAdded += tuvPlatesCurrent
+      totalCvPlatesAdded += cvPlatesCurrent
       totalTubesAdded += tubesCurrent
     }
 
@@ -694,7 +698,8 @@ export function DeviceInspectionStep({
         [deviceTypeName]: (prev.units_by_type[deviceTypeName] ?? 0) + totalUnitsAdded,
       },
       total_bait_grams: prev.total_bait_grams + totalBaitAdded,
-      adhesive_plates: prev.adhesive_plates + totalPlatesAdded,
+      adhesive_plates: prev.adhesive_plates + totalTuvPlatesAdded,
+      cv_plates: prev.cv_plates + totalCvPlatesAdded,
       uv_tubes: prev.uv_tubes + totalTubesAdded,
     }))
 
@@ -761,15 +766,19 @@ export function DeviceInspectionStep({
     const unitReplaced = formData["repone_unidad"] === true
     const grams1 = Number(formData["cantidad_cebo"] ?? formData["cantidad_cebo_gr"] ?? formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
     const grams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
-    const plates = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["cambio_lamina"] === true || formData["reemplazo_lamina"] === true
-      ? Number(formData["cantidad_placas"] ?? formData["cantidad_laminas_usadas"]) || 1
-      : 0
+
+    // Split plates: TUV (cambio_lamina/cambio_placa) vs Captura Viva (reemplazo_lamina)
+    const isTuvPlate = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["cambio_lamina"] === true
+    const isCvPlate = formData["reemplazo_lamina"] === true
+    const tuvPlates = isTuvPlate ? Number(formData["cantidad_placas"] ?? formData["cantidad_laminas_usadas"]) || 1 : 0
+    const cvPlates = isCvPlate ? Number(formData["cantidad_laminas_usadas"] ?? formData["cantidad_placas"]) || 1 : 0
     const tubes = formData["cambio_tubo"] === true ? 1 : 0
 
     const newDeviceMaterials: Partial<AccumulatedMaterials> = {
       units_by_type: unitReplaced ? { [deviceTypeName]: 1 } : {},
       total_bait_grams: grams1 + grams2,
-      adhesive_plates: plates,
+      adhesive_plates: tuvPlates,
+      cv_plates: cvPlates,
       uv_tubes: tubes,
     }
 
@@ -778,10 +787,12 @@ export function DeviceInspectionStep({
       units_by_type: {},
       total_bait_grams: 0,
       adhesive_plates: 0,
+      cv_plates: 0,
       uv_tubes: 0,
     }
 
-    const deltaPlates = plates - (prevDeviceMaterials.adhesive_plates || 0)
+    const deltaTuvPlates = tuvPlates - (prevDeviceMaterials.adhesive_plates || 0)
+    const deltaCvPlates = cvPlates - (prevDeviceMaterials.cv_plates || 0)
     const deltaTubes = tubes - (prevDeviceMaterials.uv_tubes || 0)
     const deltaGrams = (grams1 + grams2) - (prevDeviceMaterials.total_bait_grams || 0)
     const prevUnitCount = Object.values(prevDeviceMaterials.units_by_type || {}).reduce((s, v) => s + v, 0) as number
@@ -794,7 +805,8 @@ export function DeviceInspectionStep({
         [deviceTypeName]: Math.max(0, (accumulated.units_by_type[deviceTypeName] ?? 0) + deltaUnits),
       },
       total_bait_grams: Math.max(0, accumulated.total_bait_grams + deltaGrams),
-      adhesive_plates: Math.max(0, accumulated.adhesive_plates + deltaPlates),
+      adhesive_plates: Math.max(0, accumulated.adhesive_plates + deltaTuvPlates),
+      cv_plates: Math.max(0, accumulated.cv_plates + deltaCvPlates),
       uv_tubes: Math.max(0, accumulated.uv_tubes + deltaTubes),
     }
 

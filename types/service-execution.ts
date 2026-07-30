@@ -88,12 +88,14 @@ export interface AccumulatedMaterials {
   // TUV-specific counters
   adhesive_plates: number
   uv_tubes: number
+  // Captura Viva con Lámina — separate from TUV plates
+  cv_plates: number
   product_usages?: ProductUsageEntry[]
 }
 
 // A product entry in the summary step (before assigning to bodega)
 export interface MaterialProductEntry {
-  material_type: "bait" | "unit" | "plate" | "tube"
+  material_type: "bait" | "unit" | "plate" | "cv_plate" | "tube"
   device_type_name: string
   total_quantity: number
   unit: string // "gr", "u", "placa", "tubo"

@@ -59,6 +59,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     units_by_type: {},
     total_bait_grams: 0,
     adhesive_plates: 0,
+    cv_plates: 0,
     uv_tubes: 0,
   })
   const [inspectionSavedData, setInspectionSavedData] = useState<Record<string, Record<string, unknown>>>({})
@@ -93,6 +94,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           units_by_type: {},
           total_bait_grams: 0,
           adhesive_plates: 0,
+          cv_plates: 0,
           uv_tubes: 0,
         }
         const areaDeviceIds = new Set<string>()
@@ -112,14 +114,17 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           const typeName = draft.deviceTypeName || "Unidad"
           const grams1 = Number(fd["cantidad_cebo"] ?? fd["cantidad_cebo_gr"] ?? fd["cantidad_cebo_gr_1"] ?? fd["gramos_cebo_1"] ?? 0)
           const grams2 = Number(fd["cantidad_cebo_ausente"] ?? fd["cantidad_cebo_gr_2"] ?? fd["gramos_cebo_2"] ?? 0)
-          const plates = fd["cambio_placa"] === true || fd["cambio_placa_adhesiva"] === true || fd["cambio_lamina"] === true || fd["reemplazo_lamina"] === true
-            ? Number(fd["cantidad_placas"] ?? fd["cantidad_laminas_usadas"]) || 1
-            : 0
+
+          const isTuvPlate = fd["cambio_placa"] === true || fd["cambio_placa_adhesiva"] === true || fd["cambio_lamina"] === true
+          const isCvPlate = fd["reemplazo_lamina"] === true
+          const tuvPlates = isTuvPlate ? Number(fd["cantidad_placas"] ?? fd["cantidad_laminas_usadas"]) || 1 : 0
+          const cvPlates = isCvPlate ? Number(fd["cantidad_laminas_usadas"] ?? fd["cantidad_placas"]) || 1 : 0
           const tubes = fd["cambio_tubo"] === true ? 1 : 0
 
           newAccum.units_by_type[typeName] = (newAccum.units_by_type[typeName] ?? 0) + (unitReplaced ? 1 : 0)
           newAccum.total_bait_grams += grams1 + grams2
-          newAccum.adhesive_plates += plates
+          newAccum.adhesive_plates += tuvPlates
+          newAccum.cv_plates += cvPlates
           newAccum.uv_tubes += tubes
         }
 
@@ -134,6 +139,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           },
           total_bait_grams: prev.total_bait_grams + newAccum.total_bait_grams,
           adhesive_plates: prev.adhesive_plates + newAccum.adhesive_plates,
+          cv_plates: prev.cv_plates + newAccum.cv_plates,
           uv_tubes: prev.uv_tubes + newAccum.uv_tubes,
         }))
 
@@ -302,6 +308,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     // Propagate materials to parent accumulated state
     setAccumulatedMaterials((prev) => ({
       adhesive_plates: prev.adhesive_plates + (materials.adhesive_plates || 0),
+      cv_plates: prev.cv_plates + (materials.cv_plates || 0),
       uv_tubes: prev.uv_tubes + (materials.uv_tubes || 0),
       total_bait_grams: prev.total_bait_grams + (materials.total_bait_grams || 0),
       units_by_type: {
