@@ -193,35 +193,41 @@ export function DashboardLayoutClient({
       <div className="border-b border-sidebar-border px-3 py-3">
           <div className={`flex items-center mb-3 ${collapsed ? "justify-center" : "justify-center"}`}>
             {collapsed ? (
-              <Image
-                src="/images/logo-icon.png"
-                alt="VeriPest"
-                width={80}
-                height={80}
-                className="w-10 h-10 object-contain rounded-lg"
-                priority
-              />
-            ) : (
-              <>
-                {/* Light mode: 3.png (fondo blanco que se integra con sidebar claro) */}
+              <div className="w-10 h-10 overflow-hidden rounded-lg flex items-center justify-center">
                 <Image
-                  src="/images/3.png"
+                  src="/images/logo-icon.png"
                   alt="VeriPest"
                   width={200}
                   height={200}
-                  className="h-10 w-auto object-contain dark:hidden"
+                  className="w-20 h-20 object-cover"
                   priority
                 />
-                {/* Dark mode: logo-icon.png + texto */}
-                <div className="hidden dark:flex items-center gap-2.5">
+              </div>
+            ) : (
+              <>
+                {/* Light mode: 3.png with cover to crop dead space */}
+                <div className="h-12 w-full overflow-hidden dark:hidden">
                   <Image
-                    src="/images/logo-icon.png"
+                    src="/images/3.png"
                     alt="VeriPest"
-                    width={80}
-                    height={80}
-                    className="w-10 h-10 object-contain rounded-lg"
+                    width={400}
+                    height={400}
+                    className="w-full h-full object-cover object-center"
                     priority
                   />
+                </div>
+                {/* Dark mode: logo-icon.png + texto */}
+                <div className="hidden dark:flex items-center gap-2.5">
+                  <div className="w-10 h-10 overflow-hidden rounded-lg flex items-center justify-center">
+                    <Image
+                      src="/images/logo-icon.png"
+                      alt="VeriPest"
+                      width={200}
+                      height={200}
+                      className="w-20 h-20 object-cover"
+                      priority
+                    />
+                  </div>
                   <span className="text-lg font-bold tracking-tight text-white">
                     Veri<span className="font-extrabold">Pest</span>
                   </span>
