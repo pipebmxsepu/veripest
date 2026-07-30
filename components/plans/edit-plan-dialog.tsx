@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -36,7 +36,7 @@ export function EditPlanDialog({ open, onOpenChange, plan, onSuccess }: EditPlan
   const { toast } = useToast()
 
   // Actualizar el estado cuando cambie el plan
-  useState(() => {
+  useEffect(() => {
     if (plan) {
       setIsActive(plan.is_active)
     }

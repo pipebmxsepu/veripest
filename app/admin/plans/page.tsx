@@ -87,6 +87,7 @@ export default function PlansPage() {
   const [selectedPlan, setSelectedPlan] = useState<Plan | null>(null)
   const [selectedCompany, setSelectedCompany] = useState<CompanyWithSubscription | null>(null)
   const [manageAction, setManageAction] = useState<"pause" | "cancel" | null>(null)
+  const [preSelectedCompanyId, setPreSelectedCompanyId] = useState<string | undefined>(undefined)
   const { toast } = useToast()
 
   const fetchData = async () => {
@@ -307,7 +308,10 @@ export default function PlansPage() {
               </Button>
 
               <Button
-                onClick={() => setIsActivateDialogOpen(true)}
+                onClick={() => {
+                  setPreSelectedCompanyId(undefined)
+                  setIsActivateDialogOpen(true)
+                }}
                 className="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl px-4 py-2 text-sm w-full sm:w-auto"
                 disabled={subscribableCompanies.length === 0}
               >
@@ -632,6 +636,7 @@ export default function PlansPage() {
                         <div className="mt-4 pt-3 border-t border-border">
                           <Button
                             onClick={() => {
+                              setPreSelectedCompanyId(company.id)
                               setIsActivateDialogOpen(true)
                             }}
                             size="sm"
@@ -708,22 +713,31 @@ export default function PlansPage() {
 
                       <div className="flex gap-2 pt-3 border-t border-green-300 dark:border-green-700">
                         <Button
+                          onClick={() => {
+                            setPreSelectedCompanyId(company.id)
+                            setIsActivateDialogOpen(true)
+                          }}
+                          size="sm"
+                          className="flex-1 rounded-lg bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white"
+                        >
+                          <RocketIcon className="h-3 w-3 mr-1" />
+                          Cambiar Plan
+                        </Button>
+                        <Button
                           onClick={() => handleManageSubscription(company, "pause")}
                           size="sm"
                           variant="outline"
-                          className="flex-1 rounded-lg border-orange-300 dark:border-orange-700 text-orange-700 dark:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950/30"
+                          className="rounded-lg border-orange-300 dark:border-orange-700 text-orange-700 dark:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950/30"
                         >
-                          <PauseIcon className="h-3 w-3 mr-1" />
-                          Pausar
+                          <PauseIcon className="h-3 w-3" />
                         </Button>
                         <Button
                           onClick={() => handleManageSubscription(company, "cancel")}
                           size="sm"
                           variant="outline"
-                          className="flex-1 rounded-lg border-red-300 dark:border-red-700 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30"
+                          className="rounded-lg border-red-300 dark:border-red-700 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30"
                         >
-                          <XIcon className="h-3 w-3 mr-1" />
-                          Cancelar
+                          <XIcon className="h-3 w-3" />
                         </Button>
                       </div>
                     </CardContent>
@@ -751,6 +765,7 @@ export default function PlansPage() {
         companies={companies}
         plans={plans}
         onSuccess={fetchData}
+        preSelectedCompanyId={preSelectedCompanyId}
       />
 
       <ManageSubscriptionDialog

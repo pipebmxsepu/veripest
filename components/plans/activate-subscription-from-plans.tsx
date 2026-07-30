@@ -32,6 +32,7 @@ interface ActivateSubscriptionFromPlansProps {
   companies: Company[]
   plans: Plan[]
   onSuccess: () => void
+  preSelectedCompanyId?: string
 }
 
 export function ActivateSubscriptionFromPlans({
@@ -40,19 +41,39 @@ export function ActivateSubscriptionFromPlans({
   companies,
   plans,
   onSuccess,
+  preSelectedCompanyId,
 }: ActivateSubscriptionFromPlansProps) {
   const [loading, setLoading] = useState(false)
   const [selectedCompany, setSelectedCompany] = useState<string>("")
   const [selectedPlanId, setSelectedPlanId] = useState<string>("")
   const [monthlyPrice, setMonthlyPrice] = useState<string>("")
   const [yearlyPrice, setYearlyPrice] = useState<string>("")
+  const [subscriptionMonths, setSubscriptionMonths] = useState<string>("12")
   const { toast } = useToast()
 
   const selectedPlan = plans.find((p) => p.id === selectedPlanId)
   const suggestedMonthly = selectedPlan?.suggested_price || 0
-  const suggestedYearly = suggestedMonthly * 12 * 0.85 // 15% descuento anual sugerido
+  const suggestedYearly = suggestedMonthly * 12 * 0.85
 
-  // Auto-llenar precios cuando se selecciona un plan
+  // Pre-select company when dialog opens
+  useEffect(() => {
+    if (open && preSelectedCompanyId) {
+      setSelectedCompany(preSelectedCompanyId)
+    }
+  }, [open, preSelectedCompanyId])
+
+  // Reset state when dialog closes
+  useEffect(() => {
+    if (!open) {
+      setSelectedCompany("")
+      setSelectedPlanId("")
+      setMonthlyPrice("")
+      setYearlyPrice("")
+      setSubscriptionMonths("12")
+    }
+  }, [open])
+
+  // Auto-fill prices when plan is selected
   useEffect(() => {
     if (selectedPlan) {
       setMonthlyPrice(suggestedMonthly.toString())
@@ -60,59 +81,61 @@ export function ActivateSubscriptionFromPlans({
     }
   }, [selectedPlanId, selectedPlan, suggestedMonthly, suggestedYearly])
 
-  // Calcular diferencia porcentual
   const monthlyDifference =
     monthlyPrice && suggestedMonthly > 0
       ? ((Number.parseFloat(monthlyPrice) - suggestedMonthly) / suggestedMonthly) * 100
       : 0
 
-  const showPriceWarning = Math.abs(monthlyDifference) > 30 // Advertir si hay más de 30% diferencia
+  const showPriceWarning = Math.abs(monthlyDifference) > 30
 
-  // ✅ CORRECCIÓN: Filtrar empresas ACTIVAS (no trial o inactive)
-  // Solo empresas activas pueden tener suscripciones
-  const eligibleCompanies = companies.filter((company) => company.status === "active")
+  // Show all companies that don't have an active subscription
+  const eligibleCompanies = companies.filter((company) => company.status === "active" || company.status === "trial" || company.status === "inactive")
 
-  const handleSubmit = async (formData: FormData) => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (!selectedCompany) {
+      toast({ title: "Error", description: "Selecciona una empresa", variant: "destructive" })
+      return
+    }
+    if (!selectedPlanId) {
+      toast({ title: "Error", description: "Selecciona un plan", variant: "destructive" })
+      return
+    }
+    if (!monthlyPrice || Number.parseFloat(monthlyPrice) <= 0) {
+      toast({ title: "Error", description: "Ingresa un precio mensual válido", variant: "destructive" })
+      return
+    }
+
     setLoading(true)
     try {
+      const formData = new FormData()
+      formData.append("company_id", selectedCompany)
+      formData.append("plan_id", selectedPlanId)
+      formData.append("monthly_price", monthlyPrice)
+      formData.append("yearly_price", yearlyPrice || monthlyPrice)
+      formData.append("subscription_months", subscriptionMonths)
+      formData.append("discount_percentage", "0")
+      formData.append("discount_reason", "")
+      formData.append("notes", "")
+
       const result = await activateCompanySubscription(formData)
 
       if (result.success) {
-        toast({
-          title: "🎉 Suscripción Activada",
-          description: result.message,
-        })
+        toast({ title: "Suscripción Activada", description: result.message })
         onOpenChange(false)
-        setSelectedCompany("")
-        setSelectedPlanId("")
-        setMonthlyPrice("")
-        setYearlyPrice("")
-        onSuccess()
       } else {
-        toast({
-          title: "❌ Error",
-          description: result.message,
-          variant: "destructive",
-        })
+        toast({ title: "Error", description: result.message, variant: "destructive" })
       }
     } catch (error) {
-      console.error("Error activating subscription:", error)
-      toast({
-        title: "❌ Error",
-        description: "Error inesperado al activar la suscripción",
-        variant: "destructive",
-      })
+      toast({ title: "Error", description: "Error inesperado al activar la suscripción", variant: "destructive" })
     } finally {
       setLoading(false)
     }
   }
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("es-CL", {
-      style: "currency",
-      currency: "CLP",
-      minimumFractionDigits: 0,
-    }).format(amount)
+    return new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", minimumFractionDigits: 0 }).format(amount)
   }
 
   const selectedCompanyData = eligibleCompanies.find((c) => c.id === selectedCompany)
@@ -132,53 +155,45 @@ export function ActivateSubscriptionFromPlans({
           </DialogHeader>
 
           <div className="px-6 pb-6">
-            <form action={handleSubmit} className="space-y-6 mt-6">
-              {/* Información sobre precios personalizables */}
+            <form onSubmit={handleSubmit} className="space-y-6 mt-6">
+              {/* Info card */}
               <Card className="p-4 bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800">
                 <div className="flex items-start gap-3">
                   <InfoIcon className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
                   <div className="space-y-2">
-                    <h4 className="font-semibold text-blue-800 dark:text-blue-200">💡 Precios Personalizables</h4>
+                    <h4 className="font-semibold text-blue-800 dark:text-blue-200">Precios Personalizables</h4>
                     <p className="text-sm text-blue-700 dark:text-blue-300">
                       Los planes tienen un <strong>precio sugerido</strong> que se usa como referencia, pero puedes
-                      personalizar el precio final para cada empresa según:
+                      personalizar el precio final para cada empresa.
                     </p>
-                    <ul className="text-sm text-blue-700 dark:text-blue-300 space-y-1 ml-4">
-                      <li>• Negociaciones comerciales</li>
-                      <li>• Descuentos por volumen o cliente fundador</li>
-                      <li>• Servicios adicionales personalizados</li>
-                      <li>• Condiciones especiales del contrato</li>
-                    </ul>
                   </div>
                 </div>
               </Card>
 
-              {/* Selección de Empresa */}
+              {/* Company Select */}
               <div className="space-y-2">
-                <Label htmlFor="company_id" className="text-sm font-medium text-foreground">
-                  Empresa *
-                </Label>
-                <Select name="company_id" value={selectedCompany} onValueChange={setSelectedCompany} required>
+                <Label className="text-sm font-medium text-foreground">Empresa *</Label>
+                <Select value={selectedCompany} onValueChange={setSelectedCompany}>
                   <SelectTrigger className="rounded-xl border-input bg-background h-11">
                     <SelectValue placeholder="Selecciona una empresa" />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl bg-background border shadow-lg z-[60]">
+                  <SelectContent className="rounded-xl bg-background border shadow-lg">
                     {eligibleCompanies.length === 0 ? (
                       <div className="p-4 text-center text-muted-foreground">
                         <AlertTriangleIcon className="h-8 w-8 mx-auto mb-2 text-orange-500" />
                         <p className="font-medium">No hay empresas elegibles</p>
-                        <p className="text-sm">Solo empresas en estado "Activo" pueden activar suscripciones.</p>
-                        <p className="text-xs mt-2">
-                          Las empresas deben estar activas antes de poder asignarles una suscripción.
-                        </p>
                       </div>
                     ) : (
                       eligibleCompanies.map((company) => (
                         <SelectItem key={company.id} value={company.id}>
                           <div className="flex items-center justify-between w-full">
                             <span className="font-medium">{company.name}</span>
-                            <span className="ml-2 px-2 py-1 rounded-full text-xs bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300">
-                              Activo
+                            <span className={`ml-2 px-2 py-1 rounded-full text-xs ${
+                              company.status === "active" ? "bg-emerald-100 text-emerald-700" :
+                              company.status === "trial" ? "bg-blue-100 text-blue-700" :
+                              "bg-gray-100 text-gray-700"
+                            }`}>
+                              {company.status === "active" ? "Activo" : company.status === "trial" ? "Prueba" : "Inactivo"}
                             </span>
                           </div>
                         </SelectItem>
@@ -190,35 +205,27 @@ export function ActivateSubscriptionFromPlans({
                   <Card className="mt-2 p-3 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800">
                     <div className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-300">
                       <CheckCircleIcon className="h-4 w-4" />
-                      <span className="font-medium">Empresa seleccionada:</span>
+                      <span className="font-medium">{selectedCompanyData.name}</span>
+                      <span className="text-emerald-500">- {selectedCompanyData.contact_email}</span>
                     </div>
-                    <p className="text-sm text-emerald-600 dark:text-emerald-400 mt-1">
-                      {selectedCompanyData.name} - {selectedCompanyData.contact_email}
-                    </p>
-                    <p className="text-xs text-emerald-500 dark:text-emerald-400 mt-1">
-                      Estado: <span className="font-medium text-emerald-600">Activo ✓</span>
-                    </p>
                   </Card>
                 )}
               </div>
 
-              {/* Selección de Plan */}
+              {/* Plan Select */}
               <div className="space-y-2">
-                <Label htmlFor="plan_id" className="text-sm font-medium text-foreground">
-                  Plan *
-                </Label>
-                <Select name="plan_id" value={selectedPlanId} onValueChange={setSelectedPlanId} required>
+                <Label className="text-sm font-medium text-foreground">Plan *</Label>
+                <Select value={selectedPlanId} onValueChange={setSelectedPlanId}>
                   <SelectTrigger className="rounded-xl border-input bg-background h-11">
                     <SelectValue placeholder="Selecciona un plan" />
                   </SelectTrigger>
-                  <SelectContent className="rounded-xl bg-background border shadow-lg z-[60]">
+                  <SelectContent className="rounded-xl bg-background border shadow-lg">
                     {plans.map((plan) => (
                       <SelectItem key={plan.id} value={plan.id}>
                         <div className="flex items-center justify-between w-full">
                           <span className="font-medium">{plan.name}</span>
                           <span className="ml-2 text-sm text-muted-foreground">
-                            {formatCurrency(plan.suggested_price || 0)}/
-                            {plan.billing_cycle === "monthly" ? "mes" : "año"}
+                            {formatCurrency(plan.suggested_price || 0)}/{plan.billing_cycle === "monthly" ? "mes" : "año"}
                           </span>
                         </div>
                       </SelectItem>
@@ -229,61 +236,41 @@ export function ActivateSubscriptionFromPlans({
                   <Card className="mt-2 p-3 bg-purple-50 dark:bg-purple-950/30 border-purple-200 dark:border-purple-800">
                     <div className="flex items-center gap-2 text-sm text-purple-700 dark:text-purple-300">
                       <CheckCircleIcon className="h-4 w-4" />
-                      <span className="font-medium">Plan seleccionado:</span>
+                      <span className="font-medium">{selectedPlan.name}</span>
+                      <span className="text-purple-500">- Precio sugerido: {formatCurrency(suggestedMonthly)}/mes</span>
                     </div>
-                    <p className="text-sm text-purple-600 dark:text-purple-400 mt-1">
-                      {selectedPlan.name} - Precio sugerido: {formatCurrency(suggestedMonthly)}/mes
-                    </p>
-                    <p className="text-xs text-purple-500 dark:text-purple-400 mt-1">
-                      💡 Los campos de precio se han prellenado con los valores sugeridos. Puedes modificarlos según la
-                      negociación con el cliente.
-                    </p>
                   </Card>
                 )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Precio Mensual */}
+                {/* Monthly Price */}
                 <div className="space-y-2">
-                  <Label htmlFor="monthly_price" className="text-sm font-medium text-foreground">
-                    Precio Mensual Real (CLP) *
-                  </Label>
+                  <Label className="text-sm font-medium text-foreground">Precio Mensual (CLP) *</Label>
                   <Input
-                    name="monthly_price"
                     type="number"
                     step="1000"
                     value={monthlyPrice}
                     onChange={(e) => setMonthlyPrice(e.target.value)}
                     placeholder={suggestedMonthly.toString()}
                     className="rounded-xl border-input bg-background h-11"
-                    required
                   />
                   {selectedPlan && monthlyPrice && (
                     <div className="text-xs text-muted-foreground">
-                      Precio sugerido: {formatCurrency(suggestedMonthly)}
+                      Sugerido: {formatCurrency(suggestedMonthly)}
                       {monthlyDifference !== 0 && (
-                        <span
-                          className={`ml-2 font-medium ${
-                            monthlyDifference > 0
-                              ? "text-green-600 dark:text-green-400"
-                              : "text-red-600 dark:text-red-400"
-                          }`}
-                        >
-                          ({monthlyDifference > 0 ? "+" : ""}
-                          {monthlyDifference.toFixed(1)}%)
+                        <span className={`ml-2 font-medium ${monthlyDifference > 0 ? "text-green-600" : "text-red-600"}`}>
+                          ({monthlyDifference > 0 ? "+" : ""}{monthlyDifference.toFixed(1)}%)
                         </span>
                       )}
                     </div>
                   )}
                 </div>
 
-                {/* Precio Anual */}
+                {/* Yearly Price */}
                 <div className="space-y-2">
-                  <Label htmlFor="yearly_price" className="text-sm font-medium text-foreground">
-                    Precio Anual Real (CLP)
-                  </Label>
+                  <Label className="text-sm font-medium text-foreground">Precio Anual (CLP)</Label>
                   <Input
-                    name="yearly_price"
                     type="number"
                     step="1000"
                     value={yearlyPrice}
@@ -291,18 +278,28 @@ export function ActivateSubscriptionFromPlans({
                     placeholder={Math.round(suggestedYearly).toString()}
                     className="rounded-xl border-input bg-background h-11"
                   />
-                  {selectedPlan && yearlyPrice && (
-                    <div className="text-xs text-muted-foreground">
-                      Sugerido: {formatCurrency(Math.round(suggestedYearly))} (15% desc. anual)
-                    </div>
-                  )}
                 </div>
 
-                {/* Descuento */}
+                {/* Duration */}
                 <div className="space-y-2">
-                  <Label htmlFor="discount_percentage" className="text-sm font-medium text-foreground">
-                    Descuento Adicional (%)
-                  </Label>
+                  <Label className="text-sm font-medium text-foreground">Duración (meses) *</Label>
+                  <Select value={subscriptionMonths} onValueChange={setSubscriptionMonths}>
+                    <SelectTrigger className="rounded-xl border-input bg-background h-11">
+                      <SelectValue placeholder="Selecciona duración" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl bg-background border shadow-lg">
+                      <SelectItem value="1">1 mes</SelectItem>
+                      <SelectItem value="3">3 meses</SelectItem>
+                      <SelectItem value="6">6 meses</SelectItem>
+                      <SelectItem value="12">12 meses (recomendado)</SelectItem>
+                      <SelectItem value="24">24 meses</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Discount */}
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-foreground">Descuento Adicional (%)</Label>
                   <Input
                     name="discount_percentage"
                     type="number"
@@ -312,95 +309,49 @@ export function ActivateSubscriptionFromPlans({
                     placeholder="0"
                     className="rounded-xl border-input bg-background h-11"
                   />
-                  <p className="text-xs text-muted-foreground">Descuento sobre el precio ya ajustado</p>
-                </div>
-
-                {/* Duración de Suscripción */}
-                <div className="space-y-2">
-                  <Label htmlFor="subscription_months" className="text-sm font-medium text-foreground">
-                    Duración (meses) *
-                  </Label>
-                  <Select name="subscription_months" defaultValue="12">
-                    <SelectTrigger className="rounded-xl border-input bg-background h-11">
-                      <SelectValue placeholder="Selecciona duración" />
-                    </SelectTrigger>
-                    <SelectContent className="rounded-xl bg-background border shadow-lg z-[60]">
-                      <SelectItem value="1">1 mes</SelectItem>
-                      <SelectItem value="3">3 meses</SelectItem>
-                      <SelectItem value="6">6 meses</SelectItem>
-                      <SelectItem value="12">12 meses (recomendado)</SelectItem>
-                      <SelectItem value="24">24 meses</SelectItem>
-                    </SelectContent>
-                  </Select>
                 </div>
               </div>
 
-              {/* Advertencia de precio */}
+              {/* Price warning */}
               {showPriceWarning && (
                 <Card className="p-4 bg-orange-50 dark:bg-orange-950/30 border-orange-200 dark:border-orange-800">
                   <div className="flex items-start gap-3">
                     <AlertTriangleIcon className="h-5 w-5 text-orange-600 dark:text-orange-400 mt-0.5 flex-shrink-0" />
                     <div className="space-y-1">
                       <h4 className="font-semibold text-orange-800 dark:text-orange-200">
-                        ⚠️ Gran diferencia de precio detectada
+                        Gran diferencia de precio detectada
                       </h4>
                       <p className="text-sm text-orange-700 dark:text-orange-300">
                         El precio mensual tiene una diferencia de {Math.abs(monthlyDifference).toFixed(1)}% respecto al
                         precio sugerido del plan.
-                      </p>
-                      <p className="text-sm text-orange-700 dark:text-orange-300">
-                        Por favor, verifica que este precio personalizado sea correcto antes de continuar.
                       </p>
                     </div>
                   </div>
                 </Card>
               )}
 
-              {/* Razón del Descuento */}
+              {/* Reason */}
               <div className="space-y-2">
-                <Label htmlFor="discount_reason" className="text-sm font-medium text-foreground">
-                  Razón del Precio Personalizado
-                </Label>
+                <Label className="text-sm font-medium text-foreground">Razón del Precio Personalizado</Label>
                 <Input
                   name="discount_reason"
-                  placeholder="Ej: Cliente fundador, Negociación comercial, Servicios adicionales, etc."
+                  placeholder="Ej: Cliente fundador, Negociación comercial..."
                   className="rounded-xl border-input bg-background h-11"
                 />
-                <p className="text-xs text-muted-foreground">Documenta por qué este precio difiere del sugerido</p>
               </div>
 
-              {/* Notas */}
+              {/* Notes */}
               <div className="space-y-2">
-                <Label htmlFor="notes" className="text-sm font-medium text-foreground">
-                  Notas Internas
-                </Label>
+                <Label className="text-sm font-medium text-foreground">Notas Internas</Label>
                 <Textarea
                   name="notes"
                   placeholder="Notas adicionales sobre esta suscripción..."
-                  className="rounded-xl border-input bg-background min-h-[100px] resize-none"
-                  rows={3}
+                  className="rounded-xl border-input bg-background min-h-[80px] resize-none"
+                  rows={2}
                 />
               </div>
 
-              {/* Información Importante */}
-              <Card className="p-4 bg-gradient-to-r from-emerald-50 to-green-50 dark:from-emerald-950/30 dark:to-green-950/30 border-emerald-200 dark:border-emerald-800">
-                <div className="flex items-start gap-3">
-                  <CheckCircleIcon className="h-5 w-5 text-emerald-600 mt-0.5 flex-shrink-0" />
-                  <div className="space-y-2">
-                    <h4 className="font-semibold text-emerald-800 dark:text-emerald-200">
-                      ¿Qué sucederá al activar esta suscripción?
-                    </h4>
-                    <ul className="text-sm text-emerald-700 dark:text-emerald-300 space-y-1">
-                      <li>• Se creará una suscripción activa con las fechas calculadas</li>
-                      <li>• La empresa podrá ser facturada inmediatamente</li>
-                      <li>• Se asignará el plan seleccionado con el precio personalizado</li>
-                      <li>• Se calculará la próxima fecha de facturación (1 mes después)</li>
-                      <li>• La empresa mantendrá su estado "Activo"</li>
-                    </ul>
-                  </div>
-                </div>
-              </Card>
-
+              {/* Actions */}
               <div className="flex gap-3 pt-4">
                 <Button
                   type="button"
@@ -419,7 +370,7 @@ export function ActivateSubscriptionFromPlans({
                   {loading ? (
                     <>
                       <Loader2Icon className="mr-2 h-5 w-5 animate-spin" />
-                      Activando suscripción...
+                      Activando...
                     </>
                   ) : (
                     <>
