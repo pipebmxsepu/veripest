@@ -53,15 +53,16 @@ interface DashboardLayoutClientProps {
   pendingStockRequests?: number
 }
 
+interface NavItem {
+  name: string
+  href: string
+  icon: React.ElementType
+  badge?: number
+}
+
 interface NavSection {
   title: string
-  icon: React.ElementType
-  items: {
-    name: string
-    href: string
-    icon: React.ElementType
-    badge?: number
-  }[]
+  items: NavItem[]
 }
 
 export function DashboardLayoutClient({
@@ -80,94 +81,43 @@ export function DashboardLayoutClient({
   const navigationSections: NavSection[] = [
     {
       title: "Principal",
-      icon: LayoutDashboard,
       items: [
-        {
-          name: "Dashboard",
-          href: "/dashboard",
-          icon: LayoutDashboard,
-        },
+        { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
       ],
     },
     {
       title: "Operaciones",
-      icon: Calendar,
       items: [
-        {
-          name: "Clientes",
-          href: "/dashboard/clients",
-          icon: Users,
-        },
-        {
-          name: "Servicios",
-          href: "/dashboard/services",
-          icon: Calendar,
-        },
-        {
-          name: "Técnicos",
-          href: "/dashboard/technicians",
-          icon: Wrench,
-        },
-        {
-          name: "Órdenes de Trabajo",
-          href: "/dashboard/orders",
-          icon: ClipboardList,
-        },
+        { name: "Clientes", href: "/dashboard/clients", icon: Users },
+        { name: "Servicios", href: "/dashboard/services", icon: Calendar },
+        { name: "Técnicos", href: "/dashboard/technicians", icon: Wrench },
+        { name: "Órdenes de Trabajo", href: "/dashboard/orders", icon: ClipboardList },
       ],
     },
     {
       title: "Finanzas",
-      icon: TrendingUp,
       items: [
-        {
-          name: "Ingresos",
-          href: "/dashboard/income",
-          icon: DollarSign,
-        },
-        {
-          name: "Gastos",
-          href: "/dashboard/expenses",
-          icon: Receipt,
-        },
+        { name: "Ingresos", href: "/dashboard/income", icon: DollarSign },
+        { name: "Gastos", href: "/dashboard/expenses", icon: Receipt },
       ],
     },
     {
       title: "Almacén",
-      icon: Warehouse,
       items: [
-        {
-          name: "Inventario",
-          href: "/dashboard/inventory",
-          icon: Package,
-          badge: pendingStockRequests,
-        },
+        { name: "Inventario", href: "/dashboard/inventory", icon: Package, badge: pendingStockRequests },
       ],
     },
     {
       title: "Análisis",
-      icon: BarChart3,
       items: [
-        {
-          name: "Reportes",
-          href: "/dashboard/reports",
-          icon: FileText,
-        },
+        { name: "Reportes", href: "/dashboard/reports", icon: FileText },
       ],
     },
     {
       title: "Sistema",
-      icon: Cog,
       items: [
-        {
-          name: "Configuración",
-          href: "/dashboard/settings",
-          icon: Settings,
-        },
-        {
-          name: "Soporte",
-          href: "/dashboard/support",
-          icon: LifeBuoy,
-        },
+        { name: "Configuración", href: "/dashboard/settings", icon: Settings },
+        { name: "Soporte", href: "/dashboard/support", icon: LifeBuoy },
       ],
     },
   ]
@@ -179,101 +129,97 @@ export function DashboardLayoutClient({
   }
 
   const getInitials = (name: string) => {
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .slice(0, 2)
+    return name.split(" ").map((n) => n[0]).join("").toUpperCase().slice(0, 2)
   }
 
-  const SidebarContent = ({ collapsed = false }: { collapsed?: boolean }) => (
+  const SidebarInner = ({ collapsed = false }: { collapsed?: boolean }) => (
     <div className="flex h-full flex-col">
-      {/* Logo y Empresa */}
-      <div className="border-b border-sidebar-border px-3 py-3">
-          <div className={`flex items-center mb-3 ${collapsed ? "justify-center" : "justify-center"}`}>
-            {collapsed ? (
-              <div className="w-9 h-9 overflow-hidden rounded-lg">
-                <Image
-                  src="/images/logo-icon.png"
-                  alt="VeriPest"
-                  width={100}
-                  height={100}
-                  className="w-[100px] h-[100px] object-cover object-center"
-                  priority
-                />
-              </div>
-            ) : (
-              <div className="h-11 w-full overflow-hidden rounded-lg">
-                <Image
-                  src="/images/logo-horizontal.png"
-                  alt="VeriPest"
-                  width={1000}
-                  height={1000}
-                  className="w-full h-full object-cover object-center"
-                  priority
-                />
-              </div>
-            )}
+      {/* Logo */}
+      <div className={`flex items-center px-3 pt-4 pb-2 ${collapsed ? "justify-center" : "px-4"}`}>
+        <Link href="/dashboard" className="flex items-center gap-2.5 transition-all duration-200">
+          <div className="w-8 h-8 overflow-hidden rounded-lg shrink-0">
+            <Image
+              src="/images/logo-icon.png"
+              alt="VeriPest"
+              width={100}
+              height={100}
+              className="w-[100px] h-[100px] object-cover object-center"
+              priority
+            />
           </div>
-        {company && !collapsed && (
-          <div className="flex items-center gap-2 rounded-md bg-sidebar-accent px-2.5 py-2">
-            <Building2 className="h-3.5 w-3.5 text-sidebar-accent-foreground/70 shrink-0" />
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-medium truncate text-sidebar-accent-foreground">{company.name}</p>
-              <p className="text-[10px] text-sidebar-accent-foreground/60">Portal Operativo</p>
-            </div>
-          </div>
-        )}
-        {company && collapsed && (
-          <div className="flex items-center justify-center rounded-md bg-sidebar-accent p-2">
-            <Building2 className="h-3.5 w-3.5 text-sidebar-accent-foreground/70" />
-          </div>
-        )}
+          {!collapsed && (
+            <span className="text-base font-bold text-sidebar-foreground tracking-tight whitespace-nowrap">
+              Veri<span className="font-extrabold">Pest</span>
+            </span>
+          )}
+        </Link>
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-2 space-y-2">
-        {navigationSections.map((section) => (
+      {/* Company */}
+      {company && (
+        <div className={`px-3 pb-3 ${collapsed ? "px-2" : "px-4"}`}>
+          {collapsed ? (
+            <div className="flex items-center justify-center rounded-xl bg-sidebar-accent/50 p-2" title={company.name}>
+              <Building2 className="h-4 w-4 text-sidebar-foreground/50" />
+            </div>
+          ) : (
+            <div className="flex items-center gap-2.5 rounded-xl bg-sidebar-accent/50 px-3 py-2.5">
+              <Building2 className="h-4 w-4 text-sidebar-foreground/50 shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold truncate text-sidebar-foreground">{company.name}</p>
+                <p className="text-[10px] text-sidebar-foreground/40">Empresa</p>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Navigation */}
+      <nav className="flex-1 overflow-y-auto px-2 py-1 space-y-1 scrollbar-thin">
+        {navigationSections.map((section, sIdx) => (
           <div key={section.title}>
             {!collapsed && (
-              <div className="flex items-center gap-1.5 px-2 mb-1 mt-1">
-                <span className="text-[9px] font-bold uppercase tracking-widest text-sidebar-foreground/35">
-                  {section.title}
-                </span>
-              </div>
+              <p className="px-3 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-sidebar-foreground/30">
+                {section.title}
+              </p>
             )}
-            {collapsed && (
-              <div className="flex justify-center mb-1">
-                <div className="h-px w-6 bg-sidebar-border" />
+            {collapsed && sIdx > 0 && (
+              <div className="flex justify-center py-2">
+                <div className="h-px w-6 bg-sidebar-foreground/10" />
               </div>
             )}
             <div className="space-y-0.5">
               {section.items.map((item) => {
-                const isActive = pathname === item.href
+                const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href))
                 return (
                   <Link
                     key={item.name}
                     href={item.href}
-                    className={`flex items-center gap-2.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-all duration-200 ${
+                    className={`group relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-all duration-200 ease-out ${
+                      collapsed ? "justify-center px-0 py-2.5" : ""
+                    } ${
                       isActive
-                        ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
-                        : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-                    } ${collapsed ? "justify-center" : ""}`}
+                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                        : "text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
+                    }`}
                     onClick={() => setIsMobileMenuOpen(false)}
                     title={collapsed ? item.name : undefined}
                   >
-                    <div className="relative shrink-0">
-                      <item.icon className="h-4 w-4" />
-                      {collapsed && item.badge ? (
-                        <span className="absolute -right-1.5 -top-1.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-destructive px-1 text-[9px] font-bold text-destructive-foreground">
-                          {item.badge > 9 ? "9+" : item.badge}
-                        </span>
-                      ) : null}
-                    </div>
+                    {isActive && (
+                      <div className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-[3px] rounded-r-full bg-emerald-500" />
+                    )}
+                    <item.icon className={`h-[18px] w-[18px] shrink-0 transition-colors duration-200 ${
+                      isActive ? "text-emerald-500 dark:text-emerald-400" : ""
+                    }`} />
                     {!collapsed && <span className="flex-1">{item.name}</span>}
                     {!collapsed && item.badge ? (
-                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1.5 text-[10px] font-bold text-destructive-foreground">
+                      <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
                         {item.badge > 99 ? "99+" : item.badge}
+                      </span>
+                    ) : null}
+                    {collapsed && item.badge ? (
+                      <span className="absolute top-1 right-1 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-red-500 px-1 text-[8px] font-bold text-white">
+                        {item.badge > 9 ? "9+" : item.badge}
                       </span>
                     ) : null}
                   </Link>
@@ -284,54 +230,59 @@ export function DashboardLayoutClient({
         ))}
       </nav>
 
-      {/* Theme toggle */}
-      <div className="border-t border-sidebar-border px-3 py-2">
-        <Button
-          variant="ghost"
-          size={collapsed ? "icon" : "sm"}
-          className={`w-full gap-2 ${collapsed ? "justify-center" : "justify-start"} text-sidebar-foreground/70 hover:text-sidebar-foreground hover:bg-sidebar-accent text-xs`}
+      {/* Bottom section */}
+      <div className="border-t border-sidebar-foreground/5 px-2 py-2 space-y-1">
+        {/* Theme toggle */}
+        <button
           onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          title={collapsed ? "Cambiar tema" : undefined}
+          className={`flex w-full items-center gap-2.5 rounded-xl py-2.5 text-[13px] font-medium text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground transition-all duration-200 ease-out ${
+            collapsed ? "justify-center px-0" : "px-3"
+          }`}
+          title={collapsed ? (theme === "dark" ? "Modo Claro" : "Modo Oscuro") : undefined}
         >
-          {theme === "dark" ? <Sun className="h-4 w-4 shrink-0" /> : <Moon className="h-4 w-4 shrink-0" />}
+          {theme === "dark" ? (
+            <Sun className="h-[18px] w-[18px] shrink-0" />
+          ) : (
+            <Moon className="h-[18px] w-[18px] shrink-0" />
+          )}
           {!collapsed && <span>{theme === "dark" ? "Modo Claro" : "Modo Oscuro"}</span>}
-        </Button>
-      </div>
+        </button>
 
-      {/* Usuario */}
-      <div className="border-t border-sidebar-border px-3 py-2">
+        {/* User */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              className={`w-full gap-2 px-2 hover:bg-sidebar-accent ${collapsed ? "justify-center" : "justify-start"}`}
+            <button
+              className={`flex w-full items-center gap-2.5 rounded-xl py-2 text-[13px] font-medium text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground transition-all duration-200 ease-out ${
+                collapsed ? "justify-center px-0" : "px-3"
+              }`}
             >
-              <Avatar className="h-7 w-7 shrink-0 ring-1 ring-sidebar-ring">
-                <AvatarImage src={profile.avatar_url || "/placeholder.svg"} />
-                <AvatarFallback className="bg-sidebar-primary text-sidebar-primary-foreground text-[10px]">
-                  {getInitials(profile.full_name)}
+              <Avatar className="h-8 w-8 shrink-0">
+                <AvatarImage src={profile?.avatar_url || "/placeholder.svg"} />
+                <AvatarFallback className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                  {getInitials(profile?.full_name || "U")}
                 </AvatarFallback>
               </Avatar>
               {!collapsed && (
-                <div className="flex flex-col items-start text-left">
-                  <span className="text-xs font-medium text-sidebar-foreground leading-tight">{profile.full_name}</span>
-                  <span className="text-[10px] text-sidebar-foreground/60">
-                    {profile.role === "company_admin" ? "Administrador" : "Técnico"}
+                <div className="flex flex-col items-start text-left min-w-0">
+                  <span className="text-xs font-semibold text-sidebar-foreground truncate w-full">{profile?.full_name}</span>
+                  <span className="text-[10px] text-sidebar-foreground/40">
+                    {profile?.role === "company_admin" ? "Administrador" : "Técnico"}
                   </span>
                 </div>
               )}
-            </Button>
+            </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel>Mi Cuenta</DropdownMenuLabel>
+          <DropdownMenuContent align="end" className="w-56 rounded-xl">
+            <DropdownMenuLabel className="text-xs">Mi Cuenta</DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>
-              <Settings className="mr-2 h-4 w-4" />
-              Configuración
+            <DropdownMenuItem asChild className="rounded-lg text-xs cursor-pointer">
+              <Link href="/dashboard/settings">
+                <Settings className="mr-2 h-4 w-4" />
+                Configuración
+              </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={handleSignOut}>
+            <DropdownMenuItem onClick={handleSignOut} className="rounded-lg text-xs cursor-pointer text-red-600 focus:text-red-600">
               <LogOut className="mr-2 h-4 w-4" />
               Cerrar Sesión
             </DropdownMenuItem>
@@ -345,41 +296,41 @@ export function DashboardLayoutClient({
     <div className="flex h-screen overflow-hidden bg-background">
       {/* Sidebar Desktop */}
       <aside
-        className={`hidden border-r border-sidebar-border bg-sidebar lg:block transition-all duration-300 relative ${
-          isSidebarCollapsed ? "w-20" : "w-64"
+        className={`hidden bg-sidebar lg:flex flex-col transition-all duration-300 ease-in-out relative ${
+          isSidebarCollapsed ? "w-[68px]" : "w-[260px]"
         }`}
       >
-        <SidebarContent collapsed={isSidebarCollapsed} />
-        <Button
-          variant="ghost"
-          size="icon"
-          className="absolute -right-3 top-20 z-50 h-7 w-7 rounded-full border-2 border-sidebar-border bg-sidebar shadow-lg hover:bg-sidebar-accent hover:border-sidebar-ring transition-all duration-200"
+        <SidebarInner collapsed={isSidebarCollapsed} />
+
+        {/* Collapse toggle */}
+        <button
           onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-          title={isSidebarCollapsed ? "Expandir sidebar" : "Colapsar sidebar"}
+          className="absolute -right-3 top-20 z-50 flex h-6 w-6 items-center justify-center rounded-full border border-sidebar-border bg-sidebar shadow-md hover:bg-sidebar-accent transition-all duration-200 ease-out"
+          title={isSidebarCollapsed ? "Expandir" : "Colapsar"}
         >
           {isSidebarCollapsed ? (
-            <ChevronRight className="h-4 w-4 text-sidebar-foreground" />
+            <ChevronRight className="h-3 w-3 text-sidebar-foreground/60" />
           ) : (
-            <ChevronLeft className="h-4 w-4 text-sidebar-foreground" />
+            <ChevronLeft className="h-3 w-3 text-sidebar-foreground/60" />
           )}
-        </Button>
+        </button>
       </aside>
 
       {/* Mobile Menu */}
       <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
         <SheetTrigger asChild className="lg:hidden">
-          <Button variant="ghost" size="icon" className="fixed left-4 top-4 z-40 bg-card shadow-md">
-            <Menu className="h-6 w-6" />
+          <Button variant="ghost" size="icon" className="fixed left-3 top-3 z-40 h-9 w-9 rounded-xl bg-card shadow-md">
+            <Menu className="h-5 w-5" />
           </Button>
         </SheetTrigger>
-        <SheetContent side="left" className="w-64 p-0 bg-sidebar border-sidebar-border">
-          <SidebarContent />
+        <SheetContent side="left" className="w-[260px] p-0 bg-sidebar border-sidebar-border rounded-r-2xl">
+          <SidebarInner />
         </SheetContent>
       </Sheet>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto bg-background">
-        <div className="container mx-auto p-4 sm:p-6 lg:p-8">{children}</div>
+      <main className="flex-1 overflow-y-auto">
+        <div className="p-4 sm:p-6 lg:p-8">{children}</div>
       </main>
     </div>
   )
