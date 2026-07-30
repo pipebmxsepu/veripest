@@ -1,10 +1,8 @@
 "use client"
 
 import type React from "react"
-import { useState } from "react"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
-import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import {
   DropdownMenu,
@@ -28,10 +26,7 @@ import {
   Moon,
   DollarSign,
   Receipt,
-  Warehouse,
-  BarChart3,
   ClipboardList,
-  Boxes,
   LifeBuoy,
 } from "lucide-react"
 import {
@@ -48,9 +43,6 @@ import {
   SidebarSeparator,
   SidebarInset,
   SidebarProvider,
-  SidebarTrigger,
-  SidebarRail,
-  useSidebar,
 } from "@/components/ui/sidebar"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
@@ -135,7 +127,6 @@ function DashboardLayoutInner({
   const pathname = usePathname()
   const router = useRouter()
   const { theme, setTheme } = useTheme()
-  const { state } = useSidebar()
 
   const userName = profile?.full_name || user?.email?.split("@")[0] || "Usuario"
   const userEmail = user?.email || ""
@@ -155,7 +146,7 @@ function DashboardLayoutInner({
 
   return (
     <>
-    <Sidebar variant="inset" collapsible="icon">
+    <Sidebar variant="inset">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -200,7 +191,6 @@ function DashboardLayoutInner({
                       <SidebarMenuButton
                         asChild
                         isActive={active}
-                        tooltip={state === "collapsed" ? item.name : undefined}
                         className={`transition-all duration-200 ${
                           active
                             ? "bg-primary/10 text-primary font-medium"
@@ -236,7 +226,6 @@ function DashboardLayoutInner({
               <SidebarMenuItem>
                 <SidebarMenuButton
                   onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                  tooltip={state === "collapsed" ? "Cambiar tema" : undefined}
                   className="transition-all duration-200 hover:bg-muted/50"
                 >
                   {theme === "dark" ? (
@@ -305,23 +294,9 @@ function DashboardLayoutInner({
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
-      <SidebarRail />
     </Sidebar>
 
     <SidebarInset>
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
-        <SidebarTrigger className="-ml-1" />
-        <div className="flex-1" />
-        <Button
-          onClick={handleSignOut}
-          variant="ghost"
-          size="sm"
-          className="text-muted-foreground hover:text-foreground"
-        >
-          <LogOut className="h-4 w-4 mr-1" />
-          <span className="hidden sm:inline">Cerrar Sesión</span>
-        </Button>
-      </header>
       <div className="flex flex-1 flex-col">
         {children}
       </div>

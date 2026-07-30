@@ -555,28 +555,7 @@ export async function createWarehouseTransfer(transferData: {
         .eq("id", transferData.product_id)
     }
 
-    // Update technician warehouse stock (upsert)
-    if (transferData.to_warehouse_id) {
-      const { data: existing } = await supabase
-        .from("technician_warehouse_stock")
-        .select("id, current_stock")
-        .eq("warehouse_id", transferData.to_warehouse_id)
-        .eq("product_id", transferData.product_id)
-        .maybeSingle()
-
-      if (existing) {
-        await supabase
-          .from("technician_warehouse_stock")
-          .update({ current_stock: existing.current_stock + transferData.quantity, last_updated: new Date().toISOString() })
-          .eq("id", existing.id)
-      } else {
-        await supabase.from("technician_warehouse_stock").insert({
-          warehouse_id: transferData.to_warehouse_id,
-          product_id: transferData.product_id,
-          current_stock: transferData.quantity,
-        })
-      }
-    }
+    // Technician warehouse stock is auto-updated by DB trigger (trigger_process_warehouse_transfer)
 
     // Create movement record
     await createInventoryMovement({
