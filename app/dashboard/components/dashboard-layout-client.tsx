@@ -26,7 +26,6 @@ import {
   Menu,
   LogOut,
   Building2,
-  Wrench,
   ChevronLeft,
   ChevronRight,
   Sun,
@@ -82,7 +81,6 @@ export function DashboardLayoutClient({
         { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
         { name: "Clientes", href: "/dashboard/clients", icon: Users },
         { name: "Servicios", href: "/dashboard/services", icon: Calendar },
-        { name: "Técnicos", href: "/dashboard/technicians", icon: Wrench },
       ],
     },
     {

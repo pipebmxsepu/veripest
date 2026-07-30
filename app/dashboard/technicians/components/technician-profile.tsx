@@ -9,7 +9,6 @@ import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { SpecialtiesSection } from "./specialties-section"
 import { CertificationsSection } from "./certifications-section"
-import { AvailabilitySection } from "./availability-section"
 import { AbsencesSection } from "./absences-section"
 import { PerformanceSection } from "./performance-section"
 import { AnalyticsTab } from "./analytics-tab"
@@ -19,7 +18,6 @@ interface TechnicianProfileProps {
   technician: any
   specialties: any[]
   certifications: any[]
-  availability: any[]
   absences: any[]
   performance: any
 }
@@ -28,7 +26,6 @@ export function TechnicianProfile({
   technician,
   specialties,
   certifications,
-  availability,
   absences,
   performance,
 }: TechnicianProfileProps) {
@@ -108,10 +105,6 @@ export function TechnicianProfile({
             Especialidades
           </TabsTrigger>
           <TabsTrigger value="certifications">Certificaciones</TabsTrigger>
-          <TabsTrigger value="availability">
-            <Calendar className="h-4 w-4 mr-2" />
-            Disponibilidad
-          </TabsTrigger>
           <TabsTrigger value="absences">Ausencias</TabsTrigger>
         </TabsList>
 
@@ -129,10 +122,6 @@ export function TechnicianProfile({
 
         <TabsContent value="certifications">
           <CertificationsSection technicianId={technician.id} certifications={certifications} />
-        </TabsContent>
-
-        <TabsContent value="availability">
-          <AvailabilitySection technicianId={technician.id} availability={availability} />
         </TabsContent>
 
         <TabsContent value="absences">

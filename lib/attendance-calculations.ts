@@ -42,6 +42,54 @@ export function minutesToTimeString(minutes: number): string {
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`
 }
 
+function getDaySchedule(schedule: WorkSchedule, date: string): { start: string; end: string; lunchStart: string; lunchEnd: string } | null {
+  const dayOfWeek = new Date(date).getDay()
+
+  const dayEnabled = dayOfWeek === 0 ? schedule.work_sunday
+    : dayOfWeek === 1 ? schedule.work_monday
+    : dayOfWeek === 2 ? schedule.work_tuesday
+    : dayOfWeek === 3 ? schedule.work_wednesday
+    : dayOfWeek === 4 ? schedule.work_thursday
+    : dayOfWeek === 5 ? schedule.work_friday
+    : schedule.work_saturday
+
+  if (!dayEnabled) return null
+
+  const dayPrefix = dayOfWeek === 0 ? "sunday"
+    : dayOfWeek === 1 ? "monday"
+    : dayOfWeek === 2 ? "tuesday"
+    : dayOfWeek === 3 ? "wednesday"
+    : dayOfWeek === 4 ? "thursday"
+    : dayOfWeek === 5 ? "friday"
+    : "saturday"
+
+  const dayStart = schedule[`${dayPrefix}_start` as keyof WorkSchedule] as string | null
+  const dayEnd = schedule[`${dayPrefix}_end` as keyof WorkSchedule] as string | null
+  const dayLunchStart = schedule[`${dayPrefix}_lunch_start` as keyof WorkSchedule] as string | null
+  const dayLunchEnd = schedule[`${dayPrefix}_lunch_end` as keyof WorkSchedule] as string | null
+
+  return {
+    start: dayStart || schedule.start_time,
+    end: dayEnd || schedule.end_time,
+    lunchStart: dayLunchStart || schedule.lunch_start,
+    lunchEnd: dayLunchEnd || schedule.lunch_end,
+  }
+}
+
+export function isTechnicianScheduledForDate(schedule: WorkSchedule | null, date: string): boolean {
+  if (!schedule) return true
+
+  const dayOfWeek = new Date(date).getDay()
+
+  return dayOfWeek === 0 ? schedule.work_sunday
+    : dayOfWeek === 1 ? schedule.work_monday
+    : dayOfWeek === 2 ? schedule.work_tuesday
+    : dayOfWeek === 3 ? schedule.work_wednesday
+    : dayOfWeek === 4 ? schedule.work_thursday
+    : dayOfWeek === 5 ? schedule.work_friday
+    : schedule.work_saturday
+}
+
 export function calculateDailySummary(
   records: TimeClockRecord[],
   schedule: WorkSchedule | null,
@@ -115,8 +163,9 @@ export function calculateDailySummary(
   const lunchMinutes = lunchStartMin && lunchEndMin ? lunchEndMin - lunchStartMin : 0
   const workMinutes = totalMinutes - lunchMinutes
 
-  const scheduleStart = schedule ? parseTimeToMinutes(schedule.start_time) : 480
-  const scheduleEnd = schedule ? parseTimeToMinutes(schedule.end_time) : 1020
+  const daySchedule = schedule ? getDaySchedule(schedule, date) : null
+  const scheduleStart = daySchedule ? parseTimeToMinutes(daySchedule.start) : 480
+  const scheduleEnd = daySchedule ? parseTimeToMinutes(daySchedule.end) : 1020
 
   const lateMinutes = Math.max(0, startMin - scheduleStart)
   const earlyDeparture = Math.max(0, scheduleEnd - endMin)

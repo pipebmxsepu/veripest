@@ -160,33 +160,33 @@ export async function getSuggestedTechnicians(params: {
 
       totalScore += specializationScore * 0.2
 
-      // 4. AVAILABILITY SCORE (10% weight) - Disponibilidad histórica
-      // Check if technician has completed services recently (active technician)
-      const thirtyDaysAgo = new Date(targetDate)
-      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
+      // 4. AVAILABILITY SCORE (10% weight) - Based on work schedule
+      const { data: workSchedule } = await supabase
+        .from("work_schedules")
+        .select("*")
+        .eq("technician_id", tech.id)
+        .eq("is_active", true)
+        .single()
 
-      const { data: recentExecutions } = await supabase
-        .from("service_executions")
-        .select("id")
-        .eq("executed_by", tech.id)
-        .gte("completed_at", thirtyDaysAgo.toISOString())
-        .not("completed_at", "is", null)
-
-      const recentServices = recentExecutions?.length || 0
+      const targetDayOfWeek = targetDate.getDay()
+      const dayEnabled = targetDayOfWeek === 0 ? workSchedule?.work_sunday
+        : targetDayOfWeek === 1 ? workSchedule?.work_monday
+        : targetDayOfWeek === 2 ? workSchedule?.work_tuesday
+        : targetDayOfWeek === 3 ? workSchedule?.work_wednesday
+        : targetDayOfWeek === 4 ? workSchedule?.work_thursday
+        : targetDayOfWeek === 5 ? workSchedule?.work_friday
+        : workSchedule?.work_saturday
 
       let availabilityScore = 0
-      if (recentServices >= 10) {
-        availabilityScore = 100
-        reasons.push("Técnico muy activo")
-      } else if (recentServices >= 5) {
-        availabilityScore = 80
-        reasons.push("Técnico activo")
-      } else if (recentServices >= 2) {
-        availabilityScore = 60
-        reasons.push("Actividad moderada")
+      if (!workSchedule) {
+        availabilityScore = 50
+        reasons.push("Sin horario definido")
+      } else if (dayEnabled === false) {
+        availabilityScore = 0
+        reasons.push("No trabaja este día")
       } else {
-        availabilityScore = 40
-        reasons.push("Baja actividad reciente")
+        availabilityScore = 100
+        reasons.push("Disponible según horario")
       }
 
       totalScore += availabilityScore * 0.1

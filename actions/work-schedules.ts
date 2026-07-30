@@ -82,6 +82,34 @@ export async function upsertWorkSchedule(data: {
   work_friday?: boolean
   work_saturday?: boolean
   work_sunday?: boolean
+  monday_start?: string | null
+  monday_end?: string | null
+  monday_lunch_start?: string | null
+  monday_lunch_end?: string | null
+  tuesday_start?: string | null
+  tuesday_end?: string | null
+  tuesday_lunch_start?: string | null
+  tuesday_lunch_end?: string | null
+  wednesday_start?: string | null
+  wednesday_end?: string | null
+  wednesday_lunch_start?: string | null
+  wednesday_lunch_end?: string | null
+  thursday_start?: string | null
+  thursday_end?: string | null
+  thursday_lunch_start?: string | null
+  thursday_lunch_end?: string | null
+  friday_start?: string | null
+  friday_end?: string | null
+  friday_lunch_start?: string | null
+  friday_lunch_end?: string | null
+  saturday_start?: string | null
+  saturday_end?: string | null
+  saturday_lunch_start?: string | null
+  saturday_lunch_end?: string | null
+  sunday_start?: string | null
+  sunday_end?: string | null
+  sunday_lunch_start?: string | null
+  sunday_lunch_end?: string | null
 }) {
   try {
     const supabase = await createClient()
@@ -95,7 +123,7 @@ export async function upsertWorkSchedule(data: {
       .eq("id", user.id)
       .single()
 
-    if (!profile || profile.role !== "company_admin") {
+    if (!profile || !["company_admin", "global_admin"].includes(profile.role)) {
       return { success: false, error: "Sin permisos" }
     }
 
@@ -106,26 +134,56 @@ export async function upsertWorkSchedule(data: {
       .eq("is_active", true)
       .single()
 
+    const scheduleData = {
+      schedule_name: data.schedule_name || "Horario estándar",
+      start_time: data.start_time,
+      end_time: data.end_time,
+      lunch_start: data.lunch_start,
+      lunch_end: data.lunch_end,
+      work_monday: data.work_monday ?? true,
+      work_tuesday: data.work_tuesday ?? true,
+      work_wednesday: data.work_wednesday ?? true,
+      work_thursday: data.work_thursday ?? true,
+      work_friday: data.work_friday ?? true,
+      work_saturday: data.work_saturday ?? false,
+      work_sunday: data.work_sunday ?? false,
+      monday_start: data.monday_start ?? null,
+      monday_end: data.monday_end ?? null,
+      monday_lunch_start: data.monday_lunch_start ?? null,
+      monday_lunch_end: data.monday_lunch_end ?? null,
+      tuesday_start: data.tuesday_start ?? null,
+      tuesday_end: data.tuesday_end ?? null,
+      tuesday_lunch_start: data.tuesday_lunch_start ?? null,
+      tuesday_lunch_end: data.tuesday_lunch_end ?? null,
+      wednesday_start: data.wednesday_start ?? null,
+      wednesday_end: data.wednesday_end ?? null,
+      wednesday_lunch_start: data.wednesday_lunch_start ?? null,
+      wednesday_lunch_end: data.wednesday_lunch_end ?? null,
+      thursday_start: data.thursday_start ?? null,
+      thursday_end: data.thursday_end ?? null,
+      thursday_lunch_start: data.thursday_lunch_start ?? null,
+      thursday_lunch_end: data.thursday_lunch_end ?? null,
+      friday_start: data.friday_start ?? null,
+      friday_end: data.friday_end ?? null,
+      friday_lunch_start: data.friday_lunch_start ?? null,
+      friday_lunch_end: data.friday_lunch_end ?? null,
+      saturday_start: data.saturday_start ?? null,
+      saturday_end: data.saturday_end ?? null,
+      saturday_lunch_start: data.saturday_lunch_start ?? null,
+      saturday_lunch_end: data.saturday_lunch_end ?? null,
+      sunday_start: data.sunday_start ?? null,
+      sunday_end: data.sunday_end ?? null,
+      sunday_lunch_start: data.sunday_lunch_start ?? null,
+      sunday_lunch_end: data.sunday_lunch_end ?? null,
+      updated_at: new Date().toISOString(),
+    }
+
     let result
 
     if (existing) {
       const { data: updated, error } = await supabase
         .from("work_schedules")
-        .update({
-          schedule_name: data.schedule_name || "Horario estándar",
-          start_time: data.start_time,
-          end_time: data.end_time,
-          lunch_start: data.lunch_start,
-          lunch_end: data.lunch_end,
-          work_monday: data.work_monday ?? true,
-          work_tuesday: data.work_tuesday ?? true,
-          work_wednesday: data.work_wednesday ?? true,
-          work_thursday: data.work_thursday ?? true,
-          work_friday: data.work_friday ?? true,
-          work_saturday: data.work_saturday ?? false,
-          work_sunday: data.work_sunday ?? false,
-          updated_at: new Date().toISOString(),
-        })
+        .update(scheduleData)
         .eq("id", existing.id)
         .select()
         .single()
@@ -138,18 +196,8 @@ export async function upsertWorkSchedule(data: {
         .insert({
           technician_id: data.technician_id,
           company_id: profile.company_id,
-          schedule_name: data.schedule_name || "Horario estándar",
-          start_time: data.start_time,
-          end_time: data.end_time,
-          lunch_start: data.lunch_start,
-          lunch_end: data.lunch_end,
-          work_monday: data.work_monday ?? true,
-          work_tuesday: data.work_tuesday ?? true,
-          work_wednesday: data.work_wednesday ?? true,
-          work_thursday: data.work_thursday ?? true,
-          work_friday: data.work_friday ?? true,
-          work_saturday: data.work_saturday ?? false,
-          work_sunday: data.work_sunday ?? false,
+          ...scheduleData,
+          updated_at: undefined,
         })
         .select()
         .single()
@@ -177,7 +225,7 @@ export async function deleteWorkSchedule(scheduleId: string) {
       .eq("id", user.id)
       .single()
 
-    if (!profile || profile.role !== "company_admin") {
+    if (!profile || !["company_admin", "global_admin"].includes(profile.role)) {
       return { success: false, error: "Sin permisos" }
     }
 

@@ -8,7 +8,9 @@ import {
   FileCheck,
   CalendarClock,
   BarChart3,
+  Briefcase,
 } from "lucide-react"
+import { TeamTab } from "./team-tab"
 import { AttendanceDashboard } from "@/app/admin/attendance/components/attendance-dashboard"
 import { PermissionRequests } from "@/app/admin/attendance/components/permission-requests"
 import { SchedulesPage } from "@/app/admin/attendance/components/schedules-page"
@@ -20,7 +22,7 @@ interface DashboardHRPageClientProps {
 }
 
 export function DashboardHRPageClient({ companyId, today }: DashboardHRPageClientProps) {
-  const [activeTab, setActiveTab] = useState("attendance")
+  const [activeTab, setActiveTab] = useState("team")
 
   return (
     <div className="w-full min-h-screen">
@@ -36,7 +38,7 @@ export function DashboardHRPageClient({ companyId, today }: DashboardHRPageClien
                 <span className="truncate">Recursos Humanos</span>
               </h1>
               <p className="text-muted-foreground text-sm sm:text-base lg:text-lg mt-1">
-                Asistencia, permisos y horarios de tu equipo
+                Equipo, asistencia, permisos y horarios
               </p>
             </div>
           </div>
@@ -44,7 +46,11 @@ export function DashboardHRPageClient({ companyId, today }: DashboardHRPageClien
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full max-w-xl grid-cols-4 h-auto p-1 bg-muted/50">
+          <TabsList className="grid w-full max-w-2xl grid-cols-5 h-auto p-1 bg-muted/50">
+            <TabsTrigger value="team" className="flex items-center gap-1.5 text-xs py-2">
+              <Briefcase className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Equipo</span>
+            </TabsTrigger>
             <TabsTrigger value="attendance" className="flex items-center gap-1.5 text-xs py-2">
               <Clock className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Asistencia</span>
@@ -62,6 +68,10 @@ export function DashboardHRPageClient({ companyId, today }: DashboardHRPageClien
               <span className="hidden sm:inline">Reportes</span>
             </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="team" className="mt-4">
+            <TeamTab companyId={companyId} />
+          </TabsContent>
 
           <TabsContent value="attendance" className="mt-4">
             <AttendanceDashboard companyId={companyId} date={today} />
