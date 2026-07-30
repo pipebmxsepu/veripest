@@ -1,31 +1,41 @@
 "use client"
 
-import { useState, useEffect } from "react"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { useState, useEffect, useMemo } from "react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { useToast } from "@/components/ui/use-toast"
 import {
   CreditCardIcon,
   Building2Icon,
   CheckCircleIcon,
-  XCircleIcon,
   Loader2Icon,
-  CalendarIcon,
   RefreshCwIcon,
   RocketIcon,
-  ShieldCheckIcon,
   PlusIcon,
   EditIcon,
   PauseIcon,
   XIcon,
+  SearchIcon,
+  MoreVerticalIcon,
+  ExternalLinkIcon,
+  ArrowRightIcon,
+  UsersIcon,
+  CrownIcon,
 } from "lucide-react"
 import { CreatePlanDialog } from "@/components/plans/create-plan-dialog"
 import { EditPlanDialog } from "@/components/plans/edit-plan-dialog"
 import { ActivateSubscriptionFromPlans } from "@/components/plans/activate-subscription-from-plans"
 import { ManageSubscriptionDialog } from "@/components/plans/manage-subscription-dialog"
 
-// Tipos para esta página
 interface Plan {
   id: string
   name: string
@@ -57,21 +67,20 @@ interface CompanyWithSubscription extends Company {
     plan_id: string
     plan_name: string
     monthly_price: number
-    yearly_price: number | null
-    discount_percentage: number
-    discount_reason: string | null
     next_billing_date: string
     status: string
   }
 }
 
-interface SubscriptionStats {
-  totalPlans: number
-  activePlans: number
-  totalCompanies: number
-  subscribedCompanies: number
-  trialCompanies: number
-  readyToSubscribe: number
+function getPlanColor(name: string) {
+  const n = name.toLowerCase()
+  if (n.includes("inicio") || n.includes("básico") || n.includes("basico") || n.includes("starter"))
+    return { bg: "from-blue-50 to-blue-100 dark:from-blue-950/50 dark:to-blue-900/50", border: "border-blue-200 dark:border-blue-800", badge: "bg-blue-500", text: "text-blue-700 dark:text-blue-300" }
+  if (n.includes("operacion") || n.includes("operación") || n.includes("professional") || n.includes("profesional"))
+    return { bg: "from-purple-50 to-purple-100 dark:from-purple-950/50 dark:to-purple-900/50", border: "border-purple-200 dark:border-purple-800", badge: "bg-purple-500", text: "text-purple-700 dark:text-purple-300" }
+  if (n.includes("corporativo") || n.includes("enterprise") || n.includes("empresarial"))
+    return { bg: "from-amber-50 to-amber-100 dark:from-amber-950/50 dark:to-amber-900/50", border: "border-amber-200 dark:border-amber-800", badge: "bg-amber-500", text: "text-amber-700 dark:text-amber-300" }
+  return { bg: "from-gray-50 to-gray-100 dark:from-gray-950/50 dark:to-gray-900/50", border: "border-gray-200 dark:border-gray-800", badge: "bg-gray-500", text: "text-gray-700 dark:text-gray-300" }
 }
 
 export default function PlansPage() {
@@ -79,7 +88,6 @@ export default function PlansPage() {
   const [plans, setPlans] = useState<Plan[]>([])
   const [companies, setCompanies] = useState<Company[]>([])
   const [companiesWithSubscriptions, setCompaniesWithSubscriptions] = useState<CompanyWithSubscription[]>([])
-  const [stats, setStats] = useState<SubscriptionStats | null>(null)
   const [isActivateDialogOpen, setIsActivateDialogOpen] = useState(false)
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
@@ -88,6 +96,9 @@ export default function PlansPage() {
   const [selectedCompany, setSelectedCompany] = useState<CompanyWithSubscription | null>(null)
   const [manageAction, setManageAction] = useState<"pause" | "cancel" | null>(null)
   const [preSelectedCompanyId, setPreSelectedCompanyId] = useState<string | undefined>(undefined)
+  const [activateMode, setActivateMode] = useState<"activate" | "change">("activate")
+  const [activateCurrentPlan, setActivateCurrentPlan] = useState<string | undefined>(undefined)
+  const [companySearch, setCompanySearch] = useState("")
   const { toast } = useToast()
 
   const fetchData = async () => {
@@ -96,144 +107,47 @@ export default function PlansPage() {
       const supabaseModule = await import("@/lib/supabase/client")
       const supabase = supabaseModule.createClient()
 
-      // Obtener planes
-      const { data: plansData, error: plansError } = await supabase
-        .from("plans")
-        .select("*")
-        .order("suggested_price", { ascending: true })
-
-      if (plansError) throw plansError
-
-      // Obtener empresas con información de suscripción
-      const { data: companiesData, error: companiesError } = await supabase
-        .from("companies")
-        .select(`
-          id,
-          name,
-          contact_email,
-          status,
-          plan_id,
-          trial_ends_at,
-          created_at
-        `)
-        .order("name")
-
-      if (companiesError) throw companiesError
-
-      // Obtener suscripciones activas con TODOS los campos necesarios
-      const { data: subscriptionsData } = await supabase
-        .from("company_subscriptions")
-        .select(`
-          id,
-          company_id,
-          plan_id,
-          monthly_price,
-          yearly_price,
-          discount_percentage,
-          discount_reason,
-          next_billing_date,
-          status
-        `)
-        .eq("status", "active")
+      const { data: plansData } = await supabase.from("plans").select("*").order("suggested_price", { ascending: true })
+      const { data: companiesData } = await supabase.from("companies").select("id, name, contact_email, status, plan_id, trial_ends_at, created_at").order("name")
+      const { data: subscriptionsData } = await supabase.from("company_subscriptions").select("id, company_id, plan_id, monthly_price, next_billing_date, status").eq("status", "active")
 
       const subscribedCompanyIds = new Set(subscriptionsData?.map((s) => s.company_id) || [])
-
-      // Crear mapa de planes
       const plansMap = new Map(plansData?.map((p) => [p.id, p]) || [])
 
-      // Enriquecer empresas con información de suscripción
-      const enrichedCompanies =
-        companiesData?.map((company) => {
-          const hasActiveSubscription = subscribedCompanyIds.has(company.id)
-          const isTrialExpired = company.trial_ends_at ? new Date(company.trial_ends_at) < new Date() : false
+      const enrichedCompanies = companiesData?.map((company) => {
+        const hasActiveSubscription = subscribedCompanyIds.has(company.id)
+        let canBeSubscribed = false
+        let statusMessage = ""
+        if (hasActiveSubscription) { statusMessage = "Con suscripción"; canBeSubscribed = false }
+        else if (company.status === "active") { statusMessage = "Sin suscripción"; canBeSubscribed = true }
+        else if (company.status === "trial") { statusMessage = "En prueba"; canBeSubscribed = true }
+        else if (company.status === "inactive") { statusMessage = "Inactiva"; canBeSubscribed = true }
+        else { statusMessage = "No disponible"; canBeSubscribed = false }
+        return { ...company, canBeSubscribed, statusMessage }
+      }) || []
 
-          let canBeSubscribed = false
-          let statusMessage = ""
-
-          if (hasActiveSubscription) {
-            statusMessage = "Ya tiene suscripción activa"
-            canBeSubscribed = false
-          } else if (company.status === "active") {
-            statusMessage = "Activa — sin suscripción activa"
-            canBeSubscribed = true
-          } else if (company.status === "trial" && !isTrialExpired) {
-            statusMessage = "En periodo de prueba — lista para suscribir"
-            canBeSubscribed = true
-          } else if (company.status === "trial" && isTrialExpired) {
-            statusMessage = "Prueba vencida — necesita suscripción"
-            canBeSubscribed = true
-          } else if (company.status === "inactive") {
-            statusMessage = "Inactiva — puede reactivarse con suscripción"
-            canBeSubscribed = true
-          } else {
-            statusMessage = "No disponible para suscripción"
-            canBeSubscribed = false
-          }
-
+      const companiesWithSubs: CompanyWithSubscription[] = companiesData
+        ?.filter((c) => subscribedCompanyIds.has(c.id))
+        .map((c) => {
+          const sub = subscriptionsData?.find((s) => s.company_id === c.id)
+          const plan = sub?.plan_id ? plansMap.get(sub.plan_id) : null
           return {
-            ...company,
-            canBeSubscribed,
-            statusMessage,
+            ...c, canBeSubscribed: false, statusMessage: "Con suscripción",
+            subscription: sub ? { id: sub.id, plan_id: sub.plan_id, plan_name: plan?.name || "Desconocido", monthly_price: sub.monthly_price, next_billing_date: sub.next_billing_date, status: sub.status } : undefined,
           }
         }) || []
-
-      // Empresas con suscripciones activas - INCLUIR TODOS LOS CAMPOS
-      const companiesWithSubs: CompanyWithSubscription[] =
-        companiesData
-          ?.filter((company) => subscribedCompanyIds.has(company.id))
-          .map((company) => {
-            const subscription = subscriptionsData?.find((s) => s.company_id === company.id)
-            const plan = subscription?.plan_id ? plansMap.get(subscription.plan_id) : null
-
-            return {
-              ...company,
-              canBeSubscribed: false,
-              statusMessage: "✅ Ya tiene suscripción activa",
-              subscription: subscription
-                ? {
-                    id: subscription.id,
-                    plan_id: subscription.plan_id,
-                    plan_name: plan?.name || "Plan desconocido",
-                    monthly_price: subscription.monthly_price,
-                    yearly_price: subscription.yearly_price,
-                    discount_percentage: subscription.discount_percentage || 0,
-                    discount_reason: subscription.discount_reason,
-                    next_billing_date: subscription.next_billing_date,
-                    status: subscription.status,
-                  }
-                : undefined,
-            }
-          }) || []
-
-      // Calcular estadísticas
-      const stats: SubscriptionStats = {
-        totalPlans: plansData?.length || 0,
-        activePlans: plansData?.filter((p) => p.is_active).length || 0,
-        totalCompanies: enrichedCompanies.length,
-        subscribedCompanies: enrichedCompanies.filter((c) => c.statusMessage.includes("Ya tiene suscripción")).length,
-        trialCompanies: enrichedCompanies.filter((c) => c.status === "trial").length,
-        readyToSubscribe: enrichedCompanies.filter((c) => c.canBeSubscribed).length,
-      }
 
       setPlans(plansData || [])
       setCompanies(enrichedCompanies)
       setCompaniesWithSubscriptions(companiesWithSubs)
-      setStats(stats)
-    } catch (error) {
-      console.error("Error fetching data:", error)
-      toast({
-        title: "Error al cargar datos",
-        description: "No se pudieron cargar los planes y empresas.",
-        variant: "destructive",
-      })
+    } catch {
+      toast({ title: "Error", description: "No se pudieron cargar los datos", variant: "destructive" })
     } finally {
       setLoading(false)
     }
   }
 
-  useEffect(() => {
-    fetchData()
-  }, [])
+  useEffect(() => { fetchData() }, [])
 
   const handleManageSubscription = (company: CompanyWithSubscription, action: "pause" | "cancel") => {
     setSelectedCompany(company)
@@ -242,523 +156,243 @@ export default function PlansPage() {
   }
 
   const formatCurrency = (amount: number | null) => {
-    if (!amount) return "Precio personalizado"
-    return new Intl.NumberFormat("es-CL", {
-      style: "currency",
-      currency: "CLP",
-      minimumFractionDigits: 0,
-    }).format(amount)
+    if (!amount) return "Personalizado"
+    return new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", minimumFractionDigits: 0 }).format(amount)
   }
 
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return "N/A"
-    return new Date(dateString).toLocaleDateString("es-CL")
-  }
+  const subscribableCompanies = companies.filter((c) => c.canBeSubscribed)
+  const filteredSubscribable = useMemo(() => {
+    if (!companySearch.trim()) return subscribableCompanies
+    const q = companySearch.toLowerCase()
+    return subscribableCompanies.filter((c) => c.name.toLowerCase().includes(q) || c.contact_email.toLowerCase().includes(q))
+  }, [subscribableCompanies, companySearch])
+
+  const filteredWithSub = useMemo(() => {
+    if (!companySearch.trim()) return companiesWithSubscriptions
+    const q = companySearch.toLowerCase()
+    return companiesWithSubscriptions.filter((c) => c.name.toLowerCase().includes(q) || c.contact_email.toLowerCase().includes(q))
+  }, [companiesWithSubscriptions, companySearch])
 
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
-          <Loader2Icon className="h-12 w-12 animate-spin text-foreground mx-auto mb-4" />
-          <p className="text-muted-foreground font-medium">Cargando planes y empresas...</p>
+          <Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground mx-auto mb-3" />
+          <p className="text-sm text-muted-foreground">Cargando planes...</p>
         </div>
       </div>
     )
   }
 
-  const subscribableCompanies = companies.filter((c) => c.canBeSubscribed)
-
   return (
     <div className="w-full min-h-screen">
-      <div className="w-full max-w-none p-3 sm:p-4 lg:p-6 space-y-4 lg:space-y-6">
+      <div className="w-full max-w-none p-4 lg:p-6 space-y-4 lg:space-y-6">
         {/* Header */}
-        <div className="w-full">
-          <div className="flex flex-col space-y-3 lg:space-y-0 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
-            <div className="flex items-start gap-3 min-w-0 flex-1">
-              <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-purple-500 to-purple-600 shadow-lg relative flex-shrink-0">
-                <CreditCardIcon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground flex items-center gap-2 lg:gap-3">
-                  <span className="truncate">Planes y Suscripciones</span>
-                </h1>
-                <p className="text-muted-foreground text-sm sm:text-base lg:text-lg mt-1">
-                  Centro de activación de suscripciones para empresas
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row gap-2 lg:gap-3 flex-shrink-0 w-full sm:w-auto">
-              <Button
-                onClick={fetchData}
-                variant="outline"
-                className="rounded-xl px-3 py-2 text-sm bg-transparent border-input hover:bg-muted w-full sm:w-auto"
-              >
-                <RefreshCwIcon className="mr-2 h-3 w-3" />
-                Actualizar
-              </Button>
-
-              <Button
-                onClick={() => setIsCreateDialogOpen(true)}
-                className="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl px-4 py-2 text-sm w-full sm:w-auto"
-              >
-                <PlusIcon className="mr-2 h-4 w-4" />
-                <span className="hidden sm:inline">Crear Plan</span>
-                <span className="sm:hidden">Crear</span>
-              </Button>
-
-              <Button
-                onClick={() => {
-                  setPreSelectedCompanyId(undefined)
-                  setIsActivateDialogOpen(true)
-                }}
-                className="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl px-4 py-2 text-sm w-full sm:w-auto"
-                disabled={subscribableCompanies.length === 0}
-              >
-                <RocketIcon className="mr-2 h-4 w-4" />
-                <span className="hidden sm:inline">Activar Suscripción</span>
-                <span className="sm:hidden">Activar</span>
-              </Button>
-            </div>
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h1 className="text-2xl lg:text-3xl font-bold">Planes y Suscripciones</h1>
+            <p className="text-sm text-muted-foreground mt-1">Gestiona los planes y suscripciones de tus empresas</p>
           </div>
+          <Button onClick={fetchData} variant="outline" size="sm" className="w-fit">
+            <RefreshCwIcon className="mr-2 h-3.5 w-3.5" /> Actualizar
+          </Button>
         </div>
 
-        {/* Dashboard Metrics */}
-        {stats && (
-          <div className="grid grid-cols-2 lg:grid-cols-6 gap-2 sm:gap-3 lg:gap-4">
-            <Card className="bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-950/50 dark:to-purple-900/50 border border-purple-200 dark:border-purple-800 shadow-lg rounded-2xl">
-              <CardContent className="p-2.5 sm:p-3 lg:p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10px] sm:text-xs lg:text-sm font-medium text-purple-700 dark:text-purple-200 leading-tight">
-                      Planes Totales
-                    </p>
-                    <p className="text-sm sm:text-base lg:text-xl xl:text-2xl font-bold text-purple-900 dark:text-purple-100 leading-tight">
-                      {stats.totalPlans}
-                    </p>
-                  </div>
-                  <div className="p-1.5 sm:p-2 rounded-xl bg-purple-500/20 flex-shrink-0">
-                    <CreditCardIcon className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5 text-purple-600 dark:text-purple-300" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+        <Tabs defaultValue="plans" className="w-full">
+          <TabsList className="grid w-full max-w-md grid-cols-2">
+            <TabsTrigger value="plans">Planes</TabsTrigger>
+            <TabsTrigger value="subscriptions">Suscripciones</TabsTrigger>
+          </TabsList>
 
-            <Card className="bg-gradient-to-br from-green-50 to-green-100 dark:from-green-950/50 dark:to-green-900/50 border border-green-200 dark:border-green-800 shadow-lg rounded-2xl">
-              <CardContent className="p-2.5 sm:p-3 lg:p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10px] sm:text-xs lg:text-sm font-medium text-green-700 dark:text-green-200 leading-tight">
-                      Planes Activos
-                    </p>
-                    <p className="text-sm sm:text-base lg:text-xl xl:text-2xl font-bold text-green-900 dark:text-green-100 leading-tight">
-                      {stats.activePlans}
-                    </p>
-                  </div>
-                  <div className="p-1.5 sm:p-2 rounded-xl bg-green-500/20 flex-shrink-0">
-                    <CheckCircleIcon className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5 text-green-600 dark:text-green-300" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950/50 dark:to-blue-900/50 border border-blue-200 dark:border-blue-800 shadow-lg rounded-2xl">
-              <CardContent className="p-2.5 sm:p-3 lg:p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10px] sm:text-xs lg:text-sm font-medium text-blue-700 dark:text-blue-200 leading-tight">
-                      Empresas Totales
-                    </p>
-                    <p className="text-sm sm:text-base lg:text-xl xl:text-2xl font-bold text-blue-900 dark:text-blue-100 leading-tight">
-                      {stats.totalCompanies}
-                    </p>
-                  </div>
-                  <div className="p-1.5 sm:p-2 rounded-xl bg-blue-500/20 flex-shrink-0">
-                    <Building2Icon className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5 text-blue-600 dark:text-blue-300" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-950/50 dark:to-emerald-900/50 border border-emerald-200 dark:border-emerald-800 shadow-lg rounded-2xl">
-              <CardContent className="p-2.5 sm:p-3 lg:p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10px] sm:text-xs lg:text-sm font-medium text-emerald-700 dark:text-emerald-200 leading-tight">
-                      Con Suscripción
-                    </p>
-                    <p className="text-sm sm:text-base lg:text-xl xl:text-2xl font-bold text-emerald-900 dark:text-emerald-100 leading-tight">
-                      {stats.subscribedCompanies}
-                    </p>
-                  </div>
-                  <div className="p-1.5 sm:p-2 rounded-xl bg-emerald-500/20 flex-shrink-0">
-                    <ShieldCheckIcon className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5 text-emerald-600 dark:text-emerald-300" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-gradient-to-br from-orange-50 to-orange-100 dark:from-orange-950/50 dark:to-orange-900/50 border border-orange-200 dark:border-orange-800 shadow-lg rounded-2xl">
-              <CardContent className="p-2.5 sm:p-3 lg:p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10px] sm:text-xs lg:text-sm font-medium text-orange-700 dark:text-orange-200 leading-tight">
-                      En Prueba
-                    </p>
-                    <p className="text-sm sm:text-base lg:text-xl xl:text-2xl font-bold text-orange-900 dark:text-orange-100 leading-tight">
-                      {stats.trialCompanies}
-                    </p>
-                  </div>
-                  <div className="p-1.5 sm:p-2 rounded-xl bg-orange-500/20 flex-shrink-0">
-                    <CalendarIcon className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5 text-orange-600 dark:text-orange-300" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="bg-gradient-to-br from-indigo-50 to-indigo-100 dark:from-indigo-950/50 dark:to-indigo-900/50 border border-indigo-200 dark:border-indigo-800 shadow-lg rounded-2xl">
-              <CardContent className="p-2.5 sm:p-3 lg:p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[10px] sm:text-xs lg:text-sm font-medium text-indigo-700 dark:text-indigo-200 leading-tight">
-                      Listas p/ Suscribir
-                    </p>
-                    <p className="text-sm sm:text-base lg:text-xl xl:text-2xl font-bold text-indigo-900 dark:text-indigo-100 leading-tight">
-                      {stats.readyToSubscribe}
-                    </p>
-                  </div>
-                  <div className="p-1.5 sm:p-2 rounded-xl bg-indigo-500/20 flex-shrink-0">
-                    <RocketIcon className="h-3 w-3 sm:h-4 sm:w-4 lg:h-5 lg:w-5 text-indigo-600 dark:text-indigo-300" />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        )}
-
-        {/* Planes Disponibles */}
-        <Card className="bg-card border shadow-2xl rounded-2xl">
-          <CardHeader className="bg-muted/50 border-b border-border p-4 sm:p-6">
-            <CardTitle className="text-xl font-bold text-foreground flex items-center">
-              <CreditCardIcon className="mr-3 h-6 w-6" />
-              Planes Disponibles
-            </CardTitle>
-            <CardDescription className="text-base text-muted-foreground">
-              {plans.filter((p) => p.is_active).length} planes activos disponibles para suscripción
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-6">
-            {plans.length === 0 ? (
-              <div className="text-center py-16 px-4">
-                <CreditCardIcon className="mx-auto h-16 w-16 text-muted-foreground/50 mb-4" />
-                <p className="text-muted-foreground text-lg">No hay planes configurados aún.</p>
-                <p className="text-muted-foreground/70 text-sm mt-2">
-                  Crea el primer plan para comenzar a ofrecer suscripciones.
-                </p>
+          {/* TAB: PLANES */}
+          <TabsContent value="plans" className="space-y-4 mt-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Badge variant="secondary" className="text-xs">{plans.length} planes</Badge>
+                <Badge variant="secondary" className="text-xs">{plans.filter(p => p.is_active).length} activos</Badge>
               </div>
+              <Button onClick={() => setIsCreateDialogOpen(true)} size="sm" className="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white">
+                <PlusIcon className="mr-2 h-4 w-4" /> Crear Plan
+              </Button>
+            </div>
+
+            {plans.length === 0 ? (
+              <Card className="p-12 text-center">
+                <CreditCardIcon className="mx-auto h-12 w-12 text-muted-foreground/50 mb-3" />
+                <p className="text-muted-foreground font-medium">No hay planes creados</p>
+                <p className="text-xs text-muted-foreground/70 mt-1 mb-4">Crea tu primer plan para comenzar</p>
+                <Button onClick={() => setIsCreateDialogOpen(true)} size="sm"><PlusIcon className="mr-2 h-4 w-4" /> Crear Plan</Button>
+              </Card>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-                {plans.map((plan) => (
-                  <Card
-                    key={plan.id}
-                    className={`relative overflow-hidden transition-all duration-300 hover:shadow-lg ${
-                      plan.is_active
-                        ? "bg-gradient-to-br from-background to-muted/20 border-2 border-primary/20"
-                        : "bg-muted/50 border border-muted"
-                    }`}
-                  >
-                    <CardHeader className="pb-4">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <CardTitle className="text-lg font-bold text-foreground flex items-center gap-2">
-                            {plan.name}
-                            {plan.is_active ? (
-                              <Badge variant="default" className="text-xs">
-                                Activo
-                              </Badge>
-                            ) : (
-                              <Badge variant="secondary" className="text-xs">
-                                Inactivo
-                              </Badge>
-                            )}
-                          </CardTitle>
-                          <CardDescription className="text-sm mt-2">
-                            {plan.description || "Sin descripción"}
-                          </CardDescription>
-                        </div>
-                      </div>
-
-                      <div className="mt-4">
-                        <div className="flex items-baseline gap-2">
-                          <span className="text-2xl font-bold text-foreground">
-                            {formatCurrency(plan.suggested_price)}
-                          </span>
-                          <span className="text-sm text-muted-foreground">
-                            /{plan.billing_cycle === "monthly" ? "mes" : "año"}
-                          </span>
-                        </div>
-                      </div>
-                    </CardHeader>
-
-                    <CardContent className="pt-0">
-                      {plan.features && plan.features.length > 0 && (
-                        <div className="space-y-2">
-                          <h4 className="text-sm font-medium text-foreground">Características:</h4>
-                          <ul className="space-y-1">
-                            {plan.features.slice(0, 4).map((feature, index) => (
-                              <li key={index} className="flex items-center text-sm text-muted-foreground">
-                                <CheckCircleIcon className="h-4 w-4 text-green-500 mr-2 flex-shrink-0" />
-                                <span className="truncate">{feature}</span>
-                              </li>
-                            ))}
-                            {plan.features.length > 4 && (
-                              <li className="text-xs text-muted-foreground/70">
-                                +{plan.features.length - 4} características más
-                              </li>
-                            )}
-                          </ul>
-                        </div>
-                      )}
-
-                      {plan.limits && (
-                        <div className="mt-3 pt-3 border-t border-border">
-                          <h4 className="text-sm font-medium text-foreground mb-2">Límites:</h4>
-                          <div className="flex gap-3 text-xs text-muted-foreground">
-                            <span>
-                              Admins: <span className="font-medium text-foreground">{plan.limits.max_admins ?? "∞"}</span>
-                            </span>
-                            <span>
-                              Técnicos: <span className="font-medium text-foreground">{plan.limits.max_technicians ?? "∞"}</span>
-                            </span>
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {plans.map((plan) => {
+                  const color = getPlanColor(plan.name)
+                  return (
+                    <Card key={plan.id} className={`relative overflow-hidden bg-gradient-to-br ${color.bg} ${color.border} transition-all hover:shadow-lg ${!plan.is_active ? "opacity-60" : ""}`}>
+                      <CardHeader className="pb-3">
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <CardTitle className="text-lg font-bold flex items-center gap-2">
+                              {plan.name}
+                              {plan.is_active
+                                ? <Badge className={`${color.badge} text-white text-[10px] px-1.5 py-0`}>Activo</Badge>
+                                : <Badge variant="secondary" className="text-[10px] px-1.5 py-0">Inactivo</Badge>
+                              }
+                            </CardTitle>
+                            <p className="text-xs text-muted-foreground mt-1">{plan.description || "Sin descripción"}</p>
                           </div>
                         </div>
-                      )}
-
-                      <div className="mt-4 pt-4 border-t border-border">
-                        <div className="flex items-center justify-between text-xs text-muted-foreground mb-3">
-                          <span>Creado: {formatDate(plan.created_at)}</span>
-                          <span>Actualizado: {formatDate(plan.updated_at)}</span>
+                        <div className="mt-3">
+                          <span className={`text-3xl font-bold ${color.text}`}>{formatCurrency(plan.suggested_price)}</span>
+                          <span className="text-xs text-muted-foreground ml-1">/{plan.billing_cycle === "monthly" ? "mes" : "año"}</span>
                         </div>
-
-                        {plan.is_active && (
-                          <div className="flex gap-2">
-                            <Button
-                              onClick={() => {
-                                setSelectedPlan(plan)
-                                setIsEditDialogOpen(true)
-                              }}
-                              size="sm"
-                              variant="outline"
-                              className="flex-1 rounded-lg"
-                            >
-                              <EditIcon className="h-3 w-3 mr-2" />
-                              Editar
-                            </Button>
+                      </CardHeader>
+                      <CardContent className="pt-0 space-y-3">
+                        {/* Límites */}
+                        {plan.limits && (
+                          <div className="flex gap-3 text-xs">
+                            <span className="flex items-center gap-1"><UsersIcon className="h-3 w-3" /> {plan.limits.max_admins ?? "∞"} admins</span>
+                            <span className="flex items-center gap-1"><CrownIcon className="h-3 w-3" /> {plan.limits.max_technicians ?? "∞"} técnicos</span>
                           </div>
                         )}
-                      </div>
-                    </CardContent>
-
-                    {!plan.is_active && (
-                      <div className="absolute inset-0 bg-muted/80 flex items-center justify-center">
-                        <div className="text-center">
-                          <XCircleIcon className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-                          <p className="text-sm font-medium text-muted-foreground">Plan Inactivo</p>
-                        </div>
-                      </div>
-                    )}
-                  </Card>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Empresas Listas para Suscribir */}
-        <Card className="bg-card border shadow-2xl rounded-2xl">
-          <CardHeader className="bg-muted/50 border-b border-border p-4 sm:p-6">
-            <CardTitle className="text-xl font-bold text-foreground flex items-center">
-              <Building2Icon className="mr-3 h-6 w-6" />
-              Empresas Listas para Suscribir
-            </CardTitle>
-            <CardDescription className="text-base text-muted-foreground">
-              {subscribableCompanies.length} empresas pueden ser suscritas a un plan
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-0">
-            {subscribableCompanies.length === 0 ? (
-              <div className="text-center py-16 px-4">
-                <Building2Icon className="mx-auto h-16 w-16 text-muted-foreground/50 mb-4" />
-                <p className="text-muted-foreground text-lg">Todas las empresas ya tienen suscripción activa.</p>
-                <p className="text-muted-foreground/70 text-sm mt-2">
-                  ¡Excelente! No hay empresas pendientes de suscripción.
-                </p>
-              </div>
-            ) : (
-              <div className="p-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                  {subscribableCompanies.map((company) => (
-                    <Card
-                      key={company.id}
-                      className="bg-background border rounded-xl hover:shadow-md transition-all duration-300"
-                    >
-                      <CardContent className="p-4">
-                        <div className="flex items-start justify-between mb-3">
-                          <div className="flex-1 min-w-0">
-                            <h3 className="font-semibold text-foreground text-base truncate">{company.name}</h3>
-                            <p className="text-sm text-muted-foreground truncate">{company.contact_email}</p>
+                        {/* Features preview */}
+                        {plan.features?.length > 0 && (
+                          <div className="text-xs text-muted-foreground space-y-0.5">
+                            {plan.features.slice(0, 3).map((f, i) => <p key={i}>{f}</p>)}
+                            {plan.features.length > 3 && <p className="text-muted-foreground/60">+{plan.features.length - 3} más</p>}
                           </div>
-                          <Badge
-                            variant={
-                              company.status === "trial"
-                                ? "secondary"
-                                : company.status === "active"
-                                  ? "default"
-                                  : "outline"
-                            }
-                            className="text-xs flex-shrink-0 ml-2"
-                          >
-                            {company.status}
-                          </Badge>
-                        </div>
-
-                        <div className="space-y-2">
-                          <p className="text-xs text-muted-foreground">{company.statusMessage}</p>
-
-                          {company.trial_ends_at && (
-                            <p className="text-xs text-muted-foreground">
-                              <CalendarIcon className="h-3 w-3 inline mr-1" />
-                              Prueba hasta: {formatDate(company.trial_ends_at)}
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="mt-4 pt-3 border-t border-border">
-                          <Button
-                            onClick={() => {
-                              setPreSelectedCompanyId(company.id)
-                              setIsActivateDialogOpen(true)
-                            }}
-                            size="sm"
-                            className="w-full bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white rounded-lg"
-                          >
-                            <RocketIcon className="h-3 w-3 mr-2" />
-                            Activar Suscripción
+                        )}
+                        <div className="pt-2 border-t border-border/50">
+                          <Button onClick={() => { setSelectedPlan(plan); setIsEditDialogOpen(true) }} size="sm" variant="outline" className="w-full">
+                            <EditIcon className="h-3 w-3 mr-2" /> Editar
                           </Button>
                         </div>
+                      </CardContent>
+                    </Card>
+                  )
+                })}
+              </div>
+            )}
+          </TabsContent>
+
+          {/* TAB: SUSCRIPCIONES */}
+          <TabsContent value="subscriptions" className="space-y-4 mt-4">
+            {/* Métricas */}
+            <div className="grid grid-cols-3 gap-3">
+              <Card className="p-3">
+                <p className="text-xs text-muted-foreground">Con Suscripción</p>
+                <p className="text-2xl font-bold text-emerald-600">{companiesWithSubscriptions.length}</p>
+              </Card>
+              <Card className="p-3">
+                <p className="text-xs text-muted-foreground">Sin Suscripción</p>
+                <p className="text-2xl font-bold text-orange-600">{subscribableCompanies.length}</p>
+              </Card>
+              <Card className="p-3">
+                <p className="text-xs text-muted-foreground">En Prueba</p>
+                <p className="text-2xl font-bold text-blue-600">{companies.filter(c => c.status === "trial").length}</p>
+              </Card>
+            </div>
+
+            {/* Buscador + acciones */}
+            <div className="flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Buscar empresa..." value={companySearch} onChange={(e) => setCompanySearch(e.target.value)} className="pl-9 h-10" />
+              </div>
+              <Button onClick={() => { setPreSelectedCompanyId(undefined); setActivateMode("activate"); setActivateCurrentPlan(undefined); setIsActivateDialogOpen(true) }} className="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white" disabled={subscribableCompanies.length === 0}>
+                <RocketIcon className="mr-2 h-4 w-4" /> Activar Suscripción
+              </Button>
+            </div>
+
+            {/* Empresas con suscripción */}
+            {filteredWithSub.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-muted-foreground">Con Suscripción ({filteredWithSub.length})</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {filteredWithSub.map((company) => (
+                    <Card key={company.id} className="bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-950/50 dark:to-emerald-900/50 border-emerald-200 dark:border-emerald-800">
+                      <CardContent className="p-3">
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold text-sm truncate">{company.name}</p>
+                            <p className="text-xs text-muted-foreground truncate">{company.contact_email}</p>
+                          </div>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon" className="h-7 w-7 flex-shrink-0">
+                                <MoreVerticalIcon className="h-3.5 w-3.5" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => window.open(`/admin/companies/${company.id}`, "_blank")}>
+                                <ExternalLinkIcon className="mr-2 h-3.5 w-3.5" /> Ver Empresa
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => { setPreSelectedCompanyId(company.id); setActivateMode("change"); setActivateCurrentPlan(company.subscription?.plan_name); setIsActivateDialogOpen(true) }}>
+                                <ArrowRightIcon className="mr-2 h-3.5 w-3.5" /> Cambiar Plan
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleManageSubscription(company, "pause")}>
+                                <PauseIcon className="mr-2 h-3.5 w-3.5" /> Pausar
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleManageSubscription(company, "cancel")} className="text-destructive">
+                                <XIcon className="mr-2 h-3.5 w-3.5" /> Cancelar
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                        {company.subscription && (
+                          <div className="text-xs text-emerald-700 dark:text-emerald-300 space-y-0.5">
+                            <p>{company.subscription.plan_name} · {formatCurrency(company.subscription.monthly_price)}/mes</p>
+                            <p>Próx. cobro: {new Date(company.subscription.next_billing_date).toLocaleDateString("es-CL")}</p>
+                          </div>
+                        )}
                       </CardContent>
                     </Card>
                   ))}
                 </div>
               </div>
             )}
-          </CardContent>
-        </Card>
 
-        {/* Empresas con Suscripción Activa */}
-        {companiesWithSubscriptions.length > 0 && (
-          <Card className="bg-card border shadow-2xl rounded-2xl">
-            <CardHeader className="bg-muted/50 border-b border-border p-4 sm:p-6">
-              <CardTitle className="text-xl font-bold text-foreground flex items-center">
-                <ShieldCheckIcon className="mr-3 h-6 w-6" />
-                Empresas con Suscripción Activa
-              </CardTitle>
-              <CardDescription className="text-base text-muted-foreground">
-                {companiesWithSubscriptions.length} empresas con suscripción activa - Puedes pausar o cancelar sus
-                suscripciones
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="p-6">
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {companiesWithSubscriptions.map((company) => (
-                  <Card
-                    key={company.id}
-                    className="bg-gradient-to-br from-green-50 to-green-100 dark:from-green-950/50 dark:to-green-900/50 border border-green-200 dark:border-green-800 rounded-xl"
-                  >
-                    <CardContent className="p-4">
-                      <div className="flex items-start justify-between mb-3">
-                        <div className="flex-1 min-w-0">
-                          <h3 className="font-semibold text-green-900 dark:text-green-100 text-base truncate">
-                            {company.name}
-                          </h3>
-                          <p className="text-sm text-green-700 dark:text-green-300 truncate">{company.contact_email}</p>
+            {/* Empresas sin suscripción */}
+            <div className="space-y-2">
+              <h3 className="text-sm font-semibold text-muted-foreground">Sin Suscripción ({filteredSubscribable.length})</h3>
+              {filteredSubscribable.length === 0 ? (
+                <Card className="p-8 text-center">
+                  <CheckCircleIcon className="mx-auto h-10 w-10 text-emerald-500/50 mb-2" />
+                  <p className="text-sm font-medium text-muted-foreground">
+                    {companySearch ? `No se encontraron empresas con "${companySearch}"` : "Todas las empresas tienen suscripción"}
+                  </p>
+                  {companySearch && <Button variant="link" size="sm" onClick={() => setCompanySearch("")}>Limpiar búsqueda</Button>}
+                </Card>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                  {filteredSubscribable.map((company) => (
+                    <Card key={company.id} className="bg-background border">
+                      <CardContent className="p-3">
+                        <div className="flex items-start justify-between mb-2">
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold text-sm truncate">{company.name}</p>
+                            <p className="text-xs text-muted-foreground truncate">{company.contact_email}</p>
+                          </div>
+                          <Badge variant={company.status === "trial" ? "secondary" : company.status === "active" ? "default" : "outline"} className="text-[10px] flex-shrink-0 ml-2">
+                            {company.statusMessage}
+                          </Badge>
                         </div>
-                        <Badge variant="default" className="text-xs flex-shrink-0 ml-2 bg-green-600">
-                          Activa
-                        </Badge>
-                      </div>
-
-                      {company.subscription && (
-                        <div className="space-y-2 mb-4">
-                          <div className="flex justify-between text-sm">
-                            <span className="text-green-700 dark:text-green-300">Plan:</span>
-                            <span className="font-medium text-green-900 dark:text-green-100">
-                              {company.subscription.plan_name}
-                            </span>
-                          </div>
-                          <div className="flex justify-between text-sm">
-                            <span className="text-green-700 dark:text-green-300">Precio:</span>
-                            <span className="font-medium text-green-900 dark:text-green-100">
-                              {formatCurrency(company.subscription.monthly_price)}/mes
-                            </span>
-                          </div>
-                          <div className="flex justify-between text-sm">
-                            <span className="text-green-700 dark:text-green-300">Próximo cobro:</span>
-                            <span className="font-medium text-green-900 dark:text-green-100">
-                              {formatDate(company.subscription.next_billing_date)}
-                            </span>
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="flex gap-2 pt-3 border-t border-green-300 dark:border-green-700">
-                        <Button
-                          onClick={() => {
-                            setPreSelectedCompanyId(company.id)
-                            setIsActivateDialogOpen(true)
-                          }}
-                          size="sm"
-                          className="flex-1 rounded-lg bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white"
-                        >
-                          <RocketIcon className="h-3 w-3 mr-1" />
-                          Cambiar Plan
+                        <Button onClick={() => { setPreSelectedCompanyId(company.id); setActivateMode("activate"); setActivateCurrentPlan(undefined); setIsActivateDialogOpen(true) }} size="sm" className="w-full bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white mt-2">
+                          <RocketIcon className="h-3 w-3 mr-2" /> Activar
                         </Button>
-                        <Button
-                          onClick={() => handleManageSubscription(company, "pause")}
-                          size="sm"
-                          variant="outline"
-                          className="rounded-lg border-orange-300 dark:border-orange-700 text-orange-700 dark:text-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950/30"
-                        >
-                          <PauseIcon className="h-3 w-3" />
-                        </Button>
-                        <Button
-                          onClick={() => handleManageSubscription(company, "cancel")}
-                          size="sm"
-                          variant="outline"
-                          className="rounded-lg border-red-300 dark:border-red-700 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30"
-                        >
-                          <XIcon className="h-3 w-3" />
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
+              )}
+            </div>
+          </TabsContent>
+        </Tabs>
       </div>
 
-      {/* Diálogos */}
+      {/* Dialogs */}
       <CreatePlanDialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen} onSuccess={fetchData} />
-
-      <EditPlanDialog
-        open={isEditDialogOpen}
-        onOpenChange={setIsEditDialogOpen}
-        plan={selectedPlan}
-        onSuccess={fetchData}
-      />
-
+      <EditPlanDialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen} plan={selectedPlan} onSuccess={fetchData} />
       <ActivateSubscriptionFromPlans
         open={isActivateDialogOpen}
         onOpenChange={setIsActivateDialogOpen}
@@ -766,16 +400,10 @@ export default function PlansPage() {
         plans={plans}
         onSuccess={fetchData}
         preSelectedCompanyId={preSelectedCompanyId}
+        mode={activateMode}
+        currentPlanName={activateCurrentPlan}
       />
-
-      <ManageSubscriptionDialog
-        open={isManageDialogOpen}
-        onOpenChange={setIsManageDialogOpen}
-        company={selectedCompany}
-        subscription={selectedCompany?.subscription || null}
-        action={manageAction}
-        onSuccess={fetchData}
-      />
+      <ManageSubscriptionDialog open={isManageDialogOpen} onOpenChange={setIsManageDialogOpen} company={selectedCompany} subscription={selectedCompany?.subscription || null} action={manageAction} onSuccess={fetchData} />
     </div>
   )
 }

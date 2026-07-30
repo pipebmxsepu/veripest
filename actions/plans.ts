@@ -51,6 +51,8 @@ export async function createPlan(formData: FormData) {
     const billing_cycle = formData.get("billing_cycle") as string
     const features = formData.get("features") as string
     const is_active = formData.get("is_active") === "true"
+    const max_admins = formData.get("max_admins") ? Number.parseInt(formData.get("max_admins") as string) : null
+    const max_technicians = formData.get("max_technicians") ? Number.parseInt(formData.get("max_technicians") as string) : null
 
     if (!name || !billing_cycle) {
       return { success: false, message: "El nombre y el ciclo de facturación son obligatorios." }
@@ -78,6 +80,9 @@ export async function createPlan(formData: FormData) {
         .filter((f) => f.length > 0)
     }
 
+    // Construir limits
+    const limits = { max_admins, max_technicians }
+
     const { data: plan, error } = await supabase
       .from("plans")
       .insert({
@@ -86,6 +91,7 @@ export async function createPlan(formData: FormData) {
         suggested_price,
         billing_cycle,
         features: featuresArray,
+        limits,
         is_active,
       })
       .select()
@@ -126,6 +132,8 @@ export async function updatePlan(formData: FormData) {
     const billing_cycle = formData.get("billing_cycle") as string
     const features = formData.get("features") as string
     const is_active = formData.get("is_active") === "true"
+    const max_admins = formData.get("max_admins") ? Number.parseInt(formData.get("max_admins") as string) : null
+    const max_technicians = formData.get("max_technicians") ? Number.parseInt(formData.get("max_technicians") as string) : null
 
     if (!plan_id || !name || !billing_cycle) {
       return { success: false, message: "Campos obligatorios faltantes." }
@@ -187,6 +195,9 @@ export async function updatePlan(formData: FormData) {
       }
     }
 
+    // Construir limits
+    const limits = { max_admins, max_technicians }
+
     const { data: plan, error } = await supabase
       .from("plans")
       .update({
@@ -195,6 +206,7 @@ export async function updatePlan(formData: FormData) {
         suggested_price,
         billing_cycle,
         features: featuresArray,
+        limits,
         is_active,
       })
       .eq("id", plan_id)
