@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
-import type { AdvancedMetrics, CompanyUsageStats, SystemAlert } from "@/types/admin"
+import type { AdvancedMetrics, CompanyUsageStats } from "@/types/admin"
 
 // Función auxiliar para verificar permisos de admin global
 async function checkGlobalAdminRole() {
@@ -278,87 +278,5 @@ export async function getCompanyUsageStats(): Promise<{
   } catch (error) {
     console.error("Error getting company usage stats:", error)
     return { success: false, message: "Error al obtener estadísticas de uso." }
-  }
-}
-
-export async function getSystemAlerts(): Promise<{ success: boolean; data?: SystemAlert[]; message?: string }> {
-  const authCheck = await checkGlobalAdminRole()
-  if (!authCheck.success) {
-    return authCheck
-  }
-
-  try {
-    const supabase = await createClient()
-    const alerts: SystemAlert[] = []
-
-    // Obtener empresas en trial que expiran pronto
-    const { data: trialCompanies } = await supabase
-      .from("companies")
-      .select("id, name, created_at")
-      .eq("status", "trial")
-
-    if (trialCompanies) {
-      const now = new Date()
-      trialCompanies.forEach((company) => {
-        const createdDate = new Date(company.created_at)
-        const daysSinceCreated = Math.floor((now.getTime() - createdDate.getTime()) / (1000 * 60 * 60 * 24))
-
-        if (daysSinceCreated >= 25) {
-          // Trial de 30 días, alertar a los 25
-          alerts.push({
-            id: `trial_${company.id}`,
-            type: "trial_expiring",
-            title: "Trial expirando pronto",
-            description: `${company.name} lleva ${daysSinceCreated} días en trial`,
-            company_id: company.id,
-            company_name: company.name,
-            severity: daysSinceCreated >= 28 ? "high" : "medium",
-            created_at: now.toISOString(),
-            resolved: false,
-          })
-        }
-      })
-    }
-
-    // Obtener facturas vencidas
-    const { data: overdueInvoices } = await supabase
-      .from("invoices")
-      .select(`
-        id,
-        due_date,
-        company:company_id (id, name)
-      `)
-      .eq("status", "pending")
-      .lt("due_date", new Date().toISOString().split("T")[0])
-
-    if (overdueInvoices) {
-      overdueInvoices.forEach((invoice) => {
-        alerts.push({
-          id: `overdue_${invoice.id}`,
-          type: "payment_failed",
-          title: "Factura vencida",
-          description: `Factura vencida de ${invoice.company?.name}`,
-          company_id: invoice.company?.id,
-          company_name: invoice.company?.name,
-          severity: "high",
-          created_at: new Date().toISOString(),
-          resolved: false,
-        })
-      })
-    }
-
-    // Ordenar por severidad y fecha
-    alerts.sort((a, b) => {
-      const severityOrder = { high: 3, medium: 2, low: 1 }
-      if (severityOrder[a.severity] !== severityOrder[b.severity]) {
-        return severityOrder[b.severity] - severityOrder[a.severity]
-      }
-      return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-    })
-
-    return { success: true, data: alerts }
-  } catch (error) {
-    console.error("Error getting system alerts:", error)
-    return { success: false, message: "Error al obtener alertas del sistema." }
   }
 }

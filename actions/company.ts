@@ -325,7 +325,6 @@ export async function updateCompany(formData: FormData) {
 }
 
 export async function deleteCompany(formData: FormData) {
-  // Verificar permisos
   const authCheck = await checkGlobalAdminRole()
   if (!authCheck.success) {
     return authCheck
@@ -340,7 +339,6 @@ export async function deleteCompany(formData: FormData) {
 
     const supabase = await createClient()
 
-    // Verificar que la empresa existe y obtener su nombre
     const { data: existingCompany, error: checkError } = await supabase
       .from("companies")
       .select("id, name")
@@ -351,30 +349,44 @@ export async function deleteCompany(formData: FormData) {
       return { success: false, message: "La empresa no existe o ya fue eliminada." }
     }
 
-    // TODO: Verificar si la empresa tiene datos relacionados (usuarios, servicios, etc.)
-    // Por ahora solo eliminamos la empresa
+    // Verificar datos relacionados
+    const [usersResult, servicesResult, subsResult] = await Promise.all([
+      supabase.from("user_profiles").select("id", { count: "exact", head: true }).eq("company_id", id),
+      supabase.from("scheduled_services").select("id", { count: "exact", head: true }).eq("company_id", id),
+      supabase.from("company_subscriptions").select("id", { count: "exact", head: true }).eq("company_id", id),
+    ])
+
+    const userCount = usersResult.count || 0
+    const serviceCount = servicesResult.count || 0
+    const subCount = subsResult.count || 0
+
+    if (userCount > 0 || serviceCount > 0) {
+      const parts: string[] = []
+      if (userCount > 0) parts.push(`${userCount} usuario(s)`)
+      if (serviceCount > 0) parts.push(`${serviceCount} servicio(s)`)
+      return {
+        success: false,
+        message: `No se puede eliminar "${existingCompany.name}" porque tiene datos relacionados: ${parts.join(", ")}. Elimina primero estos datos.`,
+      }
+    }
+
+    // Eliminar suscripciones si existen (no bloquean)
+    if (subCount > 0) {
+      await supabase.from("company_subscriptions").delete().eq("company_id", id)
+    }
 
     const { error } = await supabase.from("companies").delete().eq("id", id)
 
     if (error) {
       console.error("Error deleting company:", error)
-
       if (error.code === "23503") {
-        // Foreign key constraint
-        return {
-          success: false,
-          message: "No se puede eliminar la empresa porque tiene datos relacionados (usuarios, servicios, etc.).",
-        }
+        return { success: false, message: "No se puede eliminar la empresa porque tiene datos relacionados." }
       }
-
       return { success: false, message: "Error al eliminar la empresa." }
     }
 
     revalidatePath("/admin/companies")
-    return {
-      success: true,
-      message: `La empresa ${existingCompany.name} ha sido eliminada permanentemente.`,
-    }
+    return { success: true, message: `La empresa "${existingCompany.name}" ha sido eliminada.` }
   } catch (error) {
     console.error("Unexpected error in deleteCompany:", error)
     return { success: false, message: "Error interno del servidor." }

@@ -301,7 +301,7 @@ export async function updateUser(formData: FormData): Promise<UserActionResult> 
             company_id: user.company_id || null,
             full_name: full_name || null,
             phone: phone || null,
-            rut: "00.000.000-0", // placeholder — actualizar desde perfil del tecnico
+            rut: `PEND-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
             is_active: is_active,
           })
         if (techError) {
@@ -627,7 +627,7 @@ export async function createUser(formData: FormData): Promise<UserActionResult> 
           full_name: full_name || null,
           email: email || null,
           phone: phone || null,
-          rut: "00.000.000-0", // placeholder — actualizar desde perfil del tecnico
+          rut: `PEND-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
           is_active: true,
         })
 
