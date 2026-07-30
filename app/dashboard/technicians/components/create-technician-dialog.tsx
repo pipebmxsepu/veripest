@@ -41,8 +41,6 @@ export function CreateTechnicianDialog({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    console.log("[v0] Form submission:", { formData, rutValid })
-
     if (!rutValid) {
       toast.error("Por favor ingresa un RUT válido")
       return
@@ -145,11 +143,9 @@ export function CreateTechnicianDialog({
               <RutInput
                 value={formData.rut}
                 onChange={(value) => {
-                  console.log("[v0] RUT changed:", value)
                   setFormData({ ...formData, rut: value })
                 }}
                 onValidChange={(valid) => {
-                  console.log("[v0] RUT validity changed:", valid)
                   setRutValid(valid)
                 }}
                 required

@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
 import { redirect } from "next/navigation"
 import type { UserWithDetails, UserStats, UserFilters, UserActionResult } from "@/types/users"
+import { getPlanLimits } from "@/lib/plan-limits"
 
 // Función auxiliar para verificar permisos de admin global
 async function checkGlobalAdminRole() {
@@ -540,6 +541,25 @@ export async function createUser(formData: FormData): Promise<UserActionResult> 
           message: "No se puede crear un usuario para una empresa que no está activa.",
         }
       }
+
+      // Validate admin limit if creating a company_admin
+      if (role === "company_admin") {
+        const planLimits = await getPlanLimits(company_id)
+        if (planLimits.maxAdmins !== null) {
+          const { count: currentAdmins } = await supabase
+            .from("user_profiles")
+            .select("*", { count: "exact", head: true })
+            .eq("company_id", company_id)
+            .eq("role", "company_admin")
+
+          if (currentAdmins !== null && currentAdmins >= planLimits.maxAdmins) {
+            return {
+              success: false,
+              message: `Has alcanzado el límite de ${planLimits.maxAdmins} administradores en tu plan ${planLimits.planName || ""}. Contacta soporte para ampliar tu capacidad.`,
+            }
+          }
+        }
+      }
     }
 
     // Crear usuario en auth
@@ -955,20 +975,8 @@ export async function createTechnicianWithValidation(data: {
       return { success: false, message: "No se pudo obtener la empresa del usuario" }
     }
 
-    // Get company subscription and plan limits
-    const { data: subscription } = await supabase
-      .from("company_subscriptions")
-      .select(`
-        *,
-        plan:plan_id (
-          id,
-          name,
-          features
-        )
-      `)
-      .eq("company_id", profile.company_id)
-      .eq("status", "active")
-      .single()
+    // Get plan limits
+    const planLimits = await getPlanLimits(profile.company_id)
 
     // Get current technician count
     const { count: currentCount } = await supabase
@@ -977,7 +985,7 @@ export async function createTechnicianWithValidation(data: {
       .eq("company_id", profile.company_id)
       .eq("role", "technician")
 
-    const maxTechnicians = subscription?.plan?.features?.max_technicians || 3
+    const maxTechnicians = planLimits.maxTechnicians ?? 3
 
     // Check if limit is reached
     if (currentCount !== null && currentCount >= maxTechnicians) {

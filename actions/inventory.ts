@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { getPlanLimits } from "@/lib/plan-limits"
 import type {
   InventoryProduct,
   InventoryMovement,
@@ -364,6 +365,23 @@ export async function createTechnicianWarehouse(warehouseData: {
 
   if (!profile?.company_id) {
     return { success: false, error: "No se encontró la empresa" }
+  }
+
+  // Validate warehouse limit (1 bodega per technician, max = maxTechnicians)
+  const planLimits = await getPlanLimits(profile.company_id)
+  if (planLimits.maxTechnicians !== null) {
+    const { count: currentWarehouses } = await supabase
+      .from("technician_warehouses")
+      .select("*", { count: "exact", head: true })
+      .eq("company_id", profile.company_id)
+      .eq("is_active", true)
+
+    if (currentWarehouses !== null && currentWarehouses >= planLimits.maxTechnicians) {
+      return {
+        success: false,
+        error: `Has alcanzado el límite de ${planLimits.maxTechnicians} bodegas en tu plan ${planLimits.planName || ""}. Cada técnico puede tener una bodega.`,
+      }
+    }
   }
 
   const { data: warehouse, error } = await supabase

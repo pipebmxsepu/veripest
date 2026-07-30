@@ -33,6 +33,7 @@ interface Plan {
   suggested_price: number | null
   billing_cycle: string
   features: string[]
+  limits: { max_admins: number | null; max_technicians: number | null } | null
   is_active: boolean
   created_at: string
   updated_at: string
@@ -512,6 +513,20 @@ export default function PlansPage() {
                               </li>
                             )}
                           </ul>
+                        </div>
+                      )}
+
+                      {plan.limits && (
+                        <div className="mt-3 pt-3 border-t border-border">
+                          <h4 className="text-sm font-medium text-foreground mb-2">Límites:</h4>
+                          <div className="flex gap-3 text-xs text-muted-foreground">
+                            <span>
+                              Admins: <span className="font-medium text-foreground">{plan.limits.max_admins ?? "∞"}</span>
+                            </span>
+                            <span>
+                              Técnicos: <span className="font-medium text-foreground">{plan.limits.max_technicians ?? "∞"}</span>
+                            </span>
+                          </div>
                         </div>
                       )}
 

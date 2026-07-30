@@ -6,13 +6,19 @@ export type SubscriptionStatus = "active" | "paused" | "cancelled"
 
 export type InvoiceStatus = "pending" | "paid" | "overdue" | "cancelled"
 
+export interface PlanLimits {
+  max_admins: number | null // null = ilimitado
+  max_technicians: number | null // null = ilimitado
+}
+
 export interface Plan {
   id: string
   name: string
   description: string | null
   suggested_price: number | null
   billing_cycle: BillingCycle
-  features: string[] // JSON array de características
+  features: string[] // JSON array de características (texto descriptivo)
+  limits: PlanLimits | null // Límites numéricos del plan
   is_active: boolean
   created_at: string
   updated_at: string
