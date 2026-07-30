@@ -190,34 +190,36 @@ export function DashboardLayoutClient({
   const SidebarContent = ({ collapsed = false }: { collapsed?: boolean }) => (
     <div className="flex h-full flex-col">
       {/* Logo y Empresa */}
-      <div className="border-b border-sidebar-border px-3 pt-4 pb-3">
-          <div className={`flex items-center mb-3 ${collapsed ? "justify-center" : ""}`}>
+      <div className="border-b border-sidebar-border px-3 py-3">
+          <div className={`flex items-center mb-3 ${collapsed ? "justify-center" : "justify-center"}`}>
             {collapsed ? (
               <Image
                 src="/images/logo-icon.png"
                 alt="VeriPest"
-                width={32}
-                height={32}
-                className="w-8 h-8 object-contain"
+                width={80}
+                height={80}
+                className="w-10 h-10 object-contain rounded-lg"
                 priority
               />
             ) : (
               <>
+                {/* Light mode: 3.png (fondo blanco que se integra con sidebar claro) */}
                 <Image
-                  src="/images/logo-horizontal.png"
+                  src="/images/3.png"
                   alt="VeriPest"
-                  width={160}
-                  height={40}
-                  className="h-8 w-auto object-contain dark:hidden"
+                  width={200}
+                  height={200}
+                  className="h-10 w-auto object-contain dark:hidden"
                   priority
                 />
-                <div className="hidden dark:flex items-center gap-2">
+                {/* Dark mode: logo-icon.png + texto */}
+                <div className="hidden dark:flex items-center gap-2.5">
                   <Image
                     src="/images/logo-icon.png"
                     alt="VeriPest"
-                    width={32}
-                    height={32}
-                    className="w-8 h-8 object-contain"
+                    width={80}
+                    height={80}
+                    className="w-10 h-10 object-contain rounded-lg"
                     priority
                   />
                   <span className="text-lg font-bold tracking-tight text-white">
