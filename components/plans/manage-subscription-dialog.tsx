@@ -231,23 +231,22 @@ export function ManageSubscriptionDialog({
                         isPause ? "text-orange-700 dark:text-orange-300" : "text-red-700 dark:text-red-300"
                       }`}
                     >
-                      {isPause ? (
-                        <>
-                          <li>• La suscripción se pausará temporalmente</li>
-                          <li>• No se generarán nuevas facturas durante la pausa</li>
-                          <li>• La empresa mantendrá su estado actual</li>
-                          <li>• Podrás reactivar la suscripción cuando lo desees</li>
-                          <li>• El acceso a servicios puede verse limitado</li>
-                        </>
-                      ) : (
-                        <>
-                          <li>• La suscripción se cancelará permanentemente</li>
-                          <li>• No se generarán más facturas automáticamente</li>
-                          <li>• La empresa pasará a estado "Trial" (30 días de prueba)</li>
-                          <li>• Deberás crear una nueva suscripción para reactivar</li>
-                          <li>• El historial de facturación se mantendrá</li>
-                        </>
-                      )}
+              {isPause ? (
+                <>
+                  <li>• La suscripción se pausará temporalmente</li>
+                  <li>• No se generarán nuevas facturas durante la pausa</li>
+                  <li>• La empresa mantendrá su estado "Activo"</li>
+                  <li>• Podrás reactivar la suscripción cuando lo desees</li>
+                </>
+              ) : (
+                <>
+                  <li>• La suscripción se cancelará permanentemente</li>
+                  <li>• No se generarán más facturas automáticamente</li>
+                  <li>• La empresa quedará "Activa" pero sin suscripción</li>
+                  <li>• Podrás crear una nueva suscripción directamente desde Planes</li>
+                  <li>• El historial de facturación se mantendrá</li>
+                </>
+              )}
                     </ul>
                   </div>
                 </div>
@@ -264,7 +263,7 @@ export function ManageSubscriptionDialog({
                     <p className="text-sm text-blue-700 dark:text-blue-300">
                       {isPause
                         ? "Pausar es útil para situaciones temporales como vacaciones, reorganización interna o problemas de pago temporales. La suscripción puede reactivarse fácilmente."
-                        : "Cancelar es permanente y se usa cuando el cliente ya no desea el servicio. La empresa volverá a periodo de prueba y podrás crear una nueva suscripción si lo solicita más tarde."}
+                        : "Cancelar es permanente y se usa cuando el cliente ya no desea el servicio. La empresa quedará activa y podrás crear una nueva suscripción si lo solicita más tarde."}
                     </p>
                   </div>
                 </div>

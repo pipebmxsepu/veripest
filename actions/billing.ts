@@ -329,13 +329,13 @@ export async function activateCompanySubscription(formData: FormData) {
       return { success: false, message: "La empresa seleccionada no existe." }
     }
 
-    // ✅ Solo empresas ACTIVAS pueden tener suscripciones
+    // Auto-activate empresa si está en trial o inactive
     if (company.status !== "active") {
-      return {
-        success: false,
-        message:
-          "❌ No se puede crear una suscripción para una empresa que no está en estado 'Activo'. La empresa debe estar activa para generar suscripciones.",
-      }
+      const newStatus = company.status === "trial" ? "active" : "active"
+      await supabase
+        .from("companies")
+        .update({ status: newStatus, trial_ends_at: null })
+        .eq("id", company_id)
     }
 
     // Verificar que el plan existe y está activo
@@ -619,7 +619,7 @@ export async function updateCompanySubscription(formData: FormData) {
       return { success: false, message: "Error al actualizar la suscripción: " + error.message }
     }
 
-    // Si se cancela la suscripción, considerar cambiar el estado de la empresa
+    // Si se cancela la suscripción, limpiar plan_id de la empresa (no cambiar estado a trial)
     if (currentSub.status === "active" && status === "cancelled") {
       // Verificar si la empresa tiene otras suscripciones activas
       const { data: otherActiveSubscriptions } = await supabase
@@ -629,17 +629,11 @@ export async function updateCompanySubscription(formData: FormData) {
         .eq("status", "active")
         .neq("id", subscription_id)
 
-      // Si no tiene otras suscripciones activas, cambiar estado a trial
+      // Si no tiene otras suscripciones activas, limpiar plan_id (empresa queda activa sin suscripción)
       if (!otherActiveSubscriptions || otherActiveSubscriptions.length === 0) {
-        const trialEndDate = new Date()
-        trialEndDate.setDate(trialEndDate.getDate() + 30) // 30 días de prueba
-
         await supabase
           .from("companies")
-          .update({
-            status: "trial",
-            trial_ends_at: trialEndDate.toISOString().split("T")[0],
-          })
+          .update({ plan_id: null })
           .eq("id", currentSub.company_id)
       }
     }

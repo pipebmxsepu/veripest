@@ -151,22 +151,22 @@ export default function PlansPage() {
           let statusMessage = ""
 
           if (hasActiveSubscription) {
-            statusMessage = "✅ Ya tiene suscripción activa"
+            statusMessage = "Ya tiene suscripción activa"
             canBeSubscribed = false
           } else if (company.status === "active") {
-            statusMessage = "⚠️ Activa pero sin suscripción (inconsistente)"
+            statusMessage = "Activa — sin suscripción activa"
             canBeSubscribed = true
           } else if (company.status === "trial" && !isTrialExpired) {
-            statusMessage = "🔄 En periodo de prueba - Lista para suscribir"
+            statusMessage = "En periodo de prueba — lista para suscribir"
             canBeSubscribed = true
           } else if (company.status === "trial" && isTrialExpired) {
-            statusMessage = "⏰ Prueba vencida - Necesita suscripción"
+            statusMessage = "Prueba vencida — necesita suscripción"
             canBeSubscribed = true
           } else if (company.status === "inactive") {
-            statusMessage = "💤 Inactiva - Puede reactivarse con suscripción"
+            statusMessage = "Inactiva — puede reactivarse con suscripción"
             canBeSubscribed = true
           } else {
-            statusMessage = "❌ No disponible para suscripción"
+            statusMessage = "No disponible para suscripción"
             canBeSubscribed = false
           }
 
