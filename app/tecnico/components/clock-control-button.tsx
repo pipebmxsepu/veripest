@@ -115,7 +115,7 @@ export function ClockControlButton() {
   }
 
   return (
-    <div className="relative flex flex-col items-center">
+    <div className="relative">
       {/* Backdrop */}
       <div
         className={`fixed inset-0 bg-black/20 transition-opacity duration-300 z-40 ${
@@ -124,54 +124,56 @@ export function ClockControlButton() {
         onClick={() => setIsExpanded(false)}
       />
 
-      {/* Floating action buttons */}
+      {/* Floating action buttons — 2x2 grid on mobile, row on sm+ */}
       <div
-        className={`absolute bottom-16 left-1/2 -translate-x-1/2 flex gap-3 transition-all duration-300 ease-out z-50 ${
+        className={`fixed bottom-24 left-4 right-4 sm:left-auto sm:right-4 sm:w-auto z-50 transition-all duration-300 ease-out ${
           isExpanded
             ? "opacity-100 translate-y-0 scale-100"
             : "opacity-0 translate-y-4 scale-90 pointer-events-none"
         }`}
       >
-        {actions.map((action, index) => (
-          <div
-            key={action.type}
-            className="flex flex-col items-center gap-1.5"
-            style={{
-              transition: `all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) ${isExpanded ? index * 60 : (actions.length - 1 - index) * 40}ms`,
-              opacity: isExpanded ? 1 : 0,
-              transform: isExpanded ? "translateY(0) scale(1)" : "translateY(12px) scale(0.8)",
-            }}
-          >
-            {/* Label */}
-            <span
-              className={`text-[10px] font-medium whitespace-nowrap px-2 py-0.5 rounded-full transition-all duration-200 ${
-                action.enabled
-                  ? "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 shadow-md"
-                  : "bg-gray-100 dark:bg-gray-800 text-gray-400"
-              }`}
+        <div className="grid grid-cols-2 sm:flex sm:flex-row gap-2 sm:gap-3 justify-items-center sm:justify-end">
+          {actions.map((action, index) => (
+            <div
+              key={action.type}
+              className="flex flex-col items-center gap-1.5"
               style={{
-                transition: `all 0.25s ease ${isExpanded ? index * 60 + 100 : 0}ms`,
+                transition: `all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) ${isExpanded ? index * 60 : (actions.length - 1 - index) * 40}ms`,
                 opacity: isExpanded ? 1 : 0,
+                transform: isExpanded ? "translateY(0) scale(1)" : "translateY(12px) scale(0.8)",
               }}
             >
-              {action.label}
-            </span>
+              {/* Label */}
+              <span
+                className={`text-[10px] font-medium whitespace-nowrap px-2 py-0.5 rounded-full ${
+                  action.enabled
+                    ? "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 shadow-md"
+                    : "bg-gray-100 dark:bg-gray-800 text-gray-400"
+                }`}
+                style={{
+                  transition: `opacity 0.25s ease ${isExpanded ? index * 60 + 100 : 0}ms`,
+                  opacity: isExpanded ? 1 : 0,
+                }}
+              >
+                {action.label}
+              </span>
 
-            {/* Button */}
-            <Button
-              size="icon"
-              className={`h-12 w-12 rounded-full shadow-lg transition-all duration-200 ${
-                action.enabled
-                  ? `${action.color} text-white shadow-xl`
-                  : "bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed"
-              } ${isLoading && lastAction === action.type ? "animate-pulse scale-95" : ""}`}
-              disabled={!action.enabled || isLoading}
-              onClick={() => handleClockAction(action.type)}
-            >
-              <action.icon className="h-5 w-5" />
-            </Button>
-          </div>
-        ))}
+              {/* Button */}
+              <Button
+                size="icon"
+                className={`h-11 w-11 sm:h-12 sm:w-12 rounded-full shadow-lg transition-all duration-200 ${
+                  action.enabled
+                    ? `${action.color} text-white shadow-xl`
+                    : "bg-gray-200 dark:bg-gray-700 text-gray-400 cursor-not-allowed"
+                } ${isLoading && lastAction === action.type ? "animate-pulse scale-95" : ""}`}
+                disabled={!action.enabled || isLoading}
+                onClick={() => handleClockAction(action.type)}
+              >
+                <action.icon className="h-5 w-5" />
+              </Button>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Main button */}
@@ -188,7 +190,7 @@ export function ClockControlButton() {
       </Button>
 
       {/* State indicator */}
-      <span className="text-[10px] text-muted-foreground whitespace-nowrap mt-1">
+      <span className="text-[10px] text-muted-foreground whitespace-nowrap mt-1 text-center block">
         {stateLabels[clockState]}
       </span>
     </div>
