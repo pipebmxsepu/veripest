@@ -77,7 +77,7 @@ export function DashboardLayoutClient({
   const { theme, setTheme } = useTheme()
 
   const collapsed = isSidebarCollapsed
-  const showCollapseButton = collapsed && isHoveringSidebar
+  const isDark = theme === "dark"
 
   const navigationSections: NavSection[] = [
     {
@@ -144,7 +144,9 @@ export function DashboardLayoutClient({
             />
           </div>
           {!isCollapsed && (
-            <span className="text-[15px] font-bold text-white tracking-tight whitespace-nowrap">
+            <span className={`text-[15px] font-bold tracking-tight whitespace-nowrap ${
+              isDark ? "text-gray-900" : "text-white"
+            }`}>
               Veri<span className="font-extrabold">Pest</span>
             </span>
           )}
@@ -155,15 +157,19 @@ export function DashboardLayoutClient({
       {company && (
         <div className={`shrink-0 ${isCollapsed ? "px-2 pb-3" : "px-4 pb-3"}`}>
           {isCollapsed ? (
-            <div className="flex items-center justify-center rounded-xl bg-white/[0.06] p-2" title={company.name}>
-              <Building2 className="h-4 w-4 text-white/40" />
+            <div className={`flex items-center justify-center rounded-xl p-2 ${
+              isDark ? "bg-gray-100" : "bg-white/[0.06]"
+            }`} title={company.name}>
+              <Building2 className={`h-4 w-4 ${isDark ? "text-gray-400" : "text-white/40"}`} />
             </div>
           ) : (
-            <div className="flex items-center gap-2.5 rounded-xl bg-white/[0.06] px-3 py-2.5">
-              <Building2 className="h-4 w-4 text-white/40 shrink-0" />
+            <div className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 ${
+              isDark ? "bg-gray-100" : "bg-white/[0.06]"
+            }`}>
+              <Building2 className={`h-4 w-4 shrink-0 ${isDark ? "text-gray-400" : "text-white/40"}`} />
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold truncate text-white/90">{company.name}</p>
-                <p className="text-[10px] text-white/30">Empresa</p>
+                <p className={`text-xs font-semibold truncate ${isDark ? "text-gray-800" : "text-white/90"}`}>{company.name}</p>
+                <p className={`text-[10px] ${isDark ? "text-gray-400" : "text-white/30"}`}>Empresa</p>
               </div>
             </div>
           )}
@@ -175,13 +181,15 @@ export function DashboardLayoutClient({
         {navigationSections.map((section, sIdx) => (
           <div key={section.title}>
             {!isCollapsed && (
-              <p className="px-3 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider text-white/20">
+              <p className={`px-3 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider ${
+                isDark ? "text-gray-400" : "text-white/20"
+              }`}>
                 {section.title}
               </p>
             )}
             {isCollapsed && sIdx > 0 && (
               <div className="flex justify-center py-2">
-                <div className="h-px w-5 bg-white/10" />
+                <div className={`h-px w-5 ${isDark ? "bg-gray-200" : "bg-white/10"}`} />
               </div>
             )}
             <div className="space-y-0.5">
@@ -196,11 +204,19 @@ export function DashboardLayoutClient({
                     } ${
                       isActive
                         ? isCollapsed
-                          ? "bg-white text-gray-900 shadow-sm"
-                          : "bg-white text-gray-900 shadow-sm rounded-l-xl rounded-r-none -mr-2 pl-4"
+                          ? isDark
+                            ? "bg-[#1a1a2e] text-white shadow-sm"
+                            : "bg-white text-gray-900 shadow-sm"
+                          : isDark
+                            ? "bg-[#1a1a2e] text-white shadow-sm rounded-l-xl rounded-r-none -mr-2 pl-4"
+                            : "bg-white text-gray-900 shadow-sm rounded-l-xl rounded-r-none -mr-2 pl-4"
                         : isCollapsed
-                          ? "text-white/50 hover:bg-white/[0.07] hover:text-white/80 mx-1 rounded-xl"
-                          : "text-white/50 hover:bg-white/[0.07] hover:text-white/80 mx-1 rounded-xl"
+                          ? isDark
+                            ? "text-gray-500 hover:bg-gray-100 hover:text-gray-700 mx-1 rounded-xl"
+                            : "text-white/50 hover:bg-white/[0.07] hover:text-white/80 mx-1 rounded-xl"
+                          : isDark
+                            ? "text-gray-500 hover:bg-gray-100 hover:text-gray-700 mx-1 rounded-xl"
+                            : "text-white/50 hover:bg-white/[0.07] hover:text-white/80 mx-1 rounded-xl"
                     }`}
                     onClick={() => setIsMobileMenuOpen(false)}
                     title={isCollapsed ? item.name : undefined}
@@ -230,37 +246,51 @@ export function DashboardLayoutClient({
       {/* Bottom section */}
       <div className="shrink-0 px-2 py-2 space-y-0.5">
         <button
-          onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-          className={`flex w-full items-center gap-2.5 rounded-xl text-[13px] font-medium text-white/50 hover:bg-white/[0.07] hover:text-white/80 transition-all duration-200 ease-out ${
+          onClick={() => setTheme(isDark ? "light" : "dark")}
+          className={`flex w-full items-center gap-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 ease-out ${
             isCollapsed ? "justify-center px-0 py-2.5" : "px-3 py-2 mx-1"
+          } ${
+            isDark
+              ? "text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+              : "text-white/50 hover:bg-white/[0.07] hover:text-white/80"
           }`}
-          title={isCollapsed ? (theme === "dark" ? "Modo Claro" : "Modo Oscuro") : undefined}
+          title={isCollapsed ? (isDark ? "Modo Claro" : "Modo Oscuro") : undefined}
         >
-          {theme === "dark" ? (
+          {isDark ? (
             <Sun className="h-[18px] w-[18px] shrink-0" />
           ) : (
             <Moon className="h-[18px] w-[18px] shrink-0" />
           )}
-          {!isCollapsed && <span>{theme === "dark" ? "Modo Claro" : "Modo Oscuro"}</span>}
+          {!isCollapsed && <span>{isDark ? "Modo Claro" : "Modo Oscuro"}</span>}
         </button>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
-              className={`flex w-full items-center gap-2.5 rounded-xl text-[13px] font-medium text-white/50 hover:bg-white/[0.07] hover:text-white/80 transition-all duration-200 ease-out ${
+              className={`flex w-full items-center gap-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 ease-out ${
                 isCollapsed ? "justify-center px-0 py-2" : "px-3 py-2 mx-1"
+              } ${
+                isDark
+                  ? "text-gray-500 hover:bg-gray-100 hover:text-gray-700"
+                  : "text-white/50 hover:bg-white/[0.07] hover:text-white/80"
               }`}
             >
               <Avatar className="h-8 w-8 shrink-0">
                 <AvatarImage src={profile?.avatar_url || "/placeholder.svg"} />
-                <AvatarFallback className="bg-white/10 text-white/70 text-[10px] font-bold">
+                <AvatarFallback className={`text-[10px] font-bold ${
+                  isDark ? "bg-gray-200 text-gray-600" : "bg-white/10 text-white/70"
+                }`}>
                   {getInitials(profile?.full_name || "U")}
                 </AvatarFallback>
               </Avatar>
               {!isCollapsed && (
                 <div className="flex flex-col items-start text-left min-w-0">
-                  <span className="text-xs font-semibold text-white/80 truncate w-full">{profile?.full_name}</span>
-                  <span className="text-[10px] text-white/30">
+                  <span className={`text-xs font-semibold truncate w-full ${
+                    isDark ? "text-gray-800" : "text-white/80"
+                  }`}>{profile?.full_name}</span>
+                  <span className={`text-[10px] ${
+                    isDark ? "text-gray-400" : "text-white/30"
+                  }`}>
                     {profile?.role === "company_admin" ? "Administrador" : "Técnico"}
                   </span>
                 </div>
@@ -288,12 +318,14 @@ export function DashboardLayoutClient({
   )
 
   return (
-    <div className="flex h-screen overflow-hidden bg-gray-100 dark:bg-[#0f0f17] p-2">
-      {/* Sidebar Desktop — floating dark panel */}
+    <div className={`flex h-screen overflow-hidden p-2 ${
+      isDark ? "bg-[#0f0f17]" : "bg-gray-100"
+    }`}>
+      {/* Sidebar Desktop — floating panel */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 rounded-2xl bg-[#1a1a2e] transition-all duration-300 ease-in-out relative ${
-          collapsed ? "w-[68px]" : "w-[240px]"
-        }`}
+        className={`hidden lg:flex flex-col shrink-0 rounded-2xl transition-all duration-300 ease-in-out relative ${
+          isDark ? "bg-white" : "bg-[#1a1a2e]"
+        } ${collapsed ? "w-[68px]" : "w-[240px]"}`}
         onMouseEnter={() => setIsHoveringSidebar(true)}
         onMouseLeave={() => setIsHoveringSidebar(false)}
       >
@@ -302,16 +334,16 @@ export function DashboardLayoutClient({
         {/* Collapse toggle */}
         <button
           onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-          className={`absolute -right-3.5 top-20 z-50 flex h-7 w-7 items-center justify-center rounded-full bg-white dark:bg-[#1a1a2e] shadow-md border border-gray-200 dark:border-white/10 transition-all duration-200 ease-out hover:scale-110 ${
-            collapsed
-              ? "opacity-100"
-              : "opacity-100"
+          className={`absolute -right-3.5 top-20 z-50 flex h-7 w-7 items-center justify-center rounded-full shadow-md transition-all duration-200 ease-out hover:scale-110 ${
+            isDark
+              ? "bg-[#1a1a2e] border border-gray-200"
+              : "bg-white border border-gray-200"
           }`}
         >
           {collapsed ? (
-            <ChevronRight className="h-4 w-4 text-gray-600 dark:text-white/70" />
+            <ChevronRight className={`h-4 w-4 ${isDark ? "text-gray-400" : "text-gray-600"}`} />
           ) : (
-            <ChevronLeft className="h-4 w-4 text-gray-600 dark:text-white/70" />
+            <ChevronLeft className={`h-4 w-4 ${isDark ? "text-gray-400" : "text-gray-600"}`} />
           )}
         </button>
       </aside>
@@ -319,17 +351,23 @@ export function DashboardLayoutClient({
       {/* Mobile Menu */}
       <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
         <SheetTrigger asChild className="lg:hidden">
-          <Button variant="ghost" size="icon" className="fixed left-4 top-4 z-40 h-9 w-9 rounded-xl bg-white dark:bg-[#1a1a2e] shadow-md">
-            <Menu className="h-5 w-5 text-gray-700 dark:text-white" />
+          <Button variant="ghost" size="icon" className={`fixed left-4 top-4 z-40 h-9 w-9 rounded-xl shadow-md ${
+            isDark ? "bg-white text-gray-700" : "bg-[#1a1a2e] text-white"
+          }`}>
+            <Menu className="h-5 w-5" />
           </Button>
         </SheetTrigger>
-        <SheetContent side="left" className="w-[240px] p-0 border-0 bg-[#1a1a2e] rounded-r-2xl">
+        <SheetContent side="left" className={`w-[240px] p-0 border-0 rounded-r-2xl ${
+          isDark ? "bg-white" : "bg-[#1a1a2e]"
+        }`}>
           <SidebarInner />
         </SheetContent>
       </Sheet>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto bg-white dark:bg-[#141420] rounded-2xl">
+      <main className={`flex-1 overflow-y-auto rounded-2xl ${
+        isDark ? "bg-[#141420]" : "bg-white"
+      }`}>
         <div className="p-4 sm:p-6 lg:p-8">{children}</div>
       </main>
     </div>
