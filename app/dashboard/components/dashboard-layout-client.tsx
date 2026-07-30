@@ -3,7 +3,7 @@
 import type React from "react"
 
 import { useState } from "react"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -33,12 +33,10 @@ import {
   Moon,
   DollarSign,
   Receipt,
-  Warehouse,
   ClipboardList,
   LifeBuoy,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
-import { useRouter } from "next/navigation"
 import Image from "next/image"
 import { useTheme } from "next-themes"
 
@@ -73,7 +71,6 @@ export function DashboardLayoutClient({
   const router = useRouter()
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
-  const [isHoveringSidebar, setIsHoveringSidebar] = useState(false)
   const { theme, setTheme } = useTheme()
 
   const collapsed = isSidebarCollapsed
@@ -326,8 +323,6 @@ export function DashboardLayoutClient({
         className={`hidden lg:flex flex-col shrink-0 rounded-2xl transition-all duration-300 ease-in-out relative ${
           isDark ? "bg-white" : "bg-[#1a1a2e]"
         } ${collapsed ? "w-[68px]" : "w-[240px]"}`}
-        onMouseEnter={() => setIsHoveringSidebar(true)}
-        onMouseLeave={() => setIsHoveringSidebar(false)}
       >
         <SidebarInner isCollapsed={collapsed} />
 
