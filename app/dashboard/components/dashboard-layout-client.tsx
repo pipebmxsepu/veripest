@@ -292,7 +292,7 @@ export function DashboardLayoutClient({
       {/* Sidebar Desktop — floating dark panel */}
       <aside
         className={`hidden lg:flex flex-col shrink-0 rounded-2xl bg-[#1a1a2e] transition-all duration-300 ease-in-out relative ${
-          collapsed ? "w-[68px]" : "w-[260px]"
+          collapsed ? "w-[68px]" : "w-[240px]"
         }`}
         onMouseEnter={() => setIsHoveringSidebar(true)}
         onMouseLeave={() => setIsHoveringSidebar(false)}
@@ -325,7 +325,7 @@ export function DashboardLayoutClient({
             <Menu className="h-5 w-5 text-gray-700 dark:text-white" />
           </Button>
         </SheetTrigger>
-        <SheetContent side="left" className="w-[260px] p-0 border-0 bg-[#1a1a2e] rounded-r-2xl">
+        <SheetContent side="left" className="w-[240px] p-0 border-0 bg-[#1a1a2e] rounded-r-2xl">
           <SidebarInner />
         </SheetContent>
       </Sheet>
