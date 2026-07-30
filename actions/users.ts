@@ -7,6 +7,29 @@ import { redirect } from "next/navigation"
 import type { UserWithDetails, UserStats, UserFilters, UserActionResult } from "@/types/users"
 import { getPlanLimits } from "@/lib/plan-limits"
 
+export async function getActiveCompanies(): Promise<{ id: string; name: string; status: string }[]> {
+  try {
+    const authCheck = await checkGlobalAdminRole()
+    if (!authCheck.success) return []
+
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from("companies")
+      .select("id, name, status")
+      .order("name")
+
+    if (error) {
+      console.error("Error fetching companies:", error)
+      return []
+    }
+
+    return data || []
+  } catch (error) {
+    console.error("Unexpected error fetching companies:", error)
+    return []
+  }
+}
+
 // Función auxiliar para verificar permisos de admin global
 async function checkGlobalAdminRole() {
   try {
