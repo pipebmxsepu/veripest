@@ -438,10 +438,24 @@ export function ServiceSummaryStep({
     })
 
     if (accumulatedMaterials.adhesive_plates > 0) {
+      // Determine category from device types: find first device type with desinsect or desrat category
+      const plateCategories = ["desinsectacion", "desratizacion"]
+      let plateCategory = "desinsectacion"
+      for (const [typeName, cat] of deviceTypeCategoryMap.entries()) {
+        const catLower = cat.toLowerCase()
+        if (catLower.includes("desinsect")) { plateCategory = "desinsectacion"; break }
+        if (catLower.includes("desrat")) { plateCategory = "desratizacion"; break }
+      }
+      // Fallback: check if any device in the service is desratizacion
+      if (plateCategory === "desinsectacion") {
+        const hasDesrat = devices.some(d => (d.device_type?.service_category || "").toLowerCase().includes("desrat"))
+        if (hasDesrat) plateCategory = "desratizacion"
+      }
+
       initial.push({
         material_type: "plate",
         device_type_name: "Lámina adhesiva",
-        service_category: "desinsectacion",
+        service_category: plateCategory,
         total_quantity: accumulatedMaterials.adhesive_plates,
         unit: "u",
         product_id: null,

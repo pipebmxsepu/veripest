@@ -298,6 +298,22 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
 
   async function handleDeviceInspected(deviceId: string, materials: Partial<AccumulatedMaterials>) {
     setInspectedDevices((prev) => new Set(prev).add(deviceId))
+
+    // Propagate materials to parent accumulated state
+    setAccumulatedMaterials((prev) => ({
+      adhesive_plates: prev.adhesive_plates + (materials.adhesive_plates || 0),
+      uv_tubes: prev.uv_tubes + (materials.uv_tubes || 0),
+      total_bait_grams: prev.total_bait_grams + (materials.total_bait_grams || 0),
+      units_by_type: {
+        ...prev.units_by_type,
+        ...Object.fromEntries(
+          Object.entries(materials.units_by_type || {}).map(([k, v]) => [
+            k,
+            (prev.units_by_type[k] ?? 0) + v,
+          ])
+        ),
+      },
+    }))
   }
 
   // ── helpers ──────────────────────────────────────────────────

@@ -311,6 +311,9 @@ export function DeviceInspectionStep({
     }
   )
 
+  // Track per-device materials to avoid double-counting on re-save
+  const [deviceMaterialsMap, setDeviceMaterialsMap] = useState<Record<string, Partial<AccumulatedMaterials>>>({})
+
   // ── Load existing inspections from IndexedDB drafts on mount ───────────────
   // Only restore savedData and inspectedIds — accumulated is managed by the parent
   // to avoid double-counting when both parent and child restore from drafts.
@@ -754,7 +757,7 @@ export function DeviceInspectionStep({
     setSavedData((prev) => ({ ...prev, [currentDevice.id]: { ...formData } }))
     setInspectedIds((prev) => new Set([...prev, currentDevice.id]))
 
-    // Accumulate materials
+    // Accumulate materials with delta tracking (avoid double-counting on re-save)
     const unitReplaced = formData["repone_unidad"] === true
     const grams1 = Number(formData["cantidad_cebo"] ?? formData["cantidad_cebo_gr"] ?? formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
     const grams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
@@ -763,25 +766,42 @@ export function DeviceInspectionStep({
       : 0
     const tubes = formData["cambio_tubo"] === true ? 1 : 0
 
-    const deviceMaterials: Partial<AccumulatedMaterials> = {
+    const newDeviceMaterials: Partial<AccumulatedMaterials> = {
       units_by_type: unitReplaced ? { [deviceTypeName]: 1 } : {},
       total_bait_grams: grams1 + grams2,
       adhesive_plates: plates,
       uv_tubes: tubes,
     }
 
+    // Compute delta vs previous save for this device
+    const prevDeviceMaterials = deviceMaterialsMap[currentDevice.id] || {
+      units_by_type: {},
+      total_bait_grams: 0,
+      adhesive_plates: 0,
+      uv_tubes: 0,
+    }
+
+    const deltaPlates = plates - (prevDeviceMaterials.adhesive_plates || 0)
+    const deltaTubes = tubes - (prevDeviceMaterials.uv_tubes || 0)
+    const deltaGrams = (grams1 + grams2) - (prevDeviceMaterials.total_bait_grams || 0)
+    const prevUnitCount = Object.values(prevDeviceMaterials.units_by_type || {}).reduce((s, v) => s + v, 0) as number
+    const newUnitCount = unitReplaced ? 1 : 0
+    const deltaUnits = newUnitCount - prevUnitCount
+
     const nextAccumulated: AccumulatedMaterials = {
       units_by_type: {
         ...accumulated.units_by_type,
-        [deviceTypeName]: (accumulated.units_by_type[deviceTypeName] ?? 0) + (unitReplaced ? 1 : 0),
+        [deviceTypeName]: Math.max(0, (accumulated.units_by_type[deviceTypeName] ?? 0) + deltaUnits),
       },
-      total_bait_grams: accumulated.total_bait_grams + grams1 + grams2,
-      adhesive_plates: accumulated.adhesive_plates + plates,
-      uv_tubes: accumulated.uv_tubes + tubes,
+      total_bait_grams: Math.max(0, accumulated.total_bait_grams + deltaGrams),
+      adhesive_plates: Math.max(0, accumulated.adhesive_plates + deltaPlates),
+      uv_tubes: Math.max(0, accumulated.uv_tubes + deltaTubes),
     }
 
+    // Update per-device tracking
+    setDeviceMaterialsMap((prev) => ({ ...prev, [currentDevice.id]: newDeviceMaterials }))
     setAccumulated(nextAccumulated)
-    onDeviceInspected(currentDevice.id, deviceMaterials)
+    onDeviceInspected(currentDevice.id, newDeviceMaterials)
 
     // Don't auto-advance: let the user navigate manually or use "Continuar al siguiente paso".
     // If this was the last device, the completion button below will call onComplete.
