@@ -491,13 +491,11 @@ export function ServiceSummaryStep({
   }
 
   // Filter products by service category
-  function getProductsForCategory(category: string) {
+  function getProductsForCategory(category: string, deviceName?: string) {
     const cat = category.toLowerCase()
-    return availableProducts.filter((p) => {
+    const byCategory = availableProducts.filter((p) => {
       const productCategory = (p.product?.service_category || "").toLowerCase()
-      // NULL service_category means product applies to all categories
       if (!productCategory) return true
-      // Normalize aliases
       const normalizeCat = (c: string) => {
         if (c.includes("desrat")) return "desratizacion"
         if (c.includes("desinsect")) return "desinsectacion"
@@ -509,6 +507,22 @@ export function ServiceSummaryStep({
       const normalizedRequest = normalizeCat(cat)
       return normalizedProduct === normalizedRequest
     })
+
+    // If category match found products, return them
+    if (byCategory.length > 0) return byCategory
+
+    // Fallback: try matching by product name containing the device type name
+    if (deviceName) {
+      const normalizedName = deviceName.toLowerCase()
+      const byName = availableProducts.filter((p) => {
+        const productName = (p.product?.name || "").toLowerCase()
+        return productName.includes(normalizedName) || normalizedName.includes(productName)
+      })
+      if (byName.length > 0) return byName
+    }
+
+    // Final fallback: return all products (NULL category = universal)
+    return availableProducts.filter((p) => !(p.product?.service_category))
   }
 
   // ── Signature handlers ──
@@ -780,23 +794,44 @@ export function ServiceSummaryStep({
                   <p className="text-xs font-semibold text-[#2d6a4f]">Materiales calculados desde inspecciones</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {assignments.map((a, i) => (
-                    <span key={i} className="inline-flex items-center gap-1 bg-white border border-[#2d6a4f]/20 rounded-lg px-2.5 py-1 text-xs">
-                      <span className="font-medium text-[#1b263b]">{a.device_type_name}</span>
-                      <span className="text-[#2d6a4f] font-bold">{a.total_quantity} {a.unit}</span>
-                    </span>
-                  ))}
+                  {assignments.map((a, i) => {
+                    const typeLabel = a.material_type === "unit" ? "Dispositivo"
+                      : a.material_type === "bait" ? "Cebo"
+                      : a.material_type === "plate" ? "Placa TUV"
+                      : a.material_type === "cv_plate" ? "Lámina CV"
+                      : a.material_type === "tube" ? "Tubo UV"
+                      : ""
+                    return (
+                      <span key={i} className="inline-flex items-center gap-1 bg-white border border-[#2d6a4f]/20 rounded-lg px-2.5 py-1 text-xs">
+                        <span className="font-medium text-[#1b263b]">{a.device_type_name}</span>
+                        <span className="text-[#2d6a4f] font-bold">{a.total_quantity} {a.unit}</span>
+                        {typeLabel && <span className="text-muted-foreground text-[10px]">({typeLabel})</span>}
+                      </span>
+                    )
+                  })}
                 </div>
               </div>
 
               {assignments.map((assignment, idx) => {
-                const filteredProducts = getProductsForCategory(assignment.service_category)
+                const filteredProducts = getProductsForCategory(assignment.service_category, assignment.device_type_name)
 
                 return (
                   <div key={idx} className="border rounded-lg p-3 space-y-3">
                     <div className="flex items-center justify-between">
                       <div>
-                        <p className="text-sm font-semibold">{assignment.device_type_name}</p>
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-semibold">{assignment.device_type_name}</p>
+                          {assignment.material_type === "unit" && (
+                            <Badge variant="outline" className="text-[10px] bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/30 dark:text-blue-300">
+                              Dispositivo reemplazado
+                            </Badge>
+                          )}
+                          {assignment.material_type === "cv_plate" && (
+                            <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-300">
+                              Lámina reemplazada
+                            </Badge>
+                          )}
+                        </div>
                         <p className="text-sm font-bold text-[#2d6a4f]">
                           {assignment.total_quantity} {assignment.unit}
                         </p>
