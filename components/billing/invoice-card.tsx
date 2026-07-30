@@ -28,6 +28,13 @@ interface InvoiceCardProps {
   onUploadPDF?: (invoice: Invoice) => void
 }
 
+const statusConfig: Record<string, { label: string; className: string }> = {
+  paid: { label: "Pagada", className: "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-200 border-green-200 dark:border-green-800" },
+  pending: { label: "Pendiente", className: "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200 border-yellow-200 dark:border-yellow-800" },
+  overdue: { label: "Vencida", className: "bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-200 border-red-200 dark:border-red-800" },
+  cancelled: { label: "Cancelada", className: "bg-gray-100 dark:bg-gray-900/30 text-gray-800 dark:text-gray-200 border-gray-200 dark:border-gray-800" },
+}
+
 export function InvoiceCard({
   invoice,
   onMarkAsPaid,
@@ -36,50 +43,17 @@ export function InvoiceCard({
   onDelete,
   onUploadPDF,
 }: InvoiceCardProps) {
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "paid":
-        return "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-200 border-green-200 dark:border-green-800"
-      case "pending":
-        return "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200 border-yellow-200 dark:border-yellow-800"
-      case "overdue":
-        return "bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-200 border-red-200 dark:border-red-800"
-      case "cancelled":
-        return "bg-gray-100 dark:bg-gray-900/30 text-gray-800 dark:text-gray-200 border-gray-200 dark:border-gray-800"
-      default:
-        return "bg-muted text-muted-foreground border-border"
-    }
-  }
-
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case "paid":
-        return "Pagada"
-      case "pending":
-        return "Pendiente"
-      case "overdue":
-        return "Vencida"
-      case "cancelled":
-        return "Cancelada"
-      default:
-        return status
-    }
-  }
-
   const isOverdue = () => {
     if (invoice.status === "paid" || invoice.status === "cancelled") return false
-    const dueDate = new Date(invoice.due_date)
-    const today = new Date()
-    return dueDate < today
+    return new Date(invoice.due_date) < new Date()
   }
 
   const getDaysUntilDue = () => {
-    const dueDate = new Date(invoice.due_date)
-    const today = new Date()
-    const diffTime = dueDate.getTime() - today.getTime()
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
-    return diffDays
+    const diffTime = new Date(invoice.due_date).getTime() - new Date().getTime()
+    return Math.ceil(diffTime / (1000 * 60 * 60 * 24))
   }
+
+  const status = statusConfig[invoice.status] || statusConfig.pending
 
   return (
     <Card className="bg-background border rounded-xl hover:shadow-lg transition-all duration-200 relative">
@@ -93,7 +67,7 @@ export function InvoiceCard({
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-xl bg-blue-500/10">
-              <FileTextIcon className="h-5 w-5 text-blue-600" />
+              <FileTextIcon className="h-5 w-5 text-blue-600 dark:text-blue-400" />
             </div>
             <div>
               <CardTitle className="text-lg font-bold text-foreground">
@@ -158,8 +132,8 @@ export function InvoiceCard({
 
       <CardContent className="space-y-4">
         <div className="flex items-center justify-between">
-          <Badge className={`rounded-full ${getStatusColor(invoice.status)}`}>{getStatusText(invoice.status)}</Badge>
-          <div className="flex items-center gap-1 text-lg font-bold text-emerald-600">
+          <Badge className={`rounded-full ${status.className}`}>{status.label}</Badge>
+          <div className="flex items-center gap-1 text-lg font-bold text-emerald-600 dark:text-emerald-400">
             <DollarSignIcon className="h-4 w-4" />${invoice.total_amount.toLocaleString()}
           </div>
         </div>
@@ -178,16 +152,14 @@ export function InvoiceCard({
               <CalendarIcon className="h-3 w-3 text-muted-foreground" />
               {new Date(invoice.due_date).toLocaleDateString()}
               {invoice.status !== "paid" && invoice.status !== "cancelled" && (
-                <span className={`text-xs ml-1 ${isOverdue() ? "text-red-600" : "text-muted-foreground"}`}>
-                  ({getDaysUntilDue() > 0 ? `${getDaysUntilDue()} días` : `${Math.abs(getDaysUntilDue())} días vencida`}
-                  )
+                <span className={`text-xs ml-1 ${isOverdue() ? "text-red-600 dark:text-red-400" : "text-muted-foreground"}`}>
+                  ({getDaysUntilDue() > 0 ? `${getDaysUntilDue()} días` : `${Math.abs(getDaysUntilDue())} días vencida`})
                 </span>
               )}
             </div>
           </div>
         </div>
 
-        {/* Información del período facturado */}
         <div className="p-3 bg-muted/50 rounded-xl">
           <p className="text-xs text-muted-foreground mb-1">Período facturado</p>
           <p className="text-sm font-medium">
@@ -195,7 +167,6 @@ export function InvoiceCard({
           </p>
         </div>
 
-        {/* Desglose de montos */}
         <div className="space-y-2 text-sm">
           <div className="flex justify-between">
             <span className="text-muted-foreground">Monto neto:</span>
@@ -209,11 +180,10 @@ export function InvoiceCard({
           )}
           <div className="flex justify-between border-t pt-2">
             <span className="font-medium">Total:</span>
-            <span className="font-bold text-emerald-600">${invoice.total_amount.toLocaleString()}</span>
+            <span className="font-bold text-emerald-600 dark:text-emerald-400">${invoice.total_amount.toLocaleString()}</span>
           </div>
         </div>
 
-        {/* Estado del PDF */}
         <div className="flex items-center gap-2 p-2 bg-muted/30 rounded-lg">
           <FileTextIcon className="h-4 w-4 text-muted-foreground" />
           <span className="text-xs text-muted-foreground">

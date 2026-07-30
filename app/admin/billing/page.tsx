@@ -7,6 +7,16 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useToast } from "@/components/ui/use-toast"
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
   CreditCardIcon,
   FileTextIcon,
   RefreshCwIcon,
@@ -15,6 +25,7 @@ import {
   Loader2Icon,
   AlertCircleIcon,
   XIcon,
+  AlertTriangleIcon,
 } from "lucide-react"
 import {
   getBillingData,
@@ -35,31 +46,28 @@ import { CreateInvoiceDialog } from "@/components/billing/create-invoice-dialog"
 import { EditInvoiceDialog } from "@/components/billing/edit-invoice-dialog"
 import { UploadPDFDialog } from "@/components/upload-pdf-dialog"
 import { EditSubscriptionDialog } from "@/components/billing/edit-subscription-dialog"
+import type { CompanySubscription, Invoice } from "@/types/billing"
 
-// Tipos específicos para esta página
-interface Plan {
+interface BillingPlan {
   id: string
   name: string
   description: string
   suggested_price: number
 }
 
-interface Company {
+interface BillingCompany {
   id: string
   name: string
   contact_email: string
   status: string
-  plan?: {
-    name: string
-    is_active: boolean
-  } | null
+  plan?: { name: string; is_active: boolean } | null
   canBeInvoiced: boolean
   validationMessage?: string | null
 }
 
-interface Subscription {
+interface BillingSubscription {
   id: string
-  company: { id: string; name: string; contact_email: string }
+  company: { id: string; name: string; contact_email: string; status?: string }
   plan: { name: string }
   monthly_price: number
   yearly_price: number | null
@@ -71,7 +79,7 @@ interface Subscription {
   isActive: boolean
 }
 
-interface Invoice {
+interface BillingInvoice {
   id: string
   company: { id: string; name: string }
   invoice_number: string | null
@@ -111,35 +119,33 @@ export default function BillingPage() {
   const [dataLoading, setDataLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [metrics, setMetrics] = useState<BillingMetricsType | null>(null)
-  const [subscriptions, setSubscriptions] = useState<Subscription[]>([])
-  const [invoices, setInvoices] = useState<Invoice[]>([])
-  const [companies, setCompanies] = useState<Company[]>([])
-  const [invoiceableCompanies, setInvoiceableCompanies] = useState<Company[]>([])
-  const [plans, setPlans] = useState<Plan[]>([])
+  const [subscriptions, setSubscriptions] = useState<BillingSubscription[]>([])
+  const [invoices, setInvoices] = useState<BillingInvoice[]>([])
+  const [companies, setCompanies] = useState<BillingCompany[]>([])
+  const [invoiceableCompanies, setInvoiceableCompanies] = useState<BillingCompany[]>([])
+  const [plans, setPlans] = useState<BillingPlan[]>([])
 
-  // Estados de filtros y búsqueda
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [invoiceStatusFilter, setInvoiceStatusFilter] = useState<string>("all")
 
-  // Estados para operaciones
   const [isCreatingSubscription, setIsCreatingSubscription] = useState(false)
   const [isCreatingInvoice, setIsCreatingInvoice] = useState(false)
   const [optimisticOperations, setOptimisticOperations] = useState<Set<string>>(new Set())
 
-  // Estados para upload PDF
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
-  const [selectedInvoiceForUpload, setSelectedInvoiceForUpload] = useState<Invoice | null>(null)
+  const [selectedInvoiceForUpload, setSelectedInvoiceForUpload] = useState<BillingInvoice | null>(null)
 
-  // Estados para editar suscripción
-  const [editingSubscription, setEditingSubscription] = useState<Subscription | null>(null)
+  const [editingSubscription, setEditingSubscription] = useState<BillingSubscription | null>(null)
   const [isEditSubscriptionOpen, setIsEditSubscriptionOpen] = useState(false)
   const [isUpdatingSubscription, setIsUpdatingSubscription] = useState(false)
 
-  // Estados para editar factura
-  const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null)
+  const [editingInvoice, setEditingInvoice] = useState<BillingInvoice | null>(null)
   const [isEditInvoiceOpen, setIsEditInvoiceOpen] = useState(false)
   const [isUpdatingInvoice, setIsUpdatingInvoice] = useState(false)
+
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<{ type: "invoice" | "subscription"; data: BillingInvoice | BillingSubscription } | null>(null)
 
   const { toast } = useToast()
 
@@ -153,38 +159,25 @@ export default function BillingPage() {
 
         if (!result.success) {
           setError(result.message)
-          toast({
-            title: "Error al cargar datos",
-            description: result.message,
-            variant: "destructive",
-          })
+          toast({ title: "Error al cargar datos", description: result.message, variant: "destructive" })
           return
         }
 
-        const { subscriptions, invoices, companies, invoiceableCompanies, plans, metrics } = result.data
+        const { subscriptions: subs, invoices: invs, companies: comps, invoiceableCompanies: invComps, plans: p, metrics: m } = result.data
 
-        setSubscriptions(subscriptions)
-        setInvoices(invoices)
-        setCompanies(companies)
-        setInvoiceableCompanies(invoiceableCompanies)
-        setPlans(plans)
-        setMetrics(metrics)
+        setSubscriptions(subs)
+        setInvoices(invs)
+        setCompanies(comps)
+        setInvoiceableCompanies(invComps)
+        setPlans(p)
+        setMetrics(m)
 
         if (showToast) {
-          toast({
-            title: "Datos actualizados",
-            description: "Información de facturación actualizada correctamente.",
-          })
+          toast({ title: "Datos actualizados", description: "Información de facturación actualizada correctamente." })
         }
       } catch (error) {
-        console.error("Error fetching billing data:", error)
-        const errorMessage = "No se pudo cargar la información de facturación."
-        setError(errorMessage)
-        toast({
-          title: "Error al cargar datos",
-          description: errorMessage,
-          variant: "destructive",
-        })
+        setError("No se pudo cargar la información de facturación.")
+        toast({ title: "Error al cargar datos", description: "No se pudo cargar la información de facturación.", variant: "destructive" })
       } finally {
         setDataLoading(false)
         setLoading(false)
@@ -202,24 +195,13 @@ export default function BillingPage() {
     try {
       const result = await createCompanySubscription(formData)
       if (result.success) {
-        toast({
-          title: "✅ Suscripción creada",
-          description: result.message,
-        })
+        toast({ title: "Suscripción creada", description: result.message })
         fetchBillingData()
       } else {
-        toast({
-          title: "❌ Error al crear suscripción",
-          description: result.message,
-          variant: "destructive",
-        })
+        toast({ title: "Error al crear suscripción", description: result.message, variant: "destructive" })
       }
-    } catch (error) {
-      toast({
-        title: "❌ Error inesperado",
-        description: "No se pudo crear la suscripción.",
-        variant: "destructive",
-      })
+    } catch {
+      toast({ title: "Error inesperado", description: "No se pudo crear la suscripción.", variant: "destructive" })
     } finally {
       setIsCreatingSubscription(false)
     }
@@ -230,24 +212,13 @@ export default function BillingPage() {
     try {
       const result = await createInvoice(formData)
       if (result.success) {
-        toast({
-          title: "✅ Factura creada",
-          description: result.message,
-        })
+        toast({ title: "Factura creada", description: result.message })
         fetchBillingData()
       } else {
-        toast({
-          title: "❌ Error al crear factura",
-          description: result.message,
-          variant: "destructive",
-        })
+        toast({ title: "Error al crear factura", description: result.message, variant: "destructive" })
       }
-    } catch (error) {
-      toast({
-        title: "❌ Error inesperado",
-        description: "No se pudo crear la factura.",
-        variant: "destructive",
-      })
+    } catch {
+      toast({ title: "Error inesperado", description: "No se pudo crear la factura.", variant: "destructive" })
     } finally {
       setIsCreatingInvoice(false)
     }
@@ -255,149 +226,64 @@ export default function BillingPage() {
 
   const handleUpdateInvoice = async (formData: FormData) => {
     if (!editingInvoice) return
-
     setIsUpdatingInvoice(true)
     try {
       const result = await updateInvoice(formData)
       if (result.success) {
         setIsEditInvoiceOpen(false)
         setEditingInvoice(null)
-        toast({
-          title: "✅ Factura actualizada",
-          description: result.message,
-        })
+        toast({ title: "Factura actualizada", description: result.message })
         fetchBillingData()
       } else {
-        toast({
-          title: "❌ Error al actualizar factura",
-          description: result.message,
-          variant: "destructive",
-        })
+        toast({ title: "Error al actualizar factura", description: result.message, variant: "destructive" })
       }
-    } catch (error) {
-      toast({
-        title: "❌ Error inesperado",
-        description: "No se pudo actualizar la factura.",
-        variant: "destructive",
-      })
+    } catch {
+      toast({ title: "Error inesperado", description: "No se pudo actualizar la factura.", variant: "destructive" })
     } finally {
       setIsUpdatingInvoice(false)
     }
   }
 
-  const handleMarkAsPaid = async (invoice: Invoice) => {
+  const handleMarkAsPaid = async (invoice: BillingInvoice) => {
     setOptimisticOperations((prev) => new Set(prev).add(invoice.id))
-
-    toast({
-      title: "✅ Factura marcada como pagada",
-      description: "Actualizando en el servidor...",
-    })
-
     try {
       const formData = new FormData()
       formData.append("invoice_id", invoice.id)
-
       const result = await markInvoiceAsPaid(formData)
       if (result.success) {
+        toast({ title: "Factura marcada como pagada", description: result.message })
         fetchBillingData()
       } else {
-        toast({
-          title: "❌ Error",
-          description: result.message,
-          variant: "destructive",
-        })
+        toast({ title: "Error", description: result.message, variant: "destructive" })
       }
-    } catch (error) {
-      toast({
-        title: "❌ Error inesperado",
-        description: "No se pudo marcar la factura como pagada.",
-        variant: "destructive",
-      })
+    } catch {
+      toast({ title: "Error inesperado", description: "No se pudo marcar la factura como pagada.", variant: "destructive" })
     } finally {
-      setOptimisticOperations((prev) => {
-        const newSet = new Set(prev)
-        newSet.delete(invoice.id)
-        return newSet
-      })
+      setOptimisticOperations((prev) => { const s = new Set(prev); s.delete(invoice.id); return s })
     }
   }
 
-  const handleRevertPayment = async (invoice: Invoice) => {
+  const handleRevertPayment = async (invoice: BillingInvoice) => {
     setOptimisticOperations((prev) => new Set(prev).add(invoice.id))
-
-    toast({
-      title: "✅ Pago revertido",
-      description: "Actualizando en el servidor...",
-    })
-
     try {
       const formData = new FormData()
       formData.append("invoice_id", invoice.id)
-
       const result = await revertInvoicePayment(formData)
       if (result.success) {
+        toast({ title: "Pago revertido", description: result.message })
         fetchBillingData()
       } else {
-        toast({
-          title: "❌ Error",
-          description: result.message,
-          variant: "destructive",
-        })
+        toast({ title: "Error", description: result.message, variant: "destructive" })
       }
-    } catch (error) {
-      toast({
-        title: "❌ Error inesperado",
-        description: "No se pudo revertir el pago.",
-        variant: "destructive",
-      })
+    } catch {
+      toast({ title: "Error inesperado", description: "No se pudo revertir el pago.", variant: "destructive" })
     } finally {
-      setOptimisticOperations((prev) => {
-        const newSet = new Set(prev)
-        newSet.delete(invoice.id)
-        return newSet
-      })
-    }
-  }
-
-  const handleDeleteInvoice = async (invoice: Invoice) => {
-    if (
-      !confirm(
-        `¿Estás seguro de que quieres eliminar la factura ${invoice.invoice_number || `#${invoice.id.slice(0, 8)}`}?`,
-      )
-    ) {
-      return
-    }
-
-    try {
-      const formData = new FormData()
-      formData.append("invoice_id", invoice.id)
-
-      const result = await deleteInvoice(formData)
-      if (result.success) {
-        toast({
-          title: "✅ Factura eliminada",
-          description: result.message,
-        })
-        fetchBillingData()
-      } else {
-        toast({
-          title: "❌ Error",
-          description: result.message,
-          variant: "destructive",
-        })
-      }
-    } catch (error) {
-      toast({
-        title: "❌ Error inesperado",
-        description: "No se pudo eliminar la factura.",
-        variant: "destructive",
-      })
+      setOptimisticOperations((prev) => { const s = new Set(prev); s.delete(invoice.id); return s })
     }
   }
 
   const handleUpdateSubscription = async (formData: FormData) => {
     if (!editingSubscription) return
-
     setIsUpdatingSubscription(true)
     try {
       formData.append("subscription_id", editingSubscription.id)
@@ -405,70 +291,58 @@ export default function BillingPage() {
       if (result.success) {
         setIsEditSubscriptionOpen(false)
         setEditingSubscription(null)
-        toast({
-          title: "✅ Suscripción actualizada",
-          description: result.message,
-        })
+        toast({ title: "Suscripción actualizada", description: result.message })
         fetchBillingData()
       } else {
-        toast({
-          title: "❌ Error al actualizar suscripción",
-          description: result.message,
-          variant: "destructive",
-        })
+        toast({ title: "Error al actualizar suscripción", description: result.message, variant: "destructive" })
       }
-    } catch (error) {
-      toast({
-        title: "❌ Error inesperado",
-        description: "No se pudo actualizar la suscripción.",
-        variant: "destructive",
-      })
+    } catch {
+      toast({ title: "Error inesperado", description: "No se pudo actualizar la suscripción.", variant: "destructive" })
     } finally {
       setIsUpdatingSubscription(false)
     }
   }
 
-  const handleDeleteSubscription = async (subscription: Subscription) => {
-    if (!confirm(`¿Estás seguro de que quieres eliminar la suscripción de ${subscription.company.name}?`)) {
-      return
-    }
+  const confirmDelete = (type: "invoice" | "subscription", data: BillingInvoice | BillingSubscription) => {
+    setDeleteTarget({ type, data })
+    setDeleteDialogOpen(true)
+  }
+
+  const handleConfirmedDelete = async () => {
+    if (!deleteTarget) return
+    setDeleteDialogOpen(false)
 
     try {
       const formData = new FormData()
-      formData.append("subscription_id", subscription.id)
+      let result
 
-      const result = await deleteCompanySubscription(formData)
-      if (result.success) {
-        toast({
-          title: "✅ Suscripción eliminada",
-          description: result.message,
-        })
+      if (deleteTarget.type === "invoice") {
+        formData.append("invoice_id", deleteTarget.data.id)
+        result = await deleteInvoice(formData)
+      } else {
+        formData.append("subscription_id", deleteTarget.data.id)
+        result = await deleteCompanySubscription(formData)
+      }
+
+      if (result!.success) {
+        toast({ title: deleteTarget.type === "invoice" ? "Factura eliminada" : "Suscripción eliminada", description: result!.message })
         fetchBillingData()
       } else {
-        toast({
-          title: "❌ Error",
-          description: result.message,
-          variant: "destructive",
-        })
+        toast({ title: "Error", description: result!.message, variant: "destructive" })
       }
-    } catch (error) {
-      toast({
-        title: "❌ Error inesperado",
-        description: "No se pudo eliminar la suscripción.",
-        variant: "destructive",
-      })
+    } catch {
+      toast({ title: "Error inesperado", description: "No se pudo completar la eliminación.", variant: "destructive" })
+    } finally {
+      setDeleteTarget(null)
     }
   }
 
-  // Filtros
   const filteredSubscriptions = subscriptions.filter((subscription) => {
     const matchesSearch =
       subscription.company.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       subscription.company.contact_email.toLowerCase().includes(searchTerm.toLowerCase()) ||
       subscription.plan.name.toLowerCase().includes(searchTerm.toLowerCase())
-
     const matchesStatus = statusFilter === "all" || subscription.status === statusFilter
-
     return matchesSearch && matchesStatus
   })
 
@@ -476,10 +350,13 @@ export default function BillingPage() {
     const matchesSearch =
       invoice.company.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       (invoice.invoice_number && invoice.invoice_number.toLowerCase().includes(searchTerm.toLowerCase()))
-
     const matchesStatus = invoiceStatusFilter === "all" || invoice.status === invoiceStatusFilter
-
     return matchesSearch && matchesStatus
+  })
+
+  const overdueInvoices = invoices.filter((inv) => {
+    if (inv.status === "paid" || inv.status === "cancelled") return false
+    return new Date(inv.due_date) < new Date()
   })
 
   const clearFilters = () => {
@@ -494,7 +371,6 @@ export default function BillingPage() {
         <div className="text-center">
           <Loader2Icon className="h-12 w-12 animate-spin text-foreground mx-auto mb-4" />
           <p className="text-muted-foreground font-medium">Cargando datos de facturación...</p>
-          <p className="text-muted-foreground text-sm mt-1">Esto puede tomar unos segundos</p>
         </div>
       </div>
     )
@@ -507,22 +383,9 @@ export default function BillingPage() {
           <AlertCircleIcon className="h-16 w-16 text-destructive mx-auto mb-4" />
           <h2 className="text-xl font-bold text-destructive mb-2">Error al cargar datos</h2>
           <p className="text-muted-foreground mb-4">{error}</p>
-          <Button
-            onClick={() => fetchBillingData(true)}
-            disabled={dataLoading}
-            className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl"
-          >
-            {dataLoading ? (
-              <>
-                <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
-                Reintentando...
-              </>
-            ) : (
-              <>
-                <RefreshCwIcon className="mr-2 h-4 w-4" />
-                Reintentar
-              </>
-            )}
+          <Button onClick={() => fetchBillingData(true)} disabled={dataLoading} className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl">
+            {dataLoading ? <Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCwIcon className="mr-2 h-4 w-4" />}
+            Reintentar
           </Button>
         </div>
       </div>
@@ -532,7 +395,7 @@ export default function BillingPage() {
   return (
     <div className="w-full min-h-screen">
       <div className="w-full max-w-none p-3 sm:p-4 lg:p-6 space-y-4 lg:space-y-6">
-        {/* Header - EXACTAMENTE igual que Empresas y Planes */}
+        {/* Header */}
         <div className="w-full">
           <div className="flex flex-col space-y-3 lg:space-y-0 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
             <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -540,7 +403,7 @@ export default function BillingPage() {
                 <CreditCardIcon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
               </div>
               <div className="min-w-0 flex-1">
-                <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground flex items-center gap-2 lg:gap-3">
+                <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">
                   <span className="truncate">Gestión de Facturación</span>
                 </h1>
                 <p className="text-muted-foreground text-sm sm:text-base lg:text-lg mt-1">
@@ -550,43 +413,47 @@ export default function BillingPage() {
             </div>
 
             <div className="flex flex-col sm:flex-row gap-2 lg:gap-3 flex-shrink-0 w-full sm:w-auto">
-              <Button
-                onClick={() => fetchBillingData(true)}
-                disabled={dataLoading}
-                variant="outline"
-                className="rounded-xl px-3 py-2 text-sm bg-transparent border-input hover:bg-muted w-full sm:w-auto"
-              >
-                {dataLoading ? (
-                  <Loader2Icon className="mr-2 h-3 w-3 animate-spin" />
-                ) : (
-                  <RefreshCwIcon className="mr-2 h-3 w-3" />
-                )}
-                <span className="hidden sm:inline">Actualizar</span>
-                <span className="sm:hidden">Actualizar</span>
+              <Button onClick={() => fetchBillingData(true)} disabled={dataLoading} variant="outline" className="rounded-xl px-3 py-2 text-sm bg-transparent border-input hover:bg-muted w-full sm:w-auto">
+                {dataLoading ? <Loader2Icon className="mr-2 h-3 w-3 animate-spin" /> : <RefreshCwIcon className="mr-2 h-3 w-3" />}
+                Actualizar
               </Button>
-
-              <CreateSubscriptionDialog
-                companies={invoiceableCompanies}
-                plans={plans}
-                onCreateSubscription={handleCreateSubscription}
-                isCreating={isCreatingSubscription}
-              />
-
-              <CreateInvoiceDialog
-                companies={companies}
-                invoiceableCompanies={invoiceableCompanies}
-                subscriptions={subscriptions}
-                onCreateInvoice={handleCreateInvoice}
-                isCreating={isCreatingInvoice}
-              />
+              <CreateSubscriptionDialog companies={invoiceableCompanies} plans={plans} onCreateSubscription={handleCreateSubscription} isCreating={isCreatingSubscription} />
+              <CreateInvoiceDialog companies={companies} invoiceableCompanies={invoiceableCompanies} subscriptions={subscriptions} onCreateInvoice={handleCreateInvoice} isCreating={isCreatingInvoice} />
             </div>
           </div>
         </div>
 
-        {/* Dashboard Metrics - EXACTAMENTE igual que Empresas y Planes */}
+        {/* Overdue Alert Banner */}
+        {overdueInvoices.length > 0 && (
+          <Card className="bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-2xl">
+            <CardContent className="p-4 flex items-center gap-4">
+              <div className="p-2 bg-red-100 dark:bg-red-900/50 rounded-xl flex-shrink-0">
+                <AlertTriangleIcon className="h-5 w-5 text-red-600 dark:text-red-400" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-red-800 dark:text-red-200">
+                  {overdueInvoices.length} {overdueInvoices.length === 1 ? "factura vencida" : "facturas vencidas"} sin cobrar
+                </p>
+                <p className="text-xs text-red-600 dark:text-red-300 mt-0.5">
+                  ${overdueInvoices.reduce((sum, inv) => sum + inv.total_amount, 0).toLocaleString()} pendientes de cobro
+                </p>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setInvoiceStatusFilter("overdue")}
+                className="rounded-xl border-red-300 dark:border-red-700 text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/50 bg-transparent flex-shrink-0"
+              >
+                Ver facturas
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Metrics */}
         {metrics && <BillingMetrics metrics={metrics} />}
 
-        {/* Search and Filters - EXACTAMENTE igual que Empresas y Planes */}
+        {/* Search and Filters */}
         <Card className="bg-card border shadow-lg rounded-2xl">
           <CardContent className="p-4 sm:p-6">
             <div className="flex flex-col gap-4">
@@ -599,22 +466,19 @@ export default function BillingPage() {
                   className="pl-10 rounded-xl border-input bg-background h-11"
                 />
               </div>
-
               <div className="flex flex-wrap items-center gap-2">
                 <FilterIcon className="h-4 w-4 text-muted-foreground" />
-
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="w-32 rounded-xl border-input bg-background h-9">
-                    <SelectValue placeholder="Estado" />
+                  <SelectTrigger className="w-36 rounded-xl border-input bg-background h-9">
+                    <SelectValue placeholder="Suscripciones" />
                   </SelectTrigger>
                   <SelectContent className="rounded-xl bg-background border shadow-lg">
-                    <SelectItem value="all">Todos</SelectItem>
+                    <SelectItem value="all">Todas</SelectItem>
                     <SelectItem value="active">Activas</SelectItem>
-                    <SelectItem value="inactive">Inactivas</SelectItem>
+                    <SelectItem value="paused">Pausadas</SelectItem>
                     <SelectItem value="cancelled">Canceladas</SelectItem>
                   </SelectContent>
                 </Select>
-
                 <Select value={invoiceStatusFilter} onValueChange={setInvoiceStatusFilter}>
                   <SelectTrigger className="w-32 rounded-xl border-input bg-background h-9">
                     <SelectValue placeholder="Facturas" />
@@ -626,30 +490,27 @@ export default function BillingPage() {
                     <SelectItem value="overdue">Vencidas</SelectItem>
                   </SelectContent>
                 </Select>
-
-                <Button
-                  onClick={clearFilters}
-                  variant="outline"
-                  className="rounded-xl border-input hover:bg-muted bg-transparent"
-                >
-                  <XIcon className="h-4 w-4 mr-2" />
-                  Limpiar
-                </Button>
+                {(searchTerm || statusFilter !== "all" || invoiceStatusFilter !== "all") && (
+                  <Button onClick={clearFilters} variant="outline" className="rounded-xl border-input hover:bg-muted bg-transparent">
+                    <XIcon className="h-4 w-4 mr-1" />
+                    Limpiar
+                  </Button>
+                )}
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Suscripciones Activas - EXACTAMENTE igual que Empresas y Planes */}
+        {/* Subscriptions */}
         <Card className="bg-card border shadow-2xl rounded-2xl">
           <CardHeader className="bg-muted/50 border-b border-border p-4 sm:p-6">
             <CardTitle className="text-xl font-bold text-foreground flex items-center">
               <CreditCardIcon className="mr-3 h-6 w-6" />
-              Suscripciones Activas
+              Suscripciones
             </CardTitle>
             <CardDescription className="text-base text-muted-foreground">
-              {filteredSubscriptions.length} de {subscriptions.length} suscripciones • Generando $
-              {metrics?.monthlyRecurring.toLocaleString()}/mes
+              {filteredSubscriptions.length} de {subscriptions.length} suscripciones
+              {metrics && metrics.monthlyRecurring > 0 && ` • ${metrics.activeSubscriptions} activas generando $${metrics.monthlyRecurring.toLocaleString()}/mes`}
             </CardDescription>
           </CardHeader>
           <CardContent className="p-0">
@@ -659,7 +520,7 @@ export default function BillingPage() {
                 <p className="text-muted-foreground text-lg">
                   {searchTerm || statusFilter !== "all"
                     ? "No se encontraron suscripciones con los filtros aplicados."
-                    : "No hay suscripciones activas aún."}
+                    : "No hay suscripciones registradas aún."}
                 </p>
                 <p className="text-muted-foreground/70 text-sm mt-2">
                   {searchTerm || statusFilter !== "all"
@@ -674,11 +535,8 @@ export default function BillingPage() {
                     <SubscriptionCard
                       key={subscription.id}
                       subscription={subscription}
-                      onEdit={(subscription) => {
-                        setEditingSubscription(subscription)
-                        setIsEditSubscriptionOpen(true)
-                      }}
-                      onDelete={handleDeleteSubscription}
+                      onEdit={(sub) => { setEditingSubscription(sub); setIsEditSubscriptionOpen(true) }}
+                      onDelete={(sub) => confirmDelete("subscription", sub)}
                     />
                   ))}
                 </div>
@@ -687,7 +545,7 @@ export default function BillingPage() {
           </CardContent>
         </Card>
 
-        {/* Facturas - EXACTAMENTE igual que Empresas y Planes */}
+        {/* Invoices */}
         <Card className="bg-card border shadow-2xl rounded-2xl">
           <CardHeader className="bg-muted/50 border-b border-border p-4 sm:p-6">
             <CardTitle className="text-xl font-bold text-foreground flex items-center">
@@ -723,15 +581,9 @@ export default function BillingPage() {
                       invoice={invoice}
                       onMarkAsPaid={handleMarkAsPaid}
                       onRevertPayment={handleRevertPayment}
-                      onEdit={(invoice) => {
-                        setEditingInvoice(invoice)
-                        setIsEditInvoiceOpen(true)
-                      }}
-                      onDelete={handleDeleteInvoice}
-                      onUploadPDF={(invoice) => {
-                        setSelectedInvoiceForUpload(invoice)
-                        setUploadDialogOpen(true)
-                      }}
+                      onEdit={(inv) => { setEditingInvoice(inv); setIsEditInvoiceOpen(true) }}
+                      onDelete={(inv) => confirmDelete("invoice", inv)}
+                      onUploadPDF={(inv) => { setSelectedInvoiceForUpload(inv); setUploadDialogOpen(true) }}
                     />
                   ))}
                 </div>
@@ -748,10 +600,7 @@ export default function BillingPage() {
             invoiceId={selectedInvoiceForUpload.id}
             invoiceNumber={selectedInvoiceForUpload.invoice_number}
             companyName={selectedInvoiceForUpload.company.name}
-            onUploadComplete={() => {
-              fetchBillingData()
-              setSelectedInvoiceForUpload(null)
-            }}
+            onUploadComplete={() => { fetchBillingData(); setSelectedInvoiceForUpload(null) }}
           />
         )}
 
@@ -776,6 +625,31 @@ export default function BillingPage() {
             isUpdating={isUpdatingInvoice}
           />
         )}
+
+        {/* Delete Confirmation Dialog */}
+        <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+          <AlertDialogContent className="rounded-2xl bg-background border">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="text-foreground">
+                {deleteTarget?.type === "invoice" ? "Eliminar factura" : "Eliminar suscripción"}
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-muted-foreground">
+                {deleteTarget?.type === "invoice"
+                  ? `¿Estás seguro de que quieres eliminar la factura ${(deleteTarget?.data as BillingInvoice)?.invoice_number || `#${(deleteTarget?.data as BillingInvoice)?.id.slice(0, 8)}`} de ${(deleteTarget?.data as BillingInvoice)?.company?.name}? Esta acción no se puede deshacer.`
+                  : `¿Estás seguro de que quieres eliminar la suscripción de ${(deleteTarget?.data as BillingSubscription)?.company?.name}? Esta acción no se puede deshacer.`}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className="rounded-xl">Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleConfirmedDelete}
+                className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                Eliminar
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
     </div>
   )

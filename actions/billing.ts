@@ -60,10 +60,10 @@ export async function getBillingData() {
         company_id,
         plan_id,
         start_date,
-        end_date
+        end_date,
+        created_at
       `)
-      .eq("status", "active")
-      .order("next_billing_date", { ascending: true })
+      .order("created_at", { ascending: false })
 
     if (subsError) {
       console.error("Error fetching subscriptions:", subsError)
@@ -196,8 +196,8 @@ export async function getBillingData() {
         const company = companiesMap.get(sub.company_id)
         const plan = plansMap.get(sub.plan_id)
 
-        // Verificar si la suscripción está vigente
-        const isActive = sub.status === "active" && (!sub.end_date || new Date(sub.end_date) > new Date())
+        // Check if subscription is currently valid (not expired)
+        const isCurrentlyValid = sub.status === "active" && (!sub.end_date || new Date(sub.end_date) > new Date())
 
         return {
           ...sub,
@@ -209,7 +209,7 @@ export async function getBillingData() {
           plan: plan || {
             name: "Plan no encontrado",
           },
-          isActive,
+          isActive: isCurrentlyValid,
         }
       }) || []
 
@@ -254,6 +254,11 @@ export async function getBillingData() {
       return dueDate < today
     }).length
 
+    const allSubscriptions = enrichedSubscriptions.length
+    const activeSubscriptionsCount = enrichedSubscriptions.filter((sub) => sub.status === "active" && sub.isActive).length
+    const pausedSubscriptionsCount = enrichedSubscriptions.filter((sub) => sub.status === "paused").length
+    const cancelledSubscriptionsCount = enrichedSubscriptions.filter((sub) => sub.status === "cancelled").length
+
     const metrics = {
       totalRevenue,
       monthlyRecurring,
@@ -261,7 +266,10 @@ export async function getBillingData() {
       paidInvoices,
       pendingInvoices,
       overdueInvoices,
-      activeSubscriptions: enrichedSubscriptions.filter((sub) => sub.isActive).length,
+      activeSubscriptions: activeSubscriptionsCount,
+      pausedSubscriptions: pausedSubscriptionsCount,
+      cancelledSubscriptions: cancelledSubscriptionsCount,
+      allSubscriptions,
       pendingAmount,
       paidAmount: totalRevenue,
       overdueAmount,
