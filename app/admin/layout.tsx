@@ -16,7 +16,6 @@ export default async function AdminLayout({
   } = await supabase.auth.getUser()
 
   if (userError || !user) {
-    console.log("Admin Layout: No user found, redirecting to login")
     redirect("/login")
   }
 
@@ -33,7 +32,6 @@ export default async function AdminLayout({
   }
 
   if (profile.role !== "global_admin") {
-    console.log("Admin Layout: User is not global_admin, redirecting")
     switch (profile.role) {
       case "admin":
       case "manager":

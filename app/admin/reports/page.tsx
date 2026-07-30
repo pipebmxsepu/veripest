@@ -367,7 +367,7 @@ export default function ReportsPage() {
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center space-y-4">
           <div className="relative">
-            <div className="w-12 h-12 border-4 border-slate-200 dark:border-slate-700 border-t-[#212121] dark:border-t-white rounded-full animate-spin mx-auto"></div>
+            <div className="w-12 h-12 border-4 border-border border-t-foreground rounded-full animate-spin mx-auto"></div>
           </div>
           <div className="space-y-2">
             <h3 className="text-lg font-medium text-foreground">Cargando reportes...</h3>
@@ -381,12 +381,12 @@ export default function ReportsPage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header con gradiente */}
-      <div className="relative bg-gradient-to-br from-[#212121] via-[#2c2c2c] to-[#1a1a1a] dark:from-[#0a0a0a] dark:via-[#111111] dark:to-[#000000] text-white">
+      <div className="relative bg-gradient-to-br from-foreground via-muted to-card text-white">
         <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 via-purple-600/10 to-emerald-600/10" />
         <div className="relative px-6 py-8">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 rounded-xl bg-gradient-to-br from-[#212121] to-[#2c2c2c] dark:from-[#1a1a1a] dark:to-[#212121] shadow-lg">
+              <div className="p-3 rounded-xl bg-gradient-to-br from-foreground to-muted shadow-lg">
                 <BarChart3Icon className="h-6 w-6 text-white" />
               </div>
               <div>
@@ -415,7 +415,7 @@ export default function ReportsPage() {
                     Programar
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="max-w-md bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+                <DialogContent className="max-w-md bg-card border-border">
                   <DialogHeader>
                     <DialogTitle className="text-foreground">Programar Reporte</DialogTitle>
                     <DialogDescription className="text-muted-foreground">
@@ -431,10 +431,10 @@ export default function ReportsPage() {
                         value={newSchedule.report_id}
                         onValueChange={(value) => setNewSchedule({ ...newSchedule, report_id: value })}
                       >
-                        <SelectTrigger className="bg-background border-slate-200 dark:border-slate-700">
+                        <SelectTrigger className="bg-background border-border">
                           <SelectValue placeholder="Seleccionar reporte" />
                         </SelectTrigger>
-                        <SelectContent className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+                        <SelectContent className="bg-card border-border">
                           {customReports.map((report) => (
                             <SelectItem
                               key={report.id}
@@ -456,7 +456,7 @@ export default function ReportsPage() {
                         value={newSchedule.name}
                         onChange={(e) => setNewSchedule({ ...newSchedule, name: e.target.value })}
                         placeholder="Ej: Reporte semanal de ingresos"
-                        className="bg-background border-slate-200 dark:border-slate-700 text-foreground"
+                        className="bg-background border-border text-foreground"
                       />
                     </div>
                     <div>
@@ -467,10 +467,10 @@ export default function ReportsPage() {
                         value={newSchedule.schedule_type}
                         onValueChange={(value: any) => setNewSchedule({ ...newSchedule, schedule_type: value })}
                       >
-                        <SelectTrigger className="bg-background border-slate-200 dark:border-slate-700">
+                        <SelectTrigger className="bg-background border-border">
                           <SelectValue />
                         </SelectTrigger>
-                        <SelectContent className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+                        <SelectContent className="bg-card border-border">
                           <SelectItem
                             value="daily"
                             className="text-foreground hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -515,21 +515,21 @@ export default function ReportsPage() {
                           })
                         }
                         placeholder="email1@ejemplo.com, email2@ejemplo.com"
-                        className="bg-background border-slate-200 dark:border-slate-700 text-foreground"
+                        className="bg-background border-border text-foreground"
                       />
                     </div>
                     <div className="flex justify-end gap-2">
                       <Button
                         variant="outline"
                         onClick={() => setCreateScheduleOpen(false)}
-                        className="border-slate-200 dark:border-slate-700 text-foreground hover:bg-slate-100 dark:hover:bg-slate-800"
+                        className="border-border text-foreground hover:bg-slate-100 dark:hover:bg-slate-800"
                       >
                         Cancelar
                       </Button>
                       <Button
                         onClick={handleCreateSchedule}
                         disabled={!newSchedule.report_id || !newSchedule.name}
-                        className="bg-[#212121] hover:bg-[#2c2c2c] text-white"
+                        className="bg-primary text-primary-foreground hover:bg-primary/90"
                       >
                         Crear Programación
                       </Button>
@@ -540,12 +540,12 @@ export default function ReportsPage() {
 
               <Dialog open={createReportOpen} onOpenChange={setCreateReportOpen}>
                 <DialogTrigger asChild>
-                  <Button className="bg-white hover:bg-white/90 text-[#212121] font-semibold shadow-lg hover:shadow-xl transition-all duration-300">
+                  <Button className="bg-primary text-primary-foreground hover:bg-primary/90 font-semibold shadow-lg hover:shadow-xl transition-all duration-300">
                     <PlusIcon className="mr-2 h-4 w-4" />
                     Nuevo Reporte
                   </Button>
                 </DialogTrigger>
-                <DialogContent className="max-w-2xl bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+                <DialogContent className="max-w-2xl bg-card border-border">
                   <DialogHeader>
                     <DialogTitle className="text-foreground">Crear Nuevo Reporte</DialogTitle>
                     <DialogDescription className="text-muted-foreground">
@@ -563,7 +563,7 @@ export default function ReportsPage() {
                           value={newReport.name}
                           onChange={(e) => setNewReport({ ...newReport, name: e.target.value })}
                           placeholder="Ej: Análisis de ingresos mensuales"
-                          className="bg-background border-slate-200 dark:border-slate-700 text-foreground"
+                          className="bg-background border-border text-foreground"
                         />
                       </div>
                       <div>
@@ -574,10 +574,10 @@ export default function ReportsPage() {
                           value={newReport.report_type}
                           onValueChange={(value: any) => setNewReport({ ...newReport, report_type: value })}
                         >
-                          <SelectTrigger className="bg-background border-slate-200 dark:border-slate-700">
+                          <SelectTrigger className="bg-background border-border">
                             <SelectValue />
                           </SelectTrigger>
-                          <SelectContent className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+                          <SelectContent className="bg-card border-border">
                             <SelectItem
                               value="financial"
                               className="text-foreground hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -621,7 +621,7 @@ export default function ReportsPage() {
                         value={newReport.description}
                         onChange={(e) => setNewReport({ ...newReport, description: e.target.value })}
                         placeholder="Descripción del reporte..."
-                        className="bg-background border-slate-200 dark:border-slate-700 text-foreground"
+                        className="bg-background border-border text-foreground"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-4">
@@ -638,10 +638,10 @@ export default function ReportsPage() {
                             })
                           }
                         >
-                          <SelectTrigger className="bg-background border-slate-200 dark:border-slate-700">
+                          <SelectTrigger className="bg-background border-border">
                             <SelectValue />
                           </SelectTrigger>
-                          <SelectContent className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+                          <SelectContent className="bg-card border-border">
                             <SelectItem
                               value="line"
                               className="text-foreground hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -682,10 +682,10 @@ export default function ReportsPage() {
                             })
                           }
                         >
-                          <SelectTrigger className="bg-background border-slate-200 dark:border-slate-700">
+                          <SelectTrigger className="bg-background border-border">
                             <SelectValue />
                           </SelectTrigger>
-                          <SelectContent className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+                          <SelectContent className="bg-card border-border">
                             <SelectItem
                               value="last_7_days"
                               className="text-foreground hover:bg-slate-100 dark:hover:bg-slate-800"
@@ -718,14 +718,14 @@ export default function ReportsPage() {
                       <Button
                         variant="outline"
                         onClick={() => setCreateReportOpen(false)}
-                        className="border-slate-200 dark:border-slate-700 text-foreground hover:bg-slate-100 dark:hover:bg-slate-800"
+                        className="border-border text-foreground hover:bg-slate-100 dark:hover:bg-slate-800"
                       >
                         Cancelar
                       </Button>
                       <Button
                         onClick={handleCreateReport}
                         disabled={!newReport.name}
-                        className="bg-[#212121] hover:bg-[#2c2c2c] text-white"
+                        className="bg-primary text-primary-foreground hover:bg-primary/90"
                       >
                         Crear Reporte
                       </Button>
@@ -740,7 +740,7 @@ export default function ReportsPage() {
         <div className="max-w-7xl mx-auto px-6 space-y-8">
           {/* Métricas */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all duration-200">
+            <Card className="bg-card border-border hover:shadow-lg transition-all duration-200">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
@@ -754,7 +754,7 @@ export default function ReportsPage() {
               </CardContent>
             </Card>
 
-            <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all duration-200">
+            <Card className="bg-card border-border hover:shadow-lg transition-all duration-200">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
@@ -768,7 +768,7 @@ export default function ReportsPage() {
               </CardContent>
             </Card>
 
-            <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all duration-200">
+            <Card className="bg-card border-border hover:shadow-lg transition-all duration-200">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
@@ -782,7 +782,7 @@ export default function ReportsPage() {
               </CardContent>
             </Card>
 
-            <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 hover:shadow-lg transition-all duration-200">
+            <Card className="bg-card border-border hover:shadow-lg transition-all duration-200">
               <CardContent className="p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">
@@ -799,22 +799,22 @@ export default function ReportsPage() {
 
           {/* Contenido Principal */}
           <Tabs defaultValue="reports" className="space-y-6">
-            <TabsList className="grid w-full grid-cols-3 bg-white dark:bg-[#1a1a1a] border border-slate-200 dark:border-slate-700">
+            <TabsList className="grid w-full grid-cols-3 bg-card border border-border">
               <TabsTrigger
                 value="reports"
-                className="data-[state=active]:bg-[#212121] data-[state=active]:text-white text-foreground"
+                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-foreground"
               >
                 Reportes Personalizados
               </TabsTrigger>
               <TabsTrigger
                 value="scheduled"
-                className="data-[state=active]:bg-[#212121] data-[state=active]:text-white text-foreground"
+                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-foreground"
               >
                 Reportes Programados
               </TabsTrigger>
               <TabsTrigger
                 value="history"
-                className="data-[state=active]:bg-[#212121] data-[state=active]:text-white text-foreground"
+                className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground text-foreground"
               >
                 Historial
               </TabsTrigger>
@@ -823,7 +823,7 @@ export default function ReportsPage() {
             {/* Tab: Reportes Personalizados */}
             <TabsContent value="reports" className="space-y-6">
               {/* Filtros */}
-              <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+              <Card className="bg-card border-border">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base font-medium text-foreground flex items-center">
                     <FilterIcon className="mr-2 h-4 w-4" />
@@ -864,7 +864,7 @@ export default function ReportsPage() {
               </Card>
 
               {/* Lista de Reportes */}
-              <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+              <Card className="bg-card border-border">
                 <CardHeader className="pb-3">
                   <CardTitle className="text-base font-medium text-foreground">Reportes Personalizados</CardTitle>
                   <CardDescription className="text-sm text-muted-foreground">
@@ -884,7 +884,7 @@ export default function ReportsPage() {
                       {!searchTerm && reportTypeFilter === "all" && (
                         <Button
                           onClick={() => setCreateReportOpen(true)}
-                          className="bg-[#212121] hover:bg-[#2c2c2c] text-white"
+                          className="bg-primary text-primary-foreground hover:bg-primary/90"
                         >
                           <PlusIcon className="mr-2 h-4 w-4" />
                           Crear Primer Reporte
@@ -894,7 +894,7 @@ export default function ReportsPage() {
                   ) : (
                     <Table>
                       <TableHeader>
-                        <TableRow className="border-b border-slate-200 dark:border-slate-700">
+                        <TableRow className="border-b border-border">
                           <TableHead className="text-foreground font-semibold px-3 py-2">Reporte</TableHead>
                           <TableHead className="text-foreground font-semibold px-3 py-2">Tipo</TableHead>
                           <TableHead className="text-foreground font-semibold px-3 py-2">Descripción</TableHead>
@@ -970,7 +970,7 @@ export default function ReportsPage() {
                                       <TrashIcon className="h-4 w-4" />
                                     </Button>
                                   </AlertDialogTrigger>
-                                  <AlertDialogContent className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+                                  <AlertDialogContent className="bg-card border-border">
                                     <AlertDialogHeader>
                                       <AlertDialogTitle className="text-foreground">
                                         ¿Eliminar reporte?
@@ -981,7 +981,7 @@ export default function ReportsPage() {
                                       </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
-                                      <AlertDialogCancel className="border-slate-200 dark:border-slate-700 text-foreground hover:bg-slate-100 dark:hover:bg-slate-800">
+                                      <AlertDialogCancel className="border-border text-foreground hover:bg-slate-100 dark:hover:bg-slate-800">
                                         Cancelar
                                       </AlertDialogCancel>
                                       <AlertDialogAction
@@ -1006,7 +1006,7 @@ export default function ReportsPage() {
 
             {/* Tab: Reportes Programados */}
             <TabsContent value="scheduled" className="space-y-6">
-              <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+              <Card className="bg-card border-border">
                 <CardHeader>
                   <CardTitle className="text-foreground">Reportes Programados</CardTitle>
                   <CardDescription className="text-muted-foreground">
@@ -1021,7 +1021,7 @@ export default function ReportsPage() {
                       <p className="text-muted-foreground mb-4">Programa reportes para envío automático por email</p>
                       <Button
                         onClick={() => setCreateScheduleOpen(true)}
-                        className="bg-[#212121] hover:bg-[#2c2c2c] text-white"
+                        className="bg-primary text-primary-foreground hover:bg-primary/90"
                       >
                         <PlusIcon className="mr-2 h-4 w-4" />
                         Programar Primer Reporte
@@ -1030,7 +1030,7 @@ export default function ReportsPage() {
                   ) : (
                     <Table>
                       <TableHeader>
-                        <TableRow className="border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <TableRow className="border-border hover:bg-slate-50 dark:hover:bg-slate-800/50">
                           <TableHead className="text-foreground">Nombre</TableHead>
                           <TableHead className="text-foreground">Reporte</TableHead>
                           <TableHead className="text-foreground">Frecuencia</TableHead>
@@ -1043,7 +1043,7 @@ export default function ReportsPage() {
                         {scheduledReports.map((schedule) => (
                           <TableRow
                             key={schedule.id}
-                            className="border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                            className="border-border hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
                           >
                             <TableCell className="font-medium text-foreground">{schedule.name}</TableCell>
                             <TableCell className="text-muted-foreground">
@@ -1092,7 +1092,7 @@ export default function ReportsPage() {
                                       <TrashIcon className="h-4 w-4" />
                                     </Button>
                                   </AlertDialogTrigger>
-                                  <AlertDialogContent className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+                                  <AlertDialogContent className="bg-card border-border">
                                     <AlertDialogHeader>
                                       <AlertDialogTitle className="text-foreground">
                                         ¿Eliminar programación?
@@ -1103,7 +1103,7 @@ export default function ReportsPage() {
                                       </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
-                                      <AlertDialogCancel className="border-slate-200 dark:border-slate-700 text-foreground hover:bg-slate-100 dark:hover:bg-slate-800">
+                                      <AlertDialogCancel className="border-border text-foreground hover:bg-slate-100 dark:hover:bg-slate-800">
                                         Cancelar
                                       </AlertDialogCancel>
                                       <AlertDialogAction
@@ -1128,7 +1128,7 @@ export default function ReportsPage() {
 
             {/* Tab: Historial */}
             <TabsContent value="history" className="space-y-6">
-              <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+              <Card className="bg-card border-border">
                 <CardHeader>
                   <CardTitle className="text-foreground">Historial de Reportes</CardTitle>
                   <CardDescription className="text-muted-foreground">
@@ -1145,7 +1145,7 @@ export default function ReportsPage() {
                   ) : (
                     <Table>
                       <TableHeader>
-                        <TableRow className="border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <TableRow className="border-border hover:bg-slate-50 dark:hover:bg-slate-800/50">
                           <TableHead className="text-foreground">Reporte</TableHead>
                           <TableHead className="text-foreground">Destinatarios</TableHead>
                           <TableHead className="text-foreground">Estado</TableHead>
@@ -1157,7 +1157,7 @@ export default function ReportsPage() {
                         {reportHistory.map((history) => (
                           <TableRow
                             key={history.id}
-                            className="border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                            className="border-border hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
                           >
                             <TableCell className="font-medium text-foreground">
                               {history.report?.name || "Reporte eliminado"}
@@ -1168,7 +1168,7 @@ export default function ReportsPage() {
                                   <Badge
                                     key={index}
                                     variant="outline"
-                                    className="text-xs border-slate-200 dark:border-slate-700 text-muted-foreground"
+                                    className="text-xs border-border text-muted-foreground"
                                   >
                                     {email}
                                   </Badge>
@@ -1176,7 +1176,7 @@ export default function ReportsPage() {
                                 {history.sent_to.length > 2 && (
                                   <Badge
                                     variant="outline"
-                                    className="text-xs border-slate-200 dark:border-slate-700 text-muted-foreground"
+                                    className="text-xs border-border text-muted-foreground"
                                   >
                                     +{history.sent_to.length - 2} más
                                   </Badge>

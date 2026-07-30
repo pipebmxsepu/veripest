@@ -7,8 +7,6 @@ import type { Company } from "@/types/company"
 
 // Función auxiliar para verificar el rol de global_admin
 async function checkGlobalAdminRole() {
-  console.log("DEBUG Server Action: checkGlobalAdminRole called.")
-
   try {
     const supabase = await createClient()
 
@@ -43,7 +41,6 @@ async function checkGlobalAdminRole() {
       return { success: false, message: "No tienes permisos para realizar esta acción." }
     }
 
-    console.log("DEBUG Server Action: User is global_admin.")
     return { success: true }
   } catch (error) {
     console.error("DEBUG Server Action: Unexpected error in checkGlobalAdminRole:", error)
@@ -113,8 +110,6 @@ function validateCompanyData(formData: FormData) {
 }
 
 export async function createCompany(formData: FormData) {
-  console.log("DEBUG Server Action: createCompany action called.")
-
   // Verificar permisos
   const authCheck = await checkGlobalAdminRole()
   if (!authCheck.success) {
@@ -257,8 +252,6 @@ export async function createCompany(formData: FormData) {
 }
 
 export async function updateCompany(formData: FormData) {
-  console.log("DEBUG Server Action: updateCompany action called.")
-
   // Verificar permisos
   const authCheck = await checkGlobalAdminRole()
   if (!authCheck.success) {
@@ -332,8 +325,6 @@ export async function updateCompany(formData: FormData) {
 }
 
 export async function deleteCompany(formData: FormData) {
-  console.log("DEBUG Server Action: deleteCompany action called.")
-
   // Verificar permisos
   const authCheck = await checkGlobalAdminRole()
   if (!authCheck.success) {

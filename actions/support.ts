@@ -14,8 +14,6 @@ export async function getSupportTickets(filters?: SupportFilters): Promise<Suppo
   const supabase = await createClient()
 
   try {
-    console.log("🔍 Obteniendo tickets de soporte con filtros:", filters)
-
     // Verificar autenticación
     const {
       data: { user },
@@ -23,38 +21,31 @@ export async function getSupportTickets(filters?: SupportFilters): Promise<Suppo
     } = await supabase.auth.getUser()
 
     if (authError) {
-      console.error("❌ Error de autenticación:", authError)
+      console.error("Error de autenticación:", authError)
       return []
     }
 
     if (!user) {
-      console.error("❌ Usuario no autenticado")
+      console.error("Usuario no autenticado")
       return []
     }
 
-    console.log("✅ Usuario autenticado:", user.email)
-
     // Primero, intentar una consulta simple sin JOINs
-    console.log("🔍 Intentando consulta simple...")
     const { data: simpleTickets, error: simpleError } = await supabase
       .from("support_tickets")
       .select("*")
       .order("created_at", { ascending: false })
 
     if (simpleError) {
-      console.error("❌ Error en consulta simple:", simpleError)
+      console.error("Error en consulta simple:", simpleError)
       return []
     }
 
-    console.log(`✅ Consulta simple exitosa: ${simpleTickets?.length || 0} tickets`)
-
     if (!simpleTickets || simpleTickets.length === 0) {
-      console.log("⚠️ No hay tickets en la consulta simple")
       return []
     }
 
     // Si la consulta simple funciona, intentar con JOINs
-    console.log("🔍 Intentando consulta con relaciones...")
     let query = supabase
       .from("support_tickets")
       .select(`
@@ -111,12 +102,11 @@ export async function getSupportTickets(filters?: SupportFilters): Promise<Suppo
       query = query.lte("created_at", filters.date_to)
     }
 
-    console.log("🔍 Ejecutando consulta con relaciones...")
     const { data: tickets, error } = await query
 
     if (error) {
-      console.error("❌ Error en consulta con relaciones:", error)
-      console.error("❌ Detalles del error:", {
+      console.error("Error en consulta con relaciones:", error)
+      console.error("Detalles del error:", {
         message: error.message,
         details: error.details,
         hint: error.hint,
@@ -124,7 +114,6 @@ export async function getSupportTickets(filters?: SupportFilters): Promise<Suppo
       })
 
       // Si falla la consulta con relaciones, devolver la consulta simple
-      console.log("🔄 Usando consulta simple como fallback...")
       return simpleTickets.map((ticket: any) => ({
         ...ticket,
         subject: ticket.subject || ticket.title || "Sin título",
@@ -134,7 +123,6 @@ export async function getSupportTickets(filters?: SupportFilters): Promise<Suppo
     }
 
     if (!tickets) {
-      console.log("⚠️ No se obtuvieron tickets (null)")
       return simpleTickets.map((ticket: any) => ({
         ...ticket,
         subject: ticket.subject || ticket.title || "Sin título",
@@ -149,25 +137,13 @@ export async function getSupportTickets(filters?: SupportFilters): Promise<Suppo
       subject: ticket.subject || ticket.title || "Sin título",
     }))
 
-    console.log(`✅ Tickets obtenidos exitosamente: ${normalizedTickets.length}`)
-    console.log(
-      "📊 Primeros 3 tickets:",
-      normalizedTickets.slice(0, 3).map((t) => ({
-        id: t.id,
-        ticket_number: t.ticket_number,
-        subject: t.subject,
-        status: t.status,
-      })),
-    )
-
     return normalizedTickets
   } catch (error) {
-    console.error("❌ Error crítico en getSupportTickets:", error)
-    console.error("❌ Stack trace:", error instanceof Error ? error.stack : "No stack trace")
+    console.error("Error crítico en getSupportTickets:", error)
+    console.error("Stack trace:", error instanceof Error ? error.stack : "No stack trace")
 
     // Como último recurso, intentar una consulta muy básica
     try {
-      console.log("🆘 Intentando consulta de emergencia...")
       const { data: emergencyTickets } = await supabase
         .from("support_tickets")
         .select(
@@ -177,7 +153,6 @@ export async function getSupportTickets(filters?: SupportFilters): Promise<Suppo
         .limit(50)
 
       if (emergencyTickets) {
-        console.log(`🆘 Consulta de emergencia exitosa: ${emergencyTickets.length} tickets`)
         return emergencyTickets.map((ticket: any) => ({
           ...ticket,
           subject: ticket.subject || "Sin título",
@@ -186,7 +161,7 @@ export async function getSupportTickets(filters?: SupportFilters): Promise<Suppo
         }))
       }
     } catch (emergencyError) {
-      console.error("❌ Error en consulta de emergencia:", emergencyError)
+      console.error("Error en consulta de emergencia:", emergencyError)
     }
 
     return []
@@ -197,8 +172,6 @@ export async function getSupportTicketById(id: string): Promise<SupportTicket | 
   const supabase = await createClient()
 
   try {
-    console.log("🔍 Obteniendo ticket por ID:", id)
-
     const { data: ticket, error } = await supabase
       .from("support_tickets")
       .select(`
@@ -225,12 +198,11 @@ export async function getSupportTicketById(id: string): Promise<SupportTicket | 
       .single()
 
     if (error) {
-      console.error("❌ Error al obtener ticket:", error)
+      console.error("Error al obtener ticket:", error)
       return null
     }
 
     if (!ticket) {
-      console.log("⚠️ Ticket no encontrado")
       return null
     }
 
@@ -240,10 +212,9 @@ export async function getSupportTicketById(id: string): Promise<SupportTicket | 
       subject: ticket.subject || ticket.title || "Sin título",
     }
 
-    console.log("✅ Ticket obtenido exitosamente:", normalizedTicket.ticket_number)
     return normalizedTicket
   } catch (error) {
-    console.error("❌ Error crítico en getSupportTicketById:", error)
+    console.error("Error crítico en getSupportTicketById:", error)
     return null
   }
 }
@@ -252,8 +223,6 @@ export async function createSupportTicket(data: CreateSupportTicketData) {
   const supabase = await createClient()
 
   try {
-    console.log("🎫 Creando nuevo ticket de soporte:", data)
-
     // Obtener información del usuario actual
     const {
       data: { user },
@@ -261,7 +230,7 @@ export async function createSupportTicket(data: CreateSupportTicketData) {
     } = await supabase.auth.getUser()
 
     if (authError || !user) {
-      console.error("❌ Error de autenticación al crear ticket:", authError)
+      console.error("Error de autenticación al crear ticket:", authError)
       return { success: false, error: "Usuario no autenticado" }
     }
 
@@ -279,18 +248,15 @@ export async function createSupportTicket(data: CreateSupportTicketData) {
       metadata: data.metadata || {},
     }
 
-    console.log("📝 Datos del ticket a insertar:", ticketData)
-
     const { data: ticket, error } = await supabase.from("support_tickets").insert([ticketData]).select().single()
 
     if (error) {
-      console.error("❌ Error al crear ticket:", error)
+      console.error("Error al crear ticket:", error)
       return { success: false, error: error.message }
     }
 
     // Si hay archivos adjuntos, procesarlos
     if (data.attachments && data.attachments.length > 0) {
-      console.log("📎 Procesando archivos adjuntos:", data.attachments.length)
       const attachmentPromises = data.attachments.map(async (attachment) => {
         return supabase.from("support_attachments").insert({
           ticket_id: ticket.id,
@@ -305,11 +271,10 @@ export async function createSupportTicket(data: CreateSupportTicketData) {
       await Promise.all(attachmentPromises)
     }
 
-    console.log("✅ Ticket creado exitosamente:", ticket.id)
     revalidatePath("/admin/support")
     return { success: true, data: ticket }
   } catch (error) {
-    console.error("❌ Error crítico en createSupportTicket:", error)
+    console.error("Error crítico en createSupportTicket:", error)
     return { success: false, error: "Error interno del servidor" }
   }
 }
@@ -318,8 +283,6 @@ export async function updateSupportTicket(id: string, data: UpdateSupportTicketD
   const supabase = await createClient()
 
   try {
-    console.log("📝 Actualizando ticket:", id, data)
-
     const updateData: any = {
       ...data,
       updated_at: new Date().toISOString(),
@@ -333,15 +296,14 @@ export async function updateSupportTicket(id: string, data: UpdateSupportTicketD
       .single()
 
     if (error) {
-      console.error("❌ Error al actualizar ticket:", error)
+      console.error("Error al actualizar ticket:", error)
       return { success: false, error: error.message }
     }
 
-    console.log("✅ Ticket actualizado exitosamente")
     revalidatePath("/admin/support")
     return { success: true, data: ticket }
   } catch (error) {
-    console.error("❌ Error crítico en updateSupportTicket:", error)
+    console.error("Error crítico en updateSupportTicket:", error)
     return { success: false, error: "Error interno del servidor" }
   }
 }
@@ -350,20 +312,17 @@ export async function deleteSupportTicket(id: string) {
   const supabase = await createClient()
 
   try {
-    console.log("🗑️ Eliminando ticket:", id)
-
     const { error } = await supabase.from("support_tickets").delete().eq("id", id)
 
     if (error) {
-      console.error("❌ Error al eliminar ticket:", error)
+      console.error("Error al eliminar ticket:", error)
       return { success: false, error: error.message }
     }
 
-    console.log("✅ Ticket eliminado exitosamente")
     revalidatePath("/admin/support")
     return { success: true }
   } catch (error) {
-    console.error("❌ Error crítico en deleteSupportTicket:", error)
+    console.error("Error crítico en deleteSupportTicket:", error)
     return { success: false, error: "Error interno del servidor" }
   }
 }
@@ -382,8 +341,6 @@ export async function addTicketResponse(
   const supabase = await createClient()
 
   try {
-    console.log("💬 Agregando respuesta al ticket:", ticketId)
-
     const {
       data: { user },
     } = await supabase.auth.getUser()
@@ -406,18 +363,17 @@ export async function addTicketResponse(
       .single()
 
     if (error) {
-      console.error("❌ Error al agregar respuesta:", error)
+      console.error("Error al agregar respuesta:", error)
       return { success: false, error: error.message }
     }
 
     // Actualizar el timestamp del ticket
     await supabase.from("support_tickets").update({ updated_at: new Date().toISOString() }).eq("id", ticketId)
 
-    console.log("✅ Respuesta agregada exitosamente")
     revalidatePath("/admin/support")
     return { success: true, data: response }
   } catch (error) {
-    console.error("❌ Error crítico en addTicketResponse:", error)
+    console.error("Error crítico en addTicketResponse:", error)
     return { success: false, error: "Error interno del servidor" }
   }
 }
@@ -426,8 +382,6 @@ export async function getSupportMetrics(): Promise<SupportMetrics> {
   const supabase = await createClient()
 
   try {
-    console.log("📊 Obteniendo métricas de soporte...")
-
     // Verificar autenticación
     const {
       data: { user },
@@ -435,7 +389,7 @@ export async function getSupportMetrics(): Promise<SupportMetrics> {
     } = await supabase.auth.getUser()
 
     if (authError || !user) {
-      console.error("❌ Error de autenticación en métricas:", authError)
+      console.error("Error de autenticación en métricas:", authError)
       return getDefaultMetrics()
     }
 
@@ -445,12 +399,11 @@ export async function getSupportMetrics(): Promise<SupportMetrics> {
       .select("status, priority, category, created_at, resolved_at")
 
     if (error) {
-      console.error("❌ Error al obtener tickets para métricas:", error)
+      console.error("Error al obtener tickets para métricas:", error)
       return getDefaultMetrics()
     }
 
     if (!tickets) {
-      console.log("⚠️ No hay tickets para calcular métricas")
       return getDefaultMetrics()
     }
 
@@ -502,10 +455,9 @@ export async function getSupportMetrics(): Promise<SupportMetrics> {
       },
     }
 
-    console.log("✅ Métricas calculadas exitosamente:", metrics)
     return metrics
   } catch (error) {
-    console.error("❌ Error crítico en getSupportMetrics:", error)
+    console.error("Error crítico en getSupportMetrics:", error)
     return getDefaultMetrics()
   }
 }
@@ -545,8 +497,6 @@ export async function updateTicketStatus(id: string, status: SupportTicket["stat
   const supabase = await createClient()
 
   try {
-    console.log("🔄 Actualizando estado del ticket:", id, "a", status)
-
     const updateData: any = {
       status,
       updated_at: new Date().toISOString(),
@@ -565,49 +515,48 @@ export async function updateTicketStatus(id: string, status: SupportTicket["stat
     const { error } = await supabase.from("support_tickets").update(updateData).eq("id", id)
 
     if (error) {
-      console.error("❌ Error al actualizar estado:", error)
+      console.error("Error al actualizar estado:", error)
       return { success: false, error: error.message }
     }
 
-    console.log("✅ Estado actualizado exitosamente")
     revalidatePath("/admin/support")
     return { success: true }
   } catch (error) {
-    console.error("❌ Error crítico en updateTicketStatus:", error)
+    console.error("Error crítico en updateTicketStatus:", error)
     return { success: false, error: "Error interno del servidor" }
   }
 }
 
-export async function uploadSupportAttachment(file: File, ticketId?: string, responseId?: string) {
+export async function uploadSupportAttachment(formData: FormData) {
   const supabase = await createClient()
 
   try {
-    console.log("📎 Subiendo archivo adjunto:", file.name)
+    const file = formData.get("file") as File
+    const ticketId = formData.get("ticketId") as string | null
+    const responseId = formData.get("responseId") as string | null
 
-    // Generar nombre único para el archivo
+    if (!file || file.size === 0) {
+      return { success: false, error: "No se proporcionó archivo" }
+    }
+
     const fileExt = file.name.split(".").pop()
     const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`
     const filePath = `support/${fileName}`
 
-    // Subir archivo a Supabase Storage
     const { data: uploadData, error: uploadError } = await supabase.storage
       .from("support-attachments")
       .upload(filePath, file)
 
     if (uploadError) {
-      console.error("❌ Error al subir archivo:", uploadError)
+      console.error("Error uploading file:", uploadError)
       return { success: false, error: uploadError.message }
     }
 
-    // Obtener URL pública del archivo
     const {
       data: { publicUrl },
     } = supabase.storage.from("support-attachments").getPublicUrl(filePath)
 
-    // Guardar información del archivo en la base de datos
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
+    const { data: { user } } = await supabase.auth.getUser()
 
     const attachmentData = {
       ticket_id: ticketId || null,
@@ -626,14 +575,13 @@ export async function uploadSupportAttachment(file: File, ticketId?: string, res
       .single()
 
     if (dbError) {
-      console.error("❌ Error al guardar archivo en BD:", dbError)
+      console.error("Error saving attachment to DB:", dbError)
       return { success: false, error: dbError.message }
     }
 
-    console.log("✅ Archivo subido exitosamente")
     return { success: true, data: attachment }
   } catch (error) {
-    console.error("❌ Error crítico en uploadSupportAttachment:", error)
+    console.error("Error in uploadSupportAttachment:", error)
     return { success: false, error: "Error interno del servidor" }
   }
 }

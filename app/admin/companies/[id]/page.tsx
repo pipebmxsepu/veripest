@@ -18,6 +18,14 @@ import type { Invoice } from "@/types/billing"
 import { useToast } from "@/components/ui/use-toast"
 
 interface Plan { id: string; name: string; description?: string; max_users?: number; max_technicians?: number; max_clients?: number; features?: string; suggested_price?: number; billing_cycle?: string }
+
+const colorMap: Record<string, { bg: string; text: string; textSub: string; border: string; icon: string; iconSub: string; sectionBg: string; sectionIcon: string }> = {
+  blue: { bg: "bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950/50 dark:to-blue-900/50", text: "text-blue-700 dark:text-blue-200", textSub: "text-blue-900 dark:text-blue-100", border: "border-blue-200 dark:border-blue-800", icon: "text-blue-600", iconSub: "text-blue-400", sectionBg: "bg-blue-500/10", sectionIcon: "text-blue-600" },
+  emerald: { bg: "bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-950/50 dark:to-emerald-900/50", text: "text-emerald-700 dark:text-emerald-200", textSub: "text-emerald-900 dark:text-emerald-100", border: "border-emerald-200 dark:border-emerald-800", icon: "text-emerald-600", iconSub: "text-emerald-400", sectionBg: "bg-emerald-500/10", sectionIcon: "text-emerald-600" },
+  purple: { bg: "bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-950/50 dark:to-purple-900/50", text: "text-purple-700 dark:text-purple-200", textSub: "text-purple-900 dark:text-purple-100", border: "border-purple-200 dark:border-purple-800", icon: "text-purple-600", iconSub: "text-purple-400", sectionBg: "bg-purple-500/10", sectionIcon: "text-purple-600" },
+  amber: { bg: "bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-950/50 dark:to-amber-900/50", text: "text-amber-700 dark:text-amber-200", textSub: "text-amber-900 dark:text-amber-100", border: "border-amber-200 dark:border-amber-800", icon: "text-amber-600", iconSub: "text-amber-400", sectionBg: "bg-amber-500/10", sectionIcon: "text-amber-600" },
+  green: { bg: "bg-gradient-to-br from-green-50 to-green-100 dark:from-green-950/50 dark:to-green-900/50", text: "text-green-700 dark:text-green-200", textSub: "text-green-900 dark:text-green-100", border: "border-green-200 dark:border-green-800", icon: "text-green-600", iconSub: "text-green-400", sectionBg: "bg-green-500/10", sectionIcon: "text-green-600" },
+}
 interface Subscription { id: string; company_id: string; plan_id: string; monthly_price: number; yearly_price?: number; discount_percentage: number; discount_reason?: string; status: string; start_date?: string; end_date?: string; next_billing_date: string; created_at: string; notes?: string; plan: Plan }
 interface CompanyDetailsData { company: Company; subscription: Subscription | null; invoices: Invoice[]; operationalStats: { total_technicians: number; active_technicians: number; total_certificates: number; total_services: number } }
 
@@ -118,24 +126,25 @@ export default function CompanyDetailsPage({ params }: { params: Promise<{ id: s
         {/* Quick Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           {[
-            { label: "Facturas", value: invoices.length, sub: `${paidInvoices} pagadas`, icon: FileTextIcon, color: "blue" },
-            { label: "Ingresos", value: formatCurrency(totalRevenue), sub: "Total", icon: DollarSignIcon, color: "emerald" },
+            { label: "Facturas", value: invoices.length, sub: `${paidInvoices} pagadas`, icon: FileTextIcon, color: "blue", href: undefined },
+            { label: "Ingresos", value: formatCurrency(totalRevenue), sub: "Total", icon: DollarSignIcon, color: "emerald", href: undefined },
             { label: "Técnicos", value: operationalStats.total_technicians, sub: `${operationalStats.active_technicians} activos`, icon: UsersIcon, color: "purple", href: `/admin/users?company=${companyId}` },
-            { label: "Servicios", value: operationalStats.total_services, sub: `${operationalStats.total_certificates} completados`, icon: ActivityIcon, color: "amber" },
+            { label: "Servicios", value: operationalStats.total_services, sub: `${operationalStats.total_certificates} completados`, icon: ActivityIcon, color: "amber", href: undefined },
           ].map((stat) => {
             const Icon = stat.icon
+            const c = colorMap[stat.color]
             const content = (
-              <Card key={stat.label} className={`bg-gradient-to-br from-${stat.color}-50 to-${stat.color}-100 dark:from-${stat.color}-950/50 dark:to-${stat.color}-900/50 border-${stat.color}-200 dark:border-${stat.color}-800 ${stat.href ? "cursor-pointer hover:shadow-md transition-shadow" : ""}`}>
+              <Card key={stat.label} className={`${c.bg} ${c.border} ${stat.href ? "cursor-pointer hover:shadow-md transition-shadow" : ""}`}>
                 <CardContent className="p-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className={`text-xs font-medium text-${stat.color}-700 dark:text-${stat.color}-200`}>{stat.label}</p>
-                      <p className={`text-lg font-bold text-${stat.color}-900 dark:text-${stat.color}-100`}>{stat.value}</p>
-                      <p className={`text-[10px] text-${stat.color}-600 dark:text-${stat.color}-300`}>{stat.sub}</p>
+                      <p className={`text-xs font-medium ${c.text}`}>{stat.label}</p>
+                      <p className={`text-lg font-bold ${c.textSub}`}>{stat.value}</p>
+                      <p className={`text-[10px] ${c.icon}`}>{stat.sub}</p>
                     </div>
                     <div className="flex items-center gap-1">
-                      <Icon className={`h-5 w-5 text-${stat.color}-600`} />
-                      {stat.href && <ExternalLinkIcon className={`h-3 w-3 text-${stat.color}-400`} />}
+                      <Icon className={`h-5 w-5 ${c.icon}`} />
+                      {stat.href && <ExternalLinkIcon className={`h-3 w-3 ${c.iconSub}`} />}
                     </div>
                   </div>
                 </CardContent>
@@ -178,11 +187,12 @@ export default function CompanyDetailsPage({ params }: { params: Promise<{ id: s
                   ]},
                 ].map((section, si) => {
                   const Icon = section.icon
+                  const c = colorMap[section.color]
                   return (
                     <div key={si}>
                       {si > 0 && <Separator className="mb-6" />}
                       <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
-                        <div className={`p-1.5 rounded-md bg-${section.color}-500/10`}><Icon className={`h-4 w-4 text-${section.color}-600`} /></div>
+                        <div className={`p-1.5 rounded-md ${c.sectionBg}`}><Icon className={`h-4 w-4 ${c.sectionIcon}`} /></div>
                         {section.title}
                       </h3>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -327,14 +337,15 @@ export default function CompanyDetailsPage({ params }: { params: Promise<{ id: s
                     { label: "Tasa de Éxito", value: `${operationalStats.total_services > 0 ? Math.round((operationalStats.total_certificates / operationalStats.total_services) * 100) : 0}%`, sub: "Completados", icon: CheckCircleIcon, color: "green" },
                   ].map((stat) => {
                     const Icon = stat.icon
+                    const c = colorMap[stat.color]
                     return (
-                      <div key={stat.label} className={`p-3 rounded-xl bg-${stat.color}-50 dark:bg-${stat.color}-950/30 border border-${stat.color}-200 dark:border-${stat.color}-800`}>
+                      <div key={stat.label} className={`p-3 rounded-xl ${c.bg} border ${c.border}`}>
                         <div className="flex items-center justify-between mb-1">
-                          <p className={`text-xs font-medium text-${stat.color}-700 dark:text-${stat.color}-200`}>{stat.label}</p>
-                          <Icon className={`h-4 w-4 text-${stat.color}-600`} />
+                          <p className={`text-xs font-medium ${c.text}`}>{stat.label}</p>
+                          <Icon className={`h-4 w-4 ${c.icon}`} />
                         </div>
-                        <p className={`text-xl font-bold text-${stat.color}-900 dark:text-${stat.color}-100`}>{stat.value}</p>
-                        <p className={`text-[10px] text-${stat.color}-600 dark:text-${stat.color}-300`}>{stat.sub}</p>
+                        <p className={`text-xl font-bold ${c.textSub}`}>{stat.value}</p>
+                        <p className={`text-[10px] ${c.icon}`}>{stat.sub}</p>
                       </div>
                     )
                   })}

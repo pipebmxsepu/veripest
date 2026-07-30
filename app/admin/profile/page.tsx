@@ -276,7 +276,7 @@ export default function ProfilePage() {
   return (
     <div className="min-h-screen bg-background">
       {/* Header con gradiente */}
-      <div className="relative bg-gradient-to-r from-[#212121] via-[#2c2c2c] to-[#1a1a1a] dark:from-[#0a0a0a] dark:via-[#111111] dark:to-[#000000] text-white">
+      <div className="relative bg-gradient-to-r from-foreground via-muted to-card text-white">
         <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 via-purple-600/10 to-teal-600/10" />
         <div className="relative px-6 py-12">
           <div className="flex items-center gap-6">
@@ -301,7 +301,7 @@ export default function ProfilePage() {
       <div className="px-6 py-8">
         <div className="max-w-4xl mx-auto grid gap-6 md:grid-cols-2">
           {/* Información Personal */}
-          <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+          <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-foreground">
                 <User className="h-5 w-5" />
@@ -317,7 +317,7 @@ export default function ProfilePage() {
                   value={formData.full_name}
                   onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
                   placeholder="Ingresa tu nombre completo"
-                  className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700"
+                  className="bg-card border-border"
                 />
               </div>
 
@@ -327,7 +327,7 @@ export default function ProfilePage() {
                   id="email"
                   value={profile.email}
                   disabled
-                  className="bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700"
+                  className="bg-slate-50 dark:bg-slate-800/50 border-border"
                 />
                 <p className="text-xs text-muted-foreground">El email no se puede cambiar</p>
               </div>
@@ -339,7 +339,7 @@ export default function ProfilePage() {
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   placeholder="Ingresa tu teléfono"
-                  className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700"
+                  className="bg-card border-border"
                 />
               </div>
 
@@ -348,7 +348,7 @@ export default function ProfilePage() {
               <Button
                 onClick={handleSaveProfile}
                 disabled={saving}
-                className="w-full bg-[#212121] hover:bg-[#2c2c2c] text-white"
+                className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {saving ? (
                   <>
@@ -366,7 +366,7 @@ export default function ProfilePage() {
           </Card>
 
           {/* Cambiar Contraseña */}
-          <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+          <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-foreground">
                 <Lock className="h-5 w-5" />
@@ -383,7 +383,7 @@ export default function ProfilePage() {
                   value={passwordData.newPassword}
                   onChange={(e) => setPasswordData({ ...passwordData, newPassword: e.target.value })}
                   placeholder="••••••••"
-                  className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700"
+                  className="bg-card border-border"
                 />
               </div>
 
@@ -395,7 +395,7 @@ export default function ProfilePage() {
                   value={passwordData.confirmPassword}
                   onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
                   placeholder="Repite la nueva contraseña"
-                  className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700"
+                  className="bg-card border-border"
                 />
               </div>
 
@@ -404,7 +404,7 @@ export default function ProfilePage() {
               <Button
                 onClick={handleChangePassword}
                 disabled={changingPassword || !passwordData.newPassword || !passwordData.confirmPassword}
-                className="w-full bg-[#212121] hover:bg-[#2c2c2c] text-white"
+                className="w-full bg-primary text-primary-foreground hover:bg-primary/90"
               >
                 {changingPassword ? (
                   <>
@@ -424,7 +424,7 @@ export default function ProfilePage() {
 
         {/* Información de la cuenta */}
         <div className="max-w-4xl mx-auto mt-8">
-          <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700">
+          <Card className="bg-card border-border">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-foreground">
                 <Shield className="h-5 w-5" />

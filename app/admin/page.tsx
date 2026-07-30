@@ -95,7 +95,7 @@ export default function AdminDashboard() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
-          <Loader2Icon className="h-12 w-12 animate-spin text-[#212121] dark:text-white mx-auto mb-4" />
+          <Loader2Icon className="h-12 w-12 animate-spin text-foreground mx-auto mb-4" />
           <p className="text-slate-600 dark:text-slate-300 font-medium">Cargando dashboard...</p>
         </div>
       </div>
@@ -108,11 +108,11 @@ export default function AdminDashboard() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-gradient-to-br from-[#212121] to-[#2c2c2c] dark:from-[#1a1a1a] dark:to-[#212121] shadow-lg">
+            <div className="p-3 rounded-xl bg-gradient-to-br from-foreground to-muted dark:from-card dark:to-card shadow-lg">
               <BarChart3Icon className="h-6 w-6 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-[#212121] dark:text-white">Dashboard Global</h1>
+              <h1 className="text-2xl font-bold text-foreground">Dashboard Global</h1>
               <p className="text-slate-600 dark:text-slate-300">Métricas generales del sistema VeriPest</p>
             </div>
           </div>
@@ -120,7 +120,7 @@ export default function AdminDashboard() {
           <Button
             onClick={() => loadData(true)}
             disabled={refreshing}
-            className="bg-[#212121] hover:bg-[#2c2c2c] dark:bg-[#1a1a1a] dark:hover:bg-[#212121] text-white rounded-xl px-4 py-2 shadow-lg hover:shadow-xl transition-all"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl px-4 py-2 shadow-lg hover:shadow-xl transition-all"
           >
             {refreshing ? (
               <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
@@ -136,12 +136,12 @@ export default function AdminDashboard() {
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
               {/* Total de Servicios */}
-              <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+              <Card className="bg-card border-border shadow-lg rounded-2xl">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Total Servicios</p>
-                      <p className="text-2xl font-bold text-[#212121] dark:text-white">{metrics.totalServices}</p>
+                      <p className="text-2xl font-bold text-foreground">{metrics.totalServices}</p>
                       <div className="flex items-center mt-1">
                         {metrics.growthRate >= 0 ? (
                           <ArrowUpIcon className="h-4 w-4 text-green-600 mr-1" />
@@ -166,12 +166,12 @@ export default function AdminDashboard() {
               </Card>
 
               {/* Ingresos Totales */}
-              <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+              <Card className="bg-card border-border shadow-lg rounded-2xl">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Ingresos Totales</p>
-                      <p className="text-2xl font-bold text-[#212121] dark:text-white">
+                      <p className="text-2xl font-bold text-foreground">
                         ${metrics.totalRevenue.toLocaleString("es-CL")}
                       </p>
                       <p className="text-xs text-green-600 mt-1">
@@ -186,12 +186,12 @@ export default function AdminDashboard() {
               </Card>
 
               {/* Tasa de Completación */}
-              <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+              <Card className="bg-card border-border shadow-lg rounded-2xl">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Tasa Completación</p>
-                      <p className="text-2xl font-bold text-[#212121] dark:text-white">
+                      <p className="text-2xl font-bold text-foreground">
                         {metrics.completionRate.toFixed(1)}%
                       </p>
                       <div className="flex items-center gap-2 mt-1">
@@ -211,13 +211,13 @@ export default function AdminDashboard() {
               </Card>
 
               {/* Satisfacción Cliente */}
-              <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+              <Card className="bg-card border-border shadow-lg rounded-2xl">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
                     <div>
                       <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Satisfacción Cliente</p>
                       <div className="flex items-center gap-1">
-                        <p className="text-2xl font-bold text-[#212121] dark:text-white">
+                        <p className="text-2xl font-bold text-foreground">
                           {metrics.clientSatisfaction.toFixed(1)}
                         </p>
                         <StarIcon className="h-5 w-5 text-yellow-500 fill-current" />
@@ -234,7 +234,7 @@ export default function AdminDashboard() {
 
             {/* Estado de Servicios */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+              <Card className="bg-card border-border shadow-lg rounded-2xl">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
                     <div>
@@ -246,7 +246,7 @@ export default function AdminDashboard() {
                 </CardContent>
               </Card>
 
-              <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+              <Card className="bg-card border-border shadow-lg rounded-2xl">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
                     <div>
@@ -258,7 +258,7 @@ export default function AdminDashboard() {
                 </CardContent>
               </Card>
 
-              <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+              <Card className="bg-card border-border shadow-lg rounded-2xl">
                 <CardContent className="p-4">
                   <div className="flex items-center justify-between">
                     <div>
@@ -272,9 +272,9 @@ export default function AdminDashboard() {
             </div>
 
             {/* Gráfico de Tendencia */}
-            <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+            <Card className="bg-card border-border shadow-lg rounded-2xl">
               <CardHeader>
-                <CardTitle className="text-xl font-bold text-[#212121] dark:text-white flex items-center">
+                <CardTitle className="text-xl font-bold text-foreground flex items-center">
                   <ActivityIcon className="mr-3 h-6 w-6" />
                   Tendencia de Servicios (Últimos 12 meses)
                 </CardTitle>
@@ -362,9 +362,9 @@ export default function AdminDashboard() {
         {/* Rankings */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Top Empresas */}
-          <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+          <Card className="bg-card border-border shadow-lg rounded-2xl">
             <CardHeader>
-              <CardTitle className="text-xl font-bold text-[#212121] dark:text-white flex items-center">
+              <CardTitle className="text-xl font-bold text-foreground flex items-center">
                 <BuildingIcon className="mr-3 h-6 w-6" />
                 Top Empresas por Ingresos
               </CardTitle>
@@ -386,11 +386,11 @@ export default function AdminDashboard() {
                       className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-[#212121] to-[#2c2c2c] text-white text-sm font-bold">
+                        <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-foreground to-muted text-white text-sm font-bold">
                           {index + 1}
                         </div>
                         <div>
-                          <p className="font-medium text-[#212121] dark:text-white">{company.name}</p>
+                          <p className="font-medium text-foreground">{company.name}</p>
                           <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                             <span>{company.totalServices} servicios</span>
                             <span>•</span>
@@ -412,9 +412,9 @@ export default function AdminDashboard() {
           </Card>
 
           {/* Top Técnicos */}
-          <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+          <Card className="bg-card border-border shadow-lg rounded-2xl">
             <CardHeader>
-              <CardTitle className="text-xl font-bold text-[#212121] dark:text-white flex items-center">
+              <CardTitle className="text-xl font-bold text-foreground flex items-center">
                 <WrenchIcon className="mr-3 h-6 w-6" />
                 Top Técnicos por Performance
               </CardTitle>
@@ -440,7 +440,7 @@ export default function AdminDashboard() {
                           {index + 1}
                         </div>
                         <div>
-                          <p className="font-medium text-[#212121] dark:text-white">{technician.name}</p>
+                          <p className="font-medium text-foreground">{technician.name}</p>
                           <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                             <span>{technician.completedServices} servicios</span>
                             <span>•</span>

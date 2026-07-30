@@ -44,6 +44,7 @@ import {
   createSupportTicket,
   updateTicketStatus,
   addTicketResponse,
+  uploadSupportAttachment,
 } from "@/actions/support"
 import type { SupportTicket, SupportMetrics, SupportFilters } from "@/types/support"
 import {
@@ -89,25 +90,15 @@ export default function SupportPage() {
 
   const loadData = async () => {
     try {
-      console.log("🔄 Cargando datos del módulo de soporte...")
       setLoading(true)
       setError(null)
 
       const [ticketsData, metricsData] = await Promise.all([getSupportTickets(filters), getSupportMetrics()])
 
-      console.log("📊 Datos obtenidos:", {
-        tickets: ticketsData.length,
-        metrics: metricsData,
-      })
-
       setTickets(ticketsData)
       setMetrics(metricsData)
-
-      if (ticketsData.length === 0) {
-        console.log("⚠️ No se obtuvieron tickets")
-      }
     } catch (error) {
-      console.error("❌ Error loading support data:", error)
+      console.error("Error loading support data:", error)
       setError("Error al cargar los datos de soporte")
       toast({
         title: "Error",
@@ -121,14 +112,25 @@ export default function SupportPage() {
 
   const handleCreateTicket = async () => {
     try {
+      // Upload files first if any
+      const attachments = []
+      for (const file of newTicketFiles) {
+        const formData = new FormData()
+        formData.append("file", file)
+        const uploadResult = await uploadSupportAttachment(formData)
+        if (uploadResult.success && uploadResult.data) {
+          attachments.push({
+            file_name: uploadResult.data.file_name,
+            file_size: uploadResult.data.file_size,
+            file_type: uploadResult.data.file_type,
+            file_url: uploadResult.data.file_url,
+          })
+        }
+      }
+
       const result = await createSupportTicket({
         ...newTicket,
-        attachments: newTicketFiles.map((file) => ({
-          file_name: file.name,
-          file_size: file.size,
-          file_type: file.type,
-          file_url: file.preview || "",
-        })),
+        attachments,
       })
 
       if (result.success) {

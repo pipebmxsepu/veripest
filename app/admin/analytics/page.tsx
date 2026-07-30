@@ -151,7 +151,7 @@ export default function AnalyticsPage() {
     return (
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center">
-          <Loader2Icon className="h-12 w-12 animate-spin text-[#212121] dark:text-white mx-auto mb-4" />
+          <Loader2Icon className="h-12 w-12 animate-spin text-foreground mx-auto mb-4" />
           <p className="text-slate-600 dark:text-slate-300 font-medium">Cargando analytics avanzados...</p>
         </div>
       </div>
@@ -173,11 +173,11 @@ export default function AnalyticsPage() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-gradient-to-br from-[#212121] to-[#2c2c2c] dark:from-[#1a1a1a] dark:to-[#212121] shadow-lg">
+            <div className="p-3 rounded-xl bg-gradient-to-br from-foreground via-muted to-card shadow-lg">
               <BarChart3Icon className="h-6 w-6 text-white" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-[#212121] dark:text-white">Analytics Avanzados</h1>
+              <h1 className="text-2xl font-bold text-foreground">Analytics Avanzados</h1>
               <p className="text-slate-600 dark:text-slate-300">Análisis completo del negocio y servicios</p>
             </div>
           </div>
@@ -189,7 +189,7 @@ export default function AnalyticsPage() {
             <Button
               onClick={() => cargarDatos(true)}
               disabled={refreshing}
-              className="bg-[#212121] hover:bg-[#2c2c2c] dark:bg-[#1a1a1a] dark:hover:bg-[#212121] text-white rounded-xl px-4 py-2 shadow-lg hover:shadow-xl transition-all"
+              className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl px-4 py-2 shadow-lg hover:shadow-xl transition-all"
             >
               {refreshing ? (
                 <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />
@@ -215,7 +215,7 @@ export default function AnalyticsPage() {
               <>
                 {/* Métricas Principales Financieras */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <div>
@@ -226,7 +226,7 @@ export default function AnalyticsPage() {
                               title="Ingresos por suscripciones"
                             />
                           </div>
-                          <p className="text-2xl font-bold text-[#212121] dark:text-white">
+                          <p className="text-2xl font-bold text-foreground">
                             ${analytics.finanzas.ingresosMensuales.actual.toLocaleString("es-CL")}
                           </p>
                           <div className="flex items-center mt-1">
@@ -249,12 +249,12 @@ export default function AnalyticsPage() {
                     </CardContent>
                   </Card>
 
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Ingresos Recurrentes</p>
-                          <p className="text-2xl font-bold text-[#212121] dark:text-white">
+                          <p className="text-2xl font-bold text-foreground">
                             ${analytics.finanzas.valorPromedioMensual.toLocaleString("es-CL")}
                           </p>
                           <p className="text-xs text-blue-600 mt-1">MRR Garantizado</p>
@@ -266,12 +266,12 @@ export default function AnalyticsPage() {
                     </CardContent>
                   </Card>
 
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Empresas Activas</p>
-                          <p className="text-2xl font-bold text-[#212121] dark:text-white">
+                          <p className="text-2xl font-bold text-foreground">
                             {analytics.empresas.activas}
                           </p>
                           <div className="flex items-center gap-2 mt-1">
@@ -287,12 +287,12 @@ export default function AnalyticsPage() {
                     </CardContent>
                   </Card>
 
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Tasa de Cancelación</p>
-                          <p className="text-2xl font-bold text-[#212121] dark:text-white">
+                          <p className="text-2xl font-bold text-foreground">
                             {analytics.empresas.tasaCancelacion.toFixed(1)}%
                           </p>
                           <p className="text-xs text-orange-600 mt-1">
@@ -308,9 +308,9 @@ export default function AnalyticsPage() {
                 </div>
 
                 {/* Gráfico de Tendencia Financiera */}
-                <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                <Card className="bg-card border-border shadow-lg rounded-2xl">
                   <CardHeader>
-                    <CardTitle className="text-xl font-bold text-[#212121] dark:text-white flex items-center">
+                    <CardTitle className="text-xl font-bold text-foreground flex items-center">
                       <LineChartIcon className="mr-3 h-6 w-6" />
                       Tendencia Financiera (Últimos 12 meses)
                     </CardTitle>
@@ -389,12 +389,12 @@ export default function AnalyticsPage() {
               <>
                 {/* Métricas Principales de Servicios */}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Total Servicios</p>
-                          <p className="text-2xl font-bold text-[#212121] dark:text-white">
+                          <p className="text-2xl font-bold text-foreground">
                             {servicesMetrics.totalServices}
                           </p>
                           <div className="flex items-center mt-1">
@@ -417,14 +417,14 @@ export default function AnalyticsPage() {
                     </CardContent>
                   </Card>
 
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="text-sm font-medium text-slate-700 dark:text-slate-300">
                             Ingresos por Servicios
                           </p>
-                          <p className="text-2xl font-bold text-[#212121] dark:text-white">
+                          <p className="text-2xl font-bold text-foreground">
                             ${servicesMetrics.totalRevenue.toLocaleString("es-CL")}
                           </p>
                           <p className="text-xs text-green-600 mt-1">
@@ -438,12 +438,12 @@ export default function AnalyticsPage() {
                     </CardContent>
                   </Card>
 
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Tasa Completación</p>
-                          <p className="text-2xl font-bold text-[#212121] dark:text-white">
+                          <p className="text-2xl font-bold text-foreground">
                             {servicesMetrics.completionRate.toFixed(1)}%
                           </p>
                           <p className="text-xs text-purple-600 mt-1">
@@ -457,13 +457,13 @@ export default function AnalyticsPage() {
                     </CardContent>
                   </Card>
 
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Satisfacción Cliente</p>
                           <div className="flex items-center gap-1">
-                            <p className="text-2xl font-bold text-[#212121] dark:text-white">
+                            <p className="text-2xl font-bold text-foreground">
                               {servicesMetrics.clientSatisfaction.toFixed(1)}
                             </p>
                             <StarIcon className="h-5 w-5 text-yellow-500 fill-current" />
@@ -481,9 +481,9 @@ export default function AnalyticsPage() {
                 {/* Gráficos de Servicios */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* Distribución de Servicios */}
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardHeader>
-                      <CardTitle className="text-xl font-bold text-[#212121] dark:text-white flex items-center">
+                      <CardTitle className="text-xl font-bold text-foreground flex items-center">
                         <PieChartIcon className="mr-3 h-6 w-6" />
                         Distribución de Servicios
                       </CardTitle>
@@ -517,9 +517,9 @@ export default function AnalyticsPage() {
                   </Card>
 
                   {/* Tendencia de Servicios */}
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardHeader>
-                      <CardTitle className="text-xl font-bold text-[#212121] dark:text-white flex items-center">
+                      <CardTitle className="text-xl font-bold text-foreground flex items-center">
                         <ActivityIcon className="mr-3 h-6 w-6" />
                         Tendencia de Servicios
                       </CardTitle>
@@ -555,9 +555,9 @@ export default function AnalyticsPage() {
                 {/* Rankings de Servicios */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                   {/* Top Empresas por Servicios */}
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardHeader>
-                      <CardTitle className="text-xl font-bold text-[#212121] dark:text-white flex items-center">
+                      <CardTitle className="text-xl font-bold text-foreground flex items-center">
                         <BuildingIcon className="mr-3 h-6 w-6" />
                         Top Empresas por Servicios
                       </CardTitle>
@@ -579,11 +579,11 @@ export default function AnalyticsPage() {
                               className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                             >
                               <div className="flex items-center gap-3">
-                                <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-[#212121] to-[#2c2c2c] text-white text-sm font-bold">
+                                <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-foreground via-muted to-card text-primary-foreground text-sm font-bold">
                                   {index + 1}
                                 </div>
                                 <div>
-                                  <p className="font-medium text-[#212121] dark:text-white">{company.name}</p>
+                                  <p className="font-medium text-foreground">{company.name}</p>
                                   <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                                     <span>{company.totalServices} servicios</span>
                                     <span>•</span>
@@ -607,9 +607,9 @@ export default function AnalyticsPage() {
                   </Card>
 
                   {/* Top Técnicos */}
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardHeader>
-                      <CardTitle className="text-xl font-bold text-[#212121] dark:text-white flex items-center">
+                      <CardTitle className="text-xl font-bold text-foreground flex items-center">
                         <WrenchIcon className="mr-3 h-6 w-6" />
                         Top Técnicos por Performance
                       </CardTitle>
@@ -635,7 +635,7 @@ export default function AnalyticsPage() {
                                   {index + 1}
                                 </div>
                                 <div>
-                                  <p className="font-medium text-[#212121] dark:text-white">{technician.name}</p>
+                                  <p className="font-medium text-foreground">{technician.name}</p>
                                   <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                                     <span>{technician.completedServices} servicios</span>
                                     <span>•</span>
@@ -667,9 +667,9 @@ export default function AnalyticsPage() {
             {analytics && servicesMetrics && (
               <>
                 {/* Comparación de Ingresos */}
-                <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                <Card className="bg-card border-border shadow-lg rounded-2xl">
                   <CardHeader>
-                    <CardTitle className="text-xl font-bold text-[#212121] dark:text-white flex items-center">
+                    <CardTitle className="text-xl font-bold text-foreground flex items-center">
                       <BarChart3Icon className="mr-3 h-6 w-6" />
                       Comparación de Ingresos: Suscripciones vs Servicios
                     </CardTitle>
@@ -721,7 +721,7 @@ export default function AnalyticsPage() {
 
                       <div className="flex items-center justify-center">
                         <div className="text-center">
-                          <div className="text-4xl font-bold mb-2 text-[#212121] dark:text-white">
+                          <div className="text-4xl font-bold mb-2 text-foreground">
                             $
                             {(
                               analytics.finanzas.ingresosMensuales.actual + servicesMetrics.totalRevenue
@@ -760,7 +760,7 @@ export default function AnalyticsPage() {
 
                 {/* Métricas Comparativas */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardContent className="p-4">
                       <div className="text-center">
                         <p className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Empresas Activas</p>
@@ -772,7 +772,7 @@ export default function AnalyticsPage() {
                     </CardContent>
                   </Card>
 
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardContent className="p-4">
                       <div className="text-center">
                         <p className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
@@ -786,7 +786,7 @@ export default function AnalyticsPage() {
                     </CardContent>
                   </Card>
 
-                  <Card className="bg-white dark:bg-[#1a1a1a] border-slate-200 dark:border-slate-700 shadow-lg rounded-2xl">
+                  <Card className="bg-card border-border shadow-lg rounded-2xl">
                     <CardContent className="p-4">
                       <div className="text-center">
                         <p className="text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Técnicos Activos</p>
