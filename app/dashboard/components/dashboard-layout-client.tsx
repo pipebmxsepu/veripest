@@ -291,7 +291,7 @@ export function DashboardLayoutClient({
     <div className="flex h-screen overflow-hidden bg-gray-100 dark:bg-[#0f0f17] p-2">
       {/* Sidebar Desktop — floating dark panel */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 rounded-2xl bg-[#1a1a2e] shadow-lg shadow-black/10 transition-all duration-300 ease-in-out relative ${
+        className={`hidden lg:flex flex-col shrink-0 rounded-2xl bg-[#1a1a2e] transition-all duration-300 ease-in-out relative ${
           collapsed ? "w-[68px]" : "w-[260px]"
         }`}
         onMouseEnter={() => setIsHoveringSidebar(true)}
@@ -331,7 +331,7 @@ export function DashboardLayoutClient({
       </Sheet>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto bg-white dark:bg-[#141420] rounded-2xl shadow-sm">
+      <main className="flex-1 overflow-y-auto bg-white dark:bg-[#141420] rounded-2xl">
         <div className="p-4 sm:p-6 lg:p-8">{children}</div>
       </main>
     </div>
