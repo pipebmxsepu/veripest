@@ -1,7 +1,6 @@
 import type React from "react"
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
-import { SidebarProvider } from "@/components/ui/sidebar"
 import { DashboardLayoutClient } from "./components/dashboard-layout-client"
 import { getPendingStockRequestsCount } from "@/actions/stock-requests"
 
@@ -87,15 +86,13 @@ export default async function DashboardLayout({
   const pendingStockRequests = await getPendingStockRequestsCount()
 
   return (
-    <SidebarProvider>
-      <DashboardLayoutClient
-        user={user}
-        profile={profile}
-        company={company}
-        pendingStockRequests={pendingStockRequests}
-      >
-        {children}
-      </DashboardLayoutClient>
-    </SidebarProvider>
+    <DashboardLayoutClient
+      user={user}
+      profile={profile}
+      company={company}
+      pendingStockRequests={pendingStockRequests}
+    >
+      {children}
+    </DashboardLayoutClient>
   )
 }

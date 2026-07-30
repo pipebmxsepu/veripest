@@ -47,6 +47,9 @@ import {
   SidebarMenuItem,
   SidebarSeparator,
   SidebarInset,
+  SidebarProvider,
+  SidebarTrigger,
+  SidebarRail,
   useSidebar,
 } from "@/components/ui/sidebar"
 import { createClient } from "@/lib/supabase/client"
@@ -135,8 +138,8 @@ export function DashboardLayoutClient({
   }
 
   return (
-    <>
-    <Sidebar variant="inset">
+    <SidebarProvider>
+    <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
@@ -286,13 +289,27 @@ export function DashboardLayoutClient({
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarFooter>
+      <SidebarRail />
     </Sidebar>
 
     <SidebarInset>
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-4">
+        <SidebarTrigger className="-ml-1" />
+        <div className="flex-1" />
+        <Button
+          onClick={handleSignOut}
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground hover:text-foreground"
+        >
+          <LogOut className="h-4 w-4 mr-1" />
+          <span className="hidden sm:inline">Cerrar Sesión</span>
+        </Button>
+      </header>
       <div className="flex flex-1 flex-col">
         {children}
       </div>
     </SidebarInset>
-    </>
+    </SidebarProvider>
   )
 }
