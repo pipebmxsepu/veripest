@@ -1,4 +1,4 @@
-import { getTechnicians } from "@/actions/users"
+import { getTechnicianById } from "@/actions/users"
 import {
   getTechnicianSpecialties,
   getTechnicianCertifications,
@@ -14,21 +14,22 @@ export const revalidate = 0
 
 export default async function TechnicianDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const techniciansResult = await getTechnicians()
-  const technicians = techniciansResult.success ? techniciansResult.data : []
-  const technician = technicians.find((t: any) => t.id === id)
 
-  if (!technician) {
+  const techResult = await getTechnicianById(id)
+
+  if (!techResult.success || !techResult.data) {
     redirect("/dashboard/technicians")
   }
 
+  const technician = techResult.data
+
   const [specialtiesResult, certificationsResult, availabilityResult, absencesResult, performanceResult] =
     await Promise.all([
-      getTechnicianSpecialties(params.id),
-      getTechnicianCertifications(params.id),
-      getTechnicianAvailability(params.id),
-      getTechnicianAbsences(params.id),
-      getTechnicianPerformance(params.id),
+      getTechnicianSpecialties(id),
+      getTechnicianCertifications(id),
+      getTechnicianAvailability(id),
+      getTechnicianAbsences(id),
+      getTechnicianPerformance(id),
     ])
 
   return (

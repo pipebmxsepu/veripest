@@ -707,6 +707,34 @@ export async function getTechnicians() {
   }
 }
 
+export async function getTechnicianById(id: string) {
+  try {
+    const supabase = await createClient()
+    const adminClient = createAdminClient()
+
+    const { data: tech, error } = await supabase
+      .from("user_profiles")
+      .select("id, full_name, phone, is_active, role, rut, signature_url, max_daily_minutes, company_id")
+      .eq("id", id)
+      .eq("role", "technician")
+      .single()
+
+    if (error || !tech) {
+      return { success: false, error: "Técnico no encontrado" }
+    }
+
+    let email = ""
+    if (adminClient) {
+      const { data: authUser } = await adminClient.auth.admin.getUserById(id)
+      email = authUser?.user?.email || ""
+    }
+
+    return { success: true, data: { ...tech, email } }
+  } catch (error) {
+    return { success: false, error: "Error al obtener técnico" }
+  }
+}
+
 // CRUD FUNCTIONS FOR TECHNICIANS
 
 // CREAR TÉCNICO
