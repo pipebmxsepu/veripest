@@ -35,6 +35,56 @@ async function checkGlobalAdminRole() {
   }
 }
 
+export async function getPlansPageData() {
+  const authCheck = await checkGlobalAdminRole()
+  if (!authCheck.success) return { plans: [], companies: [], companiesWithSubscriptions: [] }
+
+  try {
+    const supabase = await createClient()
+
+    const [plansResult, companiesResult, subscriptionsResult] = await Promise.all([
+      supabase.from("plans").select("*").order("suggested_price", { ascending: true }),
+      supabase.from("companies").select("id, name, contact_email, status, plan_id, trial_ends_at, created_at").order("name"),
+      supabase.from("company_subscriptions").select("id, company_id, plan_id, monthly_price, next_billing_date, status").eq("status", "active"),
+    ])
+
+    const plansData = plansResult.data || []
+    const companiesData = companiesResult.data || []
+    const subscriptionsData = subscriptionsResult.data || []
+
+    const subscribedCompanyIds = new Set(subscriptionsData.map((s) => s.company_id))
+    const plansMap = new Map(plansData.map((p) => [p.id, p]))
+
+    const enrichedCompanies = companiesData.map((company) => {
+      const hasActiveSubscription = subscribedCompanyIds.has(company.id)
+      let canBeSubscribed = false
+      let statusMessage = ""
+      if (hasActiveSubscription) { statusMessage = "Con suscripción"; canBeSubscribed = false }
+      else if (company.status === "active") { statusMessage = "Sin suscripción"; canBeSubscribed = true }
+      else if (company.status === "trial") { statusMessage = "En prueba"; canBeSubscribed = true }
+      else if (company.status === "inactive") { statusMessage = "Inactiva"; canBeSubscribed = true }
+      else { statusMessage = "No disponible"; canBeSubscribed = false }
+      return { ...company, canBeSubscribed, statusMessage }
+    })
+
+    const companiesWithSubscriptions = companiesData
+      .filter((c) => subscribedCompanyIds.has(c.id))
+      .map((c) => {
+        const sub = subscriptionsData.find((s) => s.company_id === c.id)
+        const plan = sub?.plan_id ? plansMap.get(sub.plan_id) : null
+        return {
+          ...c, canBeSubscribed: false, statusMessage: "Con suscripción",
+          subscription: sub ? { id: sub.id, plan_id: sub.plan_id, plan_name: plan?.name || "Desconocido", monthly_price: sub.monthly_price, next_billing_date: sub.next_billing_date, status: sub.status } : undefined,
+        }
+      })
+
+    return { plans: plansData, companies: enrichedCompanies, companiesWithSubscriptions }
+  } catch (error) {
+    console.error("Error fetching plans page data:", error)
+    return { plans: [], companies: [], companiesWithSubscriptions: [] }
+  }
+}
+
 // CREAR PLAN
 export async function createPlan(formData: FormData) {
   const authCheck = await checkGlobalAdminRole()

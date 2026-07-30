@@ -13,11 +13,25 @@ import type {
   TransferType,
 } from "@/types/operational"
 
+async function checkAuth() {
+  try {
+    const supabase = await createClient()
+    const { data: { user }, error } = await supabase.auth.getUser()
+    if (error || !user) return { success: false }
+    return { success: true, userId: user.id }
+  } catch {
+    return { success: false }
+  }
+}
+
 // =====================================================
 // PRODUCTOS DE INVENTARIO
 // =====================================================
 
 export async function getInventoryProducts(): Promise<InventoryProduct[]> {
+  const auth = await checkAuth()
+  if (!auth.success) return []
+
   const supabase = await createClient()
 
   const { data: products, error } = await supabase
@@ -35,6 +49,9 @@ export async function getInventoryProducts(): Promise<InventoryProduct[]> {
 }
 
 export async function getInventoryProductById(productId: string): Promise<InventoryProduct | null> {
+  const auth = await checkAuth()
+  if (!auth.success) return null
+
   const supabase = await createClient()
 
   const { data: product, error } = await supabase.from("inventory_products").select("*").eq("id", productId).single()
@@ -66,6 +83,9 @@ export async function createInventoryProduct(productData: {
   storage_conditions?: string
   expiration_months?: number
 }): Promise<{ success: boolean; error?: string; product?: InventoryProduct }> {
+  const auth = await checkAuth()
+  if (!auth.success) return { success: false, error: "No autenticado" }
+
   const supabase = await createClient()
 
   const {
@@ -110,6 +130,9 @@ export async function updateInventoryProduct(
   productId: string,
   productData: Partial<InventoryProduct>,
 ): Promise<{ success: boolean; error?: string }> {
+  const auth = await checkAuth()
+  if (!auth.success) return { success: false, error: "No autenticado" }
+
   const supabase = await createClient()
 
   const { error } = await supabase
@@ -130,6 +153,9 @@ export async function updateInventoryProduct(
 }
 
 export async function deleteInventoryProduct(productId: string): Promise<{ success: boolean; error?: string }> {
+  const auth = await checkAuth()
+  if (!auth.success) return { success: false, error: "No autenticado" }
+
   const supabase = await createClient()
 
   // Soft delete - mark as inactive
@@ -152,6 +178,9 @@ export async function deleteInventoryProduct(productId: string): Promise<{ succe
 // =====================================================
 
 export async function getInventoryMovements(productId?: string): Promise<InventoryMovement[]> {
+  const auth = await checkAuth()
+  if (!auth.success) return []
+
   const supabase = await createClient()
 
   let query = supabase
@@ -187,6 +216,9 @@ export async function createInventoryMovement(movementData: {
   reference_id?: string
   notes?: string
 }): Promise<{ success: boolean; error?: string }> {
+  const auth = await checkAuth()
+  if (!auth.success) return { success: false, error: "No autenticado" }
+
   const supabase = await createClient()
 
   const {
@@ -277,6 +309,9 @@ export async function createInventoryMovement(movementData: {
 // =====================================================
 
 export async function getInventoryAlerts(): Promise<InventoryAlert[]> {
+  const auth = await checkAuth()
+  if (!auth.success) return []
+
   const supabase = await createClient()
 
   const { data: alerts, error } = await supabase
@@ -297,6 +332,9 @@ export async function getInventoryAlerts(): Promise<InventoryAlert[]> {
 }
 
 export async function resolveInventoryAlert(alertId: string): Promise<{ success: boolean; error?: string }> {
+  const auth = await checkAuth()
+  if (!auth.success) return { success: false, error: "No autenticado" }
+
   const supabase = await createClient()
 
   const {
@@ -329,6 +367,9 @@ export async function resolveInventoryAlert(alertId: string): Promise<{ success:
 // =====================================================
 
 export async function getTechnicianWarehouses(): Promise<TechnicianWarehouse[]> {
+  const auth = await checkAuth()
+  if (!auth.success) return []
+
   const supabase = await createClient()
 
   const { data: warehouses, error } = await supabase
@@ -352,6 +393,9 @@ export async function createTechnicianWarehouse(warehouseData: {
   technician_id: string
   warehouse_name: string
 }): Promise<{ success: boolean; error?: string; warehouse?: TechnicianWarehouse }> {
+  const auth = await checkAuth()
+  if (!auth.success) return { success: false, error: "No autenticado" }
+
   const supabase = await createClient()
 
   const {
@@ -409,6 +453,9 @@ export async function createTechnicianWarehouse(warehouseData: {
 // =====================================================
 
 export async function getWarehouseTransfers(): Promise<WarehouseTransfer[]> {
+  const auth = await checkAuth()
+  if (!auth.success) return []
+
   const supabase = await createClient()
 
   const { data: transfers, error } = await supabase
@@ -440,6 +487,9 @@ export async function createWarehouseTransfer(transferData: {
   unit_cost?: number
   reason?: string
 }): Promise<{ success: boolean; error?: string }> {
+  const auth = await checkAuth()
+  if (!auth.success) return { success: false, error: "No autenticado" }
+
   const supabase = await createClient()
 
   const {
@@ -642,6 +692,9 @@ export async function getTechnicianSpendingReport(): Promise<
     top_products: Array<{ name: string; quantity: number; cost: number }>
   }>
 > {
+  const auth = await checkAuth()
+  if (!auth.success) return []
+
   const supabase = await createClient()
 
   const {
@@ -753,6 +806,9 @@ export async function getInventoryStats(): Promise<{
   outOfStockProducts: number
   pendingAlerts: number
 }> {
+  const auth = await checkAuth()
+  if (!auth.success) return { totalProducts: 0, totalStockValue: 0, lowStockProducts: 0, outOfStockProducts: 0, pendingAlerts: 0 }
+
   const supabase = await createClient()
 
   const { data: products } = await supabase
@@ -813,6 +869,9 @@ export async function getServiceProductConsumption(): Promise<
     applied_at: string
   }>
 > {
+  const auth = await checkAuth()
+  if (!auth.success) return []
+
   const supabase = await createClient()
 
   const {

@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { getPlansPageData } from "@/actions/plans"
 import { useToast } from "@/components/ui/use-toast"
 import {
   CreditCardIcon,
@@ -104,42 +105,10 @@ export default function PlansPage() {
   const fetchData = async () => {
     setLoading(true)
     try {
-      const supabaseModule = await import("@/lib/supabase/client")
-      const supabase = supabaseModule.createClient()
-
-      const { data: plansData } = await supabase.from("plans").select("*").order("suggested_price", { ascending: true })
-      const { data: companiesData } = await supabase.from("companies").select("id, name, contact_email, status, plan_id, trial_ends_at, created_at").order("name")
-      const { data: subscriptionsData } = await supabase.from("company_subscriptions").select("id, company_id, plan_id, monthly_price, next_billing_date, status").eq("status", "active")
-
-      const subscribedCompanyIds = new Set(subscriptionsData?.map((s) => s.company_id) || [])
-      const plansMap = new Map(plansData?.map((p) => [p.id, p]) || [])
-
-      const enrichedCompanies = companiesData?.map((company) => {
-        const hasActiveSubscription = subscribedCompanyIds.has(company.id)
-        let canBeSubscribed = false
-        let statusMessage = ""
-        if (hasActiveSubscription) { statusMessage = "Con suscripción"; canBeSubscribed = false }
-        else if (company.status === "active") { statusMessage = "Sin suscripción"; canBeSubscribed = true }
-        else if (company.status === "trial") { statusMessage = "En prueba"; canBeSubscribed = true }
-        else if (company.status === "inactive") { statusMessage = "Inactiva"; canBeSubscribed = true }
-        else { statusMessage = "No disponible"; canBeSubscribed = false }
-        return { ...company, canBeSubscribed, statusMessage }
-      }) || []
-
-      const companiesWithSubs: CompanyWithSubscription[] = companiesData
-        ?.filter((c) => subscribedCompanyIds.has(c.id))
-        .map((c) => {
-          const sub = subscriptionsData?.find((s) => s.company_id === c.id)
-          const plan = sub?.plan_id ? plansMap.get(sub.plan_id) : null
-          return {
-            ...c, canBeSubscribed: false, statusMessage: "Con suscripción",
-            subscription: sub ? { id: sub.id, plan_id: sub.plan_id, plan_name: plan?.name || "Desconocido", monthly_price: sub.monthly_price, next_billing_date: sub.next_billing_date, status: sub.status } : undefined,
-          }
-        }) || []
-
-      setPlans(plansData || [])
-      setCompanies(enrichedCompanies)
-      setCompaniesWithSubscriptions(companiesWithSubs)
+      const result = await getPlansPageData()
+      setPlans(result.plans)
+      setCompanies(result.companies)
+      setCompaniesWithSubscriptions(result.companiesWithSubscriptions)
     } catch {
       toast({ title: "Error", description: "No se pudieron cargar los datos", variant: "destructive" })
     } finally {
