@@ -1,6 +1,7 @@
 import type React from "react"
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
+import { SidebarProvider } from "@/components/ui/sidebar"
 import { DashboardLayoutClient } from "./components/dashboard-layout-client"
 import { getPendingStockRequestsCount } from "@/actions/stock-requests"
 
@@ -36,7 +37,6 @@ export default async function DashboardLayout({
   }
 
   if (profile.role !== "company_admin") {
-    // Si es global_admin, redirigir al portal admin
     if (profile.role === "global_admin") {
       redirect("/admin")
     }
@@ -55,16 +55,47 @@ export default async function DashboardLayout({
     company = companyData
   }
 
+  // Si la empresa no existe o está inactiva, mostrar error
+  if (!company) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center space-y-4">
+          <h1 className="text-2xl font-bold text-destructive">Empresa no encontrada</h1>
+          <p className="text-muted-foreground">
+            Tu cuenta no está asociada a una empresa válida. Contacta al administrador.
+          </p>
+          <a href="/login" className="text-primary underline">Volver al login</a>
+        </div>
+      </div>
+    )
+  }
+
+  if (company.status === "inactive") {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center space-y-4">
+          <h1 className="text-2xl font-bold text-destructive">Empresa inactiva</h1>
+          <p className="text-muted-foreground">
+            La empresa <strong>{company.name}</strong> está inactiva. Contacta al administrador para reactivarla.
+          </p>
+          <a href="/login" className="text-primary underline">Volver al login</a>
+        </div>
+      </div>
+    )
+  }
+
   const pendingStockRequests = await getPendingStockRequestsCount()
 
   return (
-    <DashboardLayoutClient
-      user={user}
-      profile={profile}
-      company={company}
-      pendingStockRequests={pendingStockRequests}
-    >
-      {children}
-    </DashboardLayoutClient>
+    <SidebarProvider>
+      <DashboardLayoutClient
+        user={user}
+        profile={profile}
+        company={company}
+        pendingStockRequests={pendingStockRequests}
+      >
+        {children}
+      </DashboardLayoutClient>
+    </SidebarProvider>
   )
 }
