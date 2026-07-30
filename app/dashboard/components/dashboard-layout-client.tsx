@@ -294,7 +294,7 @@ export function DashboardLayoutClient({
               )}
             </button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56 rounded-xl">
+          <DropdownMenuContent align="end" className="w-56 rounded-xl z-[100]">
             <DropdownMenuLabel className="text-xs">Mi Cuenta</DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild className="rounded-lg text-xs cursor-pointer">
@@ -320,7 +320,7 @@ export function DashboardLayoutClient({
     }`}>
       {/* Sidebar Desktop — floating panel */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 rounded-2xl transition-all duration-300 ease-in-out relative ${
+        className={`hidden lg:flex flex-col shrink-0 rounded-2xl transition-all duration-300 ease-in-out relative overflow-visible ${
           isDark ? "bg-white" : "bg-[#1a1a2e]"
         } ${collapsed ? "w-[68px]" : "w-[240px]"}`}
       >
