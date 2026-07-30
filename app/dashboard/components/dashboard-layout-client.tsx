@@ -33,7 +33,6 @@ import {
   Moon,
   DollarSign,
   Receipt,
-  ClipboardList,
   LifeBuoy,
 } from "lucide-react"
 import { createClient } from "@/lib/supabase/client"
@@ -78,18 +77,12 @@ export function DashboardLayoutClient({
 
   const navigationSections: NavSection[] = [
     {
-      title: "Principal",
-      items: [
-        { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-      ],
-    },
-    {
       title: "Operaciones",
       items: [
+        { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
         { name: "Clientes", href: "/dashboard/clients", icon: Users },
         { name: "Servicios", href: "/dashboard/services", icon: Calendar },
         { name: "Técnicos", href: "/dashboard/technicians", icon: Wrench },
-        { name: "Órdenes", href: "/dashboard/orders", icon: ClipboardList },
       ],
     },
     {
@@ -108,9 +101,10 @@ export function DashboardLayoutClient({
     {
       title: "Sistema",
       items: [
+        { name: "Recursos Humanos", href: "/dashboard/hr", icon: Wrench },
         { name: "Reportes", href: "/dashboard/reports", icon: FileText },
-        { name: "Configuración", href: "/dashboard/settings", icon: Settings },
         { name: "Soporte", href: "/dashboard/support", icon: LifeBuoy },
+        { name: "Configuración", href: "/dashboard/settings", icon: Settings },
       ],
     },
   ]
