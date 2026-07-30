@@ -10,9 +10,10 @@ export function CreateDeviceTypeButton() {
 
   return (
     <>
-      <Button onClick={() => setIsOpen(true)}>
+      <Button onClick={() => setIsOpen(true)} className="bg-gradient-to-r from-violet-500 to-violet-600 hover:from-violet-600 hover:to-violet-700 text-white shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl">
         <Plus className="mr-2 h-4 w-4" />
-        Crear Tipo de Dispositivo
+        <span className="hidden sm:inline">Crear Tipo</span>
+        <span className="sm:hidden">Nuevo</span>
       </Button>
 
       <CreateDeviceTypeDialog open={isOpen} onOpenChange={setIsOpen} onSuccess={() => window.location.reload()} />

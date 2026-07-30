@@ -1,7 +1,6 @@
 "use client"
 
 import { Badge } from "@/components/ui/badge"
-
 import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -9,8 +8,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { Card } from "@/components/ui/card"
-import { Plus, Trash2, GripVertical } from "lucide-react"
+import { Card, CardContent } from "@/components/ui/card"
+import { Plus, Trash2, GripVertical, Settings2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import {
   getDeviceTypeCustomFields,
@@ -120,46 +119,53 @@ export function ManageFormFieldsDialog({ open, onOpenChange, deviceType }: Manag
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background border rounded-2xl">
         <DialogHeader>
-          <DialogTitle>Formulario de Inspección: {deviceType.name}</DialogTitle>
+          <DialogTitle className="text-xl font-bold text-foreground flex items-center gap-2">
+            <div className="p-2 rounded-xl bg-violet-500/10">
+              <Settings2 className="h-5 w-5 text-violet-600" />
+            </div>
+            Formulario: {deviceType.name}
+          </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
           {/* Existing Fields */}
           <div>
-            <h3 className="text-sm font-semibold mb-3">Campos Actuales</h3>
+            <h3 className="text-sm font-semibold text-foreground mb-3">Campos Actuales ({fields.length})</h3>
             {fields.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No hay campos definidos para este tipo de dispositivo</p>
+              <div className="text-center py-8 rounded-xl bg-muted/50 border border-dashed border-border">
+                <p className="text-sm text-muted-foreground">No hay campos definidos para este tipo de dispositivo</p>
+              </div>
             ) : (
               <div className="space-y-2">
                 {fields.map((field) => (
-                  <Card key={field.id} className="p-4">
-                    <div className="flex items-center gap-4">
-                      <GripVertical className="h-4 w-4 text-muted-foreground" />
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium text-sm">{field.field_label}</span>
-                          <Badge variant="outline" className="text-xs">
-                            {field.field_type}
-                          </Badge>
-                          {field.is_required && (
-                            <Badge variant="secondary" className="text-xs">
-                              Requerido
-                            </Badge>
-                          )}
+                  <Card key={field.id} className="bg-background border rounded-xl">
+                    <CardContent className="p-4">
+                      <div className="flex items-center gap-4">
+                        <GripVertical className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-medium text-sm text-foreground">{field.field_label}</span>
+                            <Badge variant="outline" className="text-xs rounded-full">{field.field_type}</Badge>
+                            {field.is_required && (
+                              <Badge className="text-xs rounded-full bg-violet-100 dark:bg-violet-900/30 text-violet-800 dark:text-violet-200 border-violet-200 dark:border-violet-800">
+                                Requerido
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-1">ID: {field.field_name}</p>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-1">Campo: {field.field_name}</p>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => handleDeleteField(field.id)}
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10 rounded-lg flex-shrink-0"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => handleDeleteField(field.id)}
-                        className="text-destructive hover:text-destructive"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
+                    </CardContent>
                   </Card>
                 ))}
               </div>
@@ -168,81 +174,80 @@ export function ManageFormFieldsDialog({ open, onOpenChange, deviceType }: Manag
 
           {/* Add New Field */}
           <div>
-            <h3 className="text-sm font-semibold mb-3">Agregar Nuevo Campo</h3>
-            <Card className="p-4">
-              <div className="grid gap-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="field_name">Nombre del Campo (ID)</Label>
-                    <Input
-                      id="field_name"
-                      value={newField.field_name}
-                      onChange={(e) => setNewField({ ...newField, field_name: e.target.value })}
-                      placeholder="ej: estado_cebo"
-                    />
+            <h3 className="text-sm font-semibold text-foreground mb-3">Agregar Nuevo Campo</h3>
+            <Card className="bg-muted/30 border border-dashed border-border rounded-xl">
+              <CardContent className="p-4">
+                <div className="grid gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-foreground">Nombre del Campo (ID)</Label>
+                      <Input
+                        value={newField.field_name}
+                        onChange={(e) => setNewField({ ...newField, field_name: e.target.value })}
+                        placeholder="ej: estado_cebo"
+                        className="rounded-xl border-input bg-background"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-foreground">Etiqueta (Visible)</Label>
+                      <Input
+                        value={newField.field_label}
+                        onChange={(e) => setNewField({ ...newField, field_label: e.target.value })}
+                        placeholder="ej: Estado del Cebo"
+                        className="rounded-xl border-input bg-background"
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <Label htmlFor="field_label">Etiqueta (Visible)</Label>
-                    <Input
-                      id="field_label"
-                      value={newField.field_label}
-                      onChange={(e) => setNewField({ ...newField, field_label: e.target.value })}
-                      placeholder="ej: Estado del Cebo"
-                    />
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-foreground">Tipo de Campo</Label>
+                      <Select value={newField.field_type} onValueChange={(value: any) => setNewField({ ...newField, field_type: value })}>
+                        <SelectTrigger className="rounded-xl border-input bg-background">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl bg-background border shadow-lg">
+                          <SelectItem value="text">Texto</SelectItem>
+                          <SelectItem value="number">Número</SelectItem>
+                          <SelectItem value="select">Selección</SelectItem>
+                          <SelectItem value="multiselect">Selección Múltiple</SelectItem>
+                          <SelectItem value="boolean">Sí/No</SelectItem>
+                          <SelectItem value="date">Fecha</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="flex items-center gap-2 pt-6">
+                      <Switch
+                        checked={newField.is_required}
+                        onCheckedChange={(checked) => setNewField({ ...newField, is_required: checked })}
+                      />
+                      <Label className="text-sm font-medium text-foreground">Campo Requerido</Label>
+                    </div>
                   </div>
+
+                  {(newField.field_type === "select" || newField.field_type === "multiselect") && (
+                    <div className="space-y-2">
+                      <Label className="text-sm font-medium text-foreground">Opciones (separadas por coma)</Label>
+                      <Input
+                        value={newField.field_options.join(", ")}
+                        onChange={(e) =>
+                          setNewField({
+                            ...newField,
+                            field_options: e.target.value.split(",").map((opt) => opt.trim()),
+                          })
+                        }
+                        placeholder="ej: Bueno, Regular, Malo"
+                        className="rounded-xl border-input bg-background"
+                      />
+                    </div>
+                  )}
+
+                  <Button onClick={handleAddField} className="w-full bg-gradient-to-r from-violet-500 to-violet-600 hover:from-violet-600 hover:to-violet-700 text-white rounded-xl">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Agregar Campo
+                  </Button>
                 </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="field_type">Tipo de Campo</Label>
-                    <Select
-                      value={newField.field_type}
-                      onValueChange={(value: any) => setNewField({ ...newField, field_type: value })}
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="text">Texto</SelectItem>
-                        <SelectItem value="number">Número</SelectItem>
-                        <SelectItem value="select">Selección</SelectItem>
-                        <SelectItem value="multiselect">Selección Múltiple</SelectItem>
-                        <SelectItem value="boolean">Sí/No</SelectItem>
-                        <SelectItem value="date">Fecha</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="flex items-center gap-2 pt-8">
-                    <Switch
-                      checked={newField.is_required}
-                      onCheckedChange={(checked) => setNewField({ ...newField, is_required: checked })}
-                    />
-                    <Label>Campo Requerido</Label>
-                  </div>
-                </div>
-
-                {(newField.field_type === "select" || newField.field_type === "multiselect") && (
-                  <div>
-                    <Label htmlFor="field_options">Opciones (separadas por coma)</Label>
-                    <Input
-                      id="field_options"
-                      value={newField.field_options.join(", ")}
-                      onChange={(e) =>
-                        setNewField({
-                          ...newField,
-                          field_options: e.target.value.split(",").map((opt) => opt.trim()),
-                        })
-                      }
-                      placeholder="ej: Bueno, Regular, Malo"
-                    />
-                  </div>
-                )}
-
-                <Button onClick={handleAddField} className="w-full">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Agregar Campo
-                </Button>
-              </div>
+              </CardContent>
             </Card>
           </div>
         </div>

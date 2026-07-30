@@ -2,9 +2,9 @@
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Settings2, Plus } from "lucide-react"
+import { Settings2, Plus, CpuIcon } from "lucide-react"
 import { ManageFormFieldsDialog } from "./manage-form-fields-dialog"
 import { CreateDeviceTypeDialog } from "./create-device-type-dialog"
 
@@ -31,12 +31,30 @@ const categoryLabels: Record<string, string> = {
 }
 
 const categoryColors: Record<string, string> = {
-  desratizacion: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-  desinsectacion: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
-  control_aves: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-  higienizado: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-  sanitizacion: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-  exclusion_plagas: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
+  desratizacion: "bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-200 border-red-200 dark:border-red-800",
+  desinsectacion: "bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-200 border-orange-200 dark:border-orange-800",
+  control_aves: "bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-200 border-blue-200 dark:border-blue-800",
+  higienizado: "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-200 border-green-200 dark:border-green-800",
+  sanitizacion: "bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-200 border-purple-200 dark:border-purple-800",
+  exclusion_plagas: "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-200 border-yellow-200 dark:border-yellow-800",
+}
+
+const categoryIconBg: Record<string, string> = {
+  desratizacion: "bg-red-500/10",
+  desinsectacion: "bg-orange-500/10",
+  control_aves: "bg-blue-500/10",
+  higienizado: "bg-green-500/10",
+  sanitizacion: "bg-purple-500/10",
+  exclusion_plagas: "bg-yellow-500/10",
+}
+
+const categoryIconColor: Record<string, string> = {
+  desratizacion: "text-red-600 dark:text-red-400",
+  desinsectacion: "text-orange-600 dark:text-orange-400",
+  control_aves: "text-blue-600 dark:text-blue-400",
+  higienizado: "text-green-600 dark:text-green-400",
+  sanitizacion: "text-purple-600 dark:text-purple-400",
+  exclusion_plagas: "text-yellow-600 dark:text-yellow-400",
 }
 
 export function DeviceTypesTable({ deviceTypes }: DeviceTypesTableProps) {
@@ -44,35 +62,31 @@ export function DeviceTypesTable({ deviceTypes }: DeviceTypesTableProps) {
   const [isFormDialogOpen, setIsFormDialogOpen] = useState(false)
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false)
 
-  console.log("[v0] DeviceTypesTable rendering with", deviceTypes.length, "device types")
-
   if (deviceTypes.length === 0) {
     return (
       <>
-        <Card className="p-12">
-          <div className="flex flex-col items-center justify-center text-center space-y-4">
-            <div className="rounded-full bg-muted p-4">
-              <Settings2 className="h-8 w-8 text-muted-foreground" />
+        <Card className="bg-card border shadow-lg rounded-2xl">
+          <CardContent className="py-16 px-4">
+            <div className="flex flex-col items-center justify-center text-center space-y-4">
+              <div className="p-4 rounded-2xl bg-violet-500/10">
+                <CpuIcon className="h-10 w-10 text-violet-600 dark:text-violet-400" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-lg font-semibold text-foreground">No hay tipos de dispositivos</h3>
+                <p className="text-sm text-muted-foreground max-w-md">
+                  Comienza creando los tipos de dispositivos que estarán disponibles para todas las empresas. Cada tipo
+                  puede tener su propio formulario de inspección personalizado.
+                </p>
+              </div>
+              <Button onClick={() => setIsCreateDialogOpen(true)} className="bg-gradient-to-r from-violet-500 to-violet-600 hover:from-violet-600 hover:to-violet-700 text-white rounded-xl">
+                <Plus className="mr-2 h-4 w-4" />
+                Crear Primer Tipo
+              </Button>
             </div>
-            <div className="space-y-2">
-              <h3 className="text-lg font-semibold">No hay tipos de dispositivos</h3>
-              <p className="text-sm text-muted-foreground max-w-md">
-                Comienza creando los tipos de dispositivos que estarán disponibles para todas las empresas. Cada tipo
-                puede tener su propio formulario de inspección personalizado.
-              </p>
-            </div>
-            <Button onClick={() => setIsCreateDialogOpen(true)} size="lg">
-              <Plus className="mr-2 h-4 w-4" />
-              Crear Primer Tipo de Dispositivo
-            </Button>
-          </div>
+          </CardContent>
         </Card>
 
-        <CreateDeviceTypeDialog
-          open={isCreateDialogOpen}
-          onOpenChange={setIsCreateDialogOpen}
-          onSuccess={() => window.location.reload()}
-        />
+        <CreateDeviceTypeDialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen} onSuccess={() => window.location.reload()} />
       </>
     )
   }
@@ -95,48 +109,57 @@ export function DeviceTypesTable({ deviceTypes }: DeviceTypesTableProps) {
 
   return (
     <>
-      <div className="space-y-6">
+      <div className="space-y-4">
         {Object.entries(groupedByCategory).map(([category, types]) => (
-          <Card key={category} className="p-6">
-            <div className="mb-4">
-              <Badge className={categoryColors[category]}>{categoryLabels[category] || category}</Badge>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {types.map((deviceType) => (
-                <Card key={deviceType.id} className="p-4 hover:shadow-md transition-shadow">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-semibold text-sm mb-1 truncate">{deviceType.name}</h3>
-                      {deviceType.description && (
-                        <p className="text-xs text-muted-foreground line-clamp-2">{deviceType.description}</p>
-                      )}
-                      {deviceType.company && (
-                        <p className="text-xs text-muted-foreground mt-2">Empresa: {deviceType.company.name}</p>
-                      )}
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleManageForm(deviceType)}
-                      className="shrink-0"
-                    >
-                      <Settings2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </Card>
-              ))}
-            </div>
+          <Card key={category} className="bg-card border shadow-lg rounded-2xl overflow-hidden">
+            <CardHeader className="bg-muted/50 border-b border-border p-4 sm:p-5">
+              <CardTitle className="flex items-center gap-3">
+                <div className={`p-2 rounded-xl ${categoryIconBg[category] || "bg-gray-500/10"}`}>
+                  <Settings2 className={`h-4 w-4 ${categoryIconColor[category] || "text-gray-600"}`} />
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-lg font-bold text-foreground">{categoryLabels[category] || category}</span>
+                  <Badge className={`rounded-full text-xs ${categoryColors[category]}`}>
+                    {types.length} {types.length === 1 ? "tipo" : "tipos"}
+                  </Badge>
+                </div>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-4 sm:p-6">
+              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {types.map((deviceType) => (
+                  <Card key={deviceType.id} className="bg-background border rounded-xl hover:shadow-md transition-all duration-200">
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex-1 min-w-0">
+                          <h3 className="font-semibold text-sm text-foreground truncate">{deviceType.name}</h3>
+                          {deviceType.description && (
+                            <p className="text-xs text-muted-foreground line-clamp-2 mt-1">{deviceType.description}</p>
+                          )}
+                          {deviceType.company && (
+                            <p className="text-xs text-muted-foreground mt-2">Empresa: {deviceType.company.name}</p>
+                          )}
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleManageForm(deviceType)}
+                          className="shrink-0 rounded-lg border-input hover:bg-muted bg-transparent"
+                        >
+                          <Settings2 className="h-4 w-4 text-muted-foreground" />
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </CardContent>
           </Card>
         ))}
       </div>
 
       {selectedDeviceType && (
-        <ManageFormFieldsDialog
-          open={isFormDialogOpen}
-          onOpenChange={setIsFormDialogOpen}
-          deviceType={selectedDeviceType}
-        />
+        <ManageFormFieldsDialog open={isFormDialogOpen} onOpenChange={setIsFormDialogOpen} deviceType={selectedDeviceType} />
       )}
     </>
   )
