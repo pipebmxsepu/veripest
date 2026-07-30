@@ -204,13 +204,13 @@ export function DashboardLayoutClient({
                 />
               </div>
             ) : (
-              <div className="h-10 w-40 overflow-hidden rounded-lg">
+              <div className="h-11 w-full overflow-hidden rounded-lg">
                 <Image
                   src="/images/logo-horizontal.png"
                   alt="VeriPest"
-                  width={400}
-                  height={400}
-                  className="w-[400px] h-[400px] object-cover object-center"
+                  width={1000}
+                  height={1000}
+                  className="w-full h-full object-cover object-center"
                   priority
                 />
               </div>
