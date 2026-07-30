@@ -302,7 +302,7 @@ export function DashboardLayoutClient({
         {/* Collapse toggle */}
         <button
           onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
-          className={`absolute -right-3 top-20 z-50 flex h-6 w-6 items-center justify-center rounded-full bg-[#1a1a2e] shadow-md border border-white/10 transition-all duration-200 ease-out hover:bg-white/10 ${
+          className={`absolute -right-3.5 top-20 z-50 flex h-7 w-7 items-center justify-center rounded-full bg-white dark:bg-[#1a1a2e] shadow-md border border-gray-200 dark:border-white/10 transition-all duration-200 ease-out hover:scale-110 ${
             collapsed
               ? showCollapseButton
                 ? "opacity-100 translate-x-0"
@@ -311,9 +311,9 @@ export function DashboardLayoutClient({
           }`}
         >
           {collapsed ? (
-            <ChevronRight className="h-3 w-3 text-white/60" />
+            <ChevronRight className="h-4 w-4 text-gray-600 dark:text-white/70" />
           ) : (
-            <ChevronLeft className="h-3 w-3 text-white/60" />
+            <ChevronLeft className="h-4 w-4 text-gray-600 dark:text-white/70" />
           )}
         </button>
       </aside>
