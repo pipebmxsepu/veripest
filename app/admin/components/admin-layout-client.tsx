@@ -72,13 +72,13 @@ export function AdminLayoutClient({ children, user, profile }: AdminLayoutClient
       <SidebarInset>
         <header className="flex h-16 shrink-0 items-center justify-between border-b px-4">
           <div className="flex items-center gap-2">
-            <h1 className="text-lg font-semibold text-[#212121]">Panel de Administración Global</h1>
+            <h1 className="text-lg font-semibold">Panel de Administración Global</h1>
           </div>
           <Button
             onClick={handleSignOut}
             variant="ghost"
             size="sm"
-            className="text-slate-600 hover:text-[#212121]"
+            className="text-muted-foreground hover:text-foreground"
             disabled={isSigningOut}
           >
             <LogOut className="h-4 w-4 mr-2" />
