@@ -31,16 +31,15 @@ export async function getPlanLimits(companyId: string): Promise<PlanLimitsResult
       .eq("status", "active")
       .single()
 
-    const limits = subscription?.plan?.limits as PlanLimits | null | undefined
-    const planName = subscription?.plan?.name ?? null
+    if (!subscription) {
+      return { maxAdmins: null, maxTechnicians: null, planName: null, raw: null }
+    }
 
-    if (!limits) {
-      return {
-        maxAdmins: DEFAULT_LIMITS.max_admins,
-        maxTechnicians: DEFAULT_LIMITS.max_technicians,
-        planName,
-        raw: DEFAULT_LIMITS,
-      }
+    const planName = subscription?.plan?.name ?? null
+    const limits = subscription?.plan?.limits as PlanLimits | null | undefined
+
+    if (!planName || !limits) {
+      return { maxAdmins: null, maxTechnicians: null, planName, raw: null }
     }
 
     return {
@@ -50,11 +49,6 @@ export async function getPlanLimits(companyId: string): Promise<PlanLimitsResult
       raw: limits,
     }
   } catch {
-    return {
-      maxAdmins: DEFAULT_LIMITS.max_admins,
-      maxTechnicians: DEFAULT_LIMITS.max_technicians,
-      planName: null,
-      raw: DEFAULT_LIMITS,
-    }
+    return { maxAdmins: null, maxTechnicians: null, planName: null, raw: null }
   }
 }

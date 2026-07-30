@@ -67,8 +67,14 @@ export function PlanUsageBadge({
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
-        <UsageBar current={currentAdmins} max={maxAdmins} label="Administradores" />
-        <UsageBar current={currentTechnicians} max={maxTechnicians} label="Técnicos" />
+        {planName ? (
+          <>
+            <UsageBar current={currentAdmins} max={maxAdmins} label="Administradores" />
+            <UsageBar current={currentTechnicians} max={maxTechnicians} label="Técnicos" />
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">Asigna un plan para ver los límites de usuarios.</p>
+        )}
       </CardContent>
     </Card>
   )
