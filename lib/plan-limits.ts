@@ -1,11 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import type { PlanLimits } from "@/types/billing"
 
-const DEFAULT_LIMITS: PlanLimits = {
-  max_admins: 2,
-  max_technicians: 3,
-}
-
 export interface PlanLimitsResult {
   maxAdmins: number | null
   maxTechnicians: number | null
@@ -19,33 +14,37 @@ export async function getPlanLimits(companyId: string): Promise<PlanLimitsResult
 
     const { data: subscription } = await supabase
       .from("company_subscriptions")
-      .select(`
-        *,
-        plan:plan_id (
-          id,
-          name,
-          limits
-        )
-      `)
+      .select("id, plan_id, status")
       .eq("company_id", companyId)
       .eq("status", "active")
-      .single()
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle()
 
-    if (!subscription) {
+    if (!subscription?.plan_id) {
       return { maxAdmins: null, maxTechnicians: null, planName: null, raw: null }
     }
 
-    const planName = subscription?.plan?.name ?? null
-    const limits = subscription?.plan?.limits as PlanLimits | null | undefined
+    const { data: plan } = await supabase
+      .from("plans")
+      .select("name, limits")
+      .eq("id", subscription.plan_id)
+      .single()
 
-    if (!planName || !limits) {
-      return { maxAdmins: null, maxTechnicians: null, planName, raw: null }
+    if (!plan) {
+      return { maxAdmins: null, maxTechnicians: null, planName: null, raw: null }
+    }
+
+    const limits = plan.limits as PlanLimits | null
+
+    if (!limits) {
+      return { maxAdmins: null, maxTechnicians: null, planName: plan.name, raw: null }
     }
 
     return {
       maxAdmins: limits.max_admins,
       maxTechnicians: limits.max_technicians,
-      planName,
+      planName: plan.name,
       raw: limits,
     }
   } catch {
