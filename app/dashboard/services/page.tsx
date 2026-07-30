@@ -1,7 +1,7 @@
 "use client"
 
 import { Suspense, useState, useCallback, useEffect } from "react"
-import { Plus } from "lucide-react"
+import { Plus, WrenchIcon, Loader2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { CreateServiceDialog } from "./components/create-service-dialog"
 import { ServicesContent } from "./components/services-content"
@@ -23,32 +23,49 @@ export default function ServicesPage() {
   }, [])
 
   return (
-    <div className="flex flex-col gap-3 p-3 md:p-4 max-w-[2000px] mx-auto">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-4">
-          <h1 className="text-2xl font-bold">Servicios</h1>
-          {remindersCount > 0 && <ReminderAlerts count={remindersCount} />}
-        </div>
-        <CreateServiceDialog onCreated={() => calendarLoadData?.()}>
-          <Button size="sm">
-            <Plus className="h-4 w-4 mr-2" />
-            Nuevo
-          </Button>
-        </CreateServiceDialog>
-      </div>
-
-      <Suspense
-        fallback={
-          <div className="flex h-[calc(100vh-12rem)] items-center justify-center rounded-xl border bg-background">
-            <div className="text-center">
-              <div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full mx-auto mb-2" />
-              <p className="text-sm text-muted-foreground">Cargando...</p>
+    <div className="w-full min-h-screen">
+      <div className="w-full max-w-none p-3 sm:p-4 lg:p-6 space-y-4 lg:space-y-6">
+        {/* Header */}
+        <div className="w-full">
+          <div className="flex flex-col space-y-3 lg:space-y-0 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
+            <div className="flex items-start gap-3 min-w-0 flex-1">
+              <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg relative flex-shrink-0">
+                <WrenchIcon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">
+                  <span className="truncate">Servicios</span>
+                </h1>
+                <p className="text-muted-foreground text-sm sm:text-base lg:text-lg mt-1">
+                  Calendario y gestión de servicios programados
+                </p>
+              </div>
+              {remindersCount > 0 && <ReminderAlerts count={remindersCount} />}
+            </div>
+            <div className="flex-shrink-0 w-full sm:w-auto">
+              <CreateServiceDialog onCreated={() => calendarLoadData?.()}>
+                <Button className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl w-full sm:w-auto">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Nuevo Servicio
+                </Button>
+              </CreateServiceDialog>
             </div>
           </div>
-        }
-      >
-        <ServicesContent onCalendarLoadData={handleCalendarReady} />
-      </Suspense>
+        </div>
+
+        <Suspense
+          fallback={
+            <div className="flex h-[calc(100vh-12rem)] items-center justify-center rounded-2xl border bg-card">
+              <div className="text-center">
+                <Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground mx-auto mb-2" />
+                <p className="text-sm text-muted-foreground">Cargando servicios...</p>
+              </div>
+            </div>
+          }
+        >
+          <ServicesContent onCalendarLoadData={handleCalendarReady} />
+        </Suspense>
+      </div>
     </div>
   )
 }
