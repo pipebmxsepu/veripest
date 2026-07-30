@@ -20,13 +20,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Loader2, PencilLine, Sparkles, Check, X, Plus } from "lucide-react"
+import { Loader2, PencilLine, Sparkles, Check, X, Plus, AlertTriangle, CheckCircle2 } from "lucide-react"
 import { updateServiceAdmin } from "@/actions/services"
 import { updateDeviceInspectionAdmin, addManualDeviceInspection, getExecutionInspectionsForAdmin } from "@/actions/service-execution"
 import { getTechnicians } from "@/actions/users"
 import { correctSpanishText } from "@/actions/ai-correction"
+import { checkTechnicianAvailability } from "@/actions/check-availability"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
+import { Alert, AlertDescription } from "@/components/ui/alert"
+import { cn } from "@/lib/utils"
 
 interface InspectionEdit {
   id: string
@@ -138,6 +141,16 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
   const [correctingObs, setCorrectingObs] = useState(false)
   const [correctedObsPreview, setCorrectedObsPreview] = useState<string | null>(null)
 
+  // Availability check
+  const [availabilityCheck, setAvailabilityCheck] = useState<{
+    available: boolean
+    worksThatDay: boolean
+    timeInSchedule: boolean
+    inLunchBreak: boolean
+    message: string
+  } | null>(null)
+  const [checkingAvailability, setCheckingAvailability] = useState(false)
+
   // Tab 4 — Unidades (inspections)
   const [inspEdits, setInspEdits] = useState<Record<string, InspectionEdit>>({})
   const [showAddUnit, setShowAddUnit] = useState(false)
@@ -217,6 +230,36 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
       setLoadingTechs(false)
     })
   }, [open, service])
+
+  // Check technician availability when fields change
+  useEffect(() => {
+    if (!technicianId || !scheduledDate || !scheduledTime) {
+      setAvailabilityCheck(null)
+      return
+    }
+    let cancelled = false
+    async function check() {
+      setCheckingAvailability(true)
+      try {
+        const result = await checkTechnicianAvailability(technicianId, scheduledDate, scheduledTime)
+        if (!cancelled) {
+          setAvailabilityCheck({
+            available: result.available,
+            worksThatDay: result.worksThatDay,
+            timeInSchedule: result.timeInSchedule,
+            inLunchBreak: result.inLunchBreak,
+            message: result.message,
+          })
+        }
+      } catch {
+        if (!cancelled) setAvailabilityCheck(null)
+      } finally {
+        if (!cancelled) setCheckingAvailability(false)
+      }
+    }
+    check()
+    return () => { cancelled = true }
+  }, [technicianId, scheduledDate, scheduledTime])
 
   async function handleSave() {
     setSaving(true)
@@ -342,6 +385,49 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                 />
               </div>
             </div>
+            {/* Availability check warning */}
+            {checkingAvailability && technicianId && scheduledDate && scheduledTime && (
+              <p className="text-xs text-muted-foreground flex items-center gap-1">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                Verificando disponibilidad...
+              </p>
+            )}
+            {availabilityCheck && !checkingAvailability && (
+              <Alert
+                className={cn(
+                  "py-2",
+                  availabilityCheck.available && !availabilityCheck.inLunchBreak
+                    ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30"
+                    : "border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30"
+                )}
+              >
+                {availabilityCheck.available && !availabilityCheck.inLunchBreak ? (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                ) : (
+                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                )}
+                <AlertDescription
+                  className={cn(
+                    "text-xs",
+                    availabilityCheck.available && !availabilityCheck.inLunchBreak
+                      ? "text-emerald-700 dark:text-emerald-300"
+                      : "text-amber-700 dark:text-amber-300"
+                  )}
+                >
+                  <strong>{availabilityCheck.message}</strong>
+                  {!availabilityCheck.available && (
+                    <span className="block mt-1 text-[11px] opacity-80">
+                      El servicio se registrará como <strong>horas extras estimadas</strong>
+                    </span>
+                  )}
+                  {availabilityCheck.inLunchBreak && (
+                    <span className="block mt-1 text-[11px] opacity-80">
+                      El técnico tendrá que tomar la colación después del servicio
+                    </span>
+                  )}
+                </AlertDescription>
+              </Alert>
+            )}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <Label className="text-xs text-muted-foreground">Duración estimada (min)</Label>

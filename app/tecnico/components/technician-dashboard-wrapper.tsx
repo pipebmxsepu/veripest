@@ -13,9 +13,10 @@ interface Props {
     metrics: any
   }
   technicianId: string
+  attendanceEnabled?: boolean
 }
 
-export function TechnicianDashboardWrapper({ initialData, technicianId }: Props) {
+export function TechnicianDashboardWrapper({ initialData, technicianId, attendanceEnabled = false }: Props) {
   const [data, setData] = useState(initialData)
 
   useEffect(() => {
@@ -88,6 +89,7 @@ export function TechnicianDashboardWrapper({ initialData, technicianId }: Props)
       upcomingServices={data.upcomingServices}
       weekServices={data.weekServices}
       metrics={data.metrics}
+      attendanceEnabled={attendanceEnabled}
     />
   )
 }

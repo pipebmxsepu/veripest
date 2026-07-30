@@ -1,6 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
+import { isAttendanceEnabled } from "@/lib/plan-features"
 import type { PermissionRequest, PermissionType, PermissionStatus } from "@/types/attendance"
 import { countBusinessDays } from "@/lib/chilean-holidays"
 
@@ -26,6 +27,11 @@ export async function createPermissionRequest(data: {
       .single()
 
     if (!profile) return { success: false, error: "Perfil no encontrado" }
+
+    if (profile.company_id) {
+      const enabled = await isAttendanceEnabled(profile.company_id)
+      if (!enabled) return { success: false, error: "Esta función no está disponible en tu plan actual" }
+    }
 
     let totalDays = 0
     if (data.permission_type === "full_day" && data.start_date) {

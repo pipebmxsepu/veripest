@@ -1,4 +1,6 @@
 import type React from "react"
+import { createClient } from "@/lib/supabase/server"
+import { isAttendanceEnabled } from "@/lib/plan-features"
 import TechnicianLayoutContent from "./layout-content"
 
 export const metadata = {
@@ -16,6 +18,23 @@ export const viewport = {
   themeColor: "#2c3e50",
 }
 
-export default function TechnicianLayout({ children }: { children: React.ReactNode }) {
-  return <TechnicianLayoutContent>{children}</TechnicianLayoutContent>
+export default async function TechnicianLayout({ children }: { children: React.ReactNode }) {
+  let attendanceEnabled = false
+
+  try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (user) {
+      const { data: profile } = await supabase
+        .from("user_profiles")
+        .select("company_id")
+        .eq("id", user.id)
+        .single()
+      if (profile?.company_id) {
+        attendanceEnabled = await isAttendanceEnabled(profile.company_id)
+      }
+    }
+  } catch {}
+
+  return <TechnicianLayoutContent attendanceEnabled={attendanceEnabled}>{children}</TechnicianLayoutContent>
 }

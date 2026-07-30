@@ -1,6 +1,7 @@
 "use server"
 
 import { createClient } from "@/lib/supabase/server"
+import { isAttendanceEnabled } from "@/lib/plan-features"
 import type { ClockRecordType, TimeClockRecord, DailyAttendanceSummary } from "@/types/attendance"
 import { calculateDailySummary } from "@/lib/attendance-calculations"
 
@@ -23,6 +24,11 @@ export async function clockAction(
       .single()
 
     if (!profile) return { success: false, error: "Perfil no encontrado" }
+
+    if (profile.company_id) {
+      const enabled = await isAttendanceEnabled(profile.company_id)
+      if (!enabled) return { success: false, error: "Esta función no está disponible en tu plan actual" }
+    }
 
     const { data: record, error } = await supabase
       .from("time_clock_records")

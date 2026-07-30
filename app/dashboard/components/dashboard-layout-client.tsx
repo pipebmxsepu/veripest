@@ -45,6 +45,7 @@ interface DashboardLayoutClientProps {
   profile: any
   company: any
   pendingStockRequests?: number
+  attendanceEnabled?: boolean
 }
 
 interface NavItem {
@@ -65,6 +66,7 @@ export function DashboardLayoutClient({
   profile,
   company,
   pendingStockRequests = 0,
+  attendanceEnabled = false,
 }: DashboardLayoutClientProps) {
   const pathname = usePathname()
   const router = useRouter()
@@ -100,7 +102,7 @@ export function DashboardLayoutClient({
     {
       title: "Sistema",
       items: [
-        { name: "Recursos Humanos", href: "/dashboard/hr", icon: Wrench },
+        ...(attendanceEnabled ? [{ name: "Recursos Humanos", href: "/dashboard/hr", icon: Wrench }] : []),
         { name: "Reportes", href: "/dashboard/reports", icon: FileText },
         { name: "Soporte", href: "/dashboard/support", icon: LifeBuoy },
         { name: "Configuración", href: "/dashboard/settings", icon: Settings },

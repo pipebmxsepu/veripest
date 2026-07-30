@@ -22,6 +22,7 @@ interface TechnicianDashboardProps {
   upcomingServices: any[]
   metrics: any
   weekServices?: any[]
+  attendanceEnabled?: boolean
 }
 
 const DAY_LABELS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
@@ -40,6 +41,7 @@ export function TechnicianDashboard({
   upcomingServices,
   metrics,
   weekServices = [],
+  attendanceEnabled = false,
 }: TechnicianDashboardProps) {
   const firstName = technician?.full_name?.split(" ")[0] || "Técnico"
 
@@ -256,9 +258,11 @@ export function TechnicianDashboard({
         ))}
 
         {/* Permission request button */}
-        <div className="flex justify-end">
-          <PermissionRequestDialog />
-        </div>
+        {attendanceEnabled && (
+          <div className="flex justify-end">
+            <PermissionRequestDialog />
+          </div>
+        )}
 
         {/* Selected day services */}
         <section>

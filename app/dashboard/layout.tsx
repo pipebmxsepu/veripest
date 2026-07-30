@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { DashboardLayoutClient } from "./components/dashboard-layout-client"
 import { getPendingStockRequestsCount } from "@/actions/stock-requests"
+import { isAttendanceEnabled } from "@/lib/plan-features"
 
 export default async function DashboardLayout({
   children,
@@ -84,6 +85,7 @@ export default async function DashboardLayout({
   }
 
   const pendingStockRequests = await getPendingStockRequestsCount()
+  const attendanceEnabled = profile.company_id ? await isAttendanceEnabled(profile.company_id) : false
 
   return (
     <DashboardLayoutClient
@@ -91,6 +93,7 @@ export default async function DashboardLayout({
       profile={profile}
       company={company}
       pendingStockRequests={pendingStockRequests}
+      attendanceEnabled={attendanceEnabled}
     >
       {children}
     </DashboardLayoutClient>

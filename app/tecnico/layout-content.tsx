@@ -8,7 +8,13 @@ import Link from "next/link"
 import { Home, Package, User } from "lucide-react"
 import { ClockControlButton } from "./components/clock-control-button"
 
-export default function TechnicianLayoutContent({ children }: { children: React.ReactNode }) {
+export default function TechnicianLayoutContent({
+  children,
+  attendanceEnabled = false,
+}: {
+  children: React.ReactNode
+  attendanceEnabled?: boolean
+}) {
   const router = useRouter()
   const pathname = usePathname()
   const [isLoading, setIsLoading] = useState(true)
@@ -115,9 +121,11 @@ export default function TechnicianLayoutContent({ children }: { children: React.
       </div>
 
       {/* ── Clock Control FAB ──────────────────────────────────────────── */}
-      <div className="fixed bottom-20 right-3 sm:right-4 z-50">
-        <ClockControlButton />
-      </div>
+      {attendanceEnabled && (
+        <div className="fixed bottom-20 right-3 sm:right-4 z-50">
+          <ClockControlButton />
+        </div>
+      )}
 
       {/* ── Bottom Navigation ────────────────────────────────────────────── */}
       <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#1b263b]/10 px-6 py-2 flex justify-around items-center z-50">

@@ -26,6 +26,7 @@ import { getSuggestedTechnicians } from "@/actions/intelligent-assignment"
 import { getServiceFrequencies } from "@/actions/system-config"
 import { getServiceTypes } from "@/actions/service-types"
 import { getRoutes } from "@/actions/routes"
+import { checkTechnicianAvailability } from "@/actions/check-availability"
 import { Badge } from "@/components/ui/badge"
 import { toast } from "sonner"
 
@@ -78,6 +79,16 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
   const [noticeHours, setNoticeHours] = useState(0)
   const [requiresReminder, setRequiresReminder] = useState(false)
   const [reminderDaysBefore, setReminderDaysBefore] = useState("3")
+
+  // Availability check
+  const [availabilityCheck, setAvailabilityCheck] = useState<{
+    available: boolean
+    worksThatDay: boolean
+    timeInSchedule: boolean
+    inLunchBreak: boolean
+    message: string
+  } | null>(null)
+  const [checkingAvailability, setCheckingAvailability] = useState(false)
 
   // Client combobox search
   const [clientComboOpen, setClientComboOpen] = useState(false)
@@ -268,6 +279,38 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
       prev.includes(technicianId) ? prev.filter((id) => id !== technicianId) : [...prev, technicianId],
     )
   }
+
+  // Check technician availability when technician, date, or time changes
+  useEffect(() => {
+    if (selectedTechnicians.length === 0 || !date || !time) {
+      setAvailabilityCheck(null)
+      return
+    }
+
+    let cancelled = false
+    async function check() {
+      setCheckingAvailability(true)
+      try {
+        const dateStr = format(date!, "yyyy-MM-dd")
+        const result = await checkTechnicianAvailability(selectedTechnicians[0], dateStr, time)
+        if (!cancelled) {
+          setAvailabilityCheck({
+            available: result.available,
+            worksThatDay: result.worksThatDay,
+            timeInSchedule: result.timeInSchedule,
+            inLunchBreak: result.inLunchBreak,
+            message: result.message,
+          })
+        }
+      } catch {
+        if (!cancelled) setAvailabilityCheck(null)
+      } finally {
+        if (!cancelled) setCheckingAvailability(false)
+      }
+    }
+    check()
+    return () => { cancelled = true }
+  }, [selectedTechnicians, date, time])
 
   function applyTopSuggestion() {
     if (suggestedTechnicians.length > 0) {
@@ -866,6 +909,49 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
                   <AlertTriangle className="h-3 w-3" />
                   La fecha y hora seleccionadas ya pasaron
                 </p>
+              )}
+              {/* Availability check warning */}
+              {checkingAvailability && selectedTechnicians.length > 0 && date && time && (
+                <p className="text-xs text-muted-foreground flex items-center gap-1">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Verificando disponibilidad...
+                </p>
+              )}
+              {availabilityCheck && !checkingAvailability && (
+                <Alert
+                  className={cn(
+                    "py-2",
+                    availabilityCheck.available && !availabilityCheck.inLunchBreak
+                      ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30"
+                      : "border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30"
+                  )}
+                >
+                  {availabilityCheck.available && !availabilityCheck.inLunchBreak ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                  ) : (
+                    <AlertTriangle className="h-4 w-4 text-amber-600" />
+                  )}
+                  <AlertDescription
+                    className={cn(
+                      "text-xs",
+                      availabilityCheck.available && !availabilityCheck.inLunchBreak
+                        ? "text-emerald-700 dark:text-emerald-300"
+                        : "text-amber-700 dark:text-amber-300"
+                    )}
+                  >
+                    <strong>{availabilityCheck.message}</strong>
+                    {!availabilityCheck.available && (
+                      <span className="block mt-1 text-[11px] opacity-80">
+                        El servicio se agendará como <strong>horas extras estimadas</strong>
+                      </span>
+                    )}
+                    {availabilityCheck.inLunchBreak && (
+                      <span className="block mt-1 text-[11px] opacity-80">
+                        El técnico tendrá que tomar la colación después del servicio
+                      </span>
+                    )}
+                  </AlertDescription>
+                </Alert>
               )}
             </div>
           </div>

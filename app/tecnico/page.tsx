@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
+import { isAttendanceEnabled } from "@/lib/plan-features"
 import { TechnicianDashboardWrapper } from "./components/technician-dashboard-wrapper"
 
 export default async function TechnicianHomePage() {
@@ -122,10 +123,13 @@ export default async function TechnicianHomePage() {
     },
   }
 
+  const attendanceEnabled = profile.company_id ? await isAttendanceEnabled(profile.company_id) : false
+
   return (
     <TechnicianDashboardWrapper
       initialData={data}
       technicianId={user.id}
+      attendanceEnabled={attendanceEnabled}
     />
   )
 }
