@@ -191,12 +191,16 @@ export function DashboardLayoutClient({
                   <Link
                     key={item.name}
                     href={item.href}
-                    className={`group relative flex items-center gap-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 ease-out ${
-                      isCollapsed ? "justify-center px-0 py-2.5 mx-1" : "px-3 py-2 mx-1"
+                    className={`group relative flex items-center gap-2.5 text-[13px] font-medium transition-all duration-200 ease-out ${
+                      isCollapsed ? "justify-center px-0 py-2.5 mx-1 rounded-xl" : "px-3 py-2"
                     } ${
                       isActive
-                        ? "bg-white text-gray-900 shadow-sm"
-                        : "text-white/50 hover:bg-white/[0.07] hover:text-white/80"
+                        ? isCollapsed
+                          ? "bg-white text-gray-900 shadow-sm"
+                          : "bg-white text-gray-900 shadow-sm rounded-l-xl rounded-r-none -mr-2 pl-4"
+                        : isCollapsed
+                          ? "text-white/50 hover:bg-white/[0.07] hover:text-white/80 mx-1 rounded-xl"
+                          : "text-white/50 hover:bg-white/[0.07] hover:text-white/80 mx-1 rounded-xl"
                     }`}
                     onClick={() => setIsMobileMenuOpen(false)}
                     title={isCollapsed ? item.name : undefined}
@@ -287,7 +291,7 @@ export function DashboardLayoutClient({
     <div className="flex h-screen overflow-hidden bg-gray-100 dark:bg-[#0f0f17] p-2">
       {/* Sidebar Desktop — floating dark panel */}
       <aside
-        className={`hidden lg:flex flex-col shrink-0 rounded-2xl bg-[#1a1a2e] shadow-lg shadow-black/10 transition-all duration-300 ease-in-out relative overflow-hidden ${
+        className={`hidden lg:flex flex-col shrink-0 rounded-2xl bg-[#1a1a2e] shadow-lg shadow-black/10 transition-all duration-300 ease-in-out relative ${
           collapsed ? "w-[68px]" : "w-[260px]"
         }`}
         onMouseEnter={() => setIsHoveringSidebar(true)}
