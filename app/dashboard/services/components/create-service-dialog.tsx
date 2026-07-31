@@ -3,11 +3,13 @@
 import type React from "react"
 import { useState, useEffect, useMemo, useRef } from "react"
 import { useRouter } from "next/navigation"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { z } from "zod"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Calendar } from "@/components/ui/calendar"
@@ -15,9 +17,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form"
 import {
   CalendarIcon, Loader2, AlertTriangle, CheckCircle2, Sparkles, ChevronsUpDown, Check,
-  Building2, Users, Clock, ArrowRight, ArrowLeft, MapPin, FileText, AlertCircle, Bell, CreditCard,
+  Building2, Users, Clock, ArrowRight, ArrowLeft, FileText, AlertCircle, Bell, CreditCard,
 } from "lucide-react"
 import { format, isBefore, startOfDay } from "date-fns"
 import { es } from "date-fns/locale"
@@ -65,7 +68,32 @@ const STEPS = [
   { label: "Fecha", icon: Clock },
 ]
 
-type StepErrors = Record<string, string>
+const formSchema = z.object({
+  clientId: z.string().min(1, "Seleccioná un cliente"),
+  locationId: z.string().min(1, "Seleccioná una sede"),
+  services: z.array(z.string()).min(1, "Seleccioná al menos un servicio"),
+  technicianIds: z.array(z.string()).min(1, "Asigná al menos un técnico"),
+  frequency: z.string().min(1, "Seleccioná una frecuencia"),
+  schedulingType: z.enum(["weekday", "monthday"]).default("weekday"),
+  dayOfWeek: z.number().default(1),
+  weekOfMonth: z.number().default(1),
+  dayOfMonth: z.number().default(1),
+  occurrenceCount: z.number().default(3),
+  date: z.string().optional(),
+  time: z.string().optional(),
+  servicePrice: z.string().optional(),
+  requiresReminder: z.boolean().default(false),
+  reminderDaysBefore: z.string().default("3"),
+  internalNote: z.string().optional(),
+})
+
+type FormData = z.infer<typeof formSchema>
+
+const STEP_FIELDS: (keyof FormData)[][] = [
+  ["clientId", "locationId", "services"],
+  ["technicianIds", "frequency"],
+  ["date", "time"],
+]
 
 export function CreateServiceDialog({ children, onCreated, editService, editOpen, onEditOpenChange, onUpdated }: CreateServiceDialogProps) {
   const router = useRouter()
@@ -73,7 +101,6 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [step, setStep] = useState(0)
-  const [errors, setErrors] = useState<StepErrors>({})
   const [date, setDate] = useState<Date>()
 
   // Data lists
@@ -83,58 +110,55 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
   const [frequencies, setFrequencies] = useState<any[]>([])
   const [serviceTypes, setServiceTypes] = useState<any[]>([])
 
-  // Cache refs — avoid re-fetching on subsequent dialog opens
+  // Cache refs
   const clientsCache = useRef<any[] | null>(null)
   const techsCache = useRef<any[] | null>(null)
   const freqCache = useRef<any[] | null>(null)
   const typesCache = useRef<any[] | null>(null)
 
-  // Form fields
-  const [selectedClient, setSelectedClient] = useState("")
-  const [selectedLocation, setSelectedLocation] = useState("")
-  const [selectedServices, setSelectedServices] = useState<string[]>([])
-  const [selectedTechnicians, setSelectedTechnicians] = useState<string[]>([])
-  const [frequency, setFrequency] = useState("")
-  const [schedulingType, setSchedulingType] = useState<"weekday" | "monthday">("weekday")
-  const [selectedDayOfWeek, setSelectedDayOfWeek] = useState<number>(1)
-  const [selectedWeekOfMonth, setSelectedWeekOfMonth] = useState<number>(1)
-  const [selectedDayOfMonth, setSelectedDayOfMonth] = useState<number>(1)
-  const [occurrenceCount, setOccurrenceCount] = useState<number>(3)
-  const [time, setTime] = useState("")
-  const [internalNote, setInternalNote] = useState("")
-  const [servicePrice, setServicePrice] = useState("")
+  // UI-only state (not form data)
+  const [clientComboOpen, setClientComboOpen] = useState(false)
+  const [clientSearch, setClientSearch] = useState("")
+  const [locationData, setLocationData] = useState<any>(null)
+  const [locationServices, setLocationServices] = useState<string[]>([])
+  const [requiresNotice, setRequiresNotice] = useState(false)
+  const [noticeHours, setNoticeHours] = useState(0)
+  const [availabilityCheck, setAvailabilityCheck] = useState<{
+    available: boolean; worksThatDay: boolean; timeInSchedule: boolean; inLunchBreak: boolean; message: string
+  } | null>(null)
+  const [checkingAvailability, setCheckingAvailability] = useState(false)
+  const [suggestedTechnicians, setSuggestedTechnicians] = useState<any[]>([])
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false)
+  const [showSuggestions, setShowSuggestions] = useState(false)
 
-  // Controlled open state — supports both trigger-based and externally controlled
+  const form = useForm<FormData>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      clientId: "",
+      locationId: "",
+      services: [],
+      technicianIds: [],
+      frequency: "",
+      schedulingType: "weekday",
+      dayOfWeek: 1,
+      weekOfMonth: 1,
+      dayOfMonth: 1,
+      occurrenceCount: 3,
+      date: undefined,
+      time: undefined,
+      servicePrice: undefined,
+      requiresReminder: false,
+      reminderDaysBefore: "3",
+      internalNote: undefined,
+    },
+  })
+
+  const formValues = form.watch()
   const effectiveOpen = editOpen !== undefined ? editOpen : open
   const setOpenSafe = (v: boolean) => {
     if (onEditOpenChange) onEditOpenChange(v)
     else setOpen(v)
   }
-
-  // Client/Location data
-  const [clientData, setClientData] = useState<any>(null)
-  const [locationData, setLocationData] = useState<any>(null)
-  const [locationServices, setLocationServices] = useState<string[]>([])
-  const [requiresNotice, setRequiresNotice] = useState(false)
-  const [noticeHours, setNoticeHours] = useState(0)
-  const [requiresReminder, setRequiresReminder] = useState(false)
-  const [reminderDaysBefore, setReminderDaysBefore] = useState("3")
-  const [selectedRoute, setSelectedRoute] = useState("")
-
-  // Availability check
-  const [availabilityCheck, setAvailabilityCheck] = useState<{
-    available: boolean; worksThatDay: boolean; timeInSchedule: boolean; inLunchBreak: boolean; message: string
-  } | null>(null)
-  const [checkingAvailability, setCheckingAvailability] = useState(false)
-
-  // Client combobox search
-  const [clientComboOpen, setClientComboOpen] = useState(false)
-  const [clientSearch, setClientSearch] = useState("")
-
-  // Intelligent suggestions
-  const [suggestedTechnicians, setSuggestedTechnicians] = useState<any[]>([])
-  const [loadingSuggestions, setLoadingSuggestions] = useState(false)
-  const [showSuggestions, setShowSuggestions] = useState(false)
 
   useEffect(() => {
     if (effectiveOpen) {
@@ -148,36 +172,32 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
 
   function initEditMode() {
     if (!editService) return
-    setSelectedClient(editService.client_id || "")
-    setSelectedLocation(editService.location_id || "")
-    if (editService.technician_id) {
-      setSelectedTechnicians([editService.technician_id])
-    }
+    const cats = editService.service_type_ids && editService.service_type_ids.length > 0 && typesCache.current
+      ? Array.from(new Set(editService.service_type_ids.map((typeId) => typesCache.current!.find((st: any) => st.id === typeId)?.category).filter(Boolean)))
+      : editService.service_categories || []
+
+    form.reset({
+      clientId: editService.client_id || "",
+      locationId: editService.location_id || "",
+      services: cats as string[],
+      technicianIds: editService.technician_id ? [editService.technician_id] : [],
+      frequency: editService.frequency_id || "",
+      schedulingType: "weekday",
+      dayOfWeek: 1,
+      weekOfMonth: 1,
+      dayOfMonth: 1,
+      occurrenceCount: 3,
+      date: undefined,
+      time: editService.scheduled_time?.slice(0, 5) || undefined,
+      servicePrice: editService.service_price?.toString() || undefined,
+      requiresReminder: editService.requires_reminder || false,
+      reminderDaysBefore: editService.reminder_days_before?.toString() || "3",
+      internalNote: editService.special_instructions || undefined,
+    })
+
     if (editService.scheduled_date) {
       setDate(new Date(editService.scheduled_date))
     }
-    if (editService.scheduled_time) {
-      setTime(editService.scheduled_time.slice(0, 5))
-    }
-    setInternalNote(editService.special_instructions || "")
-    setServicePrice(editService.service_price?.toString() || "")
-    setRequiresReminder(editService.requires_reminder || false)
-    setReminderDaysBefore(editService.reminder_days_before?.toString() || "3")
-    if (editService.frequency_id) {
-      setFrequency(editService.frequency_id)
-    }
-    // Map service_type_ids to category strings
-    if (editService.service_type_ids && editService.service_type_ids.length > 0 && typesCache.current) {
-      const cats = new Set<string>()
-      for (const typeId of editService.service_type_ids) {
-        const match = typesCache.current.find((st: any) => st.id === typeId)
-        if (match) cats.add(match.category)
-      }
-      setSelectedServices(Array.from(cats))
-    } else if (editService.service_categories) {
-      setSelectedServices(editService.service_categories)
-    }
-    // Start at step 1 since client/location are already known
     setStep(1)
   }
 
@@ -201,7 +221,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
       setFrequencies(f)
       setServiceTypes(st)
       const onceFreq = f.find((fr: any) => fr.code === "once")
-      if (onceFreq) setFrequency(onceFreq.code)
+      if (onceFreq) form.setValue("frequency", onceFreq.code)
     } else {
       console.error("[CreateService] loadAllData failed:", result.error)
       toast.error("Error cargando datos: " + (result.error || "unknown"))
@@ -209,9 +229,10 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
   }
 
   useEffect(() => {
-    if (selectedClient) {
-      loadLocations(selectedClient)
-      const client = clients.find((c) => c.id === selectedClient)
+    const clientId = formValues.clientId
+    if (clientId) {
+      loadLocations(clientId)
+      const client = clients.find((c) => c.id === clientId)
       if (client) {
         if (client.service_frequency && frequencies.length > 0) {
           const matchingFreq = frequencies.find(
@@ -219,44 +240,44 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
               f.name.toLowerCase() === client.service_frequency?.toLowerCase() ||
               f.code.toLowerCase() === client.service_frequency?.toLowerCase(),
           )
-          if (matchingFreq) setFrequency(matchingFreq.code)
+          if (matchingFreq) form.setValue("frequency", matchingFreq.code)
         }
         if (client.reminder_enabled) {
-          setRequiresReminder(true)
-          setReminderDaysBefore(client.reminder_days_before?.toString() || "3")
+          form.setValue("requiresReminder", true)
+          form.setValue("reminderDaysBefore", client.reminder_days_before?.toString() || "3")
         }
       }
     } else {
       setLocations([])
       const onceFreq = frequencies.find((f: any) => f.code === "once")
-      if (onceFreq) setFrequency(onceFreq.code)
+      if (onceFreq) form.setValue("frequency", onceFreq.code)
     }
-  }, [selectedClient, clients, frequencies])
+  }, [formValues.clientId, clients, frequencies])
 
   useEffect(() => {
-    if (selectedLocation) {
-      loadLocationData(selectedLocation)
+    if (formValues.locationId) {
+      loadLocationData(formValues.locationId)
       if (!isEditMode) {
-        loadLocationServices(selectedLocation)
+        loadLocationServices(formValues.locationId)
       }
     }
-  }, [selectedLocation])
+  }, [formValues.locationId])
 
   function getServiceCategoryIds(): string[] {
-    return selectedServices.map((cat) => {
+    return formValues.services.map((cat) => {
       const match = serviceTypes.find((st) => st.category === cat)
       return match?.id
     }).filter(Boolean) as string[]
   }
 
   useEffect(() => {
-    if (selectedLocation && date && selectedServices.length > 0) {
+    if (formValues.locationId && date && formValues.services.length > 0) {
       loadIntelligentSuggestions()
     } else {
       setSuggestedTechnicians([])
       setShowSuggestions(false)
     }
-  }, [selectedLocation, date, selectedServices])
+  }, [formValues.locationId, date, formValues.services])
 
   async function loadLocations(clientId: string) {
     const result = await getClientLocationsForSelect(clientId)
@@ -268,8 +289,8 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
     if (location) {
       setLocationData(location)
       if (location.reminder_enabled) {
-        setRequiresReminder(true)
-        setReminderDaysBefore(location.reminder_days_before?.toString() || "3")
+        form.setValue("requiresReminder", true)
+        form.setValue("reminderDaysBefore", location.reminder_days_before?.toString() || "3")
       }
     }
   }
@@ -279,21 +300,21 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
     if (result.success && result.data) {
       const services = result.data.map((s: any) => s.service_category)
       setLocationServices(services)
-      setSelectedServices(services)
+      form.setValue("services", services)
     } else {
       setLocationServices([])
-      setSelectedServices([])
+      form.setValue("services", [])
     }
   }
 
   async function loadIntelligentSuggestions() {
-    if (!selectedLocation || !date || selectedServices.length === 0) return
+    if (!formValues.locationId || !date || formValues.services.length === 0) return
     setLoadingSuggestions(true)
     try {
       const result = await getSuggestedTechnicians({
-        location_id: selectedLocation,
+        location_id: formValues.locationId,
         service_date: format(date, "yyyy-MM-dd"),
-        service_category: selectedServices[0],
+        service_category: formValues.services[0],
         top_n: 3,
       })
       if (result.success && result.data) {
@@ -308,19 +329,24 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
   }
 
   function toggleService(serviceId: string) {
-    setSelectedServices((prev) =>
-      prev.includes(serviceId) ? prev.filter((id) => id !== serviceId) : [...prev, serviceId],
+    const current = formValues.services
+    form.setValue("services",
+      current.includes(serviceId) ? current.filter((id) => id !== serviceId) : [...current, serviceId],
+      { shouldValidate: step === 0 },
     )
   }
 
   function toggleTechnician(technicianId: string) {
-    setSelectedTechnicians((prev) =>
-      prev.includes(technicianId) ? prev.filter((id) => id !== technicianId) : [...prev, technicianId],
+    const current = formValues.technicianIds
+    form.setValue("technicianIds",
+      current.includes(technicianId) ? current.filter((id) => id !== technicianId) : [...current, technicianId],
+      { shouldValidate: step === 1 },
     )
   }
 
   useEffect(() => {
-    if (selectedTechnicians.length === 0 || !date || !time) {
+    const techIds = formValues.technicianIds
+    if (techIds.length === 0 || !date || !formValues.time) {
       setAvailabilityCheck(null)
       return
     }
@@ -330,7 +356,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
       try {
         const dateStr = format(date!, "yyyy-MM-dd")
         const results = await Promise.all(
-          selectedTechnicians.map((techId) => checkTechnicianAvailability(techId, dateStr, time))
+          techIds.map((techId) => checkTechnicianAvailability(techId, dateStr, formValues.time!))
         )
         if (!cancelled) {
           const allAvailable = results.every((r) => r.available)
@@ -365,92 +391,54 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
     }
     check()
     return () => { cancelled = true }
-  }, [selectedTechnicians, date, time])
+  }, [formValues.technicianIds, date, formValues.time])
 
   function applyTopSuggestion() {
     if (suggestedTechnicians.length > 0) {
-      setSelectedTechnicians([suggestedTechnicians[0].technician_id])
+      form.setValue("technicianIds", [suggestedTechnicians[0].technician_id])
       toast.success(`Técnico sugerido: ${suggestedTechnicians[0].technician_name}`)
     }
   }
 
   function resetForm() {
-    setSelectedClient("")
+    form.reset({
+      clientId: "", locationId: "", services: [], technicianIds: [],
+      frequency: frequencies.find((f: any) => f.code === "once")?.code || "once",
+      schedulingType: "weekday", dayOfWeek: 1, weekOfMonth: 1, dayOfMonth: 1,
+      occurrenceCount: 3, date: undefined, time: undefined, servicePrice: undefined,
+      requiresReminder: false, reminderDaysBefore: "3", internalNote: undefined,
+    })
+    setDate(undefined)
     setClientSearch("")
     setClientComboOpen(false)
-    setSelectedLocation("")
-    setSelectedServices([])
-    setSelectedTechnicians([])
-    const onceFreq = frequencies.find((f: any) => f.code === "once")
-    setFrequency(onceFreq?.code || "once")
-    setSchedulingType("weekday")
-    setDate(undefined)
-    setTime("")
-    setInternalNote("")
-    setServicePrice("")
-    setRequiresReminder(false)
-    setReminderDaysBefore("3")
-    setSelectedRoute("")
+    setLocationData(null)
+    setLocationServices([])
     setStep(0)
-    setErrors({})
   }
 
-  // Validation per step
-  function validateStep(s: number): StepErrors {
-    const e: StepErrors = {}
-    if (s === 0) {
-      if (!selectedClient) e.client = "Seleccioná un cliente"
-      if (!selectedLocation) e.location = "Seleccioná una sede"
-      if (selectedServices.length === 0) e.services = "Seleccioná al menos un servicio"
-    } else if (s === 1) {
-      if (selectedTechnicians.length === 0) e.technicians = "Asigná al menos un técnico"
-      if (!frequency) e.frequency = "Seleccioná una frecuencia"
-    } else if (s === 2) {
-      if (!date) e.date = "Seleccioná una fecha"
-      if (!time) e.time = "Seleccioná una hora"
-    }
-    return e
-  }
-
-  const currentErrors = useMemo(() => validateStep(step), [step, selectedClient, selectedLocation, selectedServices, selectedTechnicians, frequency, date, time])
-
-  function nextStep() {
-    const e = validateStep(step)
-    setErrors(e)
-    if (Object.keys(e).length === 0 && step < 2) setStep(step + 1)
+  async function nextStep() {
+    const fields = STEP_FIELDS[step]
+    const valid = await form.trigger(fields)
+    if (valid && step < 2) setStep(step + 1)
   }
 
   function prevStep() {
     if (step > 0) setStep(step - 1)
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const allErrors = {
-      ...validateStep(0),
-      ...validateStep(1),
-      ...validateStep(2),
-    }
-    if (!frequency) allErrors.frequency = "Seleccioná una frecuencia"
-    setErrors(allErrors)
-    if (Object.keys(allErrors).length > 0) {
-      toast.error("Completá todos los campos obligatorios")
-      return
-    }
-
+  const handleSubmit = form.handleSubmit(async (data) => {
     setLoading(true)
     try {
       if (isEditMode && editService) {
-        // ── Edit mode: update existing service ──
         const serviceCategoryIds = getServiceCategoryIds()
         const result = await updateServiceAdmin(editService.id, null, {
-          technician_id: selectedTechnicians[0] || undefined,
-          scheduled_date: format(date!, "yyyy-MM-dd"),
-          scheduled_time: time || undefined,
-          special_instructions: internalNote || undefined,
-          service_price: servicePrice ? Number.parseFloat(servicePrice) : null,
-          requires_reminder: requiresReminder,
-          reminder_days_before: requiresReminder ? Number.parseInt(reminderDaysBefore) : null,
+          technician_id: data.technicianIds[0] || undefined,
+          scheduled_date: date ? format(date, "yyyy-MM-dd") : undefined,
+          scheduled_time: data.time || undefined,
+          special_instructions: data.internalNote || undefined,
+          service_price: data.servicePrice ? Number.parseFloat(data.servicePrice) : null,
+          requires_reminder: data.requiresReminder,
+          reminder_days_before: data.requiresReminder ? Number.parseInt(data.reminderDaysBefore) : null,
         })
 
         if (!result.success) {
@@ -458,20 +446,16 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
           return
         }
 
-        // Update categories if changed
         if (serviceCategoryIds.length > 0) {
           const catResult = await updateServiceCategories(editService.id, serviceCategoryIds)
-          if (!catResult.success) {
-            console.error("Error updating categories:", catResult.error)
-          }
+          if (!catResult.success) console.error("Error updating categories:", catResult.error)
         }
 
         toast.success("Servicio actualizado exitosamente")
         setOpenSafe(false)
         onUpdated?.()
       } else {
-        // ── Create mode: create new service ──
-        const selectedFrequency = frequencies.find((f: any) => f.code === frequency)
+        const selectedFrequency = frequencies.find((f: any) => f.code === data.frequency)
         const frequencyDays = selectedFrequency?.days_interval || 0
         const isRecurringService = selectedFrequency && selectedFrequency.days_interval > 0
 
@@ -482,22 +466,22 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
 
         const serviceCategoryIds = getServiceCategoryIds()
         const serviceData = {
-          client_id: selectedClient,
-          location_id: selectedLocation,
+          client_id: data.clientId,
+          location_id: data.locationId,
           service_categories: serviceCategoryIds,
-          technician_ids: selectedTechnicians,
+          technician_ids: data.technicianIds,
           service_date: format(date!, "yyyy-MM-dd"),
-          service_time: time,
-          frequency_id: frequency,
+          service_time: data.time,
+          frequency_id: data.frequency,
           frequency_days: frequencyDays,
-          scheduling_type: isRecurringService ? schedulingType : null,
-          recurrence_day_of_week: isRecurringService && schedulingType === "weekday" ? selectedDayOfWeek : null,
-          recurrence_week_of_month: isRecurringService && schedulingType === "weekday" ? selectedWeekOfMonth : null,
-          day_of_month: isRecurringService && schedulingType === "monthday" ? selectedDayOfMonth : null,
-          internal_note: internalNote,
-          service_price: servicePrice ? Number.parseFloat(servicePrice) : null,
-          requires_reminder: requiresReminder,
-          reminder_days_before: requiresReminder ? Number.parseInt(reminderDaysBefore) : null,
+          scheduling_type: isRecurringService ? data.schedulingType : null,
+          recurrence_day_of_week: isRecurringService && data.schedulingType === "weekday" ? data.dayOfWeek : null,
+          recurrence_week_of_month: isRecurringService && data.schedulingType === "weekday" ? data.weekOfMonth : null,
+          day_of_month: isRecurringService && data.schedulingType === "monthday" ? data.dayOfMonth : null,
+          internal_note: data.internalNote,
+          service_price: data.servicePrice ? Number.parseFloat(data.servicePrice) : null,
+          requires_reminder: data.requiresReminder,
+          reminder_days_before: data.requiresReminder ? Number.parseInt(data.reminderDaysBefore) : null,
           route_id: null,
           scheduled_dates: scheduledDates,
         }
@@ -505,13 +489,13 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
         const result = await createService(serviceData)
 
         if (result.success) {
-          const newCategories = selectedServices.filter((cat) => !locationServices.includes(cat))
+          const newCategories = formValues.services.filter((cat) => !locationServices.includes(cat))
           if (newCategories.length > 0) {
-            await updateLocationServices(selectedLocation, [...locationServices, ...newCategories])
+            await updateLocationServices(data.locationId, [...locationServices, ...newCategories])
           }
           const serviceCount = result.count || result.data?.length || 1
           toast.success(`${serviceCount === 1 ? "Servicio creado" : `${serviceCount} servicios creados`} exitosamente`, {
-            description: `Para ${clients.find((c) => c.id === selectedClient)?.client_name || "el cliente"}`,
+            description: `Para ${clients.find((c) => c.id === data.clientId)?.client_name || "el cliente"}`,
             duration: 4000,
           })
           resetForm()
@@ -527,11 +511,11 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
     } finally {
       setLoading(false)
     }
-  }
+  })
 
   const getNextOccurrences = () => {
-    if (!date || !frequency) return []
-    const selectedFrequency = frequencies.find((f: any) => f.code === frequency)
+    if (!date || !formValues.frequency) return []
+    const selectedFrequency = frequencies.find((f: any) => f.code === formValues.frequency)
     if (!selectedFrequency || selectedFrequency.days_interval === 0) return []
 
     const occurrences: Date[] = []
@@ -539,8 +523,8 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
     const monthStep = Math.round(selectedFrequency.days_interval / 30) || 1
     occurrences.push(new Date(firstVisitDate))
 
-    if (schedulingType === "weekday") {
-      for (let i = 1; i < occurrenceCount; i++) {
+    if (formValues.schedulingType === "weekday") {
+      for (let i = 1; i < formValues.occurrenceCount; i++) {
         const baseYear = firstVisitDate.getFullYear()
         const baseMonth = firstVisitDate.getMonth()
         const targetMonthNumber = baseMonth + (i * monthStep)
@@ -548,30 +532,29 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
         const targetMonth = targetMonthNumber % 12
         const firstDayOfMonth = new Date(targetYear, targetMonth, 1)
         const firstDayOfWeek = firstDayOfMonth.getDay()
-        let daysToAdd = selectedDayOfWeek - firstDayOfWeek
+        let daysToAdd = formValues.dayOfWeek - firstDayOfWeek
         if (daysToAdd < 0) daysToAdd += 7
-        daysToAdd += (selectedWeekOfMonth - 1) * 7
-        const nextDate = new Date(targetYear, targetMonth, 1 + daysToAdd)
-        occurrences.push(nextDate)
+        daysToAdd += (formValues.weekOfMonth - 1) * 7
+        occurrences.push(new Date(targetYear, targetMonth, 1 + daysToAdd))
       }
     } else {
-      for (let i = 1; i < occurrenceCount; i++) {
+      for (let i = 1; i < formValues.occurrenceCount; i++) {
         const nextDate = new Date(date)
         nextDate.setMonth(nextDate.getMonth() + i * monthStep)
         const lastDayOfMonth = new Date(nextDate.getFullYear(), nextDate.getMonth() + 1, 0).getDate()
-        nextDate.setDate(Math.min(selectedDayOfMonth, lastDayOfMonth))
+        nextDate.setDate(Math.min(formValues.dayOfMonth, lastDayOfMonth))
         occurrences.push(new Date(nextDate))
       }
     }
     return occurrences
   }
 
-  const selectedFrequency = frequencies.find((f: any) => f.code === frequency)
+  const selectedFrequency = frequencies.find((f: any) => f.code === formValues.frequency)
   const isRecurring = selectedFrequency?.days_interval > 0
 
   const isDateTimeInPast = (() => {
-    if (!date || !time) return false
-    const [h, m] = time.split(":").map(Number)
+    if (!date || !formValues.time) return false
+    const [h, m] = formValues.time.split(":").map(Number)
     const dt = new Date(date)
     dt.setHours(h, m, 0, 0)
     return isBefore(dt, new Date())
@@ -583,8 +566,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
 
   const VISIBLE_CLIENTS_LIMIT = 50
   const visibleClients = filteredClients.slice(0, VISIBLE_CLIENTS_LIMIT)
-
-  const selectedClientName = clients.find((c) => c.id === selectedClient)?.client_name
+  const selectedClientName = clients.find((c) => c.id === formValues.clientId)?.client_name
 
   return (
     <Dialog
@@ -642,524 +624,574 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 sm:px-6 space-y-4">
-          {/* STEP 0: Client + Location + Services */}
-          {step === 0 && (
-            <Card className="p-5 border-border/50 space-y-5">
-              {requiresNotice && (
-                <Alert className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30">
-                  <AlertTriangle className="h-4 w-4 text-amber-600" />
-                  <AlertDescription className="text-amber-800 dark:text-amber-200 text-sm">
-                    Este cliente requiere aviso previo de <strong>{noticeHours} horas</strong> antes del servicio.
-                  </AlertDescription>
-                </Alert>
-              )}
+        <Form {...form}>
+          <form onSubmit={handleSubmit} className="p-5 sm:px-6 space-y-4">
+            {/* STEP 0: Client + Location + Services */}
+            {step === 0 && (
+              <Card className="p-5 border-border/50 space-y-5">
+                {requiresNotice && (
+                  <Alert className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30">
+                    <AlertTriangle className="h-4 w-4 text-amber-600" />
+                    <AlertDescription className="text-amber-800 dark:text-amber-200 text-sm">
+                      Este cliente requiere aviso previo de <strong>{noticeHours} horas</strong> antes del servicio.
+                    </AlertDescription>
+                  </Alert>
+                )}
 
-              {/* Cliente + Sede */}
-              <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
-                    <Building2 className="h-4 w-4 text-[#2d6a4f]" />
+                <div>
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
+                      <Building2 className="h-4 w-4 text-[#2d6a4f]" />
+                    </div>
+                    <h3 className="text-sm font-semibold text-foreground">Cliente y Ubicación</h3>
                   </div>
-                  <h3 className="text-sm font-semibold text-foreground">Cliente y Ubicación</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <FormField control={form.control} name="clientId" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm font-medium text-foreground">Cliente <span className="text-destructive">*</span></FormLabel>
+                        <Popover open={clientComboOpen} onOpenChange={setClientComboOpen}>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button variant="outline" role="combobox" aria-expanded={clientComboOpen}
+                                className={cn("w-full justify-between font-normal h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]", field.value && "text-foreground")}>
+                                <span className={cn(!selectedClientName && "text-muted-foreground")}>
+                                  {selectedClientName ?? "Buscar cliente..."}
+                                </span>
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-full p-0 z-[110]" align="start" style={{ width: "var(--radix-popover-trigger-width)" }}>
+                            <Command>
+                              <CommandInput placeholder="Buscar por nombre..." value={clientSearch} onValueChange={setClientSearch} />
+                              <CommandList>
+                                <CommandEmpty>No se encontraron clientes.</CommandEmpty>
+                                <CommandGroup>
+                                  {visibleClients.map((client) => (
+                                    <CommandItem key={client.id} value={client.client_name}
+                                      onSelect={() => { field.onChange(client.id); setClientSearch(""); setClientComboOpen(false) }}>
+                                      <Check className={cn("mr-2 h-4 w-4", field.value === client.id ? "opacity-100" : "opacity-0")} />
+                                      {client.client_name}
+                                    </CommandItem>
+                                  ))}
+                                  {filteredClients.length > VISIBLE_CLIENTS_LIMIT && (
+                                    <div className="px-2 py-1.5 text-xs text-muted-foreground text-center border-t">
+                                      Mostrando {VISIBLE_CLIENTS_LIMIT} de {filteredClients.length} — escribe para filtrar
+                                    </div>
+                                  )}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+
+                    <FormField control={form.control} name="locationId" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm font-medium text-foreground">Sede <span className="text-destructive">*</span></FormLabel>
+                        <Select value={field.value} onValueChange={field.onChange} disabled={!formValues.clientId}>
+                          <FormControl>
+                            <SelectTrigger className={cn("h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]")}>
+                              <SelectValue placeholder="Seleccionar sede" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {locations.map((location) => (
+                              <SelectItem key={location.id} value={location.id}>{location.location_name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )} />
+                  </div>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground flex items-center gap-1">
-                      Cliente <span className="text-destructive">*</span>
-                    </Label>
-                    <Popover open={clientComboOpen} onOpenChange={setClientComboOpen}>
-                      <PopoverTrigger asChild>
-                        <Button variant="outline" role="combobox" aria-expanded={clientComboOpen}
-                          className={cn("w-full justify-between font-normal h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]", errors.client && "border-destructive")}>
-                          <span className={cn(!selectedClientName && "text-muted-foreground")}>
-                            {selectedClientName ?? "Buscar cliente..."}
-                          </span>
-                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-full p-0 z-[110]" align="start" style={{ width: "var(--radix-popover-trigger-width)" }}>
-                        <Command>
-                          <CommandInput placeholder="Buscar por nombre..." value={clientSearch} onValueChange={setClientSearch} />
-                          <CommandList>
-                            <CommandEmpty>No se encontraron clientes.</CommandEmpty>
-                            <CommandGroup>
-                              {visibleClients.map((client) => (
-                                <CommandItem key={client.id} value={client.client_name}
-                                  onSelect={() => { setSelectedClient(client.id); setClientSearch(""); setClientComboOpen(false) }}>
-                                  <Check className={cn("mr-2 h-4 w-4", selectedClient === client.id ? "opacity-100" : "opacity-0")} />
-                                  {client.client_name}
-                                </CommandItem>
+
+                {formValues.locationId && (
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
+                          <FileText className="h-4 w-4 text-[#2d6a4f]" />
+                        </div>
+                        <h3 className="text-sm font-semibold text-foreground">Servicios a Realizar</h3>
+                        <span className="text-destructive">*</span>
+                      </div>
+                      {locationServices.length > 0 && (
+                        <div className="flex items-center gap-1.5 text-xs text-[#2d6a4f]">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>{locationServices.length} contratado{locationServices.length !== 1 ? "s" : ""}</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {SERVICE_CATEGORIES.map((cat) => {
+                        const isContracted = locationServices.includes(cat.id)
+                        const isSelected = formValues.services.includes(cat.id)
+                        return (
+                          <div key={cat.id} onClick={() => toggleService(cat.id)}
+                            className={cn(
+                              "relative flex items-start space-x-3 rounded-xl border-2 p-3.5 cursor-pointer transition-all duration-200",
+                              isSelected
+                                ? "border-[#2d6a4f] bg-[#2d6a4f]/5 shadow-sm"
+                                : "border-border/50 hover:border-border hover:bg-accent/50",
+                              isContracted && !isSelected && "border-[#2d6a4f]/30 bg-[#2d6a4f]/[0.02]",
+                            )}>
+                            <Checkbox checked={isSelected} onCheckedChange={() => toggleService(cat.id)}
+                              className="data-[state=checked]:bg-[#2d6a4f] data-[state=checked]:border-[#2d6a4f] mt-0.5" />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium cursor-pointer text-sm">{cat.label}</span>
+                                {isContracted && (
+                                  <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-[#2d6a4f] border-[#2d6a4f]/30 bg-[#2d6a4f]/5">Contratado</Badge>
+                                )}
+                              </div>
+                              <p className="text-xs text-muted-foreground mt-0.5">{cat.description}</p>
+                            </div>
+                            {isSelected && (
+                              <div className="absolute top-2 right-2">
+                                <CheckCircle2 className="h-4 w-4 text-[#2d6a4f]" />
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                    <FormField control={form.control} name="services" render={() => (
+                      <FormItem><FormMessage className="mt-3" /></FormItem>
+                    )} />
+                  </div>
+                )}
+              </Card>
+            )}
+
+            {/* STEP 1: Technicians + Frequency */}
+            {step === 1 && (
+              <Card className="p-5 border-border/50 space-y-5">
+                <div>
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
+                      <Clock className="h-4 w-4 text-[#2d6a4f]" />
+                    </div>
+                    <h3 className="text-sm font-semibold text-foreground">Frecuencia</h3>
+                  </div>
+                  <FormField control={form.control} name="frequency" render={({ field }) => (
+                    <FormItem>
+                      <Select value={field.value} onValueChange={field.onChange}>
+                        <FormControl>
+                          <SelectTrigger className="h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]">
+                            <SelectValue placeholder="Seleccionar frecuencia" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {frequencies.map((freq) => (
+                            <SelectItem key={freq.id} value={freq.code}>
+                              <div className="flex flex-col">
+                                <span>{freq.name}</span>
+                                {freq.description && <span className="text-xs text-muted-foreground">{freq.description}</span>}
+                              </div>
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                </div>
+
+                {isRecurring && (
+                  <div className="p-4 rounded-xl border border-border/50 bg-muted/20 space-y-3">
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Configuración de Recurrencia</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <FormField control={form.control} name="schedulingType" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-medium text-foreground">Tipo de programación</FormLabel>
+                          <Select value={field.value} onValueChange={field.onChange}>
+                            <FormControl>
+                              <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="weekday">Por día de la semana</SelectItem>
+                              <SelectItem value="monthday">Por día del mes</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormItem>
+                      )} />
+                      <FormField control={form.control} name="occurrenceCount" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-medium text-foreground">¿Cuántas visitas?</FormLabel>
+                          <Select value={field.value.toString()} onValueChange={(v) => field.onChange(Number(v))}>
+                            <FormControl>
+                              <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              <SelectItem value="3">3 visitas</SelectItem>
+                              <SelectItem value="6">6 visitas</SelectItem>
+                              <SelectItem value="12">12 visitas</SelectItem>
+                              <SelectItem value="24">24 visitas</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormItem>
+                      )} />
+                    </div>
+
+                    {formValues.schedulingType === "weekday" ? (
+                      <div className="grid grid-cols-2 gap-3">
+                        <FormField control={form.control} name="weekOfMonth" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs font-medium text-foreground">Semana del mes</FormLabel>
+                            <Select value={field.value.toString()} onValueChange={(v) => field.onChange(Number(v))}>
+                              <FormControl>
+                                <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="1">Primera</SelectItem>
+                                <SelectItem value="2">Segunda</SelectItem>
+                                <SelectItem value="3">Tercera</SelectItem>
+                                <SelectItem value="4">Cuarta</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )} />
+                        <FormField control={form.control} name="dayOfWeek" render={({ field }) => (
+                          <FormItem>
+                            <FormLabel className="text-xs font-medium text-foreground">Día de la semana</FormLabel>
+                            <Select value={field.value.toString()} onValueChange={(v) => field.onChange(Number(v))}>
+                              <FormControl>
+                                <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                <SelectItem value="1">Lunes</SelectItem>
+                                <SelectItem value="2">Martes</SelectItem>
+                                <SelectItem value="3">Miércoles</SelectItem>
+                                <SelectItem value="4">Jueves</SelectItem>
+                                <SelectItem value="5">Viernes</SelectItem>
+                                <SelectItem value="6">Sábado</SelectItem>
+                                <SelectItem value="0">Domingo</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )} />
+                      </div>
+                    ) : (
+                      <FormField control={form.control} name="dayOfMonth" render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs font-medium text-foreground">Día del mes</FormLabel>
+                          <Select value={field.value.toString()} onValueChange={(v) => field.onChange(Number(v))}>
+                            <FormControl>
+                              <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
+                            </FormControl>
+                            <SelectContent>
+                              {Array.from({ length: 28 }, (_, i) => (
+                                <SelectItem key={i + 1} value={(i + 1).toString()}>Día {i + 1}</SelectItem>
                               ))}
-                              {filteredClients.length > VISIBLE_CLIENTS_LIMIT && (
-                                <div className="px-2 py-1.5 text-xs text-muted-foreground text-center border-t">
-                                  Mostrando {VISIBLE_CLIENTS_LIMIT} de {filteredClients.length} — escribe para filtrar
-                                </div>
-                              )}
-                            </CommandGroup>
-                          </CommandList>
-                        </Command>
-                      </PopoverContent>
-                    </Popover>
-                    {errors.client && (
-                      <p className="text-xs text-destructive flex items-center gap-1"><AlertCircle className="h-3 w-3" />{errors.client}</p>
+                            </SelectContent>
+                          </Select>
+                        </FormItem>
+                      )} />
+                    )}
+
+                    {getNextOccurrences().length > 0 && (
+                      <div className="p-3 bg-[#2d6a4f]/5 rounded-xl">
+                        <p className="text-xs font-medium text-[#2d6a4f] mb-1.5">Próximas visitas programadas:</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {getNextOccurrences().map((d, i) => (
+                            <Badge key={i} variant="outline" className="text-[11px] border-[#2d6a4f]/20 text-[#2d6a4f]">{format(d, "d MMM yyyy", { locale: es })}</Badge>
+                          ))}
+                        </div>
+                      </div>
                     )}
                   </div>
+                )}
 
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground flex items-center gap-1">
-                      Sede <span className="text-destructive">*</span>
-                    </Label>
-                    <Select value={selectedLocation} onValueChange={setSelectedLocation} disabled={!selectedClient}>
-                      <SelectTrigger className={cn("h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]", errors.location && "border-destructive")}>
-                        <SelectValue placeholder="Seleccionar sede" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {locations.map((location) => (
-                          <SelectItem key={location.id} value={location.id}>{location.location_name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {errors.location && (
-                      <p className="text-xs text-destructive flex items-center gap-1"><AlertCircle className="h-3 w-3" />{errors.location}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Service categories */}
-              {selectedLocation && (
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2">
                       <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
-                        <FileText className="h-4 w-4 text-[#2d6a4f]" />
+                        <Users className="h-4 w-4 text-[#2d6a4f]" />
                       </div>
-                      <h3 className="text-sm font-semibold text-foreground">Servicios a Realizar</h3>
+                      <h3 className="text-sm font-semibold text-foreground">Técnicos Asignados</h3>
                       <span className="text-destructive">*</span>
                     </div>
-                    {locationServices.length > 0 && (
-                      <div className="flex items-center gap-1.5 text-xs text-[#2d6a4f]">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>{locationServices.length} contratado{locationServices.length !== 1 ? "s" : ""}</span>
+                    {loadingSuggestions && (
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <span>Sugerencias...</span>
                       </div>
                     )}
+                    {showSuggestions && suggestedTechnicians.length > 0 && (
+                      <Button type="button" variant="outline" size="sm" onClick={applyTopSuggestion}
+                        className="gap-1.5 h-7 text-xs border-[#2d6a4f]/30 text-[#2d6a4f] hover:bg-[#2d6a4f]/5">
+                        <Sparkles className="h-3 w-3" />
+                        Auto-asignar
+                      </Button>
+                    )}
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {SERVICE_CATEGORIES.map((cat) => {
-                      const isContracted = locationServices.includes(cat.id)
-                      const isSelected = selectedServices.includes(cat.id)
-                      return (
-                        <div key={cat.id} onClick={() => toggleService(cat.id)}
-                          className={cn(
-                            "relative flex items-start space-x-3 rounded-xl border-2 p-3.5 cursor-pointer transition-all duration-200",
-                            isSelected
-                              ? "border-[#2d6a4f] bg-[#2d6a4f]/5 shadow-sm"
-                              : "border-border/50 hover:border-border hover:bg-accent/50",
-                            isContracted && !isSelected && "border-[#2d6a4f]/30 bg-[#2d6a4f]/[0.02]",
-                          )}>
-                          <Checkbox checked={isSelected} onCheckedChange={() => toggleService(cat.id)}
-                            className="data-[state=checked]:bg-[#2d6a4f] data-[state=checked]:border-[#2d6a4f] mt-0.5" />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2">
-                              <Label className="font-medium cursor-pointer text-sm">{cat.label}</Label>
-                              {isContracted && (
-                                <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-[#2d6a4f] border-[#2d6a4f]/30 bg-[#2d6a4f]/5">Contratado</Badge>
-                              )}
+
+                  {showSuggestions && suggestedTechnicians.length > 0 && (
+                    <div className="bg-[#2d6a4f]/5 border border-[#2d6a4f]/20 rounded-xl p-3 space-y-2 mb-3">
+                      <div className="flex items-center gap-2 text-xs font-medium text-[#2d6a4f]">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        <span>Sugerencias Inteligentes</span>
+                      </div>
+                      <div className="grid gap-1.5">
+                        {suggestedTechnicians.slice(0, 3).map((suggestion, index) => (
+                          <div key={suggestion.technician_id}
+                            className={cn(
+                              "flex items-center justify-between p-2.5 rounded-lg border cursor-pointer transition-all duration-200",
+                              formValues.technicianIds.includes(suggestion.technician_id)
+                                ? "bg-[#2d6a4f]/10 border-[#2d6a4f]"
+                                : "bg-background hover:bg-accent border-border/50",
+                              index === 0 && "border-[#2d6a4f]/50",
+                            )}
+                            onClick={() => toggleTechnician(suggestion.technician_id)}>
+                            <div className="flex items-center gap-2.5">
+                              <Checkbox checked={formValues.technicianIds.includes(suggestion.technician_id)}
+                                onCheckedChange={() => toggleTechnician(suggestion.technician_id)}
+                                className="data-[state=checked]:bg-[#2d6a4f] data-[state=checked]:border-[#2d6a4f]" />
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium text-sm">{suggestion.technician_name}</span>
+                                  {index === 0 && <Badge className="bg-[#2d6a4f] text-white text-[10px] h-4 px-1.5">Mejor opción</Badge>}
+                                </div>
+                                <div className="text-[11px] text-muted-foreground mt-0.5 flex flex-wrap gap-2">
+                                  {suggestion.distance_km && <span>{suggestion.distance_km.toFixed(1)} km</span>}
+                                  <span className="text-[#2d6a4f] font-medium">Score: {suggestion.score}/100</span>
+                                </div>
+                              </div>
                             </div>
-                            <p className="text-xs text-muted-foreground mt-0.5">{cat.description}</p>
                           </div>
-                          {isSelected && (
-                            <div className="absolute top-2 right-2">
-                              <CheckCircle2 className="h-4 w-4 text-[#2d6a4f]" />
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                  {errors.services && (
-                    <p className="text-xs text-destructive flex items-center gap-1 mt-3"><AlertCircle className="h-3 w-3" />{errors.services}</p>
-                  )}
-                </div>
-              )}
-            </Card>
-          )}
-
-          {/* STEP 1: Technicians + Frequency */}
-          {step === 1 && (
-            <Card className="p-5 border-border/50 space-y-5">
-              {/* Frequency */}
-              <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
-                    <Clock className="h-4 w-4 text-[#2d6a4f]" />
-                  </div>
-                  <h3 className="text-sm font-semibold text-foreground">Frecuencia</h3>
-                </div>
-                <Select value={frequency} onValueChange={setFrequency}>
-                  <SelectTrigger className={cn("h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]", errors.frequency && "border-destructive")}>
-                    <SelectValue placeholder="Seleccionar frecuencia" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {frequencies.map((freq) => (
-                      <SelectItem key={freq.id} value={freq.code}>
-                        <div className="flex flex-col">
-                          <span>{freq.name}</span>
-                          {freq.description && <span className="text-xs text-muted-foreground">{freq.description}</span>}
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {errors.frequency && (
-                  <p className="text-xs text-destructive flex items-center gap-1 mt-1.5"><AlertCircle className="h-3 w-3" />{errors.frequency}</p>
-                )}
-              </div>
-
-              {/* Recurrence config */}
-              {isRecurring && (
-                <div className="p-4 rounded-xl border border-border/50 bg-muted/20 space-y-3">
-                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Configuración de Recurrencia</p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium text-foreground">Tipo de programación</Label>
-                      <Select value={schedulingType} onValueChange={(v: "weekday" | "monthday") => setSchedulingType(v)}>
-                        <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="weekday">Por día de la semana</SelectItem>
-                          <SelectItem value="monthday">Por día del mes</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium text-foreground">¿Cuántas visitas?</Label>
-                      <Select value={occurrenceCount.toString()} onValueChange={(v) => setOccurrenceCount(Number(v))}>
-                        <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="3">3 visitas</SelectItem>
-                          <SelectItem value="6">6 visitas</SelectItem>
-                          <SelectItem value="12">12 visitas</SelectItem>
-                          <SelectItem value="24">24 visitas</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-
-                  {schedulingType === "weekday" ? (
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-medium text-foreground">Semana del mes</Label>
-                        <Select value={selectedWeekOfMonth.toString()} onValueChange={(v) => setSelectedWeekOfMonth(Number(v))}>
-                          <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="1">Primera</SelectItem>
-                            <SelectItem value="2">Segunda</SelectItem>
-                            <SelectItem value="3">Tercera</SelectItem>
-                            <SelectItem value="4">Cuarta</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-medium text-foreground">Día de la semana</Label>
-                        <Select value={selectedDayOfWeek.toString()} onValueChange={(v) => setSelectedDayOfWeek(Number(v))}>
-                          <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="1">Lunes</SelectItem>
-                            <SelectItem value="2">Martes</SelectItem>
-                            <SelectItem value="3">Miércoles</SelectItem>
-                            <SelectItem value="4">Jueves</SelectItem>
-                            <SelectItem value="5">Viernes</SelectItem>
-                            <SelectItem value="6">Sábado</SelectItem>
-                            <SelectItem value="0">Domingo</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-medium text-foreground">Día del mes</Label>
-                      <Select value={selectedDayOfMonth.toString()} onValueChange={(v) => setSelectedDayOfMonth(Number(v))}>
-                        <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          {Array.from({ length: 28 }, (_, i) => (
-                            <SelectItem key={i + 1} value={(i + 1).toString()}>Día {i + 1}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-
-                  {getNextOccurrences().length > 0 && (
-                    <div className="p-3 bg-[#2d6a4f]/5 rounded-xl">
-                      <p className="text-xs font-medium text-[#2d6a4f] mb-1.5">Próximas visitas programadas:</p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {getNextOccurrences().map((d, i) => (
-                          <Badge key={i} variant="outline" className="text-[11px] border-[#2d6a4f]/20 text-[#2d6a4f]">{format(d, "d MMM yyyy", { locale: es })}</Badge>
                         ))}
                       </div>
                     </div>
                   )}
-                </div>
-              )}
 
-              {/* Technicians */}
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
+                  <p className="text-[11px] text-muted-foreground mb-2">Selecciona manualmente:</p>
+                  <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto p-3 border border-border/50 rounded-xl bg-muted/20">
+                    {technicians.map((technician) => (
+                      <div
+                        key={technician.id}
+                        onClick={() => toggleTechnician(technician.id)}
+                        className={cn(
+                          "flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-all duration-150",
+                          formValues.technicianIds.includes(technician.id)
+                            ? "border-[#2d6a4f] bg-[#2d6a4f]/5"
+                            : "border-border/50 hover:border-border hover:bg-accent/50",
+                        )}
+                      >
+                        <Checkbox checked={formValues.technicianIds.includes(technician.id)}
+                          onCheckedChange={() => toggleTechnician(technician.id)}
+                          className="data-[state=checked]:bg-[#2d6a4f] data-[state=checked]:border-[#2d6a4f]" />
+                        <span className="text-sm font-medium truncate">{technician.full_name}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <FormField control={form.control} name="technicianIds" render={() => (
+                    <FormItem><FormMessage className="mt-2" /></FormItem>
+                  )} />
+                </div>
+              </Card>
+            )}
+
+            {/* STEP 2: Date + Time + Price + Reminder + Notes */}
+            {step === 2 && (
+              <Card className="p-5 border-border/50 space-y-5">
+                <div>
+                  <div className="flex items-center gap-2 mb-3">
                     <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
-                      <Users className="h-4 w-4 text-[#2d6a4f]" />
+                      <CalendarIcon className="h-4 w-4 text-[#2d6a4f]" />
                     </div>
-                    <h3 className="text-sm font-semibold text-foreground">Técnicos Asignados</h3>
-                    <span className="text-destructive">*</span>
+                    <h3 className="text-sm font-semibold text-foreground">Fecha y Hora</h3>
                   </div>
-                  {loadingSuggestions && (
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      <span>Sugerencias...</span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <FormField control={form.control} name="date" render={() => (
+                        <FormItem>
+                          <FormLabel className="text-sm font-medium text-foreground">Fecha {isRecurring ? "de primera visita" : ""} *</FormLabel>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <FormControl>
+                                <Button variant="outline"
+                                  className={cn("w-full justify-start text-left font-normal h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]", !date && "text-muted-foreground")}>
+                                  <CalendarIcon className="mr-2 h-4 w-4" />
+                                  {date ? format(date, "PPP", { locale: es }) : "Seleccionar fecha"}
+                                </Button>
+                              </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0 z-[110]" align="start">
+                              <Calendar mode="single" selected={date} onSelect={(d) => {
+                                setDate(d ?? undefined)
+                                form.setValue("date", d ? format(d, "yyyy-MM-dd") : undefined, { shouldValidate: true })
+                              }} locale={es} initialFocus
+                                disabled={(d) => isBefore(d, startOfDay(new Date()))} />
+                            </PopoverContent>
+                          </Popover>
+                          <FormMessage />
+                        </FormItem>
+                      )} />
                     </div>
-                  )}
-                  {showSuggestions && suggestedTechnicians.length > 0 && (
-                    <Button type="button" variant="outline" size="sm" onClick={applyTopSuggestion}
-                      className="gap-1.5 h-7 text-xs border-[#2d6a4f]/30 text-[#2d6a4f] hover:bg-[#2d6a4f]/5">
-                      <Sparkles className="h-3 w-3" />
-                      Auto-asignar
-                    </Button>
-                  )}
+
+                    <FormField control={form.control} name="time" render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm font-medium text-foreground">Hora *</FormLabel>
+                        <FormControl>
+                          <Input type="time" {...field}
+                            className={cn("h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]", isDateTimeInPast && "border-amber-400 focus-visible:ring-amber-400")} />
+                        </FormControl>
+                        <FormMessage />
+                        {isDateTimeInPast && (
+                          <p className="text-xs text-amber-600 flex items-center gap-1">
+                            <AlertTriangle className="h-3 w-3" /> La fecha y hora ya pasaron
+                          </p>
+                        )}
+                        {checkingAvailability && formValues.technicianIds.length > 0 && date && formValues.time && (
+                          <p className="text-xs text-muted-foreground flex items-center gap-1">
+                            <Loader2 className="h-3 w-3 animate-spin" /> Verificando disponibilidad...
+                          </p>
+                        )}
+                        {availabilityCheck && !checkingAvailability && (
+                          <Alert className={cn("py-2",
+                            availabilityCheck.available && !availabilityCheck.inLunchBreak
+                              ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30"
+                              : "border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30"
+                          )}>
+                            {availabilityCheck.available && !availabilityCheck.inLunchBreak
+                              ? <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                              : <AlertTriangle className="h-4 w-4 text-amber-600" />}
+                            <AlertDescription className={cn("text-xs",
+                              availabilityCheck.available && !availabilityCheck.inLunchBreak
+                                ? "text-emerald-700 dark:text-emerald-300"
+                                : "text-amber-700 dark:text-amber-300"
+                            )}>
+                              <strong>{availabilityCheck.message}</strong>
+                              {!availabilityCheck.available && (
+                                <span className="block mt-1 text-[11px] opacity-80">
+                                  El servicio se agendará como <strong>horas extras estimadas</strong>
+                                </span>
+                              )}
+                              {availabilityCheck.inLunchBreak && (
+                                <span className="block mt-1 text-[11px] opacity-80">
+                                  El técnico tendrá que tomar la colación después del servicio
+                                </span>
+                              )}
+                            </AlertDescription>
+                          </Alert>
+                        )}
+                      </FormItem>
+                    )} />
+                  </div>
                 </div>
 
-                {showSuggestions && suggestedTechnicians.length > 0 && (
-                  <div className="bg-[#2d6a4f]/5 border border-[#2d6a4f]/20 rounded-xl p-3 space-y-2 mb-3">
-                    <div className="flex items-center gap-2 text-xs font-medium text-[#2d6a4f]">
-                      <Sparkles className="h-3.5 w-3.5" />
-                      <span>Sugerencias Inteligentes</span>
+                <div>
+                  <div className="flex items-center gap-2 mb-3">
+                    <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
+                      <CreditCard className="h-4 w-4 text-[#2d6a4f]" />
                     </div>
-                    <div className="grid gap-1.5">
-                      {suggestedTechnicians.slice(0, 3).map((suggestion, index) => (
-                        <div key={suggestion.technician_id}
-                          className={cn(
-                            "flex items-center justify-between p-2.5 rounded-lg border cursor-pointer transition-all duration-200",
-                            selectedTechnicians.includes(suggestion.technician_id)
-                              ? "bg-[#2d6a4f]/10 border-[#2d6a4f]"
-                              : "bg-background hover:bg-accent border-border/50",
-                            index === 0 && "border-[#2d6a4f]/50",
-                          )}
-                          onClick={() => toggleTechnician(suggestion.technician_id)}>
-                          <div className="flex items-center gap-2.5">
-                            <Checkbox checked={selectedTechnicians.includes(suggestion.technician_id)}
-                              onCheckedChange={() => toggleTechnician(suggestion.technician_id)}
-                              className="data-[state=checked]:bg-[#2d6a4f] data-[state=checked]:border-[#2d6a4f]" />
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="font-medium text-sm">{suggestion.technician_name}</span>
-                                {index === 0 && <Badge className="bg-[#2d6a4f] text-white text-[10px] h-4 px-1.5">Mejor opción</Badge>}
-                              </div>
-                              <div className="text-[11px] text-muted-foreground mt-0.5 flex flex-wrap gap-2">
-                                {suggestion.distance_km && <span>{suggestion.distance_km.toFixed(1)} km</span>}
-                                <span className="text-[#2d6a4f] font-medium">Score: {suggestion.score}/100</span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
+                    <h3 className="text-sm font-semibold text-foreground">Precio</h3>
                   </div>
-                )}
-
-                <p className="text-[11px] text-muted-foreground mb-2">Selecciona manualmente:</p>
-                <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto p-3 border border-border/50 rounded-xl bg-muted/20">
-                  {technicians.map((technician) => (
-                    <div
-                      key={technician.id}
-                      onClick={() => toggleTechnician(technician.id)}
-                      className={cn(
-                        "flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-all duration-150",
-                        selectedTechnicians.includes(technician.id)
-                          ? "border-[#2d6a4f] bg-[#2d6a4f]/5"
-                          : "border-border/50 hover:border-border hover:bg-accent/50",
+                  <FormField control={form.control} name="servicePrice" render={({ field }) => (
+                    <FormItem>
+                      <FormControl>
+                        <Input type="number" {...field} value={field.value ?? ""}
+                          placeholder="0" min="0" step="100"
+                          className="h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]" />
+                      </FormControl>
+                      {locationData?.flat_rate_per_visit && !formValues.servicePrice && (
+                        <p className="text-[11px] text-muted-foreground mt-1.5">
+                          Tarifa de la sede: ${locationData.flat_rate_per_visit.toLocaleString("es-CL")}
+                        </p>
                       )}
-                    >
-                      <Checkbox checked={selectedTechnicians.includes(technician.id)}
-                        onCheckedChange={() => toggleTechnician(technician.id)}
-                        className="data-[state=checked]:bg-[#2d6a4f] data-[state=checked]:border-[#2d6a4f]" />
-                      <span className="text-sm font-medium truncate">{technician.full_name}</span>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                </div>
+
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2 mb-1">
+                    <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
+                      <Bell className="h-4 w-4 text-[#2d6a4f]" />
                     </div>
-                  ))}
-                </div>
-                {errors.technicians && (
-                  <p className="text-xs text-destructive flex items-center gap-1 mt-2"><AlertCircle className="h-3 w-3" />{errors.technicians}</p>
-                )}
-              </div>
-            </Card>
-          )}
-
-          {/* STEP 2: Date + Time + Price + Reminder + Notes */}
-          {step === 2 && (
-            <Card className="p-5 border-border/50 space-y-5">
-              {/* Fecha y Hora */}
-              <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
-                    <CalendarIcon className="h-4 w-4 text-[#2d6a4f]" />
+                    <h3 className="text-sm font-semibold text-foreground">Recordatorio y Notas</h3>
                   </div>
-                  <h3 className="text-sm font-semibold text-foreground">Fecha y Hora</h3>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground">Fecha {isRecurring ? "de primera visita" : ""} *</Label>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button variant="outline"
-                          className={cn("w-full justify-start text-left font-normal h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]", !date && "text-muted-foreground", errors.date && "border-destructive")}>
-                          <CalendarIcon className="mr-2 h-4 w-4" />
-                          {date ? format(date, "PPP", { locale: es }) : "Seleccionar fecha"}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0 z-[110]" align="start">
-                        <Calendar mode="single" selected={date} onSelect={(d) => setDate(d ?? undefined)} locale={es} initialFocus
-                          disabled={(d) => isBefore(d, startOfDay(new Date()))} />
-                      </PopoverContent>
-                    </Popover>
-                    {errors.date && <p className="text-xs text-destructive">{errors.date}</p>}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground">Hora *</Label>
-                    <Input type="time" value={time} onChange={(e) => setTime(e.target.value)}
-                      className={cn("h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]", isDateTimeInPast && "border-amber-400 focus-visible:ring-amber-400", errors.time && "border-destructive")} />
-                    {errors.time && <p className="text-xs text-destructive">{errors.time}</p>}
-                    {isDateTimeInPast && (
-                      <p className="text-xs text-amber-600 flex items-center gap-1">
-                        <AlertTriangle className="h-3 w-3" /> La fecha y hora ya pasaron
-                      </p>
-                    )}
-                    {checkingAvailability && selectedTechnicians.length > 0 && date && time && (
-                      <p className="text-xs text-muted-foreground flex items-center gap-1">
-                        <Loader2 className="h-3 w-3 animate-spin" /> Verificando disponibilidad...
-                      </p>
-                    )}
-                    {availabilityCheck && !checkingAvailability && (
-                      <Alert className={cn("py-2",
-                        availabilityCheck.available && !availabilityCheck.inLunchBreak
-                          ? "border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/30"
-                          : "border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30"
-                      )}>
-                        {availabilityCheck.available && !availabilityCheck.inLunchBreak
-                          ? <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                          : <AlertTriangle className="h-4 w-4 text-amber-600" />}
-                        <AlertDescription className={cn("text-xs",
-                          availabilityCheck.available && !availabilityCheck.inLunchBreak
-                            ? "text-emerald-700 dark:text-emerald-300"
-                            : "text-amber-700 dark:text-amber-300"
-                        )}>
-                          <strong>{availabilityCheck.message}</strong>
-                          {!availabilityCheck.available && (
-                            <span className="block mt-1 text-[11px] opacity-80">
-                              El servicio se agendará como <strong>horas extras estimadas</strong>
-                            </span>
-                          )}
-                          {availabilityCheck.inLunchBreak && (
-                            <span className="block mt-1 text-[11px] opacity-80">
-                              El técnico tendrá que tomar la colación después del servicio
-                            </span>
-                          )}
-                        </AlertDescription>
-                      </Alert>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Precio */}
-              <div>
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
-                    <CreditCard className="h-4 w-4 text-[#2d6a4f]" />
-                  </div>
-                  <h3 className="text-sm font-semibold text-foreground">Precio</h3>
-                </div>
-                <Input type="number" value={servicePrice} onChange={(e) => setServicePrice(e.target.value)}
-                  placeholder="0" min="0" step="100"
-                  className="h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]" />
-                {locationData?.flat_rate_per_visit && !servicePrice && (
-                  <p className="text-[11px] text-muted-foreground mt-1.5">
-                    Tarifa de la sede: ${locationData.flat_rate_per_visit.toLocaleString("es-CL")}
-                  </p>
-                )}
-              </div>
-
-              {/* Recordatorio + Notas */}
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 mb-1">
-                  <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
-                    <Bell className="h-4 w-4 text-[#2d6a4f]" />
-                  </div>
-                  <h3 className="text-sm font-semibold text-foreground">Recordatorio y Notas</h3>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox id="reminder" checked={requiresReminder}
-                    onCheckedChange={(checked) => setRequiresReminder(checked as boolean)}
-                    className="data-[state=checked]:bg-[#2d6a4f] data-[state=checked]:border-[#2d6a4f]" />
-                  <Label htmlFor="reminder" className="text-sm font-medium text-foreground">Enviar recordatorio al cliente</Label>
-                </div>
-                {requiresReminder && (
-                  <div className="space-y-2 pl-6">
-                    <Label className="text-xs font-medium text-foreground">Días antes del servicio</Label>
-                    <Select value={reminderDaysBefore} onValueChange={setReminderDaysBefore}>
-                      <SelectTrigger className="w-32 h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">1 día</SelectItem>
-                        <SelectItem value="2">2 días</SelectItem>
-                        <SelectItem value="3">3 días</SelectItem>
-                        <SelectItem value="5">5 días</SelectItem>
-                        <SelectItem value="7">7 días</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                )}
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium text-foreground">Nota Interna (opcional)</Label>
-                  <Textarea value={internalNote} onChange={(e) => setInternalNote(e.target.value)}
-                    placeholder="Observaciones o instrucciones especiales..." rows={2}
-                    className="border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]" />
-                </div>
-              </div>
-            </Card>
-          )}
-
-          {/* Navigation buttons */}
-          <div className="flex justify-between gap-3 pt-3 border-t border-muted/50">
-            <div>
-              {step > 0 && (
-                <Button type="button" variant="outline" onClick={prevStep} className="gap-1.5 h-9 border-muted-foreground/20 text-sm">
-                  <ArrowLeft className="h-3.5 w-3.5" />
-                  Anterior
-                </Button>
-              )}
-            </div>
-            <div className="flex gap-2">
-              <Button type="button" variant="ghost" onClick={() => setOpenSafe(false)} className="text-muted-foreground h-9 text-sm">
-                Cancelar
-              </Button>
-              {step < 2 ? (
-                <Button type="button" onClick={nextStep}
-                  className="gap-1.5 h-9 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all text-sm">
-                  Siguiente
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              ) : (
-                <Button type="submit" disabled={loading}
-                  className="h-9 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all text-sm">
-                  {loading ? (
-                    <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> {isEditMode ? "Guardando..." : "Creando..."}</>
-                  ) : (
-                    isEditMode ? "Guardar Cambios" : "Crear Servicio"
+                  <FormField control={form.control} name="requiresReminder" render={({ field }) => (
+                    <FormItem className="flex flex-row items-center space-x-2 space-y-0">
+                      <FormControl>
+                        <Checkbox checked={field.value} onCheckedChange={field.onChange}
+                          className="data-[state=checked]:bg-[#2d6a4f] data-[state=checked]:border-[#2d6a4f]" />
+                      </FormControl>
+                      <FormLabel className="text-sm font-medium text-foreground cursor-pointer">Enviar recordatorio al cliente</FormLabel>
+                    </FormItem>
+                  )} />
+                  {formValues.requiresReminder && (
+                    <FormField control={form.control} name="reminderDaysBefore" render={({ field }) => (
+                      <FormItem className="pl-6">
+                        <FormLabel className="text-xs font-medium text-foreground">Días antes del servicio</FormLabel>
+                        <Select value={field.value} onValueChange={field.onChange}>
+                          <FormControl>
+                            <SelectTrigger className="w-32 h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="1">1 día</SelectItem>
+                            <SelectItem value="2">2 días</SelectItem>
+                            <SelectItem value="3">3 días</SelectItem>
+                            <SelectItem value="5">5 días</SelectItem>
+                            <SelectItem value="7">7 días</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </FormItem>
+                    )} />
                   )}
+                  <FormField control={form.control} name="internalNote" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-sm font-medium text-foreground">Nota Interna (opcional)</FormLabel>
+                      <FormControl>
+                        <Textarea {...field} value={field.value ?? ""}
+                          placeholder="Observaciones o instrucciones especiales..." rows={2}
+                          className="border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                </div>
+              </Card>
+            )}
+
+            {/* Navigation buttons */}
+            <div className="flex justify-between gap-3 pt-3 border-t border-muted/50">
+              <div>
+                {step > 0 && (
+                  <Button type="button" variant="outline" onClick={prevStep} className="gap-1.5 h-9 border-muted-foreground/20 text-sm">
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    Anterior
+                  </Button>
+                )}
+              </div>
+              <div className="flex gap-2">
+                <Button type="button" variant="ghost" onClick={() => setOpenSafe(false)} className="text-muted-foreground h-9 text-sm">
+                  Cancelar
                 </Button>
-              )}
+                {step < 2 ? (
+                  <Button type="button" onClick={nextStep}
+                    className="gap-1.5 h-9 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all text-sm">
+                    Siguiente
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                ) : (
+                  <Button type="submit" disabled={loading}
+                    className="h-9 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all text-sm">
+                    {loading ? (
+                      <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> {isEditMode ? "Guardando..." : "Creando..."}</>
+                    ) : (
+                      isEditMode ? "Guardar Cambios" : "Crear Servicio"
+                    )}
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
-        </form>
+          </form>
+        </Form>
       </DialogContent>
     </Dialog>
   )
