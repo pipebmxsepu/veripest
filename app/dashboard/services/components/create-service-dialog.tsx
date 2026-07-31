@@ -143,6 +143,7 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
       if (onceFreq) setFrequency(onceFreq.code)
     } else {
       console.error("[CreateService] loadAllData failed:", result.error)
+      toast.error("Error cargando datos: " + (result.error || "unknown"))
     }
   }
 

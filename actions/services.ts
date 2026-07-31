@@ -1366,18 +1366,25 @@ export async function cancelService(serviceId: string, reason?: string): Promise
 // COMBINED CREATE SERVICE DATA — single auth + all dropdown data
 // =====================================================
 export async function getCreateServiceData() {
+  console.log("[getCreateServiceData] START")
   const supabase = await createClient()
 
   const { data: userData } = await supabase.auth.getUser()
-  if (!userData.user) return { success: false, error: "No autenticado" }
+  if (!userData.user) {
+    console.error("[getCreateServiceData] No authenticated user")
+    return { success: false, error: "No autenticado" }
+  }
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileErr } = await supabase
     .from("user_profiles")
     .select("company_id, role")
     .eq("id", userData.user.id)
     .single()
 
-  if (!profile?.company_id) return { success: false, error: "Perfil no encontrado" }
+  if (!profile?.company_id) {
+    console.error("[getCreateServiceData] No profile or company_id:", profileErr?.message)
+    return { success: false, error: "Perfil no encontrado" }
+  }
 
   const companyId = profile.company_id
 
@@ -1412,11 +1419,19 @@ export async function getCreateServiceData() {
       .order("name"),
   ])
 
-  if (clientsRes.error) return { success: false, error: clientsRes.error.message }
-  if (techsRes.error) return { success: false, error: techsRes.error.message }
-  if (freqsRes.error) return { success: false, error: freqsRes.error.message }
-  if (typesRes.error) return { success: false, error: typesRes.error.message }
-  if (routesRes.error) return { success: false, error: routesRes.error.message }
+  console.log("[getCreateServiceData] Results - clients:", clientsRes.data?.length, "techs:", techsRes.data?.length, "freqs:", freqsRes.data?.length, "types:", typesRes.data?.length, "routes:", routesRes.data?.length)
+
+  // Only clients query is critical
+  if (clientsRes.error) {
+    console.error("[getCreateServiceData] Clients query error:", clientsRes.error.message, "code:", clientsRes.error.code)
+    return { success: false, error: clientsRes.error.message }
+  }
+
+  // Non-critical — log but don't block
+  if (techsRes.error) console.error("[getCreateServiceData] Techs error (non-critical):", techsRes.error.message)
+  if (freqsRes.error) console.error("[getCreateServiceData] Freqs error (non-critical):", freqsRes.error.message)
+  if (typesRes.error) console.error("[getCreateServiceData] Types error (non-critical):", typesRes.error.message)
+  if (routesRes.error) console.error("[getCreateServiceData] Routes error (non-critical):", routesRes.error.message)
 
   return {
     success: true,
