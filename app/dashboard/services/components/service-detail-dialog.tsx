@@ -39,7 +39,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
-import { CreateServiceDialog } from "./create-service-dialog"
 import { STATUS_CONFIG, PAYMENT_CONFIG } from "@/lib/service-status"
 
 interface ServiceDetailDialogProps {
@@ -47,11 +46,11 @@ interface ServiceDetailDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   onUpdate: () => void
+  onEdit?: (service: any) => void
+  onDuplicate?: (service: any) => void
 }
 
-export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: ServiceDetailDialogProps) {
-  const [editOpen, setEditOpen] = useState(false)
-  const [duplicateService, setDuplicateService] = useState<any>(null)
+export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate, onEdit, onDuplicate }: ServiceDetailDialogProps) {
   const [togglingLock, setTogglingLock] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -101,12 +100,12 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
 
   function handleEdit() {
     onOpenChange(false)
-    setEditOpen(true)
+    onEdit?.(service)
   }
 
   function handleDuplicate() {
     onOpenChange(false)
-    setDuplicateService({
+    onDuplicate?.({
       client_id: service.client_id,
       location_id: service.location_id,
       technician_id: service.technician_id,
@@ -306,40 +305,6 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
         </div>
       </DialogContent>
     </Dialog>
-
-    {/* Edit mode — same wizard as create */}
-    <CreateServiceDialog
-      editService={editOpen ? {
-        id: service.id,
-        client_id: service.client_id,
-        location_id: service.location_id,
-        technician_id: service.technician_id,
-        service_categories: service.service_categories || [],
-        service_type_ids: service.service_type_ids || [],
-        frequency_id: service.frequency_id,
-        scheduled_date: service.scheduled_date,
-        scheduled_time: service.scheduled_time,
-        special_instructions: service.special_instructions,
-        service_price: service.service_price,
-        requires_reminder: service.requires_reminder,
-        reminder_days_before: service.reminder_days_before,
-      } : null}
-      editOpen={editOpen}
-      onEditOpenChange={(v) => { setEditOpen(v); if (!v) onUpdate() }}
-      onUpdated={() => { setEditOpen(false); onOpenChange(false); onUpdate() }}
-    >
-      <span />
-    </CreateServiceDialog>
-
-    {/* Duplicate mode — same wizard, create with pre-filled data */}
-    <CreateServiceDialog
-      editService={duplicateService}
-      editOpen={!!duplicateService}
-      onEditOpenChange={(v) => { if (!v) setDuplicateService(null) }}
-      onCreated={() => { setDuplicateService(null); onUpdate() }}
-    >
-      <span />
-    </CreateServiceDialog>
 
     {/* Delete confirmation */}
     <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>

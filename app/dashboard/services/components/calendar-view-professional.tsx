@@ -74,6 +74,7 @@ import {
   useSensors,
 } from "@dnd-kit/core"
 import { ServiceDetailDialog } from "./service-detail-dialog"
+import { CreateServiceDialog } from "./create-service-dialog"
 import { updateServiceSchedule, updateReminderStatus, getCalendarData } from "@/actions/services"
 import { createRoute, addLocationsToRoute } from "@/actions/routes"
 import { toast } from "sonner"
@@ -184,6 +185,8 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
   const [detailClient, setDetailClient] = useState<any>(null)
   const [refreshingReminder, setRefreshingReminder] = useState<string | null>(null)
   const [createServiceDefaults, setCreateServiceDefaults] = useState<{ date?: string; time?: string } | null>(null)
+  const [editingService, setEditingService] = useState<any>(null)
+  const [duplicatingService, setDuplicatingService] = useState<any>(null)
 
   async function handleClientDetail(clientId: string) {
     const client = clients.find((c) => c.id === clientId)
@@ -706,8 +709,44 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
           open={!!selectedService}
           onOpenChange={(open) => !open && setSelectedService(null)}
           onUpdate={loadData}
+          onEdit={(svc) => setEditingService(svc)}
+          onDuplicate={(svc) => setDuplicatingService(svc)}
         />
       )}
+
+      {/* Edit service — same wizard as create */}
+      <CreateServiceDialog
+        editService={editingService ? {
+          id: editingService.id,
+          client_id: editingService.client_id,
+          location_id: editingService.location_id,
+          technician_id: editingService.technician_id,
+          service_categories: editingService.service_categories || [],
+          service_type_ids: editingService.service_type_ids || [],
+          frequency_id: editingService.frequency_id,
+          scheduled_date: editingService.scheduled_date,
+          scheduled_time: editingService.scheduled_time,
+          special_instructions: editingService.special_instructions,
+          service_price: editingService.service_price,
+          requires_reminder: editingService.requires_reminder,
+          reminder_days_before: editingService.reminder_days_before,
+        } : null}
+        editOpen={!!editingService}
+        onEditOpenChange={(v) => { if (!v) { setEditingService(null); loadData() } }}
+        onUpdated={() => { setEditingService(null); loadData() }}
+      >
+        <span />
+      </CreateServiceDialog>
+
+      {/* Duplicate service — create with pre-filled data */}
+      <CreateServiceDialog
+        editService={duplicatingService}
+        editOpen={!!duplicatingService}
+        onEditOpenChange={(v) => { if (!v) setDuplicatingService(null) }}
+        onCreated={() => { setDuplicatingService(null); loadData() }}
+      >
+        <span />
+      </CreateServiceDialog>
 
       {/* R7 — Client reminder detail dialog mejorado */}
       <Dialog open={!!detailClient} onOpenChange={(open) => !open && setDetailClient(null)}>
