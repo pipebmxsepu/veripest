@@ -70,6 +70,49 @@ export async function getSuggestedTechnicians(params: {
     }
 
     const targetDate = new Date(service_date)
+
+    // Batch queries instead of N+1
+    const techIds = technicians.map((t) => t.id)
+
+    const [workloadResults, scheduleResults, performanceResults] = await Promise.all([
+      supabase
+        .from("scheduled_services")
+        .select("technician_id")
+        .in("technician_id", techIds)
+        .eq("scheduled_date", service_date)
+        .in("status", ["scheduled", "confirmed", "in_progress"]),
+      supabase
+        .from("work_schedules")
+        .select("technician_id, work_monday, work_tuesday, work_wednesday, work_thursday, work_friday, work_saturday, work_sunday")
+        .in("technician_id", techIds)
+        .eq("is_active", true),
+      supabase
+        .from("service_executions")
+        .select("executed_by, client_satisfaction_rating")
+        .in("executed_by", techIds)
+        .not("client_satisfaction_rating", "is", null)
+        .order("completed_at", { ascending: false })
+        .limit(10 * techIds.length),
+    ])
+
+    // Build lookup maps
+    const workloadMap = new Map<string, number>()
+    for (const row of workloadResults.data || []) {
+      workloadMap.set(row.technician_id, (workloadMap.get(row.technician_id) || 0) + 1)
+    }
+
+    const scheduleMap = new Map<string, any>()
+    for (const row of scheduleResults.data || []) {
+      scheduleMap.set(row.technician_id, row)
+    }
+
+    const perfMap = new Map<string, number[]>()
+    for (const row of performanceResults.data || []) {
+      const arr = perfMap.get(row.executed_by) || []
+      arr.push(row.client_satisfaction_rating)
+      perfMap.set(row.executed_by, arr)
+    }
+
     const scores: TechnicianScore[] = []
 
     for (const tech of technicians) {
@@ -112,15 +155,8 @@ export async function getSuggestedTechnicians(params: {
 
       totalScore += distanceScore * 0.35
 
-      // 2. WORKLOAD SCORE (25% weight) - Carga de trabajo
-      const { data: workloadData } = await supabase
-        .from("scheduled_services")
-        .select("id")
-        .eq("technician_id", tech.id)
-        .eq("scheduled_date", service_date)
-        .in("status", ["scheduled", "confirmed", "in_progress"])
-
-      const servicesOnDate = workloadData?.length || 0
+      // 2. WORKLOAD SCORE (25% weight) - Carga de trabajo (batch lookup)
+      const servicesOnDate = workloadMap.get(tech.id) || 0
 
       let workloadScore = 0
       // Scoring: 0 services = 100, 1 = 90, 2 = 70, 3 = 50, 4+ = 30
@@ -160,13 +196,8 @@ export async function getSuggestedTechnicians(params: {
 
       totalScore += specializationScore * 0.2
 
-      // 4. AVAILABILITY SCORE (10% weight) - Based on work schedule
-      const { data: workSchedule } = await supabase
-        .from("work_schedules")
-        .select("*")
-        .eq("technician_id", tech.id)
-        .eq("is_active", true)
-        .single()
+      // 4. AVAILABILITY SCORE (10% weight) - Based on work schedule (batch lookup)
+      const workSchedule = scheduleMap.get(tech.id) || null
 
       const targetDayOfWeek = targetDate.getDay()
       const dayEnabled = targetDayOfWeek === 0 ? workSchedule?.work_sunday
@@ -191,20 +222,14 @@ export async function getSuggestedTechnicians(params: {
 
       totalScore += availabilityScore * 0.1
 
-      // 5. PERFORMANCE SCORE (10% weight) - Desempeño en servicios anteriores
-      const { data: performanceData } = await supabase
-        .from("service_executions")
-        .select("client_satisfaction_rating")
-        .eq("executed_by", tech.id)
-        .not("client_satisfaction_rating", "is", null)
-        .order("completed_at", { ascending: false })
-        .limit(10)
+      // 5. PERFORMANCE SCORE (10% weight) - Desempeño en servicios anteriores (batch lookup)
+      const performanceData = perfMap.get(tech.id) || []
 
       let performanceScore = 70 // Default neutral
 
-      if (performanceData && performanceData.length > 0) {
+      if (performanceData.length > 0) {
         const avgRating =
-          performanceData.reduce((sum, r) => sum + (r.client_satisfaction_rating || 0), 0) / performanceData.length
+          performanceData.reduce((sum, r) => sum + (r || 0), 0) / performanceData.length
 
         if (avgRating >= 4.5) {
           performanceScore = 100

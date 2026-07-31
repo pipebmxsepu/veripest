@@ -201,3 +201,43 @@ export async function getClientById(id: string) {
 }
 
 export { getAllClients as getClients }
+
+/**
+ * Lightweight version for select/combobox — only returns id + name + minimal fields.
+ * Filtered by company_id for performance.
+ */
+export async function getClientsForSelect() {
+  try {
+    const supabase = await createSupabaseClient()
+
+    const { data: user } = await supabase.auth.getUser()
+    if (!user.user) return { success: false, error: "No autenticado" }
+
+    const { data: profile } = await supabase
+      .from("user_profiles")
+      .select("company_id, role")
+      .eq("id", user.user.id)
+      .single()
+
+    if (!profile) return { success: false, error: "Perfil no encontrado" }
+
+    let query = supabase
+      .from("clients")
+      .select("id, client_name, service_frequency, requires_reminder, reminder_days_before")
+      .eq("is_active", true)
+      .order("client_name", { ascending: true })
+
+    if (profile.role !== "global_admin") {
+      query = query.eq("company_id", profile.company_id)
+    }
+
+    const { data: clients, error } = await query
+
+    if (error) throw error
+
+    return { success: true, data: clients }
+  } catch (error) {
+    console.error("Error in getClientsForSelect:", error)
+    return { success: false, error: "Error al obtener clientes" }
+  }
+}

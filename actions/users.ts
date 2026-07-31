@@ -654,7 +654,6 @@ export async function createUser(formData: FormData): Promise<UserActionResult> 
 export async function getTechnicians() {
   try {
     const supabase = await createClient()
-    const adminClient = createAdminClient()
 
     const { data: profile } = await supabase
       .from("user_profiles")
@@ -683,21 +682,6 @@ export async function getTechnicians() {
     if (error) {
       console.error("Error fetching technicians:", error)
       return { success: false, error: error.message }
-    }
-
-    // Get emails from auth.users using admin client
-    if (adminClient && data) {
-      const { data: authUsers } = await adminClient.auth.admin.listUsers()
-
-      const techniciansWithEmail = data.map((tech) => {
-        const authUser = authUsers?.users.find((u) => u.id === tech.id)
-        return {
-          ...tech,
-          email: authUser?.email || "",
-        }
-      })
-
-      return { success: true, data: techniciansWithEmail }
     }
 
     return { success: true, data }

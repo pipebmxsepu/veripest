@@ -69,6 +69,27 @@ export async function getClientLocations(clientId: string) {
   return { success: true, data }
 }
 
+/**
+ * Lightweight version for select/combobox — only returns id + location_name.
+ */
+export async function getClientLocationsForSelect(clientId: string) {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("client_locations")
+    .select("id, location_name")
+    .eq("client_id", clientId)
+    .eq("is_active", true)
+    .order("location_name")
+
+  if (error) {
+    console.error("Error fetching client locations:", error)
+    return { success: false, error: error.message }
+  }
+
+  return { success: true, data }
+}
+
 export async function getClientLocation(locationId: string) {
   const supabase = await createClient()
 

@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Card } from "@/components/ui/card"
@@ -23,8 +23,8 @@ import { format, isBefore, startOfDay } from "date-fns"
 import { es } from "date-fns/locale"
 import { cn } from "@/lib/utils"
 import { createService } from "@/actions/services"
-import { getClients } from "@/actions/clients"
-import { getClientLocations, getLocationServices, updateLocationServices } from "@/actions/client-locations"
+import { getClientsForSelect } from "@/actions/clients"
+import { getClientLocationsForSelect, getLocationServices, updateLocationServices } from "@/actions/client-locations"
 import { getTechnicians } from "@/actions/users"
 import { getSuggestedTechnicians } from "@/actions/intelligent-assignment"
 import { getServiceFrequencies } from "@/actions/system-config"
@@ -69,6 +69,13 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
   const [frequencies, setFrequencies] = useState<any[]>([])
   const [serviceTypes, setServiceTypes] = useState<any[]>([])
   const [routes, setRoutes] = useState<any[]>([])
+
+  // Cache refs — avoid re-fetching on subsequent dialog opens
+  const clientsCache = useRef<any[] | null>(null)
+  const techsCache = useRef<any[] | null>(null)
+  const freqCache = useRef<any[] | null>(null)
+  const typesCache = useRef<any[] | null>(null)
+  const routesCache = useRef<any[] | null>(null)
 
   // Form fields
   const [selectedClient, setSelectedClient] = useState("")
@@ -120,18 +127,27 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
   }, [open])
 
   async function loadServiceTypes() {
+    if (typesCache.current) { setServiceTypes(typesCache.current); return }
     const result = await getServiceTypes()
-    if (result.success && result.data) setServiceTypes(result.data)
+    if (result.success && result.data) { typesCache.current = result.data; setServiceTypes(result.data) }
   }
 
   async function loadRoutes() {
+    if (routesCache.current) { setRoutes(routesCache.current); return }
     const result = await getRoutes()
-    if (result.success && result.data) setRoutes(result.data)
+    if (result.success && result.data) { routesCache.current = result.data; setRoutes(result.data) }
   }
 
   async function loadFrequencies() {
+    if (freqCache.current) {
+      setFrequencies(freqCache.current)
+      const onceFreq = freqCache.current.find((f: any) => f.code === "once")
+      if (onceFreq) setFrequency(onceFreq.code)
+      return
+    }
     const result = await getServiceFrequencies()
     if (result.success && result.data) {
+      freqCache.current = result.data
       setFrequencies(result.data)
       const onceFreq = result.data.find((f: any) => f.code === "once")
       if (onceFreq) setFrequency(onceFreq.code)
@@ -187,18 +203,20 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
   }, [selectedLocation, date, selectedServices])
 
   async function loadClients() {
-    const result = await getClients()
-    if (result.success && result.data) setClients(result.data)
+    if (clientsCache.current) { setClients(clientsCache.current); return }
+    const result = await getClientsForSelect()
+    if (result.success && result.data) { clientsCache.current = result.data; setClients(result.data) }
   }
 
   async function loadLocations(clientId: string) {
-    const result = await getClientLocations(clientId)
+    const result = await getClientLocationsForSelect(clientId)
     if (result.success && result.data) setLocations(result.data)
   }
 
   async function loadTechnicians() {
+    if (techsCache.current) { setTechnicians(techsCache.current); return }
     const result = await getTechnicians()
-    if (result.success && result.data) setTechnicians(result.data)
+    if (result.success && result.data) { techsCache.current = result.data; setTechnicians(result.data) }
   }
 
   async function loadLocationData(locationId: string) {
