@@ -1391,7 +1391,7 @@ export async function getCreateServiceData() {
   const [clientsRes, techsRes, freqsRes, typesRes, routesRes] = await Promise.all([
     supabase
       .from("clients")
-      .select("id, client_name, service_frequency, requires_reminder, reminder_days_before")
+      .select("id, client_name, service_frequency, reminder_enabled, reminder_days_before")
       .eq("company_id", companyId)
       .eq("is_active", true)
       .order("client_name"),

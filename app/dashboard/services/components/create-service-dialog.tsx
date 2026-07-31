@@ -160,7 +160,7 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
           )
           if (matchingFreq) setFrequency(matchingFreq.code)
         }
-        if (client.requires_reminder) {
+        if (client.reminder_enabled) {
           setRequiresReminder(true)
           setReminderDaysBefore(client.reminder_days_before?.toString() || "3")
         }

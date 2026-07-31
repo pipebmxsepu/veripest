@@ -231,7 +231,7 @@ export async function getClientsForSelect() {
 
     let query = supabase
       .from("clients")
-      .select("id, client_name, service_frequency, requires_reminder, reminder_days_before")
+      .select("id, client_name, service_frequency, reminder_enabled, reminder_days_before")
       .eq("is_active", true)
       .order("client_name", { ascending: true })
 
