@@ -15,8 +15,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Checkbox } from "@/components/ui/checkbox"
-import { AlertTriangle, Search, Filter, ChevronRight, X, QrCode, MapPin, Lock, Shield, ShieldCheck, Camera, Trash2 } from "lucide-react"
+import { AlertTriangle, Search, Filter, ChevronRight, X, QrCode, MapPin, Lock, Shield, ShieldCheck, Camera, Trash2, Plus, Package, Loader2 } from "lucide-react"
 import { getDevicesForInspection, updateDeviceInspection, skipDeviceInspection, getDeviceFormFields, saveDeviceInspectionV4 } from "@/actions/service-execution"
+import { createDevice } from "@/actions/devices"
 import { validateQRScan } from "@/actions/device-qr"
 import { QRScanner } from "@/components/device-qr/qr-scanner"
 import type { DeviceInspection, DeviceFormField } from "@/types/service-execution"
@@ -104,6 +105,14 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
   const [formData, setFormData] = useState<Record<string, any>>({})
   const [formLoading, setFormLoading] = useState(false)
 
+  // Device registration state
+  const [showRegisterDialog, setShowRegisterDialog] = useState(false)
+  const [registering, setRegistering] = useState(false)
+  const [newDeviceType, setNewDeviceType] = useState("")
+  const [newDeviceZone, setNewDeviceZone] = useState("")
+  const [newDeviceQuantity, setNewDeviceQuantity] = useState("1")
+  const [newDeviceNotes, setNewDeviceNotes] = useState("")
+
   useEffect(() => {
     loadDevices()
     getCurrentLocation()
@@ -126,6 +135,44 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
       setDevices(result.data)
     }
     setLoading(false)
+  }
+
+  const handleRegisterDevice = async () => {
+    if (!newDeviceType.trim()) {
+      toast.error("Ingresa el tipo de dispositivo")
+      return
+    }
+    setRegistering(true)
+    try {
+      const qty = Math.max(1, parseInt(newDeviceQuantity) || 1)
+      for (let i = 0; i < qty; i++) {
+        const result = await createDevice({
+          location_id: locationId,
+          device_type_id: null,
+          device_name: newDeviceType.trim(),
+          zone: newDeviceZone.trim() || undefined,
+          notes: newDeviceNotes.trim() || undefined,
+          installation_date: new Date().toISOString().split("T")[0],
+        })
+        if (!result.success) {
+          toast.error(`Error al registrar dispositivo: ${result.error}`)
+          setRegistering(false)
+          return
+        }
+      }
+      toast.success(`${qty} dispositivo${qty > 1 ? "s" : ""} registrado${qty > 1 ? "s" : ""} exitosamente`)
+      setShowRegisterDialog(false)
+      setNewDeviceType("")
+      setNewDeviceZone("")
+      setNewDeviceQuantity("1")
+      setNewDeviceNotes("")
+      await loadDevices()
+    } catch (error) {
+      console.error("Error registering device:", error)
+      toast.error("Error inesperado al registrar dispositivo")
+    } finally {
+      setRegistering(false)
+    }
   }
 
   const zones = [...new Set(devices.map((d) => d.zone_name).filter(Boolean))]
@@ -307,13 +354,60 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
 
   if (devices.length === 0) {
     return (
-      <div className="text-center py-12">
-        <AlertTriangle className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-        <h3 className="text-lg font-medium mb-2">Sin dispositivos</h3>
-        <p className="text-muted-foreground mb-6">
-          Esta ubicación no tiene dispositivos registrados para inspeccionar.
+      <div className="text-center py-8">
+        <div className="w-16 h-16 mx-auto rounded-full bg-muted flex items-center justify-center mb-4">
+          <Package className="h-8 w-8 text-muted-foreground" />
+        </div>
+        <h3 className="text-lg font-medium mb-2">Sin dispositivos registrados</h3>
+        <p className="text-muted-foreground mb-6 max-w-sm mx-auto text-sm">
+          Esta sede no tiene dispositivos. Registra los dispositivos que encontraste en terreno antes de continuar.
         </p>
-        <Button onClick={onComplete}>Continuar sin inspección</Button>
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <Button onClick={() => setShowRegisterDialog(true)}
+            className="gap-2 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white">
+            <Plus className="h-4 w-4" />
+            Registrar dispositivos
+          </Button>
+          <Button variant="outline" onClick={onComplete}>
+            Continuar sin inspección
+          </Button>
+        </div>
+
+        {/* Registration Dialog */}
+        <Dialog open={showRegisterDialog} onOpenChange={setShowRegisterDialog}>
+          <DialogContent className="max-w-sm">
+            <DialogHeader>
+              <DialogTitle className="text-base">Registrar dispositivos</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label className="text-sm">Tipo de dispositivo *</Label>
+                <Input placeholder="Ej: Trampa de cebo, Tubo cebero..." value={newDeviceType} onChange={(e) => setNewDeviceType(e.target.value)} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label className="text-sm">Zona</Label>
+                  <Input placeholder="Ej: Cocina, Bodega..." value={newDeviceZone} onChange={(e) => setNewDeviceZone(e.target.value)} />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-sm">Cantidad</Label>
+                  <Input type="number" min="1" value={newDeviceQuantity} onChange={(e) => setNewDeviceQuantity(e.target.value)} />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm">Notas (opcional)</Label>
+                <Input placeholder="Observaciones..." value={newDeviceNotes} onChange={(e) => setNewDeviceNotes(e.target.value)} />
+              </div>
+              <div className="flex gap-2 justify-end">
+                <Button variant="ghost" onClick={() => setShowRegisterDialog(false)}>Cancelar</Button>
+                <Button onClick={handleRegisterDevice} disabled={registering}
+                  className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white">
+                  {registering ? <><Loader2 className="h-4 w-4 animate-spin" /> Registrando...</> : "Registrar"}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
     )
   }
@@ -339,6 +433,15 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
           <p className="text-xs text-muted-foreground">Omitidos</p>
         </div>
       </div>
+
+      {/* Add device button */}
+      {!hasVirtualDevice && (
+        <Button variant="outline" size="sm" onClick={() => setShowRegisterDialog(true)}
+          className="gap-1.5 w-full border-dashed border-[#2d6a4f]/30 text-[#2d6a4f] hover:bg-[#2d6a4f]/5">
+          <Plus className="h-3.5 w-3.5" />
+          Agregar dispositivo
+        </Button>
+      )}
 
       <Alert variant={currentLocation ? "default" : "destructive"} className="py-2">
         <MapPin className="h-4 w-4" />
@@ -758,6 +861,42 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
           validationResult={validationResult}
         />
       )}
+
+      {/* Device Registration Dialog */}
+      <Dialog open={showRegisterDialog} onOpenChange={setShowRegisterDialog}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-base">Agregar dispositivo</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-sm">Tipo de dispositivo *</Label>
+              <Input placeholder="Ej: Trampa de cebo, Tubo cebero..." value={newDeviceType} onChange={(e) => setNewDeviceType(e.target.value)} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-sm">Zona</Label>
+                <Input placeholder="Ej: Cocina, Bodega..." value={newDeviceZone} onChange={(e) => setNewDeviceZone(e.target.value)} />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-sm">Cantidad</Label>
+                <Input type="number" min="1" value={newDeviceQuantity} onChange={(e) => setNewDeviceQuantity(e.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-sm">Notas (opcional)</Label>
+              <Input placeholder="Observaciones..." value={newDeviceNotes} onChange={(e) => setNewDeviceNotes(e.target.value)} />
+            </div>
+            <div className="flex gap-2 justify-end">
+              <Button variant="ghost" onClick={() => setShowRegisterDialog(false)}>Cancelar</Button>
+              <Button onClick={handleRegisterDevice} disabled={registering}
+                className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white">
+                {registering ? <><Loader2 className="h-4 w-4 animate-spin" /> Registrando...</> : "Registrar"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

@@ -912,6 +912,25 @@ export async function getCalendarData(dateFrom?: string, dateTo?: string) {
     }
   })
 
+  // Device counts per location (lightweight — just counts, no details)
+  const locationIds = [...new Set(services.map((s: any) => s.location_id).filter(Boolean))]
+  let deviceCountMap: Record<string, number> = {}
+  if (locationIds.length > 0) {
+    const { data: deviceCounts } = await supabase
+      .from("client_location_devices")
+      .select("location_id")
+      .in("location_id", locationIds)
+      .eq("is_active", true)
+    if (deviceCounts) {
+      for (const d of deviceCounts) {
+        deviceCountMap[d.location_id] = (deviceCountMap[d.location_id] || 0) + 1
+      }
+    }
+  }
+  for (const svc of services) {
+    svc.device_count = deviceCountMap[svc.location_id] || 0
+  }
+
   const technicians = techsRes.data || []
   const frequencies = (freqsRes.data || []).sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0))
   const routes = (routesRes.data || []).map((r: any) => ({

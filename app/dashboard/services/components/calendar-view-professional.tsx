@@ -187,6 +187,7 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
   const [createServiceDefaults, setCreateServiceDefaults] = useState<{ date?: string; time?: string } | null>(null)
   const [editingService, setEditingService] = useState<any>(null)
   const [duplicatingService, setDuplicatingService] = useState<any>(null)
+  const [showNoDevices, setShowNoDevices] = useState(false)
 
   async function handleClientDetail(clientId: string) {
     const client = clients.find((c) => c.id === clientId)
@@ -302,8 +303,19 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
       if (selectedFrequency === "once" && isRecurring) return false
     }
     if (selectedRoute !== "all" && s.route_id !== selectedRoute) return false
+    if (showNoDevices) {
+      const PHYSICAL = ["desratizacion", "desinsectacion", "mantenimiento"]
+      const isPhysical = (s.service_category_categories || []).some((c: string) => PHYSICAL.includes(c))
+      if (!isPhysical || (s.device_count ?? 0) > 0) return false
+    }
     return true
   })
+
+  const PHYSICAL_CATS = ["desratizacion", "desinsectacion", "mantenimiento"]
+  const noDevicesCount = services.filter((s) => {
+    const isPhysical = (s.service_category_categories || []).some((c: string) => PHYSICAL_CATS.includes(c))
+    return isPhysical && (s.device_count ?? 0) === 0
+  }).length
 
   function handleSlotClick(date: Date, hour: number) {
     setCreateServiceDefaults({
@@ -554,6 +566,21 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
                   </option>
                 ))}
               </select>
+            )}
+
+            {/* No-devices filter */}
+            {noDevicesCount > 0 && (
+              <button
+                onClick={() => setShowNoDevices(!showNoDevices)}
+                className={cn(
+                  "h-7 rounded-md border px-2 text-[11px] font-medium shrink-0 transition-colors",
+                  showNoDevices
+                    ? "bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400"
+                    : "bg-background text-muted-foreground hover:bg-muted"
+                )}
+              >
+                ⚠ {noDevicesCount} sin disp.
+              </button>
             )}
 
             {/* Route filter — oculto: mejora futura
@@ -1456,6 +1483,11 @@ function DraggableServiceBlock({
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: service.id, disabled: locked })
   const statusColor = getStatusDot(service.status)
 
+  const PHYSICAL_CATEGORIES = ["desratizacion", "desinsectacion", "mantenimiento"]
+  const serviceCategories = service.service_category_categories || []
+  const isPhysicalService = serviceCategories.some((c: string) => PHYSICAL_CATEGORIES.includes(c))
+  const deviceCount = service.device_count ?? 0
+
   return (
     <div
       ref={setNodeRef}
@@ -1501,6 +1533,15 @@ function DraggableServiceBlock({
         {!compact && style.height > 50 && (
           <p className="text-[10px] opacity-80 truncate mt-0.5">
             {service.service_category_names?.join(", ") || service.service_types?.name || service.service_type_name}
+          </p>
+        )}
+        {/* Device indicator for physical services */}
+        {!compact && isPhysicalService && style.height > 40 && (
+          <p className={cn(
+            "text-[9px] mt-0.5 truncate font-medium",
+            deviceCount > 0 ? "text-white/90" : "text-white/60 italic"
+          )}>
+            {deviceCount > 0 ? `${deviceCount} disp.` : "Sin disp."}
           </p>
         )}
       </div>
