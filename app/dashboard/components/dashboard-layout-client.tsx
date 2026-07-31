@@ -358,7 +358,7 @@ export function DashboardLayoutClient({
       <main className={`flex-1 overflow-y-auto rounded-2xl ${
         isDark ? "bg-[#141420]" : "bg-white"
       }`}>
-        <div className="p-4 sm:p-6 lg:p-8">{children}</div>
+        <div className="p-4 sm:p-6 lg:p-6">{children}</div>
       </main>
     </div>
   )

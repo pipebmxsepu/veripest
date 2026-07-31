@@ -24,7 +24,7 @@ export default function ServicesPage() {
 
   return (
     <div className="w-full min-h-screen">
-      <div className="w-full max-w-none p-3 sm:p-4 lg:p-6 space-y-4 lg:space-y-6">
+      <div className="w-full max-w-none p-3 sm:p-4 lg:p-3 space-y-4 lg:space-y-6">
         {/* Header */}
         <div className="w-full">
           <div className="flex flex-col space-y-3 lg:space-y-0 lg:flex-row lg:items-start lg:justify-between lg:gap-4">

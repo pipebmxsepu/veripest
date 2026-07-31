@@ -7,7 +7,7 @@ const CalendarViewProfessional = lazy(() => import("./calendar-view-professional
 
 function CalendarSkeleton() {
   return (
-    <div className="h-[calc(100vh-8rem)] flex flex-col rounded-2xl border bg-card overflow-hidden">
+    <div className="h-[calc(100vh-5rem)] flex flex-col rounded-2xl border bg-card overflow-hidden">
       {/* Toolbar skeleton */}
       <div className="flex items-center justify-between p-4 border-b">
         <div className="flex items-center gap-3">
@@ -50,7 +50,7 @@ export function ServicesContent({ highlightDate, onCalendarLoadData }: { highlig
   }, [onCalendarLoadData])
 
   return (
-    <div className="h-[calc(100vh-8rem)] flex flex-col overflow-hidden">
+    <div className="h-[calc(100vh-5rem)] flex flex-col overflow-hidden">
       <Suspense fallback={<CalendarSkeleton />}>
         <CalendarViewProfessional highlightDate={highlightDate} onReady={loadDataRef} />
       </Suspense>

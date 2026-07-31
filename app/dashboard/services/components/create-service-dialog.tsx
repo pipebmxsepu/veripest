@@ -480,9 +480,12 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
     return isBefore(dt, new Date())
   })()
 
-  const filteredClients = clients.filter((c) =>
+  const filteredClients = useMemo(() => clients.filter((c) =>
     c.client_name.toLowerCase().includes(clientSearch.toLowerCase())
-  )
+  ), [clients, clientSearch])
+
+  const VISIBLE_CLIENTS_LIMIT = 50
+  const visibleClients = filteredClients.slice(0, VISIBLE_CLIENTS_LIMIT)
 
   const selectedClientName = clients.find((c) => c.id === selectedClient)?.client_name
 
@@ -587,13 +590,18 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
                           <CommandList>
                             <CommandEmpty>No se encontraron clientes.</CommandEmpty>
                             <CommandGroup>
-                              {filteredClients.map((client) => (
+                              {visibleClients.map((client) => (
                                 <CommandItem key={client.id} value={client.client_name}
                                   onSelect={() => { setSelectedClient(client.id); setClientSearch(""); setClientComboOpen(false) }}>
                                   <Check className={cn("mr-2 h-4 w-4", selectedClient === client.id ? "opacity-100" : "opacity-0")} />
                                   {client.client_name}
                                 </CommandItem>
                               ))}
+                              {filteredClients.length > VISIBLE_CLIENTS_LIMIT && (
+                                <div className="px-2 py-1.5 text-xs text-muted-foreground text-center border-t">
+                                  Mostrando {VISIBLE_CLIENTS_LIMIT} de {filteredClients.length} — escribe para filtrar
+                                </div>
+                              )}
                             </CommandGroup>
                           </CommandList>
                         </Command>
