@@ -269,3 +269,88 @@ export async function updateLocationServices(locationId: string, services: strin
 
 // Higienizado, sanitizacion and other area services do NOT create physical devices.
 // The technician page handles them via virtual devices injected at runtime.
+
+export interface LocationDeviceSummary {
+  service_category: string
+  device_type_name: string
+  total_quantity: number
+  zones: string[]
+  last_inspection_date: string | null
+}
+
+export async function getLocationDevicesSummary(locationId: string) {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("client_location_devices")
+    .select(`
+      id,
+      zone,
+      is_active,
+      last_inspection_date,
+      device_types!inner (
+        name,
+        service_category
+      )
+    `)
+    .eq("location_id", locationId)
+    .eq("is_active", true)
+
+  if (error) {
+    console.error("Error fetching location devices summary:", error)
+    return { success: false, error: error.message, data: [] }
+  }
+
+  if (!data || data.length === 0) {
+    return { success: true, data: [] }
+  }
+
+  // Group by service_category + device_type_name
+  const grouped = new Map<string, LocationDeviceSummary>()
+
+  for (const device of data) {
+    const category = (device.device_types as any).service_category
+    const typeName = (device.device_types as any).name
+    const key = `${category}::${typeName}`
+
+    if (!grouped.has(key)) {
+      grouped.set(key, {
+        service_category: category,
+        device_type_name: typeName,
+        total_quantity: 0,
+        zones: [],
+        last_inspection_date: device.last_inspection_date,
+      })
+    }
+
+    const entry = grouped.get(key)!
+    entry.total_quantity += 1
+    if (device.zone && !entry.zones.includes(device.zone)) {
+      entry.zones.push(device.zone)
+    }
+    if (device.last_inspection_date && (!entry.last_inspection_date || device.last_inspection_date > entry.last_inspection_date)) {
+      entry.last_inspection_date = device.last_inspection_date
+    }
+  }
+
+  return { success: true, data: Array.from(grouped.values()) }
+}
+
+export async function getLocationZones(locationId: string) {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("client_location_devices")
+    .select("zone")
+    .eq("location_id", locationId)
+    .eq("is_active", true)
+    .not("zone", "is", null)
+
+  if (error) {
+    console.error("Error fetching location zones:", error)
+    return { success: false, error: error.message, data: [] }
+  }
+
+  const uniqueZones = [...new Set((data || []).map((d) => d.zone).filter(Boolean))]
+  return { success: true, data: uniqueZones }
+}
