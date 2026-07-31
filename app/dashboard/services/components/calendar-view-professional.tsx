@@ -71,10 +71,7 @@ import {
   useSensors,
 } from "@dnd-kit/core"
 import { ServiceDetailDialog } from "./service-detail-dialog"
-import { getScheduledServices, updateServiceSchedule, updateReminderStatus } from "@/actions/services"
-import { getRoutesForCalendar } from "@/actions/routes"
-import { getTechnicians } from "@/actions/users"
-import { getServiceFrequencies } from "@/actions/system-config"
+import { updateServiceSchedule, updateReminderStatus, getCalendarData } from "@/actions/services"
 import { createRoute, addLocationsToRoute } from "@/actions/routes"
 import { toast } from "sonner"
 
@@ -229,23 +226,18 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
     const today = new Date()
     const dateFrom = format(subMonths(today, 3), "yyyy-MM-dd")
     const dateTo = format(addMonths(today, 3), "yyyy-MM-dd")
-    const [svcRes, techRes, freqRes, routesRes] = await Promise.all([
-      getScheduledServices(dateFrom, dateTo),
-      getTechnicians(),
-      getServiceFrequencies(),
-      getRoutesForCalendar(),
-    ])
-    if (svcRes.success && svcRes.data) {
-      setServices(svcRes.data)
-      // Extract unique clients from services
+    const result = await getCalendarData(dateFrom, dateTo)
+    if (result.success && result.data) {
+      const { services: svcData, technicians: techData, frequencies: freqData, routes: routeData } = result.data
+      setServices(svcData)
       const uniqueClients = Array.from(
-        new Map(svcRes.data.map((s: any) => [s.client_id, { id: s.client_id, name: s.client_name }])).values()
+        new Map(svcData.map((s: any) => [s.client_id, { id: s.client_id, name: s.client_name }])).values()
       )
       setClients(uniqueClients as any[])
+      setTechnicians(techData)
+      setFrequencies(freqData)
+      setRoutes(routeData)
     }
-    if (techRes.success && techRes.data) setTechnicians(techRes.data)
-    if (freqRes.success && freqRes.data) setFrequencies(freqRes.data)
-    if (routesRes.success && routesRes.data) setRoutes(routesRes.data)
     setLoading(false)
   }
 

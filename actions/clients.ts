@@ -211,15 +211,23 @@ export async function getClientsForSelect() {
     const supabase = await createSupabaseClient()
 
     const { data: user } = await supabase.auth.getUser()
-    if (!user.user) return { success: false, error: "No autenticado" }
+    if (!user.user) {
+      console.error("getClientsForSelect: No authenticated user")
+      return { success: false, error: "No autenticado" }
+    }
 
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from("user_profiles")
       .select("company_id, role")
       .eq("id", user.user.id)
       .single()
 
-    if (!profile) return { success: false, error: "Perfil no encontrado" }
+    if (profileError || !profile) {
+      console.error("getClientsForSelect: Profile error:", profileError?.message)
+      return { success: false, error: "Perfil no encontrado" }
+    }
+
+    console.log("getClientsForSelect: role=", profile.role, "company_id=", profile.company_id)
 
     let query = supabase
       .from("clients")
@@ -233,7 +241,12 @@ export async function getClientsForSelect() {
 
     const { data: clients, error } = await query
 
-    if (error) throw error
+    if (error) {
+      console.error("getClientsForSelect: Query error:", error.message)
+      throw error
+    }
+
+    console.log("getClientsForSelect: Found", clients?.length ?? 0, "clients")
 
     return { success: true, data: clients }
   } catch (error) {

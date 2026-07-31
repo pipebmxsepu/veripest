@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { SERVICE_CATEGORY_LABELS } from "@/lib/service-categories"
+import { createClient as createSupabaseClient } from "@/lib/supabase/server"
 
 export interface ScheduledService {
   id: string
@@ -783,8 +784,126 @@ export async function updateServicePaymentStatus(
   }
 
   revalidatePath("/dashboard/services")
-  revalidatePath("/dashboard/ingresos")
+  revalidatePath(`/dashboard/services/${serviceId}`)
   return { success: true }
+}
+
+// =====================================================
+// COMBINED CALENDAR DATA — single auth + profile + all data
+// =====================================================
+export async function getCalendarData(dateFrom?: string, dateTo?: string) {
+  const supabase = await createClient()
+
+  const { data: userData } = await supabase.auth.getUser()
+  if (!userData.user) return { success: false, error: "No autenticado" }
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", userData.user.id)
+    .single()
+
+  if (!profile?.company_id) return { success: false, error: "Perfil no encontrado" }
+
+  const companyId = profile.company_id
+  const isAdmin = profile.role === "global_admin"
+
+  // Run all queries in parallel with single auth
+  const [servicesRes, techsRes, freqsRes, routesRes] = await Promise.all([
+    // Services
+    (async () => {
+      let q = supabase
+        .from("scheduled_services")
+        .select(`
+          *,
+          clients!inner (id, client_name),
+          client_locations!inner (id, location_name),
+          service_types (id, name, category),
+          technician:user_profiles!scheduled_services_technician_id_fkey (id, full_name),
+          created_by_profile:user_profiles!scheduled_services_created_by_fkey (id, full_name),
+          service_recurrence_config (recurrence_type),
+          service_executions (payment_status)
+        `)
+        .eq("company_id", companyId)
+      if (dateFrom) q = q.gte("scheduled_date", dateFrom)
+      if (dateTo) q = q.lte("scheduled_date", dateTo)
+      return q.order("scheduled_date", { ascending: true })
+    })(),
+    // Technicians
+    supabase
+      .from("user_profiles")
+      .select("id, full_name, phone, is_active, role, rut, signature_url, max_daily_minutes")
+      .eq("role", "technician")
+      .eq("is_active", true)
+      .eq("company_id", companyId)
+      .order("full_name", { ascending: true }),
+    // Frequencies
+    supabase
+      .from("service_frequencies")
+      .select("id, name, code, description, default_interval_days, sort_order")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true }),
+    // Routes
+    supabase
+      .from("routes")
+      .select("id, name, color, technician:technician_id (id, full_name)")
+      .eq("company_id", companyId)
+      .order("name"),
+  ])
+
+  if (servicesRes.error) return { success: false, error: servicesRes.error.message }
+  if (techsRes.error) return { success: false, error: techsRes.error.message }
+  if (freqsRes.error) return { success: false, error: freqsRes.error.message }
+  if (routesRes.error) return { success: false, error: routesRes.error.message }
+
+  // Resolve category names
+  const allCategoryIds = new Set<string>()
+  for (const service of servicesRes.data || []) {
+    const catIds = (service as any).service_categories
+    if (Array.isArray(catIds)) catIds.forEach((id: string) => allCategoryIds.add(id))
+  }
+  const categoryNameMap: Record<string, string> = {}
+  const categoryCatMap: Record<string, string> = {}
+  if (allCategoryIds.size > 0) {
+    const { data: catTypes } = await supabase
+      .from("service_types")
+      .select("id, name, category")
+      .in("id", Array.from(allCategoryIds))
+    if (catTypes) {
+      catTypes.forEach((ct: any) => {
+        categoryNameMap[ct.id] = SERVICE_CATEGORY_LABELS[ct.category?.toLowerCase()] || ct.name
+        categoryCatMap[ct.id] = ct.category
+      })
+    }
+  }
+
+  const services = (servicesRes.data || []).map((service: any) => {
+    const catIds: string[] = service.service_categories || []
+    return {
+      ...service,
+      client_name: service.clients?.client_name,
+      location_name: service.client_locations?.location_name,
+      service_type_name: SERVICE_CATEGORY_LABELS[service.service_types?.category?.toLowerCase()] || service.service_types?.name,
+      service_type_category: service.service_types?.category,
+      service_category_names: catIds.map((id: string) => categoryNameMap[id]).filter(Boolean),
+      service_category_categories: catIds.map((id: string) => categoryCatMap[id]).filter(Boolean),
+      technician_name: service.technician?.full_name,
+      created_by_name: service.created_by_profile?.full_name,
+      recurrence_type: service.service_recurrence_config?.[0]?.recurrence_type,
+      payment_status: service.service_executions?.[0]?.payment_status || "pending",
+    }
+  })
+
+  const technicians = techsRes.data || []
+  const frequencies = (freqsRes.data || []).sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0))
+  const routes = (routesRes.data || []).map((r: any) => ({
+    id: r.id,
+    name: r.name,
+    color: r.color,
+    technician_name: r.technician?.full_name,
+  }))
+
+  return { success: true, data: { services, technicians, frequencies, routes } }
 }
 
 // ─── Admin: edit service details, reassign technician, update execution notes ─

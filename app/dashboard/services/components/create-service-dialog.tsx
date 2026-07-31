@@ -23,7 +23,7 @@ import { format, isBefore, startOfDay } from "date-fns"
 import { es } from "date-fns/locale"
 import { cn } from "@/lib/utils"
 import { createService } from "@/actions/services"
-import { getClientsForSelect } from "@/actions/clients"
+import { getClientsForSelect, getAllClients } from "@/actions/clients"
 import { getClientLocationsForSelect, getLocationServices, updateLocationServices } from "@/actions/client-locations"
 import { getTechnicians } from "@/actions/users"
 import { getSuggestedTechnicians } from "@/actions/intelligent-assignment"
@@ -205,7 +205,24 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
   async function loadClients() {
     if (clientsCache.current) { setClients(clientsCache.current); return }
     const result = await getClientsForSelect()
-    if (result.success && result.data) { clientsCache.current = result.data; setClients(result.data) }
+    if (result.success && result.data) {
+      clientsCache.current = result.data
+      setClients(result.data)
+    } else {
+      console.error("getClientsForSelect failed, falling back to getAllClients:", result.error)
+      const fallback = await getAllClients()
+      if (fallback.success && fallback.data) {
+        const lightweight = fallback.data.map((c: any) => ({
+          id: c.id,
+          client_name: c.client_name,
+          service_frequency: c.service_frequency,
+          requires_reminder: c.requires_reminder,
+          reminder_days_before: c.reminder_days_before,
+        }))
+        clientsCache.current = lightweight
+        setClients(lightweight)
+      }
+    }
   }
 
   async function loadLocations(clientId: string) {
