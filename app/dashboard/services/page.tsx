@@ -24,29 +24,22 @@ export default function ServicesPage() {
 
   return (
     <div className="w-full min-h-screen">
-      <div className="w-full max-w-none p-3 sm:p-4 lg:p-3 space-y-4 lg:space-y-6">
-        {/* Header */}
-        <div className="w-full">
-          <div className="flex flex-col space-y-3 lg:space-y-0 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
-            <div className="flex items-start gap-3 min-w-0 flex-1">
-              <div className="min-w-0 flex-1">
-                <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">
-                  <span className="truncate">Servicios</span>
-                </h1>
-                <p className="text-muted-foreground text-sm sm:text-base lg:text-lg mt-1">
-                  Calendario y gestión de servicios programados
-                </p>
-              </div>
-              {remindersCount > 0 && <ReminderAlerts count={remindersCount} />}
-            </div>
-            <div className="flex-shrink-0 w-full sm:w-auto">
-              <CreateServiceDialog onCreated={() => calendarLoadData?.()}>
-                <Button className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all duration-300 rounded-xl w-full sm:w-auto">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Nuevo Servicio
-                </Button>
-              </CreateServiceDialog>
-            </div>
+      <div className="w-full max-w-none p-2 sm:p-2 lg:p-2 space-y-2 lg:space-y-2">
+        {/* Header compacto */}
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="text-lg sm:text-xl lg:text-xl font-bold text-foreground truncate">
+              Servicios
+            </h1>
+            {remindersCount > 0 && <ReminderAlerts count={remindersCount} />}
+          </div>
+          <div className="flex-shrink-0 sm:ml-auto">
+            <CreateServiceDialog onCreated={() => calendarLoadData?.()}>
+              <Button className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-sm hover:shadow-md transition-all duration-300 rounded-lg h-8 text-xs sm:text-sm w-full sm:w-auto">
+                <Plus className="h-3.5 w-3.5 mr-1.5" />
+                Nuevo Servicio
+              </Button>
+            </CreateServiceDialog>
           </div>
         </div>
 
