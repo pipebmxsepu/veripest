@@ -232,7 +232,7 @@ export async function createService(serviceData: any) {
       scheduled_date: scheduledDate,
       scheduled_time: serviceData.service_time,
       estimated_duration_minutes: 60,
-      service_price: locationPrice,
+      service_price: serviceData.service_price ? Number(serviceData.service_price) : locationPrice,
       status: "scheduled",
       special_instructions: serviceData.internal_note || null,
       is_recurring: serviceData.frequency_id && serviceData.frequency_id !== "once",

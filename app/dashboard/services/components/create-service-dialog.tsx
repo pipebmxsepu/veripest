@@ -495,6 +495,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
           recurrence_week_of_month: isRecurringService && schedulingType === "weekday" ? selectedWeekOfMonth : null,
           day_of_month: isRecurringService && schedulingType === "monthday" ? selectedDayOfMonth : null,
           internal_note: internalNote,
+          service_price: servicePrice ? Number.parseFloat(servicePrice) : null,
           requires_reminder: requiresReminder,
           reminder_days_before: requiresReminder ? Number.parseInt(reminderDaysBefore) : null,
           route_id: null,
@@ -594,22 +595,19 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
       }}
     >
       {editOpen === undefined && <DialogTrigger asChild>{children}</DialogTrigger>}
-      <DialogContent className="max-w-[95vw] sm:max-w-4xl max-h-[95vh] overflow-y-auto p-0">
-        <DialogHeader className="p-5 sm:p-6 pb-0">
-          <DialogTitle className="text-xl sm:text-2xl font-bold">{isEditMode ? "Editar Servicio" : "Crear Nuevo Servicio"}</DialogTitle>
+      <DialogContent className="max-w-[95vw] sm:max-w-2xl max-h-[95vh] overflow-y-auto p-0">
+        <DialogHeader className="p-5 sm:px-6 pb-0">
+          <DialogTitle className="text-lg font-bold">{isEditMode ? "Editar Servicio" : "Crear Nuevo Servicio"}</DialogTitle>
         </DialogHeader>
 
-        {/* Professional step indicator */}
+        {/* Compact step indicator */}
         <div className="px-5 sm:px-6 pt-4">
           <div className="flex items-center justify-between relative">
-            {/* Background line */}
-            <div className="absolute top-5 left-0 right-0 h-0.5 bg-muted" />
-            {/* Active line */}
+            <div className="absolute top-3 left-0 right-0 h-0.5 bg-muted" />
             <div
-              className="absolute top-5 left-0 h-0.5 bg-[#2d6a4f] transition-all duration-500 ease-out"
+              className="absolute top-3 left-0 h-0.5 bg-[#2d6a4f] transition-all duration-500 ease-out"
               style={{ width: `${(step / (STEPS.length - 1)) * 100}%` }}
             />
-
             {STEPS.map((s, i) => {
               const Icon = s.icon
               const isActive = i === step
@@ -618,22 +616,22 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                 <div key={i} className="flex flex-col items-center relative z-10">
                   <div
                     className={cn(
-                      "w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 border-2",
-                      isActive && "bg-[#2d6a4f] border-[#2d6a4f] text-white shadow-lg shadow-[#2d6a4f]/25 scale-110",
+                      "w-7 h-7 rounded-full flex items-center justify-center transition-all duration-300 border-2",
+                      isActive && "bg-[#2d6a4f] border-[#2d6a4f] text-white shadow-md shadow-[#2d6a4f]/20 scale-110",
                       isDone && "bg-[#2d6a4f] border-[#2d6a4f] text-white",
                       !isActive && !isDone && "bg-background border-muted-foreground/30 text-muted-foreground",
                     )}
                   >
                     {isDone ? (
-                      <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                      <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                       </svg>
                     ) : (
-                      <Icon className="h-4.5 w-4.5" />
+                      <Icon className="h-3.5 w-3.5" />
                     )}
                   </div>
                   <span className={cn(
-                    "text-xs font-medium mt-2 transition-colors",
+                    "text-[11px] font-medium mt-1.5 transition-colors",
                     isActive ? "text-[#2d6a4f]" : isDone ? "text-[#2d6a4f]" : "text-muted-foreground",
                   )}>
                     {s.label}
@@ -644,10 +642,10 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="p-5 sm:px-6 space-y-4">
           {/* STEP 0: Client + Location + Services */}
           {step === 0 && (
-            <div className="space-y-5">
+            <Card className="p-5 border-border/50 space-y-5">
               {requiresNotice && (
                 <Alert className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30">
                   <AlertTriangle className="h-4 w-4 text-amber-600" />
@@ -658,8 +656,8 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
               )}
 
               {/* Cliente + Sede */}
-              <Card className="p-5 border-border/50">
-                <div className="flex items-center gap-2 mb-4">
+              <div>
+                <div className="flex items-center gap-2 mb-3">
                   <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
                     <Building2 className="h-4 w-4 text-[#2d6a4f]" />
                   </div>
@@ -727,12 +725,12 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                     )}
                   </div>
                 </div>
-              </Card>
+              </div>
 
               {/* Service categories */}
               {selectedLocation && (
-                <Card className="p-5 border-border/50">
-                  <div className="flex items-center justify-between mb-4">
+                <div>
+                  <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2">
                       <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
                         <FileText className="h-4 w-4 text-[#2d6a4f]" />
@@ -754,7 +752,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                       return (
                         <div key={cat.id} onClick={() => toggleService(cat.id)}
                           className={cn(
-                            "relative flex items-start space-x-3 rounded-xl border-2 p-4 cursor-pointer transition-all duration-200",
+                            "relative flex items-start space-x-3 rounded-xl border-2 p-3.5 cursor-pointer transition-all duration-200",
                             isSelected
                               ? "border-[#2d6a4f] bg-[#2d6a4f]/5 shadow-sm"
                               : "border-border/50 hover:border-border hover:bg-accent/50",
@@ -783,17 +781,131 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                   {errors.services && (
                     <p className="text-xs text-destructive flex items-center gap-1 mt-3"><AlertCircle className="h-3 w-3" />{errors.services}</p>
                   )}
-                </Card>
+                </div>
               )}
-            </div>
+            </Card>
           )}
 
           {/* STEP 1: Technicians + Frequency */}
           {step === 1 && (
-            <div className="space-y-5">
+            <Card className="p-5 border-border/50 space-y-5">
+              {/* Frequency */}
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
+                    <Clock className="h-4 w-4 text-[#2d6a4f]" />
+                  </div>
+                  <h3 className="text-sm font-semibold text-foreground">Frecuencia</h3>
+                </div>
+                <Select value={frequency} onValueChange={setFrequency}>
+                  <SelectTrigger className={cn("h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]", errors.frequency && "border-destructive")}>
+                    <SelectValue placeholder="Seleccionar frecuencia" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {frequencies.map((freq) => (
+                      <SelectItem key={freq.id} value={freq.code}>
+                        <div className="flex flex-col">
+                          <span>{freq.name}</span>
+                          {freq.description && <span className="text-xs text-muted-foreground">{freq.description}</span>}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {errors.frequency && (
+                  <p className="text-xs text-destructive flex items-center gap-1 mt-1.5"><AlertCircle className="h-3 w-3" />{errors.frequency}</p>
+                )}
+              </div>
+
+              {/* Recurrence config */}
+              {isRecurring && (
+                <div className="p-4 rounded-xl border border-border/50 bg-muted/20 space-y-3">
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Configuración de Recurrencia</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium text-foreground">Tipo de programación</Label>
+                      <Select value={schedulingType} onValueChange={(v: "weekday" | "monthday") => setSchedulingType(v)}>
+                        <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="weekday">Por día de la semana</SelectItem>
+                          <SelectItem value="monthday">Por día del mes</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium text-foreground">¿Cuántas visitas?</Label>
+                      <Select value={occurrenceCount.toString()} onValueChange={(v) => setOccurrenceCount(Number(v))}>
+                        <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="3">3 visitas</SelectItem>
+                          <SelectItem value="6">6 visitas</SelectItem>
+                          <SelectItem value="12">12 visitas</SelectItem>
+                          <SelectItem value="24">24 visitas</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  {schedulingType === "weekday" ? (
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium text-foreground">Semana del mes</Label>
+                        <Select value={selectedWeekOfMonth.toString()} onValueChange={(v) => setSelectedWeekOfMonth(Number(v))}>
+                          <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="1">Primera</SelectItem>
+                            <SelectItem value="2">Segunda</SelectItem>
+                            <SelectItem value="3">Tercera</SelectItem>
+                            <SelectItem value="4">Cuarta</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium text-foreground">Día de la semana</Label>
+                        <Select value={selectedDayOfWeek.toString()} onValueChange={(v) => setSelectedDayOfWeek(Number(v))}>
+                          <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="1">Lunes</SelectItem>
+                            <SelectItem value="2">Martes</SelectItem>
+                            <SelectItem value="3">Miércoles</SelectItem>
+                            <SelectItem value="4">Jueves</SelectItem>
+                            <SelectItem value="5">Viernes</SelectItem>
+                            <SelectItem value="6">Sábado</SelectItem>
+                            <SelectItem value="0">Domingo</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs font-medium text-foreground">Día del mes</Label>
+                      <Select value={selectedDayOfMonth.toString()} onValueChange={(v) => setSelectedDayOfMonth(Number(v))}>
+                        <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          {Array.from({ length: 28 }, (_, i) => (
+                            <SelectItem key={i + 1} value={(i + 1).toString()}>Día {i + 1}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
+                  {getNextOccurrences().length > 0 && (
+                    <div className="p-3 bg-[#2d6a4f]/5 rounded-xl">
+                      <p className="text-xs font-medium text-[#2d6a4f] mb-1.5">Próximas visitas programadas:</p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {getNextOccurrences().map((d, i) => (
+                          <Badge key={i} variant="outline" className="text-[11px] border-[#2d6a4f]/20 text-[#2d6a4f]">{format(d, "d MMM yyyy", { locale: es })}</Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* Technicians */}
-              <Card className="p-5 border-border/50">
-                <div className="flex items-center justify-between mb-4">
+              <div>
+                <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
                       <Users className="h-4 w-4 text-[#2d6a4f]" />
@@ -809,40 +921,40 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                   )}
                   {showSuggestions && suggestedTechnicians.length > 0 && (
                     <Button type="button" variant="outline" size="sm" onClick={applyTopSuggestion}
-                      className="gap-1.5 h-8 text-xs border-[#2d6a4f]/30 text-[#2d6a4f] hover:bg-[#2d6a4f]/5">
-                      <Sparkles className="h-3.5 w-3.5" />
+                      className="gap-1.5 h-7 text-xs border-[#2d6a4f]/30 text-[#2d6a4f] hover:bg-[#2d6a4f]/5">
+                      <Sparkles className="h-3 w-3" />
                       Auto-asignar
                     </Button>
                   )}
                 </div>
 
                 {showSuggestions && suggestedTechnicians.length > 0 && (
-                  <div className="bg-[#2d6a4f]/5 border border-[#2d6a4f]/20 rounded-xl p-4 space-y-3 mb-4">
-                    <div className="flex items-center gap-2 text-sm font-medium text-[#2d6a4f]">
-                      <Sparkles className="h-4 w-4" />
+                  <div className="bg-[#2d6a4f]/5 border border-[#2d6a4f]/20 rounded-xl p-3 space-y-2 mb-3">
+                    <div className="flex items-center gap-2 text-xs font-medium text-[#2d6a4f]">
+                      <Sparkles className="h-3.5 w-3.5" />
                       <span>Sugerencias Inteligentes</span>
                     </div>
-                    <div className="grid gap-2">
+                    <div className="grid gap-1.5">
                       {suggestedTechnicians.slice(0, 3).map((suggestion, index) => (
                         <div key={suggestion.technician_id}
                           className={cn(
-                            "flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-all duration-200",
+                            "flex items-center justify-between p-2.5 rounded-lg border cursor-pointer transition-all duration-200",
                             selectedTechnicians.includes(suggestion.technician_id)
                               ? "bg-[#2d6a4f]/10 border-[#2d6a4f]"
                               : "bg-background hover:bg-accent border-border/50",
                             index === 0 && "border-[#2d6a4f]/50",
                           )}
                           onClick={() => toggleTechnician(suggestion.technician_id)}>
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-2.5">
                             <Checkbox checked={selectedTechnicians.includes(suggestion.technician_id)}
                               onCheckedChange={() => toggleTechnician(suggestion.technician_id)}
                               className="data-[state=checked]:bg-[#2d6a4f] data-[state=checked]:border-[#2d6a4f]" />
                             <div>
                               <div className="flex items-center gap-2">
                                 <span className="font-medium text-sm">{suggestion.technician_name}</span>
-                                {index === 0 && <Badge className="bg-[#2d6a4f] text-white text-[10px] h-5">Mejor opción</Badge>}
+                                {index === 0 && <Badge className="bg-[#2d6a4f] text-white text-[10px] h-4 px-1.5">Mejor opción</Badge>}
                               </div>
-                              <div className="text-xs text-muted-foreground mt-0.5 flex flex-wrap gap-2">
+                              <div className="text-[11px] text-muted-foreground mt-0.5 flex flex-wrap gap-2">
                                 {suggestion.distance_km && <span>{suggestion.distance_km.toFixed(1)} km</span>}
                                 <span className="text-[#2d6a4f] font-medium">Score: {suggestion.score}/100</span>
                               </div>
@@ -854,156 +966,39 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                   </div>
                 )}
 
-                <p className="text-xs text-muted-foreground mb-2">O selecciona manualmente:</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-40 overflow-y-auto p-3 border border-border/50 rounded-xl bg-muted/20">
+                <p className="text-[11px] text-muted-foreground mb-2">Selecciona manualmente:</p>
+                <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto p-3 border border-border/50 rounded-xl bg-muted/20">
                   {technicians.map((technician) => (
-                    <div key={technician.id} className="flex items-center space-x-2.5 py-1">
-                      <Checkbox id={technician.id} checked={selectedTechnicians.includes(technician.id)}
+                    <div
+                      key={technician.id}
+                      onClick={() => toggleTechnician(technician.id)}
+                      className={cn(
+                        "flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-all duration-150",
+                        selectedTechnicians.includes(technician.id)
+                          ? "border-[#2d6a4f] bg-[#2d6a4f]/5"
+                          : "border-border/50 hover:border-border hover:bg-accent/50",
+                      )}
+                    >
+                      <Checkbox checked={selectedTechnicians.includes(technician.id)}
                         onCheckedChange={() => toggleTechnician(technician.id)}
                         className="data-[state=checked]:bg-[#2d6a4f] data-[state=checked]:border-[#2d6a4f]" />
-                      <label htmlFor={technician.id}
-                        className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer">
-                        {technician.full_name}
-                      </label>
+                      <span className="text-sm font-medium truncate">{technician.full_name}</span>
                     </div>
                   ))}
                 </div>
                 {errors.technicians && (
-                  <p className="text-xs text-destructive flex items-center gap-1 mt-3"><AlertCircle className="h-3 w-3" />{errors.technicians}</p>
+                  <p className="text-xs text-destructive flex items-center gap-1 mt-2"><AlertCircle className="h-3 w-3" />{errors.technicians}</p>
                 )}
-              </Card>
-
-              {/* Frequency */}
-              <Card className="p-5 border-border/50">
-                <div className="flex items-center gap-2 mb-4">
-                  <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
-                    <Clock className="h-4 w-4 text-[#2d6a4f]" />
-                  </div>
-                  <h3 className="text-sm font-semibold text-foreground">Frecuencia</h3>
-                </div>
-                <div className="space-y-2">
-                  <Label className="text-sm font-medium text-foreground flex items-center gap-1">
-                    Frecuencia <span className="text-destructive">*</span>
-                  </Label>
-                  <Select value={frequency} onValueChange={setFrequency}>
-                    <SelectTrigger className={cn("h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]", errors.frequency && "border-destructive")}>
-                      <SelectValue placeholder="Seleccionar frecuencia" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {frequencies.map((freq) => (
-                        <SelectItem key={freq.id} value={freq.code}>
-                          <div className="flex flex-col">
-                            <span>{freq.name}</span>
-                            {freq.description && <span className="text-xs text-muted-foreground">{freq.description}</span>}
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {errors.frequency && (
-                    <p className="text-xs text-destructive flex items-center gap-1"><AlertCircle className="h-3 w-3" />{errors.frequency}</p>
-                  )}
-                </div>
-              </Card>
-
-              {/* Recurrence config */}
-              {isRecurring && (
-                <Card className="p-5 border-border/50">
-                  <div className="flex items-center gap-2 mb-4">
-                    <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
-                      <Clock className="h-4 w-4 text-[#2d6a4f]" />
-                    </div>
-                    <h3 className="text-sm font-semibold text-foreground">Configuración de Recurrencia</h3>
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label className="text-sm font-medium text-foreground">Tipo de programación</Label>
-                      <Select value={schedulingType} onValueChange={(v: "weekday" | "monthday") => setSchedulingType(v)}>
-                        <SelectTrigger className="h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="weekday">Por día de la semana</SelectItem>
-                          <SelectItem value="monthday">Por día del mes</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label className="text-sm font-medium text-foreground">¿Cuántas visitas?</Label>
-                      <Select value={occurrenceCount.toString()} onValueChange={(v) => setOccurrenceCount(Number(v))}>
-                        <SelectTrigger className="h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="3">3 visitas</SelectItem>
-                          <SelectItem value="6">6 visitas</SelectItem>
-                          <SelectItem value="12">12 visitas</SelectItem>
-                          <SelectItem value="24">24 visitas</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-
-                  {schedulingType === "weekday" ? (
-                    <div className="grid grid-cols-2 gap-4 mt-4">
-                      <div className="space-y-2">
-                        <Label className="text-sm font-medium text-foreground">Semana del mes</Label>
-                        <Select value={selectedWeekOfMonth.toString()} onValueChange={(v) => setSelectedWeekOfMonth(Number(v))}>
-                          <SelectTrigger className="h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="1">Primera</SelectItem>
-                            <SelectItem value="2">Segunda</SelectItem>
-                            <SelectItem value="3">Tercera</SelectItem>
-                            <SelectItem value="4">Cuarta</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-sm font-medium text-foreground">Día de la semana</Label>
-                        <Select value={selectedDayOfWeek.toString()} onValueChange={(v) => setSelectedDayOfWeek(Number(v))}>
-                          <SelectTrigger className="h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="1">Lunes</SelectItem>
-                            <SelectItem value="2">Martes</SelectItem>
-                            <SelectItem value="3">Miércoles</SelectItem>
-                            <SelectItem value="4">Jueves</SelectItem>
-                            <SelectItem value="5">Viernes</SelectItem>
-                            <SelectItem value="6">Sábado</SelectItem>
-                            <SelectItem value="0">Domingo</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="space-y-2 mt-4">
-                      <Label className="text-sm font-medium text-foreground">Día del mes</Label>
-                      <Select value={selectedDayOfMonth.toString()} onValueChange={(v) => setSelectedDayOfMonth(Number(v))}>
-                        <SelectTrigger className="h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          {Array.from({ length: 28 }, (_, i) => (
-                            <SelectItem key={i + 1} value={(i + 1).toString()}>Día {i + 1}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-
-                  {getNextOccurrences().length > 0 && (
-                    <div className="p-3 bg-[#2d6a4f]/5 rounded-xl mt-4">
-                      <p className="text-xs font-medium text-[#2d6a4f] mb-2">Próximas visitas programadas:</p>
-                      <div className="flex flex-wrap gap-1.5">
-                        {getNextOccurrences().map((d, i) => (
-                          <Badge key={i} variant="outline" className="text-xs border-[#2d6a4f]/20 text-[#2d6a4f]">{format(d, "d MMM yyyy", { locale: es })}</Badge>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </Card>
-              )}
-            </div>
+              </div>
+            </Card>
           )}
 
-          {/* STEP 2: Date + Time + Notes */}
+          {/* STEP 2: Date + Time + Price + Reminder + Notes */}
           {step === 2 && (
-            <div className="space-y-4">
-              <Card className="p-5 border-border/50">
-                <div className="flex items-center gap-2 mb-4">
+            <Card className="p-5 border-border/50 space-y-5">
+              {/* Fecha y Hora */}
+              <div>
+                <div className="flex items-center gap-2 mb-3">
                   <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
                     <CalendarIcon className="h-4 w-4 text-[#2d6a4f]" />
                   </div>
@@ -1073,90 +1068,90 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                     )}
                   </div>
                 </div>
-              </Card>
+              </div>
 
-              {isEditMode && (
-                <Card className="p-5 border-border/50">
-                  <div className="flex items-center gap-2 mb-4">
-                    <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
-                      <CreditCard className="h-4 w-4 text-[#2d6a4f]" />
-                    </div>
-                    <h3 className="text-sm font-semibold text-foreground">Precio</h3>
+              {/* Precio */}
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
+                    <CreditCard className="h-4 w-4 text-[#2d6a4f]" />
                   </div>
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground">Precio del servicio (opcional)</Label>
-                    <Input type="number" value={servicePrice} onChange={(e) => setServicePrice(e.target.value)}
-                      placeholder="0" min="0" step="100"
-                      className="h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]" />
-                  </div>
-                </Card>
-              )}
+                  <h3 className="text-sm font-semibold text-foreground">Precio</h3>
+                </div>
+                <Input type="number" value={servicePrice} onChange={(e) => setServicePrice(e.target.value)}
+                  placeholder="0" min="0" step="100"
+                  className="h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]" />
+                {locationData?.flat_rate_per_visit && !servicePrice && (
+                  <p className="text-[11px] text-muted-foreground mt-1.5">
+                    Tarifa de la sede: ${locationData.flat_rate_per_visit.toLocaleString("es-CL")}
+                  </p>
+                )}
+              </div>
 
-              <Card className="p-5 border-border/50">
-                <div className="flex items-center gap-2 mb-4">
+              {/* Recordatorio + Notas */}
+              <div className="space-y-4">
+                <div className="flex items-center gap-2 mb-1">
                   <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
                     <Bell className="h-4 w-4 text-[#2d6a4f]" />
                   </div>
                   <h3 className="text-sm font-semibold text-foreground">Recordatorio y Notas</h3>
                 </div>
-                <div className="space-y-4">
-                  <div className="flex items-center space-x-2">
-                    <Checkbox id="reminder" checked={requiresReminder}
-                      onCheckedChange={(checked) => setRequiresReminder(checked as boolean)}
-                      className="data-[state=checked]:bg-[#2d6a4f] data-[state=checked]:border-[#2d6a4f]" />
-                    <Label htmlFor="reminder" className="text-sm font-medium text-foreground">Enviar recordatorio al cliente</Label>
-                  </div>
-                  {requiresReminder && (
-                    <div className="space-y-2 pl-6">
-                      <Label className="text-sm font-medium text-foreground">Días antes del servicio</Label>
-                      <Select value={reminderDaysBefore} onValueChange={setReminderDaysBefore}>
-                        <SelectTrigger className="w-32 h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="1">1 día</SelectItem>
-                          <SelectItem value="2">2 días</SelectItem>
-                          <SelectItem value="3">3 días</SelectItem>
-                          <SelectItem value="5">5 días</SelectItem>
-                          <SelectItem value="7">7 días</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground">Nota Interna (opcional)</Label>
-                    <Textarea value={internalNote} onChange={(e) => setInternalNote(e.target.value)}
-                      placeholder="Observaciones o instrucciones especiales..." rows={3}
-                      className="border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]" />
-                  </div>
+                <div className="flex items-center space-x-2">
+                  <Checkbox id="reminder" checked={requiresReminder}
+                    onCheckedChange={(checked) => setRequiresReminder(checked as boolean)}
+                    className="data-[state=checked]:bg-[#2d6a4f] data-[state=checked]:border-[#2d6a4f]" />
+                  <Label htmlFor="reminder" className="text-sm font-medium text-foreground">Enviar recordatorio al cliente</Label>
                 </div>
-              </Card>
-            </div>
+                {requiresReminder && (
+                  <div className="space-y-2 pl-6">
+                    <Label className="text-xs font-medium text-foreground">Días antes del servicio</Label>
+                    <Select value={reminderDaysBefore} onValueChange={setReminderDaysBefore}>
+                      <SelectTrigger className="w-32 h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="1">1 día</SelectItem>
+                        <SelectItem value="2">2 días</SelectItem>
+                        <SelectItem value="3">3 días</SelectItem>
+                        <SelectItem value="5">5 días</SelectItem>
+                        <SelectItem value="7">7 días</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-foreground">Nota Interna (opcional)</Label>
+                  <Textarea value={internalNote} onChange={(e) => setInternalNote(e.target.value)}
+                    placeholder="Observaciones o instrucciones especiales..." rows={2}
+                    className="border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]" />
+                </div>
+              </div>
+            </Card>
           )}
 
           {/* Navigation buttons */}
-          <div className="flex justify-between gap-3 pt-4 border-t border-muted/50">
+          <div className="flex justify-between gap-3 pt-3 border-t border-muted/50">
             <div>
               {step > 0 && (
-                <Button type="button" variant="outline" onClick={prevStep} className="gap-2 border-muted-foreground/20">
-                  <ArrowLeft className="h-4 w-4" />
+                <Button type="button" variant="outline" onClick={prevStep} className="gap-1.5 h-9 border-muted-foreground/20 text-sm">
+                  <ArrowLeft className="h-3.5 w-3.5" />
                   Anterior
                 </Button>
               )}
             </div>
-            <div className="flex gap-3">
-              <Button type="button" variant="ghost" onClick={() => setOpenSafe(false)} className="text-muted-foreground">
+            <div className="flex gap-2">
+              <Button type="button" variant="ghost" onClick={() => setOpenSafe(false)} className="text-muted-foreground h-9 text-sm">
                 Cancelar
               </Button>
               {step < 2 ? (
                 <Button type="button" onClick={nextStep}
-                  className="gap-2 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all">
+                  className="gap-1.5 h-9 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all text-sm">
                   Siguiente
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
               ) : (
                 <Button type="submit" disabled={loading}
-                  className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all">
+                  className="h-9 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all text-sm">
                   {loading ? (
-                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {isEditMode ? "Guardando..." : "Creando..."}</>
+                    <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> {isEditMode ? "Guardando..." : "Creando..."}</>
                   ) : (
                     isEditMode ? "Guardar Cambios" : "Crear Servicio"
                   )}
