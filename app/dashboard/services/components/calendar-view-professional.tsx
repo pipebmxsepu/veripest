@@ -72,9 +72,10 @@ import {
 } from "@dnd-kit/core"
 import { ServiceDetailDialog } from "./service-detail-dialog"
 import { getScheduledServices, updateServiceSchedule, updateReminderStatus } from "@/actions/services"
+import { getRoutesForCalendar } from "@/actions/routes"
 import { getTechnicians } from "@/actions/users"
 import { getServiceFrequencies } from "@/actions/system-config"
-import { getRoutes, createRoute, addLocationsToRoute } from "@/actions/routes"
+import { createRoute, addLocationsToRoute } from "@/actions/routes"
 import { toast } from "sonner"
 
 // ─── Constants ──────────────────────────────────────────────────────────────
@@ -225,7 +226,16 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
 
   async function loadData() {
     setLoading(true)
-    const [svcRes, techRes, freqRes, routesRes] = await Promise.all([getScheduledServices(), getTechnicians(), getServiceFrequencies(), getRoutes()])
+    // Load services for ±6 months around today to limit data while covering all views
+    const today = new Date()
+    const dateFrom = format(subMonths(today, 6), "yyyy-MM-dd")
+    const dateTo = format(addMonths(today, 6), "yyyy-MM-dd")
+    const [svcRes, techRes, freqRes, routesRes] = await Promise.all([
+      getScheduledServices(dateFrom, dateTo),
+      getTechnicians(),
+      getServiceFrequencies(),
+      getRoutesForCalendar(),
+    ])
     if (svcRes.success && svcRes.data) {
       setServices(svcRes.data)
       // Extract unique clients from services

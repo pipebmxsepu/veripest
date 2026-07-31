@@ -10,7 +10,7 @@ export async function getServiceFrequencies() {
 
   const { data, error } = await supabase
     .from("service_frequencies")
-    .select("*")
+    .select("id, name, code, description, default_interval_days, sort_order")
     .eq("is_active", true)
     .order("sort_order", { ascending: true })
 

@@ -128,6 +128,40 @@ export async function getRoutes() {
   return { success: true, data: enriched }
 }
 
+/**
+ * Lightweight version for calendar — only returns id, name, color, technician.
+ */
+export async function getRoutesForCalendar() {
+  const supabase = await createClient()
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", (await supabase.auth.getUser()).data.user?.id)
+    .single()
+
+  if (!profile) return { success: false, error: "No profile found" }
+
+  const { data, error } = await supabase
+    .from("routes")
+    .select(`
+      id, name, color,
+      technician:technician_id (id, full_name)
+    `)
+    .eq("company_id", profile.company_id)
+    .order("name")
+
+  if (error) return { success: false, error: error.message }
+
+  const enriched = data.map((r: any) => ({
+    id: r.id,
+    name: r.name,
+    color: r.color,
+    technician_name: r.technician?.full_name,
+  }))
+
+  return { success: true, data: enriched }
+}
+
 export async function getRoute(id: string) {
   const supabase = await createClient()
   const { data, error } = await supabase

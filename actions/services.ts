@@ -295,7 +295,7 @@ export async function createService(serviceData: any) {
   return { success: true, data, count: servicesToCreate.length }
 }
 
-export async function getScheduledServices() {
+export async function getScheduledServices(dateFrom?: string, dateTo?: string) {
   const supabase = await createClient()
 
   const { data: profile } = await supabase
@@ -308,7 +308,7 @@ export async function getScheduledServices() {
     return { success: false, error: "No se pudo obtener el perfil del usuario" }
   }
 
-  const { data, error } = await supabase
+  let query = supabase
     .from("scheduled_services")
     .select(`
       *,
@@ -341,7 +341,11 @@ export async function getScheduledServices() {
       )
     `)
     .eq("company_id", profile.company_id)
-    .order("scheduled_date", { ascending: true })
+
+  if (dateFrom) query = query.gte("scheduled_date", dateFrom)
+  if (dateTo) query = query.lte("scheduled_date", dateTo)
+
+  const { data, error } = await query.order("scheduled_date", { ascending: true })
 
   if (error) {
     console.error("Error fetching scheduled services:", error)
