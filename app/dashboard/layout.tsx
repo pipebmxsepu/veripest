@@ -84,16 +84,18 @@ export default async function DashboardLayout({
     )
   }
 
-  const pendingStockRequests = await getPendingStockRequestsCount()
-  const attendanceEnabled = profile.company_id ? await isAttendanceEnabled(profile.company_id) : false
+  const pendingStockRequests = getPendingStockRequestsCount()
+  const attendanceEnabled = profile.company_id ? isAttendanceEnabled(profile.company_id) : Promise.resolve(false)
+
+  const [pendingStock, attendance] = await Promise.all([pendingStockRequests, attendanceEnabled])
 
   return (
     <DashboardLayoutClient
       user={user}
       profile={profile}
       company={company}
-      pendingStockRequests={pendingStockRequests}
-      attendanceEnabled={attendanceEnabled}
+      pendingStockRequests={pendingStock}
+      attendanceEnabled={attendance}
     >
       {children}
     </DashboardLayoutClient>

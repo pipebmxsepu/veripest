@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { CheckCircle2, FileText, Home } from "lucide-react"
 
+export const dynamic = "force-dynamic"
+
 interface CompletePageProps {
   params: Promise<{ id: string }>
 }

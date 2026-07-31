@@ -226,10 +226,9 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
 
   async function loadData() {
     setLoading(true)
-    // Load services for ±6 months around today to limit data while covering all views
     const today = new Date()
-    const dateFrom = format(subMonths(today, 6), "yyyy-MM-dd")
-    const dateTo = format(addMonths(today, 6), "yyyy-MM-dd")
+    const dateFrom = format(subMonths(today, 3), "yyyy-MM-dd")
+    const dateTo = format(addMonths(today, 3), "yyyy-MM-dd")
     const [svcRes, techRes, freqRes, routesRes] = await Promise.all([
       getScheduledServices(dateFrom, dateTo),
       getTechnicians(),
