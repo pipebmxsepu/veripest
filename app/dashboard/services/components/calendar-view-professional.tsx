@@ -52,6 +52,9 @@ import {
   ChevronDown,
   Check,
   ChevronsUpDown,
+  Mail,
+  CheckCircle2,
+  Phone,
 } from "lucide-react"
 import {
   DropdownMenu,
@@ -77,7 +80,7 @@ import { toast } from "sonner"
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
-const HOUR_HEIGHT = 60 // px per hour — matches Google Calendar density
+const HOUR_HEIGHT = 60
 const START_HOUR = 0
 const END_HOUR = 24
 
@@ -94,14 +97,14 @@ function getServiceColor(svc: any, routes: any[], selectedRoute: string, technic
 }
 
 const TECH_COLORS = [
-  "#06b6d4", // cyan  (evita confusión con #3b82f6 = Planificado)
-  "#e11d48", // rose  (evita confusión con #f97316 = En Progreso)
-  "#65a30d", // lime  (evita confusión con #8b5cf6 = Por Validar)
-  "#ec4899", // pink
-  "#0d9488", // teal
-  "#d97706", // amber
-  "#6366f1", // indigo
-  "#10b981", // emerald
+  "#06b6d4",
+  "#e11d48",
+  "#65a30d",
+  "#ec4899",
+  "#0d9488",
+  "#d97706",
+  "#6366f1",
+  "#10b981",
 ]
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string; dot: string }> = {
@@ -147,10 +150,16 @@ function getTechColor(technicians: any[], techId: string) {
   return TECH_COLORS[idx >= 0 ? idx % TECH_COLORS.length : 0]
 }
 
+function formatHour12(h: number): string {
+  if (h === 0) return "12 AM"
+  if (h < 12) return `${h} AM`
+  if (h === 12) return "12 PM"
+  return `${h - 12} PM`
+}
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export function CalendarViewProfessional({ highlightDate, onReady }: { highlightDate?: string; onReady?: (loadDataFn: () => void) => void }) {
-  // Start with null until after mount to avoid SSR/client hydration mismatch
   const [isMobile, setIsMobile] = useState<boolean | null>(null)
   const [viewMode, setViewMode] = useState<ViewMode>("week")
   const [currentDate, setCurrentDate] = useState(highlightDate ? new Date(highlightDate) : new Date())
@@ -167,7 +176,6 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
   const [selectedRoute, setSelectedRoute] = useState<string>("all")
   const [clientSearch, setClientSearch] = useState("")
   const [clientComboOpen, setClientComboOpen] = useState(false)
-  const [showFilters, setShowFilters] = useState(false)
   const [loading, setLoading] = useState(true)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [routeDialogOpen, setRouteDialogOpen] = useState(false)
@@ -175,6 +183,7 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
   const [creatingRoute, setCreatingRoute] = useState(false)
   const [detailClient, setDetailClient] = useState<any>(null)
   const [refreshingReminder, setRefreshingReminder] = useState<string | null>(null)
+  const [createServiceDefaults, setCreateServiceDefaults] = useState<{ date?: string; time?: string } | null>(null)
 
   async function handleClientDetail(clientId: string) {
     const client = clients.find((c) => c.id === clientId)
@@ -203,14 +212,12 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
   )
 
   useEffect(() => {
-    // Initialize after mount to avoid SSR mismatch
     const mobile = window.innerWidth < 768
     setIsMobile(mobile)
     if (mobile) setViewMode("agenda")
 
     loadData()
 
-    // Expose loadData to parent for instant refresh after creation
     if (onReady) onReady(loadData)
 
     function handleResize() {
@@ -295,7 +302,15 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
     return true
   })
 
-  // ── Navigation ─────────────────────────────────────────────────────────────
+  function handleSlotClick(date: Date, hour: number) {
+    setCreateServiceDefaults({
+      date: format(date, "yyyy-MM-dd"),
+      time: `${String(hour).padStart(2, "0")}:00:00`,
+    })
+    toast.info("Abre 'Nuevo Servicio' para crear en este horario", {
+      description: `${format(date, "EEE d 'de' MMM", { locale: es })} a las ${formatHour12(hour)}`,
+    })
+  }
 
   function navigate(dir: "prev" | "next") {
     const d = dir === "next" ? 1 : -1
@@ -307,8 +322,6 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
       case "agenda": setCurrentDate(dir === "next" ? addMonths(currentDate, 1) : subMonths(currentDate, 1)); break
     }
   }
-
-  // ── Title ──────────────────────────────────────────────────────────────────
 
   function getTitle() {
     switch (viewMode) {
@@ -326,8 +339,6 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
       case "agenda": return `${format(currentDate, "MMMM yyyy", { locale: es })} – ${format(addMonths(currentDate, 11), "MMMM yyyy", { locale: es })}`
     }
   }
-
-  // ── DnD ────────────────────────────────────────────────────────────────────
 
   function handleDragStart(e: DragStartEvent) {
     setActiveId(e.active.id as string)
@@ -358,9 +369,6 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
 
   const activeService = activeId ? services.find((s) => s.id === activeId) : null
 
-  // ── Render ─────────────────────────────────────────────────────────────────
-
-  // Don't render until we know whether we're on mobile (avoids SSR flash)
   if (isMobile === null) {
     return (
       <div className={`flex flex-1 min-h-0 items-center justify-center rounded-xl border bg-background`}>
@@ -372,22 +380,14 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
   return (
     <>
       <div className="flex flex-col flex-1 min-h-0">
-      <CoordinationBar
-        services={filteredServices}
-        currentDate={currentDate}
-        viewMode={viewMode}
-        selectedClient={selectedClient}
-        onClientSelect={setSelectedClient}
-        onClientDetail={handleClientDetail}
-      />
       <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
       <div className={`flex flex-1 min-h-0 overflow-hidden rounded-xl border bg-background`}>
 
         {/* ── Main ── */}
         <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
 
-          {/* Header */}
-          <div className="flex items-center gap-2 px-3 py-1.5 border-b flex-shrink-0 bg-gradient-to-b from-background to-muted/10 shadow-sm">
+          {/* A1 — Toolbar compacto */}
+          <div className="flex items-center gap-2 px-3 py-1.5 border-b flex-shrink-0 bg-background">
 
             <Button
               variant="outline"
@@ -407,24 +407,10 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
               </Button>
             </div>
 
-            <h2 className="text-sm font-semibold flex-1 min-w-0 capitalize truncate">
+            <h2 className="text-lg font-bold flex-1 min-w-0 capitalize truncate">
               {getTitle()}
             </h2>
 
-            {/* Filter toggle */}
-            <Button
-              variant="outline"
-              size="sm"
-              className={cn(
-                "h-8 gap-1.5 text-xs shrink-0",
-                showFilters && "bg-accent text-accent-foreground"
-              )}
-              onClick={() => setShowFilters(!showFilters)}
-            >
-              {showFilters ? "Ocultar filtros" : "Filtros"}
-            </Button>
-
-            {/* View selector dropdown */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="default" size="sm" className="h-8 gap-1 text-xs shrink-0">
@@ -446,195 +432,202 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
             </DropdownMenu>
           </div>
 
-          {/* ── Filter bar ── */}
-          {showFilters && (
-            <div className="flex flex-wrap items-center gap-2 px-3 py-2.5 border-b bg-muted/40">
-              {/* Technician filter */}
-              <div className="flex items-center gap-1.5">
-                <User className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <select
-                  className="h-8 rounded-md border bg-background px-2 text-xs font-medium shadow-sm"
-                  value={selectedTechnician}
-                  onChange={(e) => setSelectedTechnician(e.target.value)}
-                >
-                  <option value="all">Todos los técnicos</option>
-                  {technicians.map((tech) => (
-                    <option key={tech.id} value={tech.id}>
-                      {tech.full_name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Service type filter */}
+          {/* A2 — Filtros siempre visibles, 1 línea compacta */}
+          <div className="flex items-center flex-nowrap gap-2 px-3 py-1.5 border-b bg-muted/20 overflow-x-auto flex-shrink-0" style={{ scrollbarWidth: "none" }}>
+            {/* Technician filter */}
+            <div className="flex items-center gap-1 shrink-0">
+              <User className="h-3 w-3 text-muted-foreground shrink-0" />
               <select
-                className="h-8 rounded-md border bg-background px-2 text-xs font-medium shadow-sm"
-                value={selectedServiceType}
-                onChange={(e) => setSelectedServiceType(e.target.value)}
+                className="h-7 rounded-md border bg-background px-2 text-[11px] font-medium"
+                value={selectedTechnician}
+                onChange={(e) => setSelectedTechnician(e.target.value)}
               >
-                <option value="all">Todos los servicios</option>
-                <option value="desratizacion">Desratización</option>
-                <option value="desinsectacion">Desinsectación</option>
-                <option value="higienizado">Higienizado</option>
-                <option value="sanitizacion">Sanitización</option>
-              </select>
-
-              {/* Client filter - searchable combobox */}
-              <Popover open={clientComboOpen} onOpenChange={setClientComboOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={clientComboOpen}
-                    className="h-8 justify-between text-xs font-normal w-44"
-                  >
-                    <span className="truncate">
-                      {selectedClient !== "all"
-                        ? clients.find((c) => c.id === selectedClient)?.name || "Cliente"
-                        : "Todos los clientes"}
-                    </span>
-                    <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-56 p-0" align="start">
-                  <Command>
-                    <CommandInput
-                      placeholder="Buscar cliente..."
-                      value={clientSearch}
-                      onValueChange={setClientSearch}
-                    />
-                    <CommandList>
-                      <CommandEmpty>Sin resultados.</CommandEmpty>
-                      <CommandGroup>
-                        <CommandItem
-                          value="all"
-                          onSelect={() => {
-                            setSelectedClient("all")
-                            setClientComboOpen(false)
-                          }}
-                        >
-                          <Check
-                            className={cn(
-                              "mr-2 h-3 w-3",
-                              selectedClient === "all" ? "opacity-100" : "opacity-0"
-                            )}
-                          />
-                          Todos los clientes
-                        </CommandItem>
-                        {clients
-                          .filter((c) =>
-                            clientSearch === "" || c.name?.toLowerCase().includes(clientSearch.toLowerCase())
-                          )
-                          .map((client) => (
-                            <CommandItem
-                              key={client.id}
-                              value={client.name}
-                              onSelect={() => {
-                                setSelectedClient(client.id)
-                                setClientSearch("")
-                                setClientComboOpen(false)
-                              }}
-                            >
-                              <Check
-                                className={cn(
-                                  "mr-2 h-3 w-3",
-                                  selectedClient === client.id ? "opacity-100" : "opacity-0"
-                                )}
-                              />
-                              {client.name}
-                            </CommandItem>
-                          ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-
-              {/* Frequency filter */}
-              {frequencies.length > 0 && (
-                <select
-                  className="h-8 rounded-md border bg-background px-2 text-xs font-medium shadow-sm"
-                  value={selectedFrequency}
-                  onChange={(e) => setSelectedFrequency(e.target.value)}
-                >
-                  <option value="all">Todas las frecuencias</option>
-                  <option value="once">Solo una vez</option>
-                  <option value="recurring">Recurrentes</option>
-                  {frequencies.map((f) => (
-                    <option key={f.id} value={f.code}>
-                      {f.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-              {/* Route filter */}
-              {routes.length > 0 && (
-                <select
-                  className="h-8 rounded-md border bg-background px-2 text-xs font-medium shadow-sm"
-                  value={selectedRoute}
-                  onChange={(e) => setSelectedRoute(e.target.value)}
-                >
-                  <option value="all">Todas las rutas</option>
-                  {routes.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-
-
-              {/* Service count badge */}
-              <Badge variant="secondary" className="text-xs font-normal ml-auto">
-                {filteredServices.length} servicio{filteredServices.length !== 1 ? "s" : ""}
-              </Badge>
-
-              {/* Status legend */}
-              <div className="flex items-center gap-2.5">
-                {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
-                  <div key={key} className="flex items-center gap-1 text-[11px] text-muted-foreground whitespace-nowrap">
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: cfg.dot }} />
-                    {cfg.label}
-                  </div>
+                <option value="all">Todos los técnicos</option>
+                {technicians.map((tech) => (
+                  <option key={tech.id} value={tech.id}>
+                    {tech.full_name}
+                  </option>
                 ))}
-              </div>
-
-              {/* Create route from current view */}
-              {selectedTechnician !== "all" && filteredServices.length > 0 && (
-                <Dialog open={routeDialogOpen} onOpenChange={setRouteDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-7 text-xs gap-1">
-                      <MapPin className="h-3 w-3" />
-                      Ruta desde jornada
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent>
-                    <DialogHeader>
-                      <DialogTitle>Crear Ruta desde Jornada</DialogTitle>
-                    </DialogHeader>
-                    <div className="space-y-4">
-                      <p className="text-sm text-muted-foreground">
-                        Se agruparán las {filteredServices.length} sede{filteredServices.length !== 1 ? "s" : ""} del técnico en esta vista.
-                      </p>
-                      <div className="space-y-2">
-                        <Label>Nombre de la ruta</Label>
-                        <Input
-                          value={routeName}
-                          onChange={(e) => setRouteName(e.target.value)}
-                          placeholder="Ej: Ruta Rancagua - Mañana"
-                        />
-                      </div>
-                      <Button onClick={handleCreateRouteFromView} disabled={!routeName.trim() || creatingRoute} className="w-full">
-                        {creatingRoute ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <MapPin className="h-4 w-4 mr-2" />}
-                        Crear Ruta
-                      </Button>
-                    </div>
-                  </DialogContent>
-                </Dialog>
-              )}
+              </select>
             </div>
-          )}
+
+            {/* Service type filter */}
+            <select
+              className="h-7 rounded-md border bg-background px-2 text-[11px] font-medium shrink-0"
+              value={selectedServiceType}
+              onChange={(e) => setSelectedServiceType(e.target.value)}
+            >
+              <option value="all">Todos los servicios</option>
+              <option value="desratizacion">Desratización</option>
+              <option value="desinsectacion">Desinsectación</option>
+              <option value="higienizado">Higienizado</option>
+              <option value="sanitizacion">Sanitización</option>
+            </select>
+
+            {/* Client filter */}
+            <Popover open={clientComboOpen} onOpenChange={setClientComboOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  aria-expanded={clientComboOpen}
+                  className="h-7 justify-between text-[11px] font-normal w-36 shrink-0"
+                >
+                  <span className="truncate">
+                    {selectedClient !== "all"
+                      ? clients.find((c) => c.id === selectedClient)?.name || "Cliente"
+                      : "Todos los clientes"}
+                  </span>
+                  <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-56 p-0" align="start">
+                <Command>
+                  <CommandInput
+                    placeholder="Buscar cliente..."
+                    value={clientSearch}
+                    onValueChange={setClientSearch}
+                  />
+                  <CommandList>
+                    <CommandEmpty>Sin resultados.</CommandEmpty>
+                    <CommandGroup>
+                      <CommandItem
+                        value="all"
+                        onSelect={() => {
+                          setSelectedClient("all")
+                          setClientComboOpen(false)
+                        }}
+                      >
+                        <Check
+                          className={cn(
+                            "mr-2 h-3 w-3",
+                            selectedClient === "all" ? "opacity-100" : "opacity-0"
+                          )}
+                        />
+                        Todos los clientes
+                      </CommandItem>
+                      {clients
+                        .filter((c) =>
+                          clientSearch === "" || c.name?.toLowerCase().includes(clientSearch.toLowerCase())
+                        )
+                        .map((client) => (
+                          <CommandItem
+                            key={client.id}
+                            value={client.name}
+                            onSelect={() => {
+                              setSelectedClient(client.id)
+                              setClientSearch("")
+                              setClientComboOpen(false)
+                            }}
+                          >
+                            <Check
+                              className={cn(
+                                "mr-2 h-3 w-3",
+                                selectedClient === client.id ? "opacity-100" : "opacity-0"
+                              )}
+                            />
+                            {client.name}
+                          </CommandItem>
+                        ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+
+            {/* Frequency filter */}
+            {frequencies.length > 0 && (
+              <select
+                className="h-7 rounded-md border bg-background px-2 text-[11px] font-medium shrink-0"
+                value={selectedFrequency}
+                onChange={(e) => setSelectedFrequency(e.target.value)}
+              >
+                <option value="all">Todas las frecuencias</option>
+                <option value="once">Solo una vez</option>
+                <option value="recurring">Recurrentes</option>
+                {frequencies.map((f) => (
+                  <option key={f.id} value={f.code}>
+                    {f.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {/* Route filter */}
+            {routes.length > 0 && (
+              <select
+                className="h-7 rounded-md border bg-background px-2 text-[11px] font-medium shrink-0"
+                value={selectedRoute}
+                onChange={(e) => setSelectedRoute(e.target.value)}
+              >
+                <option value="all">Todas las rutas</option>
+                {routes.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {/* Service count badge */}
+            <Badge variant="secondary" className="text-[11px] font-normal shrink-0">
+              {filteredServices.length} servicio{filteredServices.length !== 1 ? "s" : ""}
+            </Badge>
+
+            {/* Status legend */}
+            <div className="flex items-center gap-2 shrink-0">
+              {Object.entries(STATUS_CONFIG).map(([key, cfg]) => (
+                <div key={key} className="flex items-center gap-1 text-[10px] text-muted-foreground whitespace-nowrap">
+                  <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: cfg.dot }} />
+                  {cfg.label}
+                </div>
+              ))}
+            </div>
+
+            {/* Create route from current view */}
+            {selectedTechnician !== "all" && filteredServices.length > 0 && (
+              <Dialog open={routeDialogOpen} onOpenChange={setRouteDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-7 text-[11px] gap-1 shrink-0">
+                    <MapPin className="h-3 w-3" />
+                    Ruta
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Crear Ruta desde Jornada</DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-4">
+                    <p className="text-sm text-muted-foreground">
+                      Se agruparán las {filteredServices.length} sede{filteredServices.length !== 1 ? "s" : ""} del técnico en esta vista.
+                    </p>
+                    <div className="space-y-2">
+                      <Label>Nombre de la ruta</Label>
+                      <Input
+                        value={routeName}
+                        onChange={(e) => setRouteName(e.target.value)}
+                        placeholder="Ej: Ruta Rancagua - Mañana"
+                      />
+                    </div>
+                    <Button onClick={handleCreateRouteFromView} disabled={!routeName.trim() || creatingRoute} className="w-full">
+                      {creatingRoute ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <MapPin className="h-4 w-4 mr-2" />}
+                      Crear Ruta
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            )}
+          </div>
+
+          {/* R2 — CoordinationBar debajo de filtros */}
+          <CoordinationBar
+            services={filteredServices}
+            currentDate={currentDate}
+            viewMode={viewMode}
+            selectedClient={selectedClient}
+            onClientSelect={setSelectedClient}
+            onClientDetail={handleClientDetail}
+          />
 
           {/* Content */}
           {loading ? (
@@ -650,6 +643,7 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
               services={filteredServices}
               onServiceClick={setSelectedService}
               onDayClick={(d) => { setCurrentDate(d); setViewMode("day") }}
+              onSlotClick={handleSlotClick}
               highlightDate={highlightDate}
             />
           ) : viewMode === "year" ? (
@@ -676,6 +670,7 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
               routes={routes}
               selectedRoute={selectedRoute}
               onServiceClick={setSelectedService}
+              onSlotClick={handleSlotClick}
               isMobile={isMobile}
               highlightDate={highlightDate}
             />
@@ -683,13 +678,23 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
         </div>
       </div>
 
+      {/* B7 — Drag overlay mejorado */}
       <DragOverlay>
         {activeService ? (
           <div
-            className="rounded-md px-2 py-1 text-white text-xs font-medium shadow-xl opacity-90"
-            style={{ backgroundColor: getStatusDot(activeService.status) }}
+            className="rounded-lg px-3 py-1.5 text-white text-xs font-medium shadow-2xl opacity-95 border-l-[3px] max-w-[200px]"
+            style={{
+              backgroundColor: getStatusDot(activeService.status),
+              borderLeftColor: getTechColor(technicians, activeService.technician_id),
+            }}
           >
-            {getClientName(activeService)}
+            <div className="font-semibold truncate">{getClientName(activeService)}</div>
+            {activeService.scheduled_time && (
+              <div className="text-[10px] opacity-80">
+                {activeService.scheduled_time.slice(0, 5)}
+                {activeService.estimated_duration_minutes ? ` · ${activeService.estimated_duration_minutes}m` : ""}
+              </div>
+            )}
           </div>
         ) : null}
       </DragOverlay>
@@ -703,11 +708,11 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
         />
       )}
 
-      {/* Client reminder detail dialog */}
+      {/* R7 — Client reminder detail dialog mejorado */}
       <Dialog open={!!detailClient} onOpenChange={(open) => !open && setDetailClient(null)}>
         <DialogContent className="max-w-lg max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{detailClient?.name || "Detalle de recordatorio"}</DialogTitle>
+            <DialogTitle>{detailClient?.name || "Detalle de coordinación"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             {detailClient?.services?.length === 0 && (
@@ -741,24 +746,50 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
                   <p className="text-xs text-muted-foreground">
                     Técnico: {svc.technician?.full_name || svc.technician_name || "—"}
                   </p>
+                  {svc.contact_phone && (
+                    <p className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Phone className="h-3 w-3" /> {svc.contact_phone}
+                    </p>
+                  )}
+                  {svc.reminder_days_before && (
+                    <span className="text-[10px] text-muted-foreground">
+                      · {svc.reminder_days_before} días antes
+                    </span>
+                  )}
                   {(status === "pending" || status === "sent") && (
-                    <Button
-                      size="sm"
-                      className="h-7 text-xs"
-                      onClick={() => handleUpdateReminder(svc.id, "confirmed")}
-                      disabled={refreshingReminder === svc.id}
-                    >
-                      {refreshingReminder === svc.id ? (
-                        <Loader2 className="h-3 w-3 animate-spin mr-1" />
-                      ) : (
-                        <Check className="h-3 w-3 mr-1" />
-                      )}
-                      Coordinado
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 text-xs"
+                        onClick={() => handleUpdateReminder(svc.id, "sent")}
+                        disabled={refreshingReminder === svc.id}
+                      >
+                        {refreshingReminder === svc.id ? (
+                          <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                        ) : (
+                          <Mail className="h-3 w-3 mr-1" />
+                        )}
+                        Ya avisé
+                      </Button>
+                      <Button
+                        size="sm"
+                        className="h-7 text-xs"
+                        onClick={() => handleUpdateReminder(svc.id, "confirmed")}
+                        disabled={refreshingReminder === svc.id}
+                      >
+                        {refreshingReminder === svc.id ? (
+                          <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                        ) : (
+                          <Check className="h-3 w-3 mr-1" />
+                        )}
+                        Coordinado
+                      </Button>
+                    </div>
                   )}
                   {status === "confirmed" && (
                     <p className="text-xs text-green-600 flex items-center gap-1">
-                      <Check className="h-3 w-3" />
+                      <CheckCircle2 className="h-3 w-3" />
                       Cliente coordinado
                     </p>
                   )}
@@ -784,6 +815,7 @@ function TimelineView({
   routes,
   selectedRoute,
   onServiceClick,
+  onSlotClick,
   isMobile,
   highlightDate,
 }: {
@@ -794,13 +826,13 @@ function TimelineView({
   routes: any[]
   selectedRoute: string
   onServiceClick: (s: any) => void
+  onSlotClick?: (date: Date, hour: number) => void
   isMobile?: boolean
   highlightDate?: string
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const hours = Array.from({ length: END_HOUR - START_HOUR }, (_, i) => START_HOUR + i)
 
-  // Mobile week = 3 days centered on currentDate; desktop = full 7-day week
   const days =
     viewMode === "day"
       ? [currentDate]
@@ -811,8 +843,6 @@ function TimelineView({
           end: endOfWeek(currentDate, { weekStartsOn: 1 }),
         })
 
-  // Scroll to current hour (or 8am minimum) on mount and when view changes.
-  // RAF defers until after paint so scrollRef.current is guaranteed populated.
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
       if (scrollRef.current) {
@@ -848,10 +878,10 @@ function TimelineView({
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      {/* Day headers */}
+      {/* B1 — Day headers: sin bordes verticales, números grandes */}
       <div
         className="flex border-b bg-background flex-shrink-0"
-        style={{ paddingLeft: "52px" }}
+        style={{ paddingLeft: "56px" }}
       >
         {days.map((day) => {
           const tod = isToday(day)
@@ -860,17 +890,17 @@ function TimelineView({
             <div
               key={day.toISOString()}
               className={cn(
-                "flex-1 text-center py-2 border-l first:border-l-0",
+                "flex-1 text-center py-2.5",
                 highlighted && "bg-primary/5"
               )}
             >
-              <p className="text-[11px] uppercase text-muted-foreground tracking-wider">
+              <p className="text-[11px] uppercase text-muted-foreground tracking-wider mb-0.5">
                 {format(day, "EEE", { locale: es })}
               </p>
               <div
                 className={cn(
-                  "text-2xl font-light mx-auto w-10 h-10 flex items-center justify-center rounded-full",
-                  tod && "bg-primary text-primary-foreground font-medium",
+                  "text-3xl font-medium mx-auto w-11 h-11 flex items-center justify-center rounded-full",
+                  tod && "bg-primary text-primary-foreground font-semibold",
                   highlighted && !tod && "ring-2 ring-primary ring-offset-2"
                 )}
               >
@@ -884,15 +914,18 @@ function TimelineView({
       {/* Scrollable grid */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto overflow-x-auto">
         <div className="flex" style={{ minHeight: `${(END_HOUR - START_HOUR) * HOUR_HEIGHT}px` }}>
-          {/* Hour labels */}
-          <div className="w-13 flex-shrink-0 relative" style={{ width: "52px" }}>
+          {/* B2 — Hour labels: formato "8 AM" + timezone */}
+          <div className="flex-shrink-0 relative" style={{ width: "56px" }}>
+            <div className="text-[10px] text-muted-foreground text-right pr-2 pt-1 font-medium sticky top-0 bg-background z-10">
+              GMT-04
+            </div>
             {hours.map((h) => (
               <div
                 key={h}
-                className="absolute text-[10px] text-muted-foreground text-right pr-2"
+                className="absolute text-[11px] text-muted-foreground text-right pr-2"
                 style={{ top: `${h * HOUR_HEIGHT - 8}px`, right: 0, width: "100%" }}
               >
-                {h === 0 ? "" : `${String(h).padStart(2, "0")}:00`}
+                {h === 0 ? "" : formatHour12(h)}
               </div>
             ))}
           </div>
@@ -904,10 +937,13 @@ function TimelineView({
             return (
               <div
                 key={day.toISOString()}
-                className="flex-1 relative border-l first:border-l-0"
-                style={{ minWidth: viewMode === "week" ? "120px" : "0" }}
+                className={cn(
+                  "flex-1 relative",
+                  tod && "bg-primary/[0.03]"
+                )}
+                style={{ minWidth: viewMode === "week" ? "100px" : "0" }}
               >
-                {/* Hour lines */}
+                {/* B3 — Hour lines: sólidas, no dashed */}
                 {hours.map((h) => (
                   <DroppableTimeSlot
                     key={`${day.toISOString()}-${h}`}
@@ -915,6 +951,7 @@ function TimelineView({
                     hour={h}
                     technicianId=""
                     height={HOUR_HEIGHT}
+                    onSlotClick={onSlotClick}
                   />
                 ))}
 
@@ -935,15 +972,15 @@ function TimelineView({
                   )
                 })}
 
-                {/* Now line */}
+                {/* B4 — Now line: más gruesa, solo columna de hoy */}
                 {tod && showNowLine && (
                   <div
                     className="absolute left-0 right-0 z-20 pointer-events-none"
                     style={{ top: `${nowTop}px` }}
                   >
                     <div className="relative flex items-center">
-                      <div className="w-2.5 h-2.5 rounded-full bg-red-500 -ml-1.5 flex-shrink-0" />
-                      <div className="flex-1 h-px bg-red-500" />
+                      <div className="w-3 h-3 rounded-full bg-red-500 -ml-1.5 flex-shrink-0" />
+                      <div className="flex-1 h-[2px] bg-red-500" />
                     </div>
                   </div>
                 )}
@@ -963,12 +1000,14 @@ function MonthView({
   services,
   onServiceClick,
   onDayClick,
+  onSlotClick,
   highlightDate,
 }: {
   currentDate: Date
   services: any[]
   onServiceClick: (s: any) => void
   onDayClick: (d: Date) => void
+  onSlotClick?: (date: Date, hour: number) => void
   highlightDate?: string
 }) {
   const [overflowDate, setOverflowDate] = useState<Date | null>(null)
@@ -979,6 +1018,7 @@ function MonthView({
   const calEnd = endOfWeek(monthEnd, { weekStartsOn: 1 })
   const allDays = eachDayOfInterval({ start: calStart, end: calEnd })
   const DAY_NAMES = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+  const numWeeks = allDays.length / 7
 
   function getServicesForDate(date: Date) {
     return services
@@ -1000,8 +1040,11 @@ function MonthView({
           ))}
         </div>
 
-        {/* Grid */}
-        <div className="flex-1 grid grid-cols-7 overflow-auto">
+        {/* M1 — Grid sin scroll, rows 1fr */}
+        <div
+          className="flex-1 grid grid-cols-7 overflow-hidden"
+          style={{ gridTemplateRows: `repeat(${numWeeks}, 1fr)` }}
+        >
           {allDays.map((date) => {
             const daySvcs = getServicesForDate(date)
             const inMonth = isSameMonth(date, currentDate)
@@ -1013,19 +1056,19 @@ function MonthView({
               <div
                 key={date.toISOString()}
                 className={cn(
-                  "border-b border-r last:border-r-0 p-1 min-h-[80px] flex flex-col",
+                  "border-b border-r last:border-r-0 p-1 min-h-0 overflow-hidden flex flex-col",
                   !inMonth && "bg-muted/30",
                   highlighted && "bg-primary/5"
                 )}
               >
-                {/* Date number */}
+                {/* M2 — Date number: más grande */}
                 <button
-                  className="self-start mb-1"
+                  className="self-start mb-0.5"
                   onClick={() => onDayClick(date)}
                 >
                   <span
                     className={cn(
-                      "w-7 h-7 flex items-center justify-center rounded-full text-sm font-medium transition-colors hover:bg-accent",
+                      "w-8 h-8 flex items-center justify-center rounded-full text-base font-semibold transition-colors hover:bg-accent",
                       tod && "bg-primary text-primary-foreground hover:bg-primary/90",
                       !inMonth && "text-muted-foreground",
                       highlighted && !tod && "ring-2 ring-primary ring-offset-1"
@@ -1036,7 +1079,7 @@ function MonthView({
                 </button>
 
                 {/* Service chips */}
-                <div className="space-y-0.5 flex-1">
+                <div className="space-y-0.5 flex-1 overflow-hidden">
                   {daySvcs.slice(0, MAX_VISIBLE).map((svc) => (
                     <button
                       key={svc.id}
@@ -1201,7 +1244,6 @@ function AgendaView({
   selectedRoute: string
   onServiceClick: (s: any) => void
 }) {
-  // Show services for next 365 days from currentDate
   const windowStart = startOfDay(currentDate)
   const windowEnd = addDays(windowStart, 365)
 
@@ -1219,7 +1261,6 @@ function AgendaView({
       return (a.scheduled_time ?? "").localeCompare(b.scheduled_time ?? "")
     })
 
-  // Group by date
   const groups: { date: Date; items: any[] }[] = []
   for (const svc of upcoming) {
     const d = parseISO(svc.scheduled_date)
@@ -1249,7 +1290,6 @@ function AgendaView({
           const tod = isToday(date)
           return (
             <div key={date.toISOString()} className="flex min-h-[4rem]">
-              {/* Date column */}
               <div
                 className={cn(
                   "w-24 flex-shrink-0 p-3 text-right",
@@ -1267,7 +1307,6 @@ function AgendaView({
                 </p>
               </div>
 
-              {/* Events column */}
               <div className="flex-1 py-2 pr-4 space-y-1">
                 {items.map((svc) => {
                   const color = getServiceColor(svc, routes, selectedRoute, technicians)
@@ -1279,7 +1318,6 @@ function AgendaView({
                       onClick={() => onServiceClick(svc)}
                     >
                       <div className="flex items-stretch gap-2 rounded-lg px-3 py-2 hover:bg-accent transition-colors">
-                        {/* Color stripe */}
                         <div
                           className="w-1 rounded-full flex-shrink-0"
                           style={{ backgroundColor: color }}
@@ -1335,11 +1373,13 @@ function DroppableTimeSlot({
   hour,
   technicianId,
   height,
+  onSlotClick,
 }: {
   date: Date
   hour: number
   technicianId: string
   height: number
+  onSlotClick?: (date: Date, hour: number) => void
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: `${format(date, "yyyy-MM-dd")}-${hour}-${technicianId}`,
@@ -1350,10 +1390,11 @@ function DroppableTimeSlot({
     <div
       ref={setNodeRef}
       className={cn(
-        "border-b border-dashed border-border/40 transition-colors",
+        "border-b border-solid border-border/30 transition-colors cursor-pointer hover:bg-muted/20",
         isOver && "bg-primary/5"
       )}
       style={{ height: `${height}px` }}
+      onClick={() => onSlotClick?.(date, hour)}
     />
   )
 }
@@ -1382,7 +1423,7 @@ function DraggableServiceBlock({
       {...attributes}
       onClick={onClick}
       className={cn(
-        "absolute left-0.5 right-0.5 rounded overflow-hidden select-none transition-shadow",
+        "absolute left-0 right-0 rounded-r overflow-hidden select-none transition-shadow",
         locked ? "cursor-default ring-1 ring-white/20" : "cursor-pointer",
         isDragging ? "opacity-40 shadow-xl" : "shadow-sm hover:shadow-md"
       )}
@@ -1393,12 +1434,11 @@ function DraggableServiceBlock({
         zIndex: 10,
       }}
     >
-      {/* Status stripe on the left edge */}
       <div
-        className="absolute left-0 top-0 bottom-0 w-1 rounded-l"
-        style={{ backgroundColor: statusColor }}
+        className="absolute left-0 top-0 bottom-0 w-[3px] rounded-l"
+        style={{ backgroundColor: color }}
       />
-      <div className="pl-2 pr-1 py-1 h-full flex flex-col text-white overflow-hidden">
+      <div className="pl-2.5 pr-1 py-1 h-full flex flex-col text-white overflow-hidden">
         {!compact && (
           <p className="text-[11px] font-semibold leading-tight truncate flex items-center gap-1">
             {locked && <span className="text-[10px]">🔒</span>}

@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Loader2, PencilLine, Sparkles, Check, X, Plus, AlertTriangle, CheckCircle2 } from "lucide-react"
+import { Loader2, PencilLine, Sparkles, Check, X, Plus, AlertTriangle, CheckCircle2, Bell } from "lucide-react"
 import { updateServiceAdmin, updateServiceCategories } from "@/actions/services"
 import { updateDeviceInspectionAdmin, addManualDeviceInspection, getExecutionInspectionsForAdmin } from "@/actions/service-execution"
 import { getTechnicians } from "@/actions/users"
@@ -59,20 +59,19 @@ interface EditServiceModalProps {
     scheduled_time?: string
     estimated_duration_minutes?: number
     service_price?: number | null
-    // Client default email (from client/sede profile)
     client_contact_email?: string
-    // Representative
     client_name_signed?: string
     client_rut?: string
     client_position?: string
     representative_email?: string
     client_signature_url?: string
-    // Inspections
     inspections?: any[]
-    // Service categories
     service_categories?: string[]
     service_category_names?: string[]
     all_service_types?: { id: string; name: string; category: string }[]
+    requires_reminder?: boolean
+    reminder_days_before?: number | null
+    reminder_status?: string | null
   }
 }
 
@@ -91,6 +90,8 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
   const [estimatedDuration, setEstimatedDuration] = useState(service.estimated_duration_minutes?.toString() ?? "")
   const [servicePrice, setServicePrice] = useState(service.service_price?.toString() ?? "")
   const [specialInstructions, setSpecialInstructions] = useState(service.special_instructions ?? "")
+  const [editRequiresReminder, setEditRequiresReminder] = useState(service.requires_reminder ?? false)
+  const [editReminderDays, setEditReminderDays] = useState(service.reminder_days_before?.toString() ?? "3")
 
   // Tab 2 — Ejecución
   const [observations, setObservations] = useState(() => {
@@ -316,6 +317,8 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
         client_rut: clientRut,
         client_position: clientPosition,
         representative_email: representativeEmail,
+        requires_reminder: editRequiresReminder,
+        reminder_days_before: editRequiresReminder ? Number(editReminderDays) : null,
       })
 
       if (!res.success) {
@@ -509,6 +512,61 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                 placeholder="Instrucciones adicionales..."
                 className="text-sm resize-none h-20"
               />
+            </div>
+
+            {/* R5 — Recordatorio */}
+            <div className="space-y-3 pt-3 border-t">
+              <div className="flex items-center gap-2">
+                <div className="p-1 rounded bg-amber-100 dark:bg-amber-900/30">
+                  <Bell className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                </div>
+                <Label className="text-xs font-medium text-muted-foreground">Recordatorio</Label>
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="checkbox"
+                  id="edit-reminder"
+                  checked={editRequiresReminder}
+                  onChange={(e) => setEditRequiresReminder(e.target.checked)}
+                  className="rounded border-gray-300"
+                />
+                <Label htmlFor="edit-reminder" className="text-sm">Enviar recordatorio al cliente</Label>
+              </div>
+              {editRequiresReminder && (
+                <div className="pl-6 space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Días antes del servicio</Label>
+                  <Select value={editReminderDays} onValueChange={setEditReminderDays}>
+                    <SelectTrigger className="w-28 h-8 text-xs">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1">1 día</SelectItem>
+                      <SelectItem value="2">2 días</SelectItem>
+                      <SelectItem value="3">3 días</SelectItem>
+                      <SelectItem value="5">5 días</SelectItem>
+                      <SelectItem value="7">7 días</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              {service.reminder_status && (
+                <div className="pl-6">
+                  <Label className="text-xs text-muted-foreground">Estado actual</Label>
+                  <div className="mt-1">
+                    {(() => {
+                      const rs = service.reminder_status
+                      const coordConfig: Record<string, { label: string; className: string }> = {
+                        pending: { label: "Pendiente", className: "bg-amber-50 text-amber-700 border-amber-200" },
+                        sent: { label: "Avisado", className: "bg-orange-50 text-orange-700 border-orange-200" },
+                        confirmed: { label: "Coordinado", className: "bg-green-50 text-green-700 border-green-200" },
+                        not_needed: { label: "No requiere", className: "bg-muted text-muted-foreground" },
+                      }
+                      const cfg = coordConfig[rs] || coordConfig.pending
+                      return <Badge variant="outline" className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>
+                    })()}
+                  </div>
+                </div>
+              )}
             </div>
           </TabsContent>
 

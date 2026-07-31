@@ -237,6 +237,9 @@ export async function createService(serviceData: any) {
       special_instructions: serviceData.internal_note || null,
       is_recurring: serviceData.frequency_id && serviceData.frequency_id !== "once",
       route_id: serviceData.route_id || null,
+      requires_reminder: serviceData.requires_reminder || false,
+      reminder_days_before: serviceData.requires_reminder ? serviceData.reminder_days_before : null,
+      reminder_status: serviceData.requires_reminder ? "pending" : null,
       created_by: userAuth.user.id,
     }
 
@@ -934,6 +937,9 @@ export async function updateServiceAdmin(
     scheduled_time?: string
     estimated_duration_minutes?: number
     service_price?: number | null
+    // Reminder
+    requires_reminder?: boolean
+    reminder_days_before?: number | null
     // Execution notes
     observations?: string
     recommendations?: string
@@ -957,6 +963,8 @@ export async function updateServiceAdmin(
   if (updates.scheduled_time !== undefined)       svcFields.scheduled_time = updates.scheduled_time
   if (updates.estimated_duration_minutes !== undefined) svcFields.estimated_duration_minutes = updates.estimated_duration_minutes
   if (updates.service_price !== undefined)        svcFields.service_price = updates.service_price
+  if (updates.requires_reminder !== undefined)    svcFields.requires_reminder = updates.requires_reminder
+  if (updates.reminder_days_before !== undefined) svcFields.reminder_days_before = updates.reminder_days_before
 
   if (Object.keys(svcFields).length > 0) {
     const { error } = await supabase

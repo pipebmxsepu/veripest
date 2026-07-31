@@ -2,7 +2,7 @@ export const dynamic = "force-dynamic"
 
 import { createClient } from "@/lib/supabase/server"
 import { notFound } from "next/navigation"
-import { ArrowLeft, MapPin, Phone, Mail, Building2 } from "lucide-react"
+import { ArrowLeft, MapPin, Phone, Mail, Building2, Bell, CheckCircle2 } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -61,6 +61,15 @@ export default async function ClientDetailPage({
         )
         .then(({ data }) => (data || []).map((s) => s.id)),
     )
+
+  const { count: pendingRemindersCount } = await supabase
+    .from("scheduled_services")
+    .select("*", { count: "only", head: true })
+    .in(
+      "location_id",
+      locations.map((l) => l.id),
+    )
+    .in("reminder_status", ["pending", "sent"])
 
   return (
     <div className="space-y-6">
@@ -136,6 +145,28 @@ export default async function ClientDetailPage({
                     <p className="font-medium">Activo - {client.reminder_days_before} días antes</p>
                   </div>
                 )}
+                {/* R6 — Coordinación mejorada */}
+                <div>
+                  <p className="text-sm text-muted-foreground">Coordinación</p>
+                  {client.reminder_enabled ? (
+                    <div className="space-y-1">
+                      <p className="font-medium text-sm">
+                        Activo — {client.reminder_days_before} días antes
+                      </p>
+                      {(pendingRemindersCount ?? 0) > 0 ? (
+                        <Badge variant="destructive" className="text-[10px]">
+                          {pendingRemindersCount} pendiente{(pendingRemindersCount ?? 0) > 1 ? "s" : ""}
+                        </Badge>
+                      ) : (
+                        <Badge variant="secondary" className="text-[10px]">
+                          Todo coordinado
+                        </Badge>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Sin recordatorios configurados</p>
+                  )}
+                </div>
                 <div>
                   <p className="text-sm text-muted-foreground">Servicios Realizados</p>
                   <p className="font-medium">{totalServices || 0}</p>
