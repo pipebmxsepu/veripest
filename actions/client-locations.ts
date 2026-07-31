@@ -278,62 +278,65 @@ export interface LocationDeviceSummary {
   last_inspection_date: string | null
 }
 
-export async function getLocationDevicesSummary(locationId: string) {
+export interface LocationServiceSummaryItem {
+  service_category: string
+  label: string
+  quantity: number
+  type: "device" | "zone"
+}
+
+export async function getLocationServiceSummary(locationId: string): Promise<{ success: boolean; data: LocationServiceSummaryItem[] }> {
   const supabase = await createClient()
 
-  const { data, error } = await supabase
-    .from("client_location_devices")
-    .select(`
-      id,
-      zone,
-      is_active,
-      last_inspection_date,
-      device_types!inner (
-        name,
-        service_category
-      )
-    `)
-    .eq("location_id", locationId)
-    .eq("is_active", true)
+  const [devicesRes, areaServicesRes] = await Promise.all([
+    supabase
+      .from("client_location_devices")
+      .select(`
+        id, zone, is_active,
+        device_types!inner ( name, service_category )
+      `)
+      .eq("location_id", locationId)
+      .eq("is_active", true),
+    supabase
+      .from("client_location_services")
+      .select("service_category, zone_id, location_zones ( id, name )")
+      .eq("location_id", locationId)
+      .eq("is_active", true)
+      .not("zone_id", "is", null),
+  ])
 
-  if (error) {
-    console.error("Error fetching location devices summary:", error)
-    return { success: false, error: error.message, data: [] }
+  const items: LocationServiceSummaryItem[] = []
+
+  // Physical devices grouped by category + type name
+  const deviceGroups = new Map<string, { category: string; name: string; count: number }>()
+  for (const d of devicesRes.data || []) {
+    const cat = (d.device_types as any).service_category
+    const name = (d.device_types as any).name
+    const key = `${cat}::${name}`
+    if (!deviceGroups.has(key)) {
+      deviceGroups.set(key, { category: cat, name, count: 0 })
+    }
+    deviceGroups.get(key)!.count += 1
+  }
+  for (const g of deviceGroups.values()) {
+    items.push({ service_category: g.category, label: g.name, quantity: g.count, type: "device" })
   }
 
-  if (!data || data.length === 0) {
-    return { success: true, data: [] }
-  }
-
-  // Group by service_category + device_type_name
-  const grouped = new Map<string, LocationDeviceSummary>()
-
-  for (const device of data) {
-    const category = (device.device_types as any).service_category
-    const typeName = (device.device_types as any).name
-    const key = `${category}::${typeName}`
-
-    if (!grouped.has(key)) {
-      grouped.set(key, {
-        service_category: category,
-        device_type_name: typeName,
-        total_quantity: 0,
-        zones: [],
-        last_inspection_date: device.last_inspection_date,
-      })
-    }
-
-    const entry = grouped.get(key)!
-    entry.total_quantity += 1
-    if (device.zone && !entry.zones.includes(device.zone)) {
-      entry.zones.push(device.zone)
-    }
-    if (device.last_inspection_date && (!entry.last_inspection_date || device.last_inspection_date > entry.last_inspection_date)) {
-      entry.last_inspection_date = device.last_inspection_date
+  // Area zones from client_location_services + location_zones
+  const AREA_CATEGORIES = ["higienizado", "sanitizacion", "desinsectacion"]
+  for (const s of areaServicesRes.data || []) {
+    if (!AREA_CATEGORIES.includes(s.service_category)) continue
+    const zone = (s as any).location_zones
+    const zoneName = zone?.name
+    if (!zoneName) continue
+    // Avoid duplicates if zone already appears via devices
+    const exists = items.some((i) => i.service_category === s.service_category && i.label === zoneName)
+    if (!exists) {
+      items.push({ service_category: s.service_category, label: zoneName, quantity: 0, type: "zone" })
     }
   }
 
-  return { success: true, data: Array.from(grouped.values()) }
+  return { success: true, data: items }
 }
 
 export async function getLocationZones(locationId: string) {

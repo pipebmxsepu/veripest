@@ -26,7 +26,7 @@ import { format, isBefore, startOfDay } from "date-fns"
 import { es } from "date-fns/locale"
 import { cn } from "@/lib/utils"
 import { createService, getCreateServiceData, updateServiceAdmin, updateServiceCategories } from "@/actions/services"
-import { getClientLocationsForSelect, getLocationServices, updateLocationServices, getLocationDevicesSummary, getLocationZones, type LocationDeviceSummary } from "@/actions/client-locations"
+import { getClientLocationsForSelect, getLocationServices, updateLocationServices, getLocationServiceSummary, type LocationServiceSummaryItem } from "@/actions/client-locations"
 import { getSuggestedTechnicians } from "@/actions/intelligent-assignment"
 import { checkTechnicianAvailability } from "@/actions/check-availability"
 import { Badge } from "@/components/ui/badge"
@@ -121,8 +121,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
   const [clientSearch, setClientSearch] = useState("")
   const [locationData, setLocationData] = useState<any>(null)
   const [locationServices, setLocationServices] = useState<string[]>([])
-  const [locationDevicesSummary, setLocationDevicesSummary] = useState<LocationDeviceSummary[]>([])
-  const [locationZones, setLocationZones] = useState<string[]>([])
+  const [serviceSummary, setServiceSummary] = useState<LocationServiceSummaryItem[]>([])
   const [requiresNotice, setRequiresNotice] = useState(false)
   const [noticeHours, setNoticeHours] = useState(0)
   const [availabilityCheck, setAvailabilityCheck] = useState<{
@@ -262,8 +261,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
       if (!isEditMode) {
         loadLocationServices(formValues.locationId)
       }
-      loadLocationDevicesSummary(formValues.locationId)
-      loadLocationZones(formValues.locationId)
+      loadServiceSummary(formValues.locationId)
     }
   }, [formValues.locationId])
 
@@ -311,21 +309,12 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
     }
   }
 
-  async function loadLocationDevicesSummary(locationId: string) {
-    const result = await getLocationDevicesSummary(locationId)
+  async function loadServiceSummary(locationId: string) {
+    const result = await getLocationServiceSummary(locationId)
     if (result.success) {
-      setLocationDevicesSummary(result.data || [])
+      setServiceSummary(result.data || [])
     } else {
-      setLocationDevicesSummary([])
-    }
-  }
-
-  async function loadLocationZones(locationId: string) {
-    const result = await getLocationZones(locationId)
-    if (result.success) {
-      setLocationZones(result.data || [])
-    } else {
-      setLocationZones([])
+      setServiceSummary([])
     }
   }
 
@@ -435,8 +424,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
     setClientComboOpen(false)
     setLocationData(null)
     setLocationServices([])
-    setLocationDevicesSummary([])
-    setLocationZones([])
+    setServiceSummary([])
     setStep(0)
   }
 
@@ -754,17 +742,11 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                       {SERVICE_CATEGORIES.map((cat) => {
                         const isContracted = locationServices.includes(cat.id)
                         const isSelected = formValues.services.includes(cat.id)
-                        const isDeviceCategory = cat.id === "desratizacion" || cat.id === "desinsectacion"
-                        const isAreaCategory = cat.id === "higienizado" || cat.id === "sanitizacion"
 
-                        const categoryDevices = locationDevicesSummary.filter((d) => d.service_category === cat.id)
-                        const totalDevices = categoryDevices.reduce((sum, d) => sum + d.total_quantity, 0)
-                        const latestInspection = categoryDevices
-                          .filter((d) => d.last_inspection_date)
-                          .sort((a, b) => (b.last_inspection_date || "").localeCompare(a.last_inspection_date || ""))[0]
-                          ?.last_inspection_date
-
-                        const hasZoneData = isAreaCategory && locationZones.length > 0
+                        const catItems = serviceSummary.filter((i) => i.service_category === cat.id)
+                        const devices = catItems.filter((i) => i.type === "device")
+                        const zones = catItems.filter((i) => i.type === "zone")
+                        const totalCount = catItems.length
 
                         return (
                           <div key={cat.id} onClick={() => toggleService(cat.id)}
@@ -784,67 +766,39 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                                   {isContracted && (
                                     <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-[#2d6a4f] border-[#2d6a4f]/30 bg-[#2d6a4f]/5">Contratado</Badge>
                                   )}
-                                  {totalDevices > 0 && (
+                                  {totalCount > 0 && (
                                     <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-blue-600 border-blue-200 bg-blue-50">
-                                      {totalDevices} dispositivo{totalDevices !== 1 ? "s" : ""}
+                                      {totalCount} {devices.length > 0 ? "dispositivo" : "zona"}{totalCount !== 1 ? "s" : ""}
                                     </Badge>
                                   )}
                                 </div>
                                 <p className="text-xs text-muted-foreground mt-0.5">{cat.description}</p>
 
-                                {/* Device summary for desratizacion/desinsectacion */}
-                                {isDeviceCategory && categoryDevices.length > 0 && isSelected && (
-                                  <div className="mt-2.5 p-2.5 rounded-lg bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/30 space-y-1">
-                                    <p className="text-[11px] font-medium text-blue-700 dark:text-blue-300 flex items-center gap-1">
-                                      <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-                                      </svg>
-                                      Dispositivos en esta sede:
+                                {/* 2-column grid: devices + zones */}
+                                {isSelected && catItems.length > 0 && (
+                                  <div className="mt-2.5 p-2.5 rounded-lg bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/30">
+                                    <div className="grid grid-cols-2 gap-x-4 gap-y-1">
+                                      {catItems.map((item, idx) => (
+                                        <div key={idx} className="flex items-center justify-between text-[11px] text-blue-700 dark:text-blue-300">
+                                          <span className="truncate">{item.label}</span>
+                                          {item.type === "device" ? (
+                                            <span className="font-semibold ml-1 shrink-0">× {item.quantity}</span>
+                                          ) : (
+                                            <span className="text-[9px] text-emerald-600 dark:text-emerald-400 ml-1 shrink-0 italic">zona</span>
+                                          )}
+                                        </div>
+                                      ))}
+                                    </div>
+                                    <p className="text-[10px] text-muted-foreground italic mt-1.5 pt-1.5 border-t border-blue-100 dark:border-blue-900/30">
+                                      El técnico ajustará en terreno
                                     </p>
-                                    {categoryDevices.map((device, idx) => (
-                                      <div key={idx} className="flex items-center justify-between text-[11px] text-blue-600 dark:text-blue-400">
-                                        <span>{device.device_type_name}</span>
-                                        <span className="font-semibold">× {device.total_quantity}</span>
-                                      </div>
-                                    ))}
-                                    {latestInspection && (
-                                      <p className="text-[10px] text-muted-foreground pt-1 border-t border-blue-100 dark:border-blue-900/30">
-                                        Última verificación: {new Date(latestInspection).toLocaleDateString("es-CL")}
-                                      </p>
-                                    )}
-                                    <p className="text-[10px] text-muted-foreground italic">El técnico ajustará en terreno</p>
-                                  </div>
-                                )}
-
-                                {/* Zone summary for higienizado/sanitizacion */}
-                                {isAreaCategory && hasZoneData && isSelected && (
-                                  <div className="mt-2.5 p-2.5 rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 space-y-1">
-                                    <p className="text-[11px] font-medium text-emerald-700 dark:text-emerald-300 flex items-center gap-1">
-                                      <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-                                      </svg>
-                                      Zonas de esta sede:
-                                    </p>
-                                    {locationZones.map((zone, idx) => (
-                                      <div key={idx} className="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                                        <span className="w-1 h-1 rounded-full bg-emerald-400" />
-                                        {zone}
-                                      </div>
-                                    ))}
-                                    <p className="text-[10px] text-muted-foreground italic">El técnico confirmará zonas en terreno</p>
                                   </div>
                                 )}
 
                                 {/* No data indicator */}
-                                {isDeviceCategory && categoryDevices.length === 0 && isSelected && (
+                                {isSelected && catItems.length === 0 && (
                                   <div className="mt-2.5 p-2.5 rounded-lg bg-muted/30 border border-border/30">
-                                    <p className="text-[11px] text-muted-foreground italic">Sin dispositivos registrados — el técnico definirá en terreno</p>
-                                  </div>
-                                )}
-                                {isAreaCategory && !hasZoneData && isSelected && (
-                                  <div className="mt-2.5 p-2.5 rounded-lg bg-muted/30 border border-border/30">
-                                    <p className="text-[11px] text-muted-foreground italic">Sin zonas registradas — el técnico definirá en terreno</p>
+                                    <p className="text-[11px] text-muted-foreground italic">Sin registros — el técnico definirá en terreno</p>
                                   </div>
                                 )}
                               </div>
