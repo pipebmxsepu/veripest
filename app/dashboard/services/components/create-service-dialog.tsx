@@ -494,42 +494,57 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
       }}
     >
       <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent className="max-w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto p-0">
-        <DialogHeader className="p-4 sm:p-6 pb-0">
-          <DialogTitle className="text-lg sm:text-xl">Crear Nuevo Servicio</DialogTitle>
+      <DialogContent className="max-w-[95vw] sm:max-w-4xl max-h-[95vh] overflow-y-auto p-0">
+        <DialogHeader className="p-5 sm:p-6 pb-0">
+          <DialogTitle className="text-xl sm:text-2xl font-bold">Crear Nuevo Servicio</DialogTitle>
         </DialogHeader>
 
-        {/* Step indicator */}
-        <div className="px-4 sm:px-6">
-          <div className="flex items-center gap-1 sm:gap-2">
+        {/* Professional step indicator */}
+        <div className="px-5 sm:px-6 pt-4">
+          <div className="flex items-center justify-between relative">
+            {/* Background line */}
+            <div className="absolute top-5 left-0 right-0 h-0.5 bg-muted" />
+            {/* Active line */}
+            <div
+              className="absolute top-5 left-0 h-0.5 bg-[#2d6a4f] transition-all duration-500 ease-out"
+              style={{ width: `${(step / (STEPS.length - 1)) * 100}%` }}
+            />
+
             {STEPS.map((s, i) => {
               const Icon = s.icon
               const isActive = i === step
               const isDone = i < step
               return (
-                <div key={i} className="flex items-center gap-1 sm:gap-2 flex-1">
+                <div key={i} className="flex flex-col items-center relative z-10">
                   <div
                     className={cn(
-                      "flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors flex-1 justify-center",
-                      isActive && "bg-primary text-primary-foreground",
-                      isDone && "bg-primary/10 text-primary",
-                      !isActive && !isDone && "bg-muted text-muted-foreground",
+                      "w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 border-2",
+                      isActive && "bg-[#2d6a4f] border-[#2d6a4f] text-white shadow-lg shadow-[#2d6a4f]/25 scale-110",
+                      isDone && "bg-[#2d6a4f] border-[#2d6a4f] text-white",
+                      !isActive && !isDone && "bg-background border-muted-foreground/30 text-muted-foreground",
                     )}
                   >
-                    <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-                    <span className="hidden sm:inline">{s.label}</span>
-                    <span className="sm:hidden">{i + 1}</span>
+                    {isDone ? (
+                      <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                    ) : (
+                      <Icon className="h-4.5 w-4.5" />
+                    )}
                   </div>
-                  {i < STEPS.length - 1 && (
-                    <div className={cn("w-4 sm:w-8 h-px shrink-0", isDone ? "bg-primary" : "bg-muted")} />
-                  )}
+                  <span className={cn(
+                    "text-xs font-medium mt-2 transition-colors",
+                    isActive ? "text-[#2d6a4f]" : isDone ? "text-[#2d6a4f]" : "text-muted-foreground",
+                  )}>
+                    {s.label}
+                  </span>
                 </div>
               )
             })}
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-5">
+        <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 sm:space-y-5">
           {/* STEP 0: Client + Location + Services */}
           {step === 0 && (
             <div className="space-y-4">
@@ -555,7 +570,7 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
                       <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-full p-0" align="start" style={{ width: "var(--radix-popover-trigger-width)" }}>
+                  <PopoverContent className="w-full p-0 z-[110]" align="start" style={{ width: "var(--radix-popover-trigger-width)" }}>
                     <Command>
                       <CommandInput placeholder="Buscar por nombre..." value={clientSearch} onValueChange={setClientSearch} />
                       <CommandList>
@@ -854,7 +869,7 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
                         {date ? format(date, "PPP", { locale: es }) : "Seleccionar fecha"}
                       </Button>
                     </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
+                    <PopoverContent className="w-auto p-0 z-[110]" align="start">
                       <Calendar mode="single" selected={date} onSelect={setDate} locale={es} initialFocus
                         disabled={(d) => isBefore(d, startOfDay(new Date()))} />
                     </PopoverContent>
@@ -940,26 +955,28 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
           )}
 
           {/* Navigation buttons */}
-          <div className="flex justify-between gap-3 pt-4 border-t">
+          <div className="flex justify-between gap-3 pt-4 border-t border-muted/50">
             <div>
               {step > 0 && (
-                <Button type="button" variant="outline" onClick={prevStep} className="gap-2">
+                <Button type="button" variant="outline" onClick={prevStep} className="gap-2 border-muted-foreground/20">
                   <ArrowLeft className="h-4 w-4" />
                   Anterior
                 </Button>
               )}
             </div>
             <div className="flex gap-3">
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+              <Button type="button" variant="ghost" onClick={() => setOpen(false)} className="text-muted-foreground">
                 Cancelar
               </Button>
               {step < 2 ? (
-                <Button type="button" onClick={nextStep} className="gap-2">
+                <Button type="button" onClick={nextStep}
+                  className="gap-2 bg-[#2d6a4f] hover:bg-[#1b4332] text-white shadow-md hover:shadow-lg transition-all">
                   Siguiente
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               ) : (
-                <Button type="submit" disabled={loading}>
+                <Button type="submit" disabled={loading}
+                  className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white shadow-md hover:shadow-lg transition-all">
                   {loading ? (
                     <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creando...</>
                   ) : (

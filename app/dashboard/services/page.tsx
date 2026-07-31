@@ -55,10 +55,32 @@ export default function ServicesPage() {
 
         <Suspense
           fallback={
-            <div className="flex h-[calc(100vh-12rem)] items-center justify-center rounded-2xl border bg-card">
-              <div className="text-center">
-                <Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground mx-auto mb-2" />
-                <p className="text-sm text-muted-foreground">Cargando servicios...</p>
+            <div className="h-[calc(100vh-12rem)] rounded-2xl border bg-card overflow-hidden animate-pulse">
+              <div className="flex items-center justify-between p-4 border-b">
+                <div className="flex items-center gap-3">
+                  <div className="h-8 w-8 rounded-lg bg-muted" />
+                  <div className="h-5 w-48 rounded bg-muted" />
+                  <div className="h-8 w-8 rounded-lg bg-muted" />
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="h-8 w-20 rounded-lg bg-muted" />
+                  <div className="h-8 w-20 rounded-lg bg-muted" />
+                  <div className="h-8 w-20 rounded-lg bg-muted" />
+                </div>
+              </div>
+              <div className="grid grid-cols-7 gap-px bg-border">
+                {Array.from({ length: 7 }).map((_, i) => (
+                  <div key={`h-${i}`} className="bg-card p-2 flex justify-center">
+                    <div className="h-3 w-8 rounded bg-muted" />
+                  </div>
+                ))}
+                {Array.from({ length: 35 }).map((_, i) => (
+                  <div key={`c-${i}`} className="bg-card p-1.5 min-h-[80px]">
+                    <div className="h-3 w-6 rounded bg-muted mb-2" />
+                    {i % 3 === 0 && <div className="h-4 w-full rounded bg-primary/10 mb-1" />}
+                    {i % 5 === 0 && <div className="h-4 w-3/4 rounded bg-primary/10" />}
+                  </div>
+                ))}
               </div>
             </div>
           }

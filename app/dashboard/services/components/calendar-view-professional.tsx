@@ -75,7 +75,7 @@ import { getScheduledServices, updateServiceSchedule, updateReminderStatus } fro
 import { getTechnicians } from "@/actions/users"
 import { getServiceFrequencies } from "@/actions/system-config"
 import { getRoutes, createRoute, addLocationsToRoute } from "@/actions/routes"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "sonner"
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -176,7 +176,6 @@ export function CalendarViewProfessional({ fullHeight, highlightDate, onReady }:
   const [routeName, setRouteName] = useState("")
   const [creatingRoute, setCreatingRoute] = useState(false)
   const [detailClient, setDetailClient] = useState<any>(null)
-  const { toast } = useToast()
   const [refreshingReminder, setRefreshingReminder] = useState<string | null>(null)
 
   async function handleClientDetail(clientId: string) {
@@ -193,11 +192,11 @@ export function CalendarViewProfessional({ fullHeight, highlightDate, onReady }:
     const res = await updateReminderStatus(serviceId, status as any)
     setRefreshingReminder(null)
     if (res.success) {
-      toast({ title: "Actualizado", description: "Estado de recordatorio actualizado" })
+      toast.success("Estado de recordatorio actualizado")
       setDetailClient(null)
       loadData()
     } else {
-      toast({ title: "Error", description: res.error || "No se pudo actualizar", variant: "destructive" })
+      toast.error(res.error || "No se pudo actualizar")
     }
   }
 
@@ -248,7 +247,7 @@ export function CalendarViewProfessional({ fullHeight, highlightDate, onReady }:
       const flexible = filteredServices.filter((s: any) => !s.is_date_locked)
       const locationIds = [...new Set(flexible.map((s: any) => s.location_id).filter(Boolean))]
       if (locationIds.length === 0) {
-        toast({ title: "Error", description: "No hay sedes con ubicación en esta vista", variant: "destructive" })
+        toast.error("No hay sedes con ubicación en esta vista")
         setCreatingRoute(false)
         return
       }
@@ -260,15 +259,15 @@ export function CalendarViewProfessional({ fullHeight, highlightDate, onReady }:
       })
 
       if (res.success) {
-        toast({ title: "Ruta creada", description: `"${routeName.trim()}" con ${locationIds.length} sedes` })
+        toast.success(`"${routeName.trim()}" creado con ${locationIds.length} sedes`)
         setRouteDialogOpen(false)
         setRouteName("")
         loadData()
       } else {
-        toast({ title: "Error", description: res.error || "No se pudo crear la ruta", variant: "destructive" })
+        toast.error(res.error || "No se pudo crear la ruta")
       }
     } catch {
-      toast({ title: "Error", description: "Error inesperado", variant: "destructive" })
+      toast.error("Error inesperado")
     } finally {
       setCreatingRoute(false)
     }
@@ -341,9 +340,9 @@ export function CalendarViewProfessional({ fullHeight, highlightDate, onReady }:
     setServices((prev) => prev.map((s) => (s.id === serviceId ? { ...s, ...updates } : s)))
     const res = await updateServiceSchedule(serviceId, updates)
     if (res.success) {
-      toast({ title: "Servicio actualizado", description: "Reprogramado correctamente" })
+      toast.success("Reprogramado correctamente")
     } else {
-      toast({ title: "Error", description: res.error || "No se pudo actualizar", variant: "destructive" })
+      toast.error(res.error || "No se pudo actualizar")
       loadData()
     }
   }
