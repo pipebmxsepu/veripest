@@ -1404,9 +1404,9 @@ export async function getCreateServiceData() {
       .order("full_name"),
     supabase
       .from("service_frequencies")
-      .select("id, name, code, description, default_interval_days, sort_order")
+      .select("id, name, code, description, default_interval_days")
       .eq("is_active", true)
-      .order("sort_order"),
+      .order("name"),
     supabase
       .from("service_types")
       .select("id, name, category, description")

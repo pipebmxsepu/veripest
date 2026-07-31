@@ -63,14 +63,12 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
   const [technicians, setTechnicians] = useState<any[]>([])
   const [frequencies, setFrequencies] = useState<any[]>([])
   const [serviceTypes, setServiceTypes] = useState<any[]>([])
-  const [routes, setRoutes] = useState<any[]>([])
 
   // Cache refs — avoid re-fetching on subsequent dialog opens
   const clientsCache = useRef<any[] | null>(null)
   const techsCache = useRef<any[] | null>(null)
   const freqCache = useRef<any[] | null>(null)
   const typesCache = useRef<any[] | null>(null)
-  const routesCache = useRef<any[] | null>(null)
 
   // Form fields
   const [selectedClient, setSelectedClient] = useState("")
@@ -109,7 +107,6 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
   const [suggestedTechnicians, setSuggestedTechnicians] = useState<any[]>([])
   const [loadingSuggestions, setLoadingSuggestions] = useState(false)
   const [showSuggestions, setShowSuggestions] = useState(false)
-  const [selectedRoute, setSelectedRoute] = useState("")
 
   useEffect(() => {
     if (open) {
@@ -123,22 +120,19 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
       setTechnicians(techsCache.current || [])
       setFrequencies(freqCache.current || [])
       setServiceTypes(typesCache.current || [])
-      setRoutes(routesCache.current || [])
       return
     }
     const result = await getCreateServiceData()
     if (result.success && result.data) {
-      const { clients: c, technicians: t, frequencies: f, serviceTypes: st, routes: r } = result.data
+      const { clients: c, technicians: t, frequencies: f, serviceTypes: st } = result.data
       clientsCache.current = c
       techsCache.current = t
       freqCache.current = f
       typesCache.current = st
-      routesCache.current = r
       setClients(c)
       setTechnicians(t)
       setFrequencies(f)
       setServiceTypes(st)
-      setRoutes(r)
       const onceFreq = f.find((fr: any) => fr.code === "once")
       if (onceFreq) setFrequency(onceFreq.code)
     } else {
@@ -340,6 +334,7 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
       if (selectedServices.length === 0) e.services = "Seleccioná al menos un servicio"
     } else if (s === 1) {
       if (selectedTechnicians.length === 0) e.technicians = "Asigná al menos un técnico"
+      if (!frequency) e.frequency = "Seleccioná una frecuencia"
     } else if (s === 2) {
       if (!date) e.date = "Seleccioná una fecha"
       if (!time) e.time = "Seleccioná una hora"
@@ -347,7 +342,7 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
     return e
   }
 
-  const currentErrors = useMemo(() => validateStep(step), [step, selectedClient, selectedLocation, selectedServices, selectedTechnicians, date, time])
+  const currentErrors = useMemo(() => validateStep(step), [step, selectedClient, selectedLocation, selectedServices, selectedTechnicians, frequency, date, time])
 
   function nextStep() {
     const e = validateStep(step)
@@ -401,7 +396,7 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
         internal_note: internalNote,
         requires_reminder: requiresReminder,
         reminder_days_before: requiresReminder ? Number.parseInt(reminderDaysBefore) : null,
-        route_id: selectedRoute || null,
+        route_id: null,
         scheduled_dates: scheduledDates,
       }
 
@@ -776,57 +771,36 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
                 )}
               </Card>
 
-              {/* Frequency + Route */}
+              {/* Frequency */}
               <Card className="p-5 border-border/50">
                 <div className="flex items-center gap-2 mb-4">
                   <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
                     <Clock className="h-4 w-4 text-[#2d6a4f]" />
                   </div>
-                  <h3 className="text-sm font-semibold text-foreground">Frecuencia y Ruta</h3>
+                  <h3 className="text-sm font-semibold text-foreground">Frecuencia</h3>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground flex items-center gap-1">
-                      Frecuencia <span className="text-destructive">*</span>
-                    </Label>
-                    <Select value={frequency} onValueChange={setFrequency}>
-                      <SelectTrigger className={cn("h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]", errors.frequency && "border-destructive")}>
-                        <SelectValue placeholder="Seleccionar frecuencia" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {frequencies.map((freq) => (
-                          <SelectItem key={freq.id} value={freq.code}>
-                            <div className="flex flex-col">
-                              <span>{freq.name}</span>
-                              {freq.description && <span className="text-xs text-muted-foreground">{freq.description}</span>}
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {errors.frequency && (
-                      <p className="text-xs text-destructive flex items-center gap-1"><AlertCircle className="h-3 w-3" />{errors.frequency}</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label className="text-sm font-medium text-foreground">Ruta (opcional)</Label>
-                    <Select value={selectedRoute} onValueChange={setSelectedRoute}>
-                      <SelectTrigger className="h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]">
-                        <SelectValue placeholder="Sin ruta asignada" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {routes.map((ruta) => (
-                          <SelectItem key={ruta.id} value={ruta.id}>
-                            <div className="flex items-center gap-2">
-                              <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ruta.color }} />
-                              <span>{ruta.name}</span>
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                <div className="space-y-2">
+                  <Label className="text-sm font-medium text-foreground flex items-center gap-1">
+                    Frecuencia <span className="text-destructive">*</span>
+                  </Label>
+                  <Select value={frequency} onValueChange={setFrequency}>
+                    <SelectTrigger className={cn("h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]", errors.frequency && "border-destructive")}>
+                      <SelectValue placeholder="Seleccionar frecuencia" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {frequencies.map((freq) => (
+                        <SelectItem key={freq.id} value={freq.code}>
+                          <div className="flex flex-col">
+                            <span>{freq.name}</span>
+                            {freq.description && <span className="text-xs text-muted-foreground">{freq.description}</span>}
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {errors.frequency && (
+                    <p className="text-xs text-destructive flex items-center gap-1"><AlertCircle className="h-3 w-3" />{errors.frequency}</p>
+                  )}
                 </div>
               </Card>
 
