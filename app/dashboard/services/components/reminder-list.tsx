@@ -8,12 +8,11 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { getServicesNeedingReminders, updateReminderStatus } from "@/actions/services"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "sonner"
 
 export function ReminderList() {
   const [reminders, setReminders] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const { toast } = useToast()
 
   useEffect(() => {
     loadReminders()
@@ -31,10 +30,7 @@ export function ReminderList() {
   async function markAsContacted(serviceId: string) {
     const result = await updateReminderStatus(serviceId, "sent")
     if (result.success) {
-      toast({
-        title: "Aviso registrado",
-        description: "Se marcó que ya se avisó al cliente",
-      })
+      toast.success("Se marcó que ya se avisó al cliente")
       loadReminders()
     }
   }
@@ -42,10 +38,7 @@ export function ReminderList() {
   async function markAsConfirmed(serviceId: string) {
     const result = await updateReminderStatus(serviceId, "confirmed")
     if (result.success) {
-      toast({
-        title: "Coordinacion confirmada",
-        description: "El cliente confirmó la visita",
-      })
+      toast.success("El cliente confirmó la visita")
       loadReminders()
     }
   }

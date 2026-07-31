@@ -51,45 +51,7 @@ const statusConfig: Record<string, { label: string; icon: any; className: string
   },
 }
 
-// Render a label for a custom_data key in a human-readable way
-function fieldLabel(key: string): string {
-  const labels: Record<string, string> = {
-    estado_conservacion: "Estado de conservación",
-    estado: "Estado",
-    estado_lamina: "Estado de la lámina",
-    presenta_actividad: "Presenta actividad",
-    consumo_cebo: "Consumo de cebo",
-    porcentaje_consumo: "% Consumo",
-    repone_cebo: "Repone cebo",
-    repone_unidad: "Repone unidad",
-    reemplazo_lamina: "Reemplazó lámina",
-    gramos_cebo_1: "Gramos cebo (1)",
-    gramos_cebo_2: "Gramos cebo (2)",
-    animal_capturado: "Animal capturado",
-    especie_capturada: "Especie capturada",
-    especie_otra: "Especificar especie",
-    cantidad_capturada: "Cantidad capturada",
-    cantidad_roedores: "Cantidad de roedores",
-    unidad_operativa: "Unidad operativa",
-    motivo_no_operativa: "Motivo no operativa",
-    cantidad_laminas_usadas: "Cantidad de láminas usadas",
-    metodologia: "Metodología",
-    metodo_aplicacion: "Método de aplicación",
-    tipos_control: "Agentes controlados",
-    senalizacion: "Señalización",
-    tiempo_reingreso_min: "Tiempo de reingreso (min)",
-    tiempo_reingreso: "Tiempo de reingreso",
-    plaga_controlada: "Plaga controlada",
-    plaga_voladores: "Plaga específica (voladores)",
-    plaga_rastreros: "Plaga específica (rastreros)",
-    plaga_aracnidos: "Plaga específica (arácnidos)",
-    observaciones: "Observaciones",
-    tipo_plaga: "Tipo de plaga",
-    nivel_infestacion: "Nivel de infestación",
-    accion_tomada: "Acción tomada",
-  }
-  return labels[key] ?? key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
-}
+import { fieldLabel } from "@/lib/utils/field-labels"
 
 function FormatFieldValue({ value }: { value: unknown }) {
   if (value === null || value === undefined || value === "") return <span className="text-muted-foreground">—</span>

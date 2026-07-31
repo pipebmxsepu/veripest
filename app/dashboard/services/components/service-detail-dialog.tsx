@@ -26,7 +26,7 @@ import { EditServiceModal } from "../[id]/components/edit-service-modal"
 import { EditCategoriesModal } from "./edit-categories-modal"
 import { Lock, Unlock } from "lucide-react"
 import { updateServiceSchedule, deleteService, getAllServiceTypes } from "@/actions/services"
-import { useToast } from "@/hooks/use-toast"
+import { toast } from "sonner"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -47,20 +47,7 @@ interface ServiceDetailDialogProps {
   onUpdate: () => void
 }
 
-const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
-  scheduled:          { label: "Planificado",  className: "bg-blue-100 text-blue-800 border-blue-200" },
-  in_progress:        { label: "En Progreso",  className: "bg-amber-100 text-amber-800 border-amber-200" },
-  pending_validation: { label: "Por Validar",  className: "bg-violet-100 text-violet-800 border-violet-200" },
-  completed:          { label: "Finalizado",   className: "bg-green-100 text-green-800 border-green-200" },
-  cancelled:          { label: "Cancelado",    className: "bg-red-100 text-red-800 border-red-200" },
-}
-
-const PAYMENT_CONFIG: Record<string, { label: string; className: string }> = {
-  pending:  { label: "Sin facturar", className: "bg-gray-100 text-gray-600 border-gray-200" },
-  invoiced: { label: "Facturado",    className: "bg-blue-100 text-blue-800 border-blue-200" },
-  paid:     { label: "Pagado",       className: "bg-green-100 text-green-800 border-green-200" },
-  overdue:  { label: "Vencido",      className: "bg-red-100 text-red-800 border-red-200" },
-}
+import { STATUS_CONFIG, PAYMENT_CONFIG } from "@/lib/service-status"
 
 export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: ServiceDetailDialogProps) {
   const router = useRouter()
@@ -70,8 +57,6 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
   const [togglingLock, setTogglingLock] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const { toast } = useToast()
-
   const status = STATUS_CONFIG[service.status] ?? { label: service.status, className: "bg-gray-100 text-gray-700" }
   const payment = service.payment_status ? PAYMENT_CONFIG[service.payment_status] : null
   const isScheduled = service.status === "scheduled"
@@ -82,10 +67,10 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
     const res = await updateServiceSchedule(service.id, { is_date_locked: !locked })
     setTogglingLock(false)
     if (res.success) {
-      toast({ title: locked ? "Fecha desbloqueada" : "Fecha fijada", description: locked ? "El servicio podrá ser reagrupado" : "El servicio no se moverá en sugerencias de rutas" })
+      toast.success(locked ? "Fecha desbloqueada" : "Fecha fijada", { description: locked ? "El servicio podrá ser reagrupado" : "El servicio no se moverá en sugerencias de rutas" })
       onUpdate()
     } else {
-      toast({ title: "Error", description: res.error || "No se pudo actualizar", variant: "destructive" })
+      toast.error(res.error || "No se pudo actualizar")
     }
   }
 
@@ -94,12 +79,12 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
     const res = await deleteService(service.id)
     setDeleting(false)
     if (res.success) {
-      toast({ title: "Servicio eliminado", description: "El servicio fue eliminado del calendario" })
+      toast.success("Servicio eliminado del calendario")
       setShowDeleteConfirm(false)
       onOpenChange(false)
       onUpdate()
     } else {
-      toast({ title: "Error", description: res.error || "No se pudo eliminar", variant: "destructive" })
+      toast.error(res.error || "No se pudo eliminar")
     }
   }
 
@@ -233,7 +218,7 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
                         onBlur={(e) => {
                           const val = e.target.value || null
                           updateServiceSchedule(service.id, { time_window_start: val ? val + ":00" : null })
-                            .then((r) => { if (r.success) onUpdate(); else toast({ title: "Error", variant: "destructive", description: r.error }) })
+                            .then((r) => { if (r.success) onUpdate(); else toast.error(r.error || "No se pudo actualizar") })
                         }}
                       />
                     </div>
@@ -247,7 +232,7 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
                         onBlur={(e) => {
                           const val = e.target.value || null
                           updateServiceSchedule(service.id, { time_window_end: val ? val + ":00" : null })
-                            .then((r) => { if (r.success) onUpdate(); else toast({ title: "Error", variant: "destructive", description: r.error }) })
+                            .then((r) => { if (r.success) onUpdate(); else toast.error(r.error || "No se pudo actualizar") })
                         }}
                       />
                     </div>
