@@ -792,18 +792,25 @@ export async function updateServicePaymentStatus(
 // COMBINED CALENDAR DATA — single auth + profile + all data
 // =====================================================
 export async function getCalendarData(dateFrom?: string, dateTo?: string) {
+  console.log("[getCalendarData] START dateFrom:", dateFrom, "dateTo:", dateTo)
   const supabase = await createClient()
 
   const { data: userData } = await supabase.auth.getUser()
-  if (!userData.user) return { success: false, error: "No autenticado" }
+  if (!userData.user) {
+    console.error("[getCalendarData] No authenticated user")
+    return { success: false, error: "No autenticado" }
+  }
 
-  const { data: profile } = await supabase
+  const { data: profile, error: profileErr } = await supabase
     .from("user_profiles")
     .select("company_id, role")
     .eq("id", userData.user.id)
     .single()
 
-  if (!profile?.company_id) return { success: false, error: "Perfil no encontrado" }
+  if (!profile?.company_id) {
+    console.error("[getCalendarData] No profile or company_id:", profileErr?.message)
+    return { success: false, error: "Perfil no encontrado" }
+  }
 
   const companyId = profile.company_id
   const isAdmin = profile.role === "global_admin"
@@ -851,10 +858,24 @@ export async function getCalendarData(dateFrom?: string, dateTo?: string) {
       .order("name"),
   ])
 
-  if (servicesRes.error) return { success: false, error: servicesRes.error.message }
-  if (techsRes.error) return { success: false, error: techsRes.error.message }
-  if (freqsRes.error) return { success: false, error: freqsRes.error.message }
-  if (routesRes.error) return { success: false, error: routesRes.error.message }
+  if (servicesRes.error) {
+    console.error("[getCalendarData] Services query error:", servicesRes.error.message, servicesRes.error.details)
+    return { success: false, error: servicesRes.error.message }
+  }
+  if (techsRes.error) {
+    console.error("[getCalendarData] Techs query error:", techsRes.error.message)
+    return { success: false, error: techsRes.error.message }
+  }
+  if (freqsRes.error) {
+    console.error("[getCalendarData] Freqs query error:", freqsRes.error.message)
+    return { success: false, error: freqsRes.error.message }
+  }
+  if (routesRes.error) {
+    console.error("[getCalendarData] Routes query error:", routesRes.error.message)
+    return { success: false, error: routesRes.error.message }
+  }
+
+  console.log("[getCalendarData] Raw results - services:", servicesRes.data?.length, "techs:", techsRes.data?.length, "freqs:", freqsRes.data?.length, "routes:", routesRes.data?.length)
 
   // Resolve category names
   const allCategoryIds = new Set<string>()
@@ -903,6 +924,7 @@ export async function getCalendarData(dateFrom?: string, dateTo?: string) {
     technician_name: r.technician?.full_name,
   }))
 
+  console.log("[getCalendarData] Final - services:", services.length, "techs:", technicians.length, "freqs:", frequencies.length, "routes:", routes.length)
   return { success: true, data: { services, technicians, frequencies, routes } }
 }
 
@@ -1344,4 +1366,72 @@ export async function cancelService(serviceId: string, reason?: string): Promise
   revalidatePath("/dashboard/services")
   revalidatePath(`/dashboard/services/${serviceId}`)
   return { success: true }
+}
+
+// =====================================================
+// COMBINED CREATE SERVICE DATA — single auth + all dropdown data
+// =====================================================
+export async function getCreateServiceData() {
+  const supabase = await createClient()
+
+  const { data: userData } = await supabase.auth.getUser()
+  if (!userData.user) return { success: false, error: "No autenticado" }
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", userData.user.id)
+    .single()
+
+  if (!profile?.company_id) return { success: false, error: "Perfil no encontrado" }
+
+  const companyId = profile.company_id
+
+  const [clientsRes, techsRes, freqsRes, typesRes, routesRes] = await Promise.all([
+    supabase
+      .from("clients")
+      .select("id, client_name, service_frequency, requires_reminder, reminder_days_before")
+      .eq("company_id", companyId)
+      .eq("is_active", true)
+      .order("client_name"),
+    supabase
+      .from("user_profiles")
+      .select("id, full_name")
+      .eq("role", "technician")
+      .eq("is_active", true)
+      .eq("company_id", companyId)
+      .order("full_name"),
+    supabase
+      .from("service_frequencies")
+      .select("id, name, code, description, default_interval_days, sort_order")
+      .eq("is_active", true)
+      .order("sort_order"),
+    supabase
+      .from("service_types")
+      .select("id, name, category, description")
+      .eq("is_active", true)
+      .order("name"),
+    supabase
+      .from("routes")
+      .select("id, name, color")
+      .eq("company_id", companyId)
+      .order("name"),
+  ])
+
+  if (clientsRes.error) return { success: false, error: clientsRes.error.message }
+  if (techsRes.error) return { success: false, error: techsRes.error.message }
+  if (freqsRes.error) return { success: false, error: freqsRes.error.message }
+  if (typesRes.error) return { success: false, error: typesRes.error.message }
+  if (routesRes.error) return { success: false, error: routesRes.error.message }
+
+  return {
+    success: true,
+    data: {
+      clients: clientsRes.data || [],
+      technicians: techsRes.data || [],
+      frequencies: (freqsRes.data || []).sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0)),
+      serviceTypes: typesRes.data || [],
+      routes: routesRes.data || [],
+    },
+  }
 }

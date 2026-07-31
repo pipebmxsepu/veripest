@@ -22,14 +22,9 @@ import {
 import { format, isBefore, startOfDay } from "date-fns"
 import { es } from "date-fns/locale"
 import { cn } from "@/lib/utils"
-import { createService } from "@/actions/services"
-import { getClientsForSelect, getAllClients } from "@/actions/clients"
+import { createService, getCreateServiceData } from "@/actions/services"
 import { getClientLocationsForSelect, getLocationServices, updateLocationServices } from "@/actions/client-locations"
-import { getTechnicians } from "@/actions/users"
 import { getSuggestedTechnicians } from "@/actions/intelligent-assignment"
-import { getServiceFrequencies } from "@/actions/system-config"
-import { getServiceTypes } from "@/actions/service-types"
-import { getRoutes } from "@/actions/routes"
 import { checkTechnicianAvailability } from "@/actions/check-availability"
 import { Badge } from "@/components/ui/badge"
 import { toast } from "sonner"
@@ -118,39 +113,36 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
 
   useEffect(() => {
     if (open) {
-      loadClients()
-      loadTechnicians()
-      loadFrequencies()
-      loadServiceTypes()
-      loadRoutes()
+      loadAllData()
     }
   }, [open])
 
-  async function loadServiceTypes() {
-    if (typesCache.current) { setServiceTypes(typesCache.current); return }
-    const result = await getServiceTypes()
-    if (result.success && result.data) { typesCache.current = result.data; setServiceTypes(result.data) }
-  }
-
-  async function loadRoutes() {
-    if (routesCache.current) { setRoutes(routesCache.current); return }
-    const result = await getRoutes()
-    if (result.success && result.data) { routesCache.current = result.data; setRoutes(result.data) }
-  }
-
-  async function loadFrequencies() {
-    if (freqCache.current) {
-      setFrequencies(freqCache.current)
-      const onceFreq = freqCache.current.find((f: any) => f.code === "once")
-      if (onceFreq) setFrequency(onceFreq.code)
+  async function loadAllData() {
+    if (clientsCache.current) {
+      setClients(clientsCache.current)
+      setTechnicians(techsCache.current || [])
+      setFrequencies(freqCache.current || [])
+      setServiceTypes(typesCache.current || [])
+      setRoutes(routesCache.current || [])
       return
     }
-    const result = await getServiceFrequencies()
+    const result = await getCreateServiceData()
     if (result.success && result.data) {
-      freqCache.current = result.data
-      setFrequencies(result.data)
-      const onceFreq = result.data.find((f: any) => f.code === "once")
+      const { clients: c, technicians: t, frequencies: f, serviceTypes: st, routes: r } = result.data
+      clientsCache.current = c
+      techsCache.current = t
+      freqCache.current = f
+      typesCache.current = st
+      routesCache.current = r
+      setClients(c)
+      setTechnicians(t)
+      setFrequencies(f)
+      setServiceTypes(st)
+      setRoutes(r)
+      const onceFreq = f.find((fr: any) => fr.code === "once")
       if (onceFreq) setFrequency(onceFreq.code)
+    } else {
+      console.error("[CreateService] loadAllData failed:", result.error)
     }
   }
 
@@ -202,38 +194,9 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
     }
   }, [selectedLocation, date, selectedServices])
 
-  async function loadClients() {
-    if (clientsCache.current) { setClients(clientsCache.current); return }
-    const result = await getClientsForSelect()
-    if (result.success && result.data) {
-      clientsCache.current = result.data
-      setClients(result.data)
-    } else {
-      console.error("getClientsForSelect failed, falling back to getAllClients:", result.error)
-      const fallback = await getAllClients()
-      if (fallback.success && fallback.data) {
-        const lightweight = fallback.data.map((c: any) => ({
-          id: c.id,
-          client_name: c.client_name,
-          service_frequency: c.service_frequency,
-          requires_reminder: c.requires_reminder,
-          reminder_days_before: c.reminder_days_before,
-        }))
-        clientsCache.current = lightweight
-        setClients(lightweight)
-      }
-    }
-  }
-
   async function loadLocations(clientId: string) {
     const result = await getClientLocationsForSelect(clientId)
     if (result.success && result.data) setLocations(result.data)
-  }
-
-  async function loadTechnicians() {
-    if (techsCache.current) { setTechnicians(techsCache.current); return }
-    const result = await getTechnicians()
-    if (result.success && result.data) { techsCache.current = result.data; setTechnicians(result.data) }
   }
 
   async function loadLocationData(locationId: string) {

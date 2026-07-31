@@ -226,17 +226,25 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
     const today = new Date()
     const dateFrom = format(subMonths(today, 3), "yyyy-MM-dd")
     const dateTo = format(addMonths(today, 3), "yyyy-MM-dd")
-    const result = await getCalendarData(dateFrom, dateTo)
-    if (result.success && result.data) {
-      const { services: svcData, technicians: techData, frequencies: freqData, routes: routeData } = result.data
-      setServices(svcData)
-      const uniqueClients = Array.from(
-        new Map(svcData.map((s: any) => [s.client_id, { id: s.client_id, name: s.client_name }])).values()
-      )
-      setClients(uniqueClients as any[])
-      setTechnicians(techData)
-      setFrequencies(freqData)
-      setRoutes(routeData)
+    try {
+      const result = await getCalendarData(dateFrom, dateTo)
+      if (result.success && result.data) {
+        const { services: svcData, technicians: techData, frequencies: freqData, routes: routeData } = result.data
+        setServices(svcData)
+        const uniqueClients = Array.from(
+          new Map(svcData.map((s: any) => [s.client_id, { id: s.client_id, name: s.client_name }])).values()
+        )
+        setClients(uniqueClients as any[])
+        setTechnicians(techData)
+        setFrequencies(freqData)
+        setRoutes(routeData)
+      } else {
+        console.error("[Calendar] loadData failed:", result.error)
+        toast.error("Error cargando calendario: " + (result.error || "unknown"))
+      }
+    } catch (err) {
+      console.error("[Calendar] loadData exception:", err)
+      toast.error("Error inesperado cargando calendario")
     }
     setLoading(false)
   }
