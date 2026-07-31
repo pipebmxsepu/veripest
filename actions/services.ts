@@ -850,7 +850,7 @@ export async function getCalendarData(dateFrom?: string, dateTo?: string) {
     // Frequencies
     supabase
       .from("service_frequencies")
-      .select("id, name, code, description, default_interval_days, sort_order")
+      .select("id, name, code, description, days_interval, sort_order")
       .eq("is_active", true)
       .order("sort_order", { ascending: true }),
     // Routes
@@ -1431,7 +1431,7 @@ export async function getCreateServiceData() {
       .order("full_name"),
     supabase
       .from("service_frequencies")
-      .select("id, name, code, description, default_interval_days")
+      .select("id, name, code, description, days_interval")
       .eq("is_active", true)
       .order("name"),
     supabase
