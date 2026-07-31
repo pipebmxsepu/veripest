@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Loader2, PencilLine, Sparkles, Check, X, Plus, AlertTriangle, CheckCircle2 } from "lucide-react"
-import { updateServiceAdmin } from "@/actions/services"
+import { updateServiceAdmin, updateServiceCategories } from "@/actions/services"
 import { updateDeviceInspectionAdmin, addManualDeviceInspection, getExecutionInspectionsForAdmin } from "@/actions/service-execution"
 import { getTechnicians } from "@/actions/users"
 import { correctSpanishText } from "@/actions/ai-correction"
@@ -69,6 +69,10 @@ interface EditServiceModalProps {
     client_signature_url?: string
     // Inspections
     inspections?: any[]
+    // Service categories
+    service_categories?: string[]
+    service_category_names?: string[]
+    all_service_types?: { id: string; name: string; category: string }[]
   }
 }
 
@@ -130,6 +134,25 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
   const [newUnitBait, setNewUnitBait] = useState("")
   const [addingUnit, setAddingUnit] = useState(false)
 
+  // Tab — Servicios (categorías)
+  const SERVICE_CATEGORY_LABELS: Record<string, string> = {
+    desratizacion: "Desratización",
+    desratizacion_escalera: "Desratización Escalera",
+    desinsectacion: "Desinsectación",
+    desinsectacion_quimica: "Desinsectación Química",
+    higienizacion: "Higienización",
+    higienizado: "Higienizado",
+    sanitizacion: "Sanitización",
+    aves: "Control de Aves",
+    exclusion: "Exclusión",
+  }
+  const [selectedCategories, setSelectedCategories] = useState<string[]>(service.service_categories ?? [])
+  const [allServiceTypes, setAllServiceTypes] = useState<{ id: string; name: string; category: string }[]>(service.all_service_types ?? [])
+  const [savingCategories, setSavingCategories] = useState(false)
+  const [showCategoryPicker, setShowCategoryPicker] = useState(false)
+
+  const hasExecution = !!service.execution_id
+
   // Preset recommendations for the service type
   const RECOMMENDATION_PRESETS = [
     "Se recomienda no bloquear estaciones",
@@ -156,6 +179,9 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
     setClientRut(service.client_rut ?? "")
     setClientPosition(service.client_position ?? "")
     setSignatureUrl(service.client_signature_url ?? "")
+    setSelectedCategories(service.service_categories ?? [])
+    setAllServiceTypes(service.all_service_types ?? [])
+    setShowCategoryPicker(false)
     setRepresentativeEmail(() => {
       if (service.representative_email) return service.representative_email
       const match = (service.observations ?? "").match(/Correo representante:\s*([^\n]+)/i)
@@ -230,6 +256,49 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
     return () => { cancelled = true }
   }, [technicianId, scheduledDate, scheduledTime])
 
+  async function handleRemoveCategory(catId: string) {
+    if (selectedCategories.length <= 1) {
+      toast.error("Debe haber al menos una categoría de servicio")
+      return
+    }
+    const newCategories = selectedCategories.filter((c) => c !== catId)
+    setSavingCategories(true)
+    try {
+      const res = await updateServiceCategories(service.id, newCategories)
+      if (res.success) {
+        setSelectedCategories(newCategories)
+        toast.success("Categoría eliminada")
+        onSuccess()
+      } else {
+        toast.error(res.error ?? "Error al eliminar categoría")
+      }
+    } catch {
+      toast.error("Error al eliminar categoría")
+    } finally {
+      setSavingCategories(false)
+    }
+  }
+
+  async function handleAddCategory(typeId: string) {
+    const newCategories = [...selectedCategories, typeId]
+    setSavingCategories(true)
+    try {
+      const res = await updateServiceCategories(service.id, newCategories)
+      if (res.success) {
+        setSelectedCategories(newCategories)
+        setShowCategoryPicker(false)
+        toast.success("Categoría agregada")
+        onSuccess()
+      } else {
+        toast.error(res.error ?? "Error al agregar categoría")
+      }
+    } catch {
+      toast.error("Error al agregar categoría")
+    } finally {
+      setSavingCategories(false)
+    }
+  }
+
   async function handleSave() {
     setSaving(true)
     try {
@@ -296,10 +365,17 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
         </DialogHeader>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className={`grid w-full ${showUnidadesTab ? "grid-cols-4" : "grid-cols-3"} mb-4`}>
+          <TabsList className={`grid w-full ${hasExecution ? (showUnidadesTab ? "grid-cols-5" : "grid-cols-4") : "grid-cols-2"} mb-4`}>
             <TabsTrigger value="servicio" className="text-xs">Servicio</TabsTrigger>
-            <TabsTrigger value="ejecucion" className="text-xs">Ejecución</TabsTrigger>
-            <TabsTrigger value="representante" className="text-xs">Representante</TabsTrigger>
+            <TabsTrigger value="servicios" className="text-xs">
+              Servicios {selectedCategories.length > 0 ? `(${selectedCategories.length})` : ""}
+            </TabsTrigger>
+            {hasExecution && (
+              <>
+                <TabsTrigger value="ejecucion" className="text-xs">Ejecución</TabsTrigger>
+                <TabsTrigger value="representante" className="text-xs">Representante</TabsTrigger>
+              </>
+            )}
             {showUnidadesTab && (
               <TabsTrigger value="unidades" className="text-xs">
                 Unidades {hasInspections ? `(${Object.keys(inspEdits).length})` : ""}
@@ -433,6 +509,83 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                 placeholder="Instrucciones adicionales..."
                 className="text-sm resize-none h-20"
               />
+            </div>
+          </TabsContent>
+
+          {/* ── Tab: Servicios (categorías) ─────────────────────────── */}
+          <TabsContent value="servicios" className="space-y-4 mt-0">
+            <div className="space-y-3">
+              <Label className="text-xs text-muted-foreground">Categorías del servicio</Label>
+              <p className="text-xs text-muted-foreground">
+                Selecciona los tipos de servicio que se aplicarán en esta visita.
+              </p>
+
+              {/* Current categories */}
+              <div className="flex flex-wrap gap-2">
+                {selectedCategories.map((catId) => {
+                  const serviceType = allServiceTypes.find((st) => st.id === catId)
+                  const label = SERVICE_CATEGORY_LABELS[serviceType?.category ?? catId] ?? serviceType?.name ?? catId
+                  return (
+                    <Badge
+                      key={catId}
+                      variant="secondary"
+                      className="gap-1.5 py-1 px-2.5 text-sm bg-[#2d6a4f]/10 text-[#2d6a4f] border border-[#2d6a4f]/20 hover:bg-[#2d6a4f]/20"
+                    >
+                      {label}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCategory(catId)}
+                        className="ml-0.5 rounded-full p-0.5 hover:bg-[#2d6a4f]/30 transition-colors"
+                        disabled={selectedCategories.length <= 1}
+                        title={selectedCategories.length <= 1 ? "Debe haber al menos una categoría" : "Eliminar categoría"}
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </Badge>
+                  )
+                })}
+
+                {selectedCategories.length === 0 && (
+                  <p className="text-xs text-destructive">Debe haber al menos una categoría de servicio.</p>
+                )}
+              </div>
+
+              {/* Add category picker */}
+              {allServiceTypes.length > selectedCategories.length && (
+                <div className="relative">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5 text-xs h-8 border-dashed"
+                    onClick={() => setShowCategoryPicker(!showCategoryPicker)}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Agregar categoría
+                  </Button>
+
+                  {showCategoryPicker && (
+                    <div className="absolute top-full left-0 mt-1 z-50 bg-popover border rounded-lg shadow-lg p-2 max-h-48 overflow-y-auto w-64">
+                      {allServiceTypes
+                        .filter((st) => !selectedCategories.includes(st.id))
+                        .map((st) => {
+                          const label = SERVICE_CATEGORY_LABELS[st.category] ?? st.name
+                          return (
+                            <button
+                              key={st.id}
+                              type="button"
+                              className="w-full text-left px-2 py-1.5 text-sm rounded hover:bg-accent transition-colors flex items-center gap-2"
+                              onClick={() => handleAddCategory(st.id)}
+                            >
+                              <Plus className="h-3.5 w-3.5 text-muted-foreground" />
+                              {label}
+                            </button>
+                          )
+                        })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </TabsContent>
 

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import {
   ArrowLeft, Award, Loader2, AlertCircle, Plus, PencilLine, ClipboardList, Trash2,
 } from "lucide-react"
-import { getServiceById, cancelService, deleteService } from "@/actions/services"
+import { getServiceById, cancelService, deleteService, getAllServiceTypes } from "@/actions/services"
 import { getExecutionInspectionsForAdmin } from "@/actions/service-execution"
 import { getServiceIncome } from "@/actions/financial-incomes"
 import { sendServiceEmail, finalizeService } from "@/actions/certificates"
@@ -45,6 +45,7 @@ export default function ServiceDetailPage() {
   const [sendingEmail, setSendingEmail] = useState(false)
   const [validating, setValidating] = useState(false)
   const [showWizard, setShowWizard] = useState(false)
+  const [allServiceTypes, setAllServiceTypes] = useState<{ id: string; name: string; category: string }[]>([])
 
   async function handleValidate() {
     if (!service?.execution_id) { toast.error("Sin ejecución registrada"); return }
@@ -95,6 +96,8 @@ export default function ServiceDetailPage() {
       ])
       if (inspRes.success) setInspections(inspRes.data)
       if (incomeRes.success) setIncome(incomeRes.data)
+      const typesRes = await getAllServiceTypes()
+      if (typesRes.success && typesRes.data) setAllServiceTypes(typesRes.data)
     }
     setLoading(false)
   }
@@ -354,6 +357,9 @@ export default function ServiceDetailPage() {
               client_name_signed: (service as any).client_name_signed, client_rut: (service as any).client_rut,
               client_position: (service as any).client_position, representative_email: (service as any).representative_email,
               client_signature_url: (service as any).client_signature_url, inspections: inspections,
+              service_categories: service.service_categories ?? [],
+              service_category_names: (service as any).service_category_names ?? [],
+              all_service_types: allServiceTypes,
             }} />
         )}
 

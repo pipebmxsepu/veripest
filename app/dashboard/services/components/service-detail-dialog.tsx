@@ -21,7 +21,7 @@ import {
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { EditServiceModal } from "../[id]/components/edit-service-modal"
 import { EditCategoriesModal } from "./edit-categories-modal"
 import { Lock, Unlock } from "lucide-react"
@@ -61,6 +61,14 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
   const payment = service.payment_status ? PAYMENT_CONFIG[service.payment_status] : null
   const isScheduled = service.status === "scheduled"
   const locked = service.is_date_locked
+
+  useEffect(() => {
+    if (open && allServiceTypes.length === 0) {
+      getAllServiceTypes().then((res) => {
+        if (res.success && res.data) setAllServiceTypes(res.data)
+      })
+    }
+  }, [open])
 
   async function handleToggleLock() {
     setTogglingLock(true)
@@ -346,6 +354,9 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
         scheduled_date: service.scheduled_date,
         scheduled_time: service.scheduled_time,
         estimated_duration: service.estimated_duration,
+        service_categories: service.service_categories || [],
+        service_category_names: service.service_category_names || [],
+        all_service_types: allServiceTypes,
       }}
     />
 
