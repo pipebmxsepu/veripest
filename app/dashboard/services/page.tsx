@@ -1,7 +1,7 @@
 "use client"
 
 import { Suspense, useState, useCallback, useEffect } from "react"
-import { Plus, WrenchIcon, Loader2Icon } from "lucide-react"
+import { Plus, Loader2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { CreateServiceDialog } from "./components/create-service-dialog"
 import { ServicesContent } from "./components/services-content"
@@ -29,9 +29,6 @@ export default function ServicesPage() {
         <div className="w-full">
           <div className="flex flex-col space-y-3 lg:space-y-0 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
             <div className="flex items-start gap-3 min-w-0 flex-1">
-              <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg relative flex-shrink-0">
-                <WrenchIcon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
-              </div>
               <div className="min-w-0 flex-1">
                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">
                   <span className="truncate">Servicios</span>
@@ -44,7 +41,7 @@ export default function ServicesPage() {
             </div>
             <div className="flex-shrink-0 w-full sm:w-auto">
               <CreateServiceDialog onCreated={() => calendarLoadData?.()}>
-                <Button className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl w-full sm:w-auto">
+                <Button className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all duration-300 rounded-xl w-full sm:w-auto">
                   <Plus className="h-4 w-4 mr-2" />
                   Nuevo Servicio
                 </Button>

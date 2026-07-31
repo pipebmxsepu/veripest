@@ -151,7 +151,7 @@ function getTechColor(technicians: any[], techId: string) {
 
 // ─── Main Component ───────────────────────────────────────────────────────────
 
-export function CalendarViewProfessional({ fullHeight, highlightDate, onReady }: { fullHeight?: boolean; highlightDate?: string; onReady?: (loadDataFn: () => void) => void }) {
+export function CalendarViewProfessional({ highlightDate, onReady }: { highlightDate?: string; onReady?: (loadDataFn: () => void) => void }) {
   // Start with null until after mount to avoid SSR/client hydration mismatch
   const [isMobile, setIsMobile] = useState<boolean | null>(null)
   const [viewMode, setViewMode] = useState<ViewMode>("week")
@@ -354,7 +354,7 @@ export function CalendarViewProfessional({ fullHeight, highlightDate, onReady }:
   // Don't render until we know whether we're on mobile (avoids SSR flash)
   if (isMobile === null) {
     return (
-      <div className={`flex ${fullHeight ? "h-full" : "h-[calc(100vh-8rem)]"} items-center justify-center rounded-xl border bg-background`}>
+      <div className={`flex flex-1 min-h-0 items-center justify-center rounded-xl border bg-background`}>
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
       </div>
     )
@@ -362,6 +362,7 @@ export function CalendarViewProfessional({ fullHeight, highlightDate, onReady }:
 
   return (
     <>
+      <div className="flex flex-col flex-1 min-h-0">
       <CoordinationBar
         services={filteredServices}
         currentDate={currentDate}
@@ -371,13 +372,13 @@ export function CalendarViewProfessional({ fullHeight, highlightDate, onReady }:
         onClientDetail={handleClientDetail}
       />
       <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-      <div className={`flex ${fullHeight ? "h-full" : "h-[calc(100vh-8rem)]"} overflow-hidden rounded-xl border bg-background`}>
+      <div className={`flex flex-1 min-h-0 overflow-hidden rounded-xl border bg-background`}>
 
         {/* ── Main ── */}
-        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
 
           {/* Header */}
-          <div className="flex items-center gap-2 px-3 py-2 border-b flex-shrink-0 bg-gradient-to-b from-background to-muted/10 shadow-sm">
+          <div className="flex items-center gap-2 px-3 py-1.5 border-b flex-shrink-0 bg-gradient-to-b from-background to-muted/10 shadow-sm">
 
             <Button
               variant="outline"
@@ -759,6 +760,7 @@ export function CalendarViewProfessional({ fullHeight, highlightDate, onReady }:
         </DialogContent>
       </Dialog>
     </DndContext>
+      </div>
     </>
   )
 }
@@ -1002,7 +1004,7 @@ function MonthView({
               <div
                 key={date.toISOString()}
                 className={cn(
-                  "border-b border-r last:border-r-0 p-1 min-h-[100px] flex flex-col",
+                  "border-b border-r last:border-r-0 p-1 min-h-[80px] flex flex-col",
                   !inMonth && "bg-muted/30",
                   highlighted && "bg-primary/5"
                 )}

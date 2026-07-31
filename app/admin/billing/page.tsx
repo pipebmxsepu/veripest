@@ -383,7 +383,7 @@ export default function BillingPage() {
           <AlertCircleIcon className="h-16 w-16 text-destructive mx-auto mb-4" />
           <h2 className="text-xl font-bold text-destructive mb-2">Error al cargar datos</h2>
           <p className="text-muted-foreground mb-4">{error}</p>
-          <Button onClick={() => fetchBillingData(true)} disabled={dataLoading} className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl">
+          <Button onClick={() => fetchBillingData(true)} disabled={dataLoading} className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white rounded-xl">
             {dataLoading ? <Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCwIcon className="mr-2 h-4 w-4" />}
             Reintentar
           </Button>
@@ -399,9 +399,6 @@ export default function BillingPage() {
         <div className="w-full">
           <div className="flex flex-col space-y-3 lg:space-y-0 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
             <div className="flex items-start gap-3 min-w-0 flex-1">
-              <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg relative flex-shrink-0">
-                <CreditCardIcon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
-              </div>
               <div className="min-w-0 flex-1">
                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">
                   <span className="truncate">Gestión de Facturación</span>

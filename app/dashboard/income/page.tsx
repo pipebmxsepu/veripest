@@ -2,7 +2,7 @@ import { Suspense } from "react"
 import { getIncomeRecords } from "@/actions/financial"
 import { IncomeTableEnhanced } from "./components/income-table-enhanced"
 import { IncomeStatsEnhanced } from "./components/income-stats-enhanced"
-import { Loader2Icon, TrendingUpIcon } from "lucide-react"
+import { Loader2Icon } from "lucide-react"
 
 export const dynamic = "force-dynamic"
 
@@ -32,9 +32,6 @@ export default async function IncomePage() {
         {/* Header */}
         <div className="w-full">
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-teal-500 to-teal-600 shadow-lg relative flex-shrink-0">
-              <TrendingUpIcon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
-            </div>
             <div className="min-w-0 flex-1">
               <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">
                 <span className="truncate">Ingresos</span>

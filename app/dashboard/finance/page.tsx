@@ -1,7 +1,7 @@
 import { Suspense } from "react"
 import { getFinancialSummary } from "@/actions/financial"
 import { FinanceDashboard } from "./components/finance-dashboard"
-import { Loader2Icon, DollarSignIcon } from "lucide-react"
+import { Loader2Icon } from "lucide-react"
 
 export const dynamic = "force-dynamic"
 
@@ -31,9 +31,6 @@ export default async function FinancePage() {
         {/* Header */}
         <div className="w-full">
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-green-500 to-green-600 shadow-lg relative flex-shrink-0">
-              <DollarSignIcon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
-            </div>
             <div className="min-w-0 flex-1">
               <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">
                 <span className="truncate">Finanzas</span>

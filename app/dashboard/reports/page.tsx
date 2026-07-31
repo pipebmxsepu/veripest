@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { FileTextIcon, TrendingUpIcon, DollarSignIcon, CalendarIcon, BarChart3Icon } from "lucide-react"
+import { FileTextIcon, TrendingUpIcon, DollarSignIcon, CalendarIcon } from "lucide-react"
 import Link from "next/link"
 
 export default async function DashboardReportsPage() {
@@ -67,9 +67,6 @@ export default async function DashboardReportsPage() {
         {/* Header */}
         <div className="w-full">
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 shadow-lg relative flex-shrink-0">
-              <BarChart3Icon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
-            </div>
             <div className="min-w-0 flex-1">
               <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">
                 <span className="truncate">Reportes</span>

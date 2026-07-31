@@ -3,7 +3,7 @@ import { ClientMetrics } from "./components/client-metrics"
 import { ClientList } from "./components/client-list"
 import { CreateClientDialog } from "./components/create-client-dialog"
 import { Button } from "@/components/ui/button"
-import { RefreshCwIcon, PlusIcon, UsersIcon } from "lucide-react"
+import { RefreshCwIcon, PlusIcon } from "lucide-react"
 
 export const dynamic = "force-dynamic"
 
@@ -20,9 +20,6 @@ export default async function ClientsPage() {
         <div className="w-full">
           <div className="flex flex-col space-y-3 lg:space-y-0 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
             <div className="flex items-start gap-3 min-w-0 flex-1">
-              <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-cyan-500 to-cyan-600 shadow-lg relative flex-shrink-0">
-                <UsersIcon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
-              </div>
               <div className="min-w-0 flex-1">
                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">
                   <span className="truncate">Gestión de Clientes</span>
@@ -40,7 +37,7 @@ export default async function ClientsPage() {
                 </Button>
               </form>
               <CreateClientDialog>
-                <Button className="bg-gradient-to-r from-cyan-500 to-cyan-600 hover:from-cyan-600 hover:to-cyan-700 text-white shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl">
+                <Button className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all duration-300 rounded-xl">
                   <PlusIcon className="h-4 w-4 mr-2" />
                   <span className="hidden sm:inline">Nuevo Cliente</span>
                   <span className="sm:hidden">Nuevo</span>

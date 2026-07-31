@@ -50,9 +50,6 @@ export default async function TechniciansPage() {
         <div className="w-full">
           <div className="flex flex-col space-y-3 lg:space-y-0 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
             <div className="flex items-start gap-3 min-w-0 flex-1">
-              <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 shadow-lg relative flex-shrink-0">
-                <UsersIcon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
-              </div>
               <div className="min-w-0 flex-1">
                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">
                   <span className="truncate">Técnicos</span>
@@ -64,7 +61,7 @@ export default async function TechniciansPage() {
             </div>
             <div className="flex-shrink-0 w-full sm:w-auto">
               <CreateTechnicianDialog currentTechnicianCount={currentTechnicianCount} maxTechnicians={maxTechnicians}>
-                <Button className="bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl w-full sm:w-auto">
+                <Button className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all duration-300 rounded-xl w-full sm:w-auto">
                   <PlusIcon className="h-4 w-4 mr-2" />
                   Nuevo Técnico
                 </Button>
@@ -87,7 +84,7 @@ export default async function TechniciansPage() {
                   </p>
                 </div>
                 <CreateTechnicianDialog currentTechnicianCount={currentTechnicianCount} maxTechnicians={maxTechnicians}>
-                  <Button className="bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white rounded-xl">
+                  <Button className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white rounded-xl">
                     <PlusIcon className="h-4 w-4 mr-2" />
                     Crear Primer Técnico
                   </Button>

@@ -103,9 +103,6 @@ export default function CompaniesPage() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="p-2.5 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg flex-shrink-0">
-              <Building2Icon className="h-5 w-5 text-white" />
-            </div>
             <div>
               <h1 className="text-2xl lg:text-3xl font-bold">Gestión de Empresas</h1>
               <p className="text-sm text-muted-foreground mt-0.5">Administra las empresas registradas en VeriPest</p>
@@ -116,7 +113,7 @@ export default function CompaniesPage() {
               {loading ? <RefreshCwIcon className="h-4 w-4 animate-spin" /> : <RefreshCwIcon className="h-4 w-4 mr-2" />}
               {loading ? "" : "Actualizar"}
             </Button>
-            <Button onClick={() => setIsCreateOpen(true)} size="sm" className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white">
+            <Button onClick={() => setIsCreateOpen(true)} size="sm" className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white">
               <PlusIcon className="h-4 w-4 mr-2" /> Nueva Empresa
             </Button>
           </div>

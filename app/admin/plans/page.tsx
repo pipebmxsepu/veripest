@@ -180,7 +180,7 @@ export default function PlansPage() {
                 <Badge variant="secondary" className="text-xs">{plans.length} planes</Badge>
                 <Badge variant="secondary" className="text-xs">{plans.filter(p => p.is_active).length} activos</Badge>
               </div>
-              <Button onClick={() => setIsCreateDialogOpen(true)} size="sm" className="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white">
+              <Button onClick={() => setIsCreateDialogOpen(true)} size="sm" className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white">
                 <PlusIcon className="mr-2 h-4 w-4" /> Crear Plan
               </Button>
             </div>

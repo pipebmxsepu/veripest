@@ -13,9 +13,6 @@ export default async function DeviceTypesPage() {
         <div className="w-full">
           <div className="flex flex-col space-y-3 lg:space-y-0 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
             <div className="flex items-start gap-3 min-w-0 flex-1">
-              <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-violet-500 to-violet-600 shadow-lg relative flex-shrink-0">
-                <SettingsIcon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
-              </div>
               <div className="min-w-0 flex-1">
                 <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">
                   <span className="truncate">Tipos de Dispositivos</span>
