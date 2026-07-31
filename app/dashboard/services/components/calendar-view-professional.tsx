@@ -553,7 +553,7 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
               </select>
             )}
 
-            {/* Route filter */}
+            {/* Route filter — oculto: mejora futura
             {routes.length > 0 && (
               <select
                 className="h-7 rounded-md border bg-background px-2 text-[11px] font-medium shrink-0"
@@ -568,6 +568,7 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
                 ))}
               </select>
             )}
+            */}
 
             {/* Service count badge */}
             <Badge variant="secondary" className="text-[11px] font-normal shrink-0">
