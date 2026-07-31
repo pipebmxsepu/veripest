@@ -858,22 +858,16 @@ export async function getCalendarData(dateFrom?: string, dateTo?: string) {
       .order("name"),
   ])
 
+  // Services query is critical — if it fails, return error
   if (servicesRes.error) {
-    console.error("[getCalendarData] Services query error:", servicesRes.error.message, servicesRes.error.details)
+    console.error("[getCalendarData] Services query error:", servicesRes.error.message, servicesRes.error.details, "code:", servicesRes.error.code)
     return { success: false, error: servicesRes.error.message }
   }
-  if (techsRes.error) {
-    console.error("[getCalendarData] Techs query error:", techsRes.error.message)
-    return { success: false, error: techsRes.error.message }
-  }
-  if (freqsRes.error) {
-    console.error("[getCalendarData] Freqs query error:", freqsRes.error.message)
-    return { success: false, error: freqsRes.error.message }
-  }
-  if (routesRes.error) {
-    console.error("[getCalendarData] Routes query error:", routesRes.error.message)
-    return { success: false, error: routesRes.error.message }
-  }
+
+  // Non-critical queries can fail gracefully
+  if (techsRes.error) console.error("[getCalendarData] Techs query error (non-critical):", techsRes.error.message)
+  if (freqsRes.error) console.error("[getCalendarData] Freqs query error (non-critical):", freqsRes.error.message)
+  if (routesRes.error) console.error("[getCalendarData] Routes query error (non-critical):", routesRes.error.message)
 
   console.log("[getCalendarData] Raw results - services:", servicesRes.data?.length, "techs:", techsRes.data?.length, "freqs:", freqsRes.data?.length, "routes:", routesRes.data?.length)
 
