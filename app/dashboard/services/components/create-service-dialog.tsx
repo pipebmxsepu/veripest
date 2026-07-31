@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel, SelectSeparator } from "@/components/ui/select"
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
@@ -785,15 +785,30 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                             <SelectValue placeholder="Seleccionar frecuencia" />
                           </SelectTrigger>
                         </FormControl>
-                        <SelectContent>
-                          {frequencies.map((freq) => (
-                            <SelectItem key={freq.id} value={freq.code}>
-                              <div className="flex flex-col">
-                                <span>{freq.name}</span>
-                                {freq.description && <span className="text-xs text-muted-foreground">{freq.description}</span>}
-                              </div>
-                            </SelectItem>
-                          ))}
+                        <SelectContent className="max-h-[280px] overflow-y-auto">
+                          <SelectGroup>
+                            <SelectLabel className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Servicio único</SelectLabel>
+                            {frequencies.filter((f) => f.days_interval === 0).map((freq) => (
+                              <SelectItem key={freq.id} value={freq.code}>
+                                <div className="flex flex-col">
+                                  <span className="font-medium">{freq.name}</span>
+                                  <span className="text-[11px] text-muted-foreground">Sin repetición</span>
+                                </div>
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
+                          <SelectSeparator />
+                          <SelectGroup>
+                            <SelectLabel className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">Servicio recurrente</SelectLabel>
+                            {frequencies.filter((f) => f.days_interval > 0).map((freq) => (
+                              <SelectItem key={freq.id} value={freq.code}>
+                                <div className="flex flex-col">
+                                  <span className="font-medium">{freq.name}</span>
+                                  <span className="text-[11px] text-muted-foreground">Cada {freq.days_interval} días</span>
+                                </div>
+                              </SelectItem>
+                            ))}
+                          </SelectGroup>
                         </SelectContent>
                       </Select>
                       <FormMessage />
@@ -883,7 +898,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                             <FormControl>
                               <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]"><SelectValue /></SelectTrigger>
                             </FormControl>
-                            <SelectContent>
+                            <SelectContent className="max-h-[280px] overflow-y-auto">
                               {Array.from({ length: 28 }, (_, i) => (
                                 <SelectItem key={i + 1} value={(i + 1).toString()}>Día {i + 1}</SelectItem>
                               ))}
