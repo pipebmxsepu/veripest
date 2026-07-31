@@ -11,7 +11,6 @@ import {
   MapPin,
   User,
   Repeat,
-  ExternalLink,
   Building2,
   FileText,
   CreditCard,
@@ -22,18 +21,14 @@ import {
   Check,
   CheckCircle2,
   Loader2,
+  Copy,
 } from "lucide-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
-import { useRouter } from "next/navigation"
-import { useState, useEffect } from "react"
-import { EditServiceModal } from "../[id]/components/edit-service-modal"
-import { EditCategoriesModal } from "./edit-categories-modal"
+import { useState } from "react"
 import { Lock, Unlock } from "lucide-react"
-import { updateServiceSchedule, deleteService, getAllServiceTypes, updateReminderStatus } from "@/actions/services"
+import { updateServiceSchedule, deleteService, updateReminderStatus } from "@/actions/services"
 import { toast } from "sonner"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,6 +39,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { CreateServiceDialog } from "./create-service-dialog"
+import { STATUS_CONFIG, PAYMENT_CONFIG } from "@/lib/service-status"
 
 interface ServiceDetailDialogProps {
   service: any
@@ -52,13 +49,9 @@ interface ServiceDetailDialogProps {
   onUpdate: () => void
 }
 
-import { STATUS_CONFIG, PAYMENT_CONFIG } from "@/lib/service-status"
-
 export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: ServiceDetailDialogProps) {
-  const router = useRouter()
   const [editOpen, setEditOpen] = useState(false)
-  const [categoriesOpen, setCategoriesOpen] = useState(false)
-  const [allServiceTypes, setAllServiceTypes] = useState<{ id: string; name: string; category: string }[]>([])
+  const [duplicateService, setDuplicateService] = useState<any>(null)
   const [togglingLock, setTogglingLock] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -67,14 +60,6 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
   const payment = service.payment_status ? PAYMENT_CONFIG[service.payment_status] : null
   const isScheduled = service.status === "scheduled"
   const locked = service.is_date_locked
-
-  useEffect(() => {
-    if (open && allServiceTypes.length === 0) {
-      getAllServiceTypes().then((res) => {
-        if (res.success && res.data) setAllServiceTypes(res.data)
-      })
-    }
-  }, [open])
 
   async function handleToggleLock() {
     setTogglingLock(true)
@@ -102,14 +87,6 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
     }
   }
 
-  async function handleOpenCategories() {
-    if (allServiceTypes.length === 0) {
-      const res = await getAllServiceTypes()
-      if (res.success && res.data) setAllServiceTypes(res.data)
-    }
-    setCategoriesOpen(true)
-  }
-
   async function handleUpdateReminder(status: string) {
     setRefreshingReminder(true)
     const res = await updateReminderStatus(service.id, status as any)
@@ -122,16 +99,29 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
     }
   }
 
-  const handleViewMore = () => {
+  function handleEdit() {
     onOpenChange(false)
-    router.push(`/dashboard/services/${service.id}`)
+    setEditOpen(true)
+  }
+
+  function handleDuplicate() {
+    onOpenChange(false)
+    setDuplicateService({
+      client_id: service.client_id,
+      location_id: service.location_id,
+      technician_id: service.technician_id,
+      service_categories: service.service_categories || [],
+      service_type_ids: service.service_type_ids || [],
+      special_instructions: service.special_instructions,
+      service_price: service.service_price,
+      frequency_id: service.frequency_id,
+    })
   }
 
   return (
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[95vw] sm:max-w-lg p-0 overflow-hidden">
-        {/* Colored top strip */}
         <div className="h-1 w-full bg-[#2d6a4f]" />
 
         <div className="p-5">
@@ -151,7 +141,6 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
                 )}
               </div>
             </div>
-            {/* Service type subtitle */}
             <div className="flex items-center gap-1.5 mt-1 flex-wrap">
               <Wrench className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
               {service.service_category_names?.length > 0 ? (
@@ -229,49 +218,6 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
               </div>
             </div>
 
-            {isScheduled && (
-              <div className="col-span-2 flex items-start gap-2 pt-1">
-                <Clock className="h-3.5 w-3.5 text-muted-foreground mt-1 shrink-0" />
-                <div className="flex-1">
-                  <p className="text-xs text-muted-foreground mb-1">Ventana horaria (opcional)</p>
-                  <div className="flex items-center gap-2">
-                    <div>
-                      <Label className="text-[10px] text-muted-foreground">Desde</Label>
-                      <Input
-                        type="time"
-                        className="h-7 text-xs w-28"
-                        defaultValue={service.time_window_start?.slice(0, 5) || ""}
-                        onBlur={(e) => {
-                          const val = e.target.value || null
-                          updateServiceSchedule(service.id, { time_window_start: val ? val + ":00" : null })
-                            .then((r) => { if (r.success) onUpdate(); else toast.error(r.error || "No se pudo actualizar") })
-                        }}
-                      />
-                    </div>
-                    <span className="text-muted-foreground text-xs mt-5">—</span>
-                    <div>
-                      <Label className="text-[10px] text-muted-foreground">Hasta</Label>
-                      <Input
-                        type="time"
-                        className="h-7 text-xs w-28"
-                        defaultValue={service.time_window_end?.slice(0, 5) || ""}
-                        onBlur={(e) => {
-                          const val = e.target.value || null
-                          updateServiceSchedule(service.id, { time_window_end: val ? val + ":00" : null })
-                            .then((r) => { if (r.success) onUpdate(); else toast.error(r.error || "No se pudo actualizar") })
-                        }}
-                      />
-                    </div>
-                    {service.time_window_start && (
-                      <span className="text-[10px] text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-full border border-amber-200 mt-5 whitespace-nowrap">
-                        Ventana activa
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
             {!!service.service_price && (
               <div className="flex items-start gap-2">
                 <CreditCard className="h-3.5 w-3.5 text-muted-foreground mt-0.5 shrink-0" />
@@ -309,95 +255,38 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
             </>
           )}
 
-          {/* R3 — Coordinación con cliente */}
+          {/* Coordinación inline */}
           <Separator className="my-3" />
-          <div className="flex items-start gap-2">
-            <Phone className="h-3.5 w-3.5 text-muted-foreground mt-0.5 shrink-0" />
-            <div className="flex-1">
-              <p className="text-xs text-muted-foreground mb-1">Coordinación con Cliente</p>
-              <div className="flex items-center gap-2 flex-wrap">
-                {(() => {
-                  const rs = service.reminder_status || "pending"
-                  const coordConfig: Record<string, { label: string; className: string }> = {
-                    pending: { label: "Pendiente", className: "bg-amber-50 text-amber-700 border-amber-200" },
-                    sent: { label: "Avisado", className: "bg-orange-50 text-orange-700 border-orange-200" },
-                    confirmed: { label: "Coordinado", className: "bg-green-50 text-green-700 border-green-200" },
-                    not_needed: { label: "No requiere", className: "bg-muted text-muted-foreground" },
-                  }
-                  const cfg = coordConfig[rs] || coordConfig.pending
-                  return <Badge variant="outline" className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>
-                })()}
-                {service.reminder_days_before && (
-                  <span className="text-[10px] text-muted-foreground">
-                    {service.reminder_days_before} días antes
-                  </span>
-                )}
-              </div>
-              {(service.reminder_status === "pending" || !service.reminder_status) && (
-                <div className="flex gap-2 mt-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 text-xs"
-                    onClick={() => handleUpdateReminder("sent")}
-                    disabled={refreshingReminder}
-                  >
-                    {refreshingReminder ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Mail className="h-3 w-3 mr-1" />}
-                    Ya avisé
-                  </Button>
-                  <Button
-                    size="sm"
-                    className="h-7 text-xs"
-                    onClick={() => handleUpdateReminder("confirmed")}
-                    disabled={refreshingReminder}
-                  >
-                    {refreshingReminder ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Check className="h-3 w-3 mr-1" />}
-                    Coordinado
-                  </Button>
-                </div>
-              )}
-              {service.reminder_status === "sent" && (
-                <div className="flex gap-2 mt-2">
-                  <Button
-                    size="sm"
-                    className="h-7 text-xs"
-                    onClick={() => handleUpdateReminder("confirmed")}
-                    disabled={refreshingReminder}
-                  >
-                    {refreshingReminder ? <Loader2 className="h-3 w-3 animate-spin mr-1" /> : <Check className="h-3 w-3 mr-1" />}
-                    Coordinado
-                  </Button>
-                </div>
-              )}
-              {service.reminder_status === "confirmed" && (
-                <p className="text-xs text-green-600 flex items-center gap-1 mt-1">
-                  <CheckCircle2 className="h-3 w-3" />
-                  Cliente coordinado
-                </p>
-              )}
-            </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Phone className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+            {(() => {
+              const rs = service.reminder_status || "pending"
+              const coordConfig: Record<string, { label: string; className: string }> = {
+                pending: { label: "Pendiente", className: "bg-amber-50 text-amber-700 border-amber-200" },
+                sent: { label: "Avisado", className: "bg-orange-50 text-orange-700 border-orange-200" },
+                confirmed: { label: "Coordinado", className: "bg-green-50 text-green-700 border-green-200" },
+                not_needed: { label: "No requiere", className: "bg-muted text-muted-foreground" },
+              }
+              const cfg = coordConfig[rs] || coordConfig.pending
+              return <Badge variant="outline" className={`text-xs ${cfg.className}`}>{cfg.label}</Badge>
+            })()}
+            {service.reminder_days_before && (
+              <span className="text-[10px] text-muted-foreground">
+                {service.reminder_days_before} días antes
+              </span>
+            )}
           </div>
 
           {/* Actions */}
           <div className="flex justify-between gap-2 mt-4 pt-3 border-t">
             <div className="flex gap-2 flex-wrap">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setEditOpen(true)}
-                className="gap-1.5"
-              >
+              <Button variant="outline" size="sm" onClick={handleEdit} className="gap-1.5">
                 <Wrench className="h-3.5 w-3.5" />
                 Editar
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleOpenCategories}
-                className="gap-1.5"
-              >
-                <Wrench className="h-3.5 w-3.5" />
-                Editar categorías
+              <Button variant="outline" size="sm" onClick={handleDuplicate} className="gap-1.5">
+                <Copy className="h-3.5 w-3.5" />
+                Duplicar
               </Button>
               <Button
                 variant="outline"
@@ -406,16 +295,11 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
                 className="gap-1.5 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                Eliminar
               </Button>
             </div>
-            <div className="flex gap-2">
+            <div>
               <Button variant="outline" size="sm" onClick={() => onOpenChange(false)}>
                 Cerrar
-              </Button>
-              <Button size="sm" onClick={handleViewMore} className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white gap-1.5">
-                <ExternalLink className="h-3.5 w-3.5" />
-                Ver detalle
               </Button>
             </div>
           </div>
@@ -423,43 +307,39 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate }: S
       </DialogContent>
     </Dialog>
 
-    {/* Quick edit modal for scheduled services */}
-    <EditServiceModal
-      open={editOpen}
-      onClose={() => setEditOpen(false)}
-      onSuccess={() => {
-        setEditOpen(false)
-        onOpenChange(false)
-        onUpdate()
-      }}
-      service={{
+    {/* Edit mode — same wizard as create */}
+    <CreateServiceDialog
+      editService={editOpen ? {
         id: service.id,
-        status: service.status,
+        client_id: service.client_id,
+        location_id: service.location_id,
         technician_id: service.technician_id,
-        technician_name: service.technician_name,
-        special_instructions: service.special_instructions,
+        service_categories: service.service_categories || [],
+        service_type_ids: service.service_type_ids || [],
+        frequency_id: service.frequency_id,
         scheduled_date: service.scheduled_date,
         scheduled_time: service.scheduled_time,
-        estimated_duration_minutes: service.estimated_duration_minutes ?? service.estimated_duration,
-        service_categories: service.service_categories || [],
-        service_category_names: service.service_category_names || [],
-        all_service_types: allServiceTypes,
-      }}
-    />
+        special_instructions: service.special_instructions,
+        service_price: service.service_price,
+        requires_reminder: service.requires_reminder,
+        reminder_days_before: service.reminder_days_before,
+      } : null}
+      editOpen={editOpen}
+      onEditOpenChange={(v) => { setEditOpen(v); if (!v) onUpdate() }}
+      onUpdated={() => { setEditOpen(false); onOpenChange(false); onUpdate() }}
+    >
+      <span />
+    </CreateServiceDialog>
 
-    {/* Categories edit modal */}
-    <EditCategoriesModal
-      open={categoriesOpen}
-      onClose={() => setCategoriesOpen(false)}
-      onSuccess={() => {
-        setCategoriesOpen(false)
-        onOpenChange(false)
-        onUpdate()
-      }}
-      serviceId={service.id}
-      currentCategories={service.service_categories || []}
-      allCategoryIds={allServiceTypes}
-    />
+    {/* Duplicate mode — same wizard, create with pre-filled data */}
+    <CreateServiceDialog
+      editService={duplicateService}
+      editOpen={!!duplicateService}
+      onEditOpenChange={(v) => { if (!v) setDuplicateService(null) }}
+      onCreated={() => { setDuplicateService(null); onUpdate() }}
+    >
+      <span />
+    </CreateServiceDialog>
 
     {/* Delete confirmation */}
     <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>

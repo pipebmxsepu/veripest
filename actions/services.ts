@@ -1009,7 +1009,26 @@ export async function deleteServices(serviceIds: string[]) {
     return { success: false, error: "No se proporcionaron servicios para eliminar" }
   }
 
-  // First delete related records
+  // Check for invoices — block deletion if any service has associated invoices
+  const { data: invoices, error: invoiceCheckError } = await supabase
+    .from("service_invoices")
+    .select("id, scheduled_service_id, invoice_number, total_amount")
+    .in("scheduled_service_id", serviceIds)
+
+  if (invoiceCheckError) {
+    console.error("Error checking service invoices:", invoiceCheckError)
+  }
+
+  if (invoices && invoices.length > 0) {
+    const serviceIdsWithInvoices = [...new Set(invoices.map((inv) => inv.scheduled_service_id))]
+    const totalAmount = invoices.reduce((sum, inv) => sum + Number(inv.total_amount || 0), 0)
+    return {
+      success: false,
+      error: `No se pueden eliminar ${serviceIdsWithInvoices.length} servicio(s) que tienen factura(s) asociada(s) (${invoices.length} factura(s) por $${totalAmount.toLocaleString("es-CL")}). Anule las facturas primero.`,
+    }
+  }
+
+  // Delete related records
   const { error: executionsError } = await supabase
     .from("service_executions")
     .delete()

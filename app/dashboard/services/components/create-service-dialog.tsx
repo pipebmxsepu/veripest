@@ -17,12 +17,12 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
   CalendarIcon, Loader2, AlertTriangle, CheckCircle2, Sparkles, ChevronsUpDown, Check,
-  Building2, Users, Clock, ArrowRight, ArrowLeft, MapPin, FileText, AlertCircle, Bell,
+  Building2, Users, Clock, ArrowRight, ArrowLeft, MapPin, FileText, AlertCircle, Bell, CreditCard,
 } from "lucide-react"
 import { format, isBefore, startOfDay } from "date-fns"
 import { es } from "date-fns/locale"
 import { cn } from "@/lib/utils"
-import { createService, getCreateServiceData } from "@/actions/services"
+import { createService, getCreateServiceData, updateServiceAdmin, updateServiceCategories } from "@/actions/services"
 import { getClientLocationsForSelect, getLocationServices, updateLocationServices } from "@/actions/client-locations"
 import { getSuggestedTechnicians } from "@/actions/intelligent-assignment"
 import { checkTechnicianAvailability } from "@/actions/check-availability"
@@ -32,6 +32,24 @@ import { toast } from "sonner"
 interface CreateServiceDialogProps {
   children: React.ReactNode
   onCreated?: () => void
+  editService?: {
+    id: string
+    client_id: string
+    location_id: string
+    technician_id?: string
+    service_categories?: string[]
+    service_type_ids?: string[]
+    frequency_id?: string
+    scheduled_date?: string
+    scheduled_time?: string
+    special_instructions?: string
+    service_price?: number | string
+    requires_reminder?: boolean
+    reminder_days_before?: number | string
+  } | null
+  editOpen?: boolean
+  onEditOpenChange?: (open: boolean) => void
+  onUpdated?: () => void
 }
 
 const SERVICE_CATEGORIES = [
@@ -49,8 +67,9 @@ const STEPS = [
 
 type StepErrors = Record<string, string>
 
-export function CreateServiceDialog({ children, onCreated }: CreateServiceDialogProps) {
+export function CreateServiceDialog({ children, onCreated, editService, editOpen, onEditOpenChange, onUpdated }: CreateServiceDialogProps) {
   const router = useRouter()
+  const isEditMode = !!editService
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [step, setStep] = useState(0)
@@ -83,6 +102,14 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
   const [occurrenceCount, setOccurrenceCount] = useState<number>(3)
   const [time, setTime] = useState("")
   const [internalNote, setInternalNote] = useState("")
+  const [servicePrice, setServicePrice] = useState("")
+
+  // Controlled open state — supports both trigger-based and externally controlled
+  const effectiveOpen = editOpen !== undefined ? editOpen : open
+  const setOpenSafe = (v: boolean) => {
+    if (onEditOpenChange) onEditOpenChange(v)
+    else setOpen(v)
+  }
 
   // Client/Location data
   const [clientData, setClientData] = useState<any>(null)
@@ -92,6 +119,7 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
   const [noticeHours, setNoticeHours] = useState(0)
   const [requiresReminder, setRequiresReminder] = useState(false)
   const [reminderDaysBefore, setReminderDaysBefore] = useState("3")
+  const [selectedRoute, setSelectedRoute] = useState("")
 
   // Availability check
   const [availabilityCheck, setAvailabilityCheck] = useState<{
@@ -109,10 +137,49 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
   const [showSuggestions, setShowSuggestions] = useState(false)
 
   useEffect(() => {
-    if (open) {
-      loadAllData()
+    if (effectiveOpen) {
+      loadAllData().then(() => {
+        if (isEditMode && editService) {
+          initEditMode()
+        }
+      })
     }
-  }, [open])
+  }, [effectiveOpen])
+
+  function initEditMode() {
+    if (!editService) return
+    setSelectedClient(editService.client_id || "")
+    setSelectedLocation(editService.location_id || "")
+    if (editService.technician_id) {
+      setSelectedTechnicians([editService.technician_id])
+    }
+    if (editService.scheduled_date) {
+      setDate(new Date(editService.scheduled_date))
+    }
+    if (editService.scheduled_time) {
+      setTime(editService.scheduled_time.slice(0, 5))
+    }
+    setInternalNote(editService.special_instructions || "")
+    setServicePrice(editService.service_price?.toString() || "")
+    setRequiresReminder(editService.requires_reminder || false)
+    setReminderDaysBefore(editService.reminder_days_before?.toString() || "3")
+    if (editService.frequency_id) {
+      setFrequency(editService.frequency_id)
+    }
+    // Map service_type_ids to category strings
+    if (editService.service_type_ids && editService.service_type_ids.length > 0 && typesCache.current) {
+      const cats = new Set<string>()
+      for (const typeId of editService.service_type_ids) {
+        const match = typesCache.current.find((st: any) => st.id === typeId)
+        if (match) cats.add(match.category)
+      }
+      setSelectedServices(Array.from(cats))
+    } else if (editService.service_categories) {
+      setSelectedServices(editService.service_categories)
+    }
+    // Start at step 1 since client/location are already known
+    setStep(1)
+  }
 
   async function loadAllData() {
     if (clientsCache.current) {
@@ -169,7 +236,9 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
   useEffect(() => {
     if (selectedLocation) {
       loadLocationData(selectedLocation)
-      loadLocationServices(selectedLocation)
+      if (!isEditMode) {
+        loadLocationServices(selectedLocation)
+      }
     }
   }, [selectedLocation])
 
@@ -318,6 +387,7 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
     setDate(undefined)
     setTime("")
     setInternalNote("")
+    setServicePrice("")
     setRequiresReminder(false)
     setReminderDaysBefore("3")
     setSelectedRoute("")
@@ -370,57 +440,89 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
 
     setLoading(true)
     try {
-      const selectedFrequency = frequencies.find((f: any) => f.code === frequency)
-      const frequencyDays = selectedFrequency?.days_interval || 0
-      const isRecurringService = selectedFrequency && selectedFrequency.days_interval > 0
-
-      let scheduledDates: string[] = [format(date!, "yyyy-MM-dd")]
-      if (isRecurringService) {
-        scheduledDates = getNextOccurrences().map((d) => format(d, "yyyy-MM-dd"))
-      }
-
-      const serviceCategoryIds = getServiceCategoryIds()
-      const serviceData = {
-        client_id: selectedClient,
-        location_id: selectedLocation,
-        service_categories: serviceCategoryIds,
-        technician_ids: selectedTechnicians,
-        service_date: format(date!, "yyyy-MM-dd"),
-        service_time: time,
-        frequency_id: frequency,
-        frequency_days: frequencyDays,
-        scheduling_type: isRecurringService ? schedulingType : null,
-        recurrence_day_of_week: isRecurringService && schedulingType === "weekday" ? selectedDayOfWeek : null,
-        recurrence_week_of_month: isRecurringService && schedulingType === "weekday" ? selectedWeekOfMonth : null,
-        day_of_month: isRecurringService && schedulingType === "monthday" ? selectedDayOfMonth : null,
-        internal_note: internalNote,
-        requires_reminder: requiresReminder,
-        reminder_days_before: requiresReminder ? Number.parseInt(reminderDaysBefore) : null,
-        route_id: null,
-        scheduled_dates: scheduledDates,
-      }
-
-      const result = await createService(serviceData)
-
-      if (result.success) {
-        const newCategories = selectedServices.filter((cat) => !locationServices.includes(cat))
-        if (newCategories.length > 0) {
-          await updateLocationServices(selectedLocation, [...locationServices, ...newCategories])
-        }
-        const serviceCount = result.count || result.data?.length || 1
-        toast.success(`${serviceCount === 1 ? "Servicio creado" : `${serviceCount} servicios creados`} exitosamente`, {
-          description: `Para ${clients.find((c) => c.id === selectedClient)?.client_name || "el cliente"}`,
-          duration: 4000,
+      if (isEditMode && editService) {
+        // ── Edit mode: update existing service ──
+        const serviceCategoryIds = getServiceCategoryIds()
+        const result = await updateServiceAdmin(editService.id, null, {
+          technician_id: selectedTechnicians[0] || undefined,
+          scheduled_date: format(date!, "yyyy-MM-dd"),
+          scheduled_time: time || undefined,
+          special_instructions: internalNote || undefined,
+          service_price: servicePrice ? Number.parseFloat(servicePrice) : null,
+          requires_reminder: requiresReminder,
+          reminder_days_before: requiresReminder ? Number.parseInt(reminderDaysBefore) : null,
         })
-        resetForm()
-        setOpen(false)
-        onCreated?.()
+
+        if (!result.success) {
+          toast.error(result.error || "Error al actualizar servicio")
+          return
+        }
+
+        // Update categories if changed
+        if (serviceCategoryIds.length > 0) {
+          const catResult = await updateServiceCategories(editService.id, serviceCategoryIds)
+          if (!catResult.success) {
+            console.error("Error updating categories:", catResult.error)
+          }
+        }
+
+        toast.success("Servicio actualizado exitosamente")
+        setOpenSafe(false)
+        onUpdated?.()
       } else {
-        toast.error(result.error || "Error al crear servicio")
+        // ── Create mode: create new service ──
+        const selectedFrequency = frequencies.find((f: any) => f.code === frequency)
+        const frequencyDays = selectedFrequency?.days_interval || 0
+        const isRecurringService = selectedFrequency && selectedFrequency.days_interval > 0
+
+        let scheduledDates: string[] = [format(date!, "yyyy-MM-dd")]
+        if (isRecurringService) {
+          scheduledDates = getNextOccurrences().map((d) => format(d, "yyyy-MM-dd"))
+        }
+
+        const serviceCategoryIds = getServiceCategoryIds()
+        const serviceData = {
+          client_id: selectedClient,
+          location_id: selectedLocation,
+          service_categories: serviceCategoryIds,
+          technician_ids: selectedTechnicians,
+          service_date: format(date!, "yyyy-MM-dd"),
+          service_time: time,
+          frequency_id: frequency,
+          frequency_days: frequencyDays,
+          scheduling_type: isRecurringService ? schedulingType : null,
+          recurrence_day_of_week: isRecurringService && schedulingType === "weekday" ? selectedDayOfWeek : null,
+          recurrence_week_of_month: isRecurringService && schedulingType === "weekday" ? selectedWeekOfMonth : null,
+          day_of_month: isRecurringService && schedulingType === "monthday" ? selectedDayOfMonth : null,
+          internal_note: internalNote,
+          requires_reminder: requiresReminder,
+          reminder_days_before: requiresReminder ? Number.parseInt(reminderDaysBefore) : null,
+          route_id: null,
+          scheduled_dates: scheduledDates,
+        }
+
+        const result = await createService(serviceData)
+
+        if (result.success) {
+          const newCategories = selectedServices.filter((cat) => !locationServices.includes(cat))
+          if (newCategories.length > 0) {
+            await updateLocationServices(selectedLocation, [...locationServices, ...newCategories])
+          }
+          const serviceCount = result.count || result.data?.length || 1
+          toast.success(`${serviceCount === 1 ? "Servicio creado" : `${serviceCount} servicios creados`} exitosamente`, {
+            description: `Para ${clients.find((c) => c.id === selectedClient)?.client_name || "el cliente"}`,
+            duration: 4000,
+          })
+          resetForm()
+          setOpen(false)
+          onCreated?.()
+        } else {
+          toast.error(result.error || "Error al crear servicio")
+        }
       }
     } catch (error) {
-      console.error("Error creating service:", error)
-      toast.error("Error inesperado al crear servicio")
+      console.error("Error saving service:", error)
+      toast.error("Error inesperado al guardar servicio")
     } finally {
       setLoading(false)
     }
@@ -485,16 +587,16 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
 
   return (
     <Dialog
-      open={open}
+      open={effectiveOpen}
       onOpenChange={(isOpen) => {
-        setOpen(isOpen)
-        if (!isOpen) resetForm()
+        setOpenSafe(isOpen)
+        if (!isOpen && !isEditMode) resetForm()
       }}
     >
-      <DialogTrigger asChild>{children}</DialogTrigger>
+      {editOpen === undefined && <DialogTrigger asChild>{children}</DialogTrigger>}
       <DialogContent className="max-w-[95vw] sm:max-w-4xl max-h-[95vh] overflow-y-auto p-0">
         <DialogHeader className="p-5 sm:p-6 pb-0">
-          <DialogTitle className="text-xl sm:text-2xl font-bold">Crear Nuevo Servicio</DialogTitle>
+          <DialogTitle className="text-xl sm:text-2xl font-bold">{isEditMode ? "Editar Servicio" : "Crear Nuevo Servicio"}</DialogTitle>
         </DialogHeader>
 
         {/* Professional step indicator */}
@@ -973,6 +1075,23 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
                 </div>
               </Card>
 
+              {isEditMode && (
+                <Card className="p-5 border-border/50">
+                  <div className="flex items-center gap-2 mb-4">
+                    <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
+                      <CreditCard className="h-4 w-4 text-[#2d6a4f]" />
+                    </div>
+                    <h3 className="text-sm font-semibold text-foreground">Precio</h3>
+                  </div>
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium text-foreground">Precio del servicio (opcional)</Label>
+                    <Input type="number" value={servicePrice} onChange={(e) => setServicePrice(e.target.value)}
+                      placeholder="0" min="0" step="100"
+                      className="h-10 border-border/60 focus:ring-[#2d6a4f]/20 focus:border-[#2d6a4f]" />
+                  </div>
+                </Card>
+              )}
+
               <Card className="p-5 border-border/50">
                 <div className="flex items-center gap-2 mb-4">
                   <div className="p-1.5 rounded-lg bg-[#2d6a4f]/10">
@@ -1024,7 +1143,7 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
               )}
             </div>
             <div className="flex gap-3">
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)} className="text-muted-foreground">
+              <Button type="button" variant="ghost" onClick={() => setOpenSafe(false)} className="text-muted-foreground">
                 Cancelar
               </Button>
               {step < 2 ? (
@@ -1037,9 +1156,9 @@ export function CreateServiceDialog({ children, onCreated }: CreateServiceDialog
                 <Button type="submit" disabled={loading}
                   className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all">
                   {loading ? (
-                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creando...</>
+                    <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {isEditMode ? "Guardando..." : "Creando..."}</>
                   ) : (
-                    "Crear Servicio"
+                    isEditMode ? "Guardar Cambios" : "Crear Servicio"
                   )}
                 </Button>
               )}
