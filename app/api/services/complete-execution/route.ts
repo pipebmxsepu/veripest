@@ -39,12 +39,29 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: "No autorizado" }, { status: 403 })
     }
 
+    // Preserve virtual device data (JSON in work_description from area service forms)
+    let finalWorkDescription = work_description ?? null
+    try {
+      const { data: existingExec } = await supabase
+        .from("service_executions")
+        .select("work_description")
+        .eq("id", execution_id)
+        .maybeSingle()
+      if (existingExec?.work_description) {
+        JSON.parse(existingExec.work_description) // if it parses, it's virtual device data
+        // Prepend the auto-generated text before the JSON blob
+        finalWorkDescription = work_description
+          ? `${work_description}\n\n--- Datos del área ---\n${existingExec.work_description}`
+          : existingExec.work_description
+      }
+    } catch { /* not JSON — normal text, use as-is */ }
+
     const { error: executionError } = await supabase
       .from("service_executions")
       .update({
         completed_at: new Date().toISOString(),
         execution_status: "completed",
-        work_description: work_description ?? null,
+        work_description: finalWorkDescription,
         recommendations,
         observations,
         end_latitude,

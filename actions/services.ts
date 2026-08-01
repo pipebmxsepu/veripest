@@ -640,7 +640,8 @@ export async function getServiceById(serviceId: string) {
         work_description,
         execution_status,
         certificate_sent_to,
-        client_signature_url
+        client_signature_url,
+        after_photos
       )
     `)
     .eq("id", serviceId)
@@ -706,9 +707,10 @@ export async function getServiceById(serviceId: string) {
     execution_status: data.service_executions?.[0]?.execution_status,
     certificate_sent_to: data.service_executions?.[0]?.certificate_sent_to,
     client_signature_url: data.service_executions?.[0]?.client_signature_url,
+    after_photos: data.service_executions?.[0]?.after_photos,
     device_count: 0,
     product_count: 0,
-    photo_count: 0,
+    photo_count: Array.isArray(data.service_executions?.[0]?.after_photos) ? data.service_executions[0].after_photos.length : 0,
   }
 
   return { success: true, data: transformedData }

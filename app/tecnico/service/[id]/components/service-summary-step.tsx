@@ -299,7 +299,7 @@ export function ServiceSummaryStep({
   const [clientEmail, setClientEmail] = useState(service?.client?.contact_email || "")
 
   const chipText = Array.from(selectedRecs).join(". ") + (selectedRecs.size > 0 ? ". " : "")
-  const combinedRecs = (observations ? observations + ". " : "") + chipText + freeRec
+  const combinedRecs = chipText + freeRec
 
   // Signature
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -353,7 +353,7 @@ export function ServiceSummaryStep({
     autoSaveTimerRef.current = setTimeout(async () => {
       try {
         const chipTextInner = Array.from(selectedRecs).join(". ") + (selectedRecs.size > 0 ? ". " : "")
-        const combinedRecsInner = (observations ? observations + ". " : "") + chipTextInner + freeRec
+        const combinedRecsInner = chipTextInner + freeRec
         await saveDraftCompletion({
           executionId,
           serviceId,

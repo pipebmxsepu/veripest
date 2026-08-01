@@ -144,6 +144,24 @@ export function ExecutionDetails({ service, onEdit }: ExecutionDetailsProps) {
         </div>
       )}
 
+      {(service as any).after_photos && Array.isArray((service as any).after_photos) && (service as any).after_photos.length > 0 && (
+        <div className="mt-3">
+          <p className="text-xs text-muted-foreground mb-2">Fotos del servicio ({(service as any).after_photos.length})</p>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            {(service as any).after_photos.map((photo: string, i: number) => (
+              <a key={i} href={photo} target="_blank" rel="noopener noreferrer">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={photo}
+                  alt={`Foto ${i + 1}`}
+                  className="rounded-lg border border-border/50 object-cover w-full h-24 hover:opacity-80 transition-opacity cursor-pointer"
+                />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="mt-4 pt-3 border-t">
         <button
           type="button"

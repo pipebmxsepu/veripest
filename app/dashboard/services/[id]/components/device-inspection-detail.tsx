@@ -34,6 +34,11 @@ interface DeviceInspectionDetailProps {
 }
 
 const statusConfig: Record<string, { label: string; icon: any; className: string }> = {
+  ok: {
+    label: "Inspeccionado",
+    icon: CheckCircle2,
+    className: "bg-green-100 text-green-700 border-green-200",
+  },
   inspected: {
     label: "Inspeccionado",
     icon: CheckCircle2,
