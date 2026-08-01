@@ -50,7 +50,7 @@ function PhotoFieldInline({ fieldName, value, onChange }: { fieldName: string; v
         <button
           type="button"
           onClick={() => ref.current?.click()}
-          className="w-full flex items-center justify-center gap-2 py-8 border-2 border-dashed rounded-lg text-muted-foreground hover:border-[#2d6a4f] hover:text-[#2d6a4f] transition-colors"
+          className="w-full flex items-center justify-center gap-2 py-8 border-2 border-dashed rounded-lg text-muted-foreground hover:border-[#1a1a2e] hover:text-[#1a1a2e] transition-colors"
         >
           <Camera className="h-5 w-5" />
           <span className="text-sm font-medium">Tomar o seleccionar foto</span>
@@ -437,7 +437,7 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
       {/* Add device button */}
       {!hasVirtualDevice && (
         <Button variant="outline" size="sm" onClick={() => setShowRegisterDialog(true)}
-          className="gap-1.5 w-full border-dashed border-[#2d6a4f]/30 text-[#2d6a4f] hover:bg-[#2d6a4f]/5">
+          className="gap-1.5 w-full border-dashed border-[#1a1a2e]/30 text-[#1a1a2e] hover:bg-[#1a1a2e]/5">
           <Plus className="h-3.5 w-3.5" />
           Agregar dispositivo
         </Button>

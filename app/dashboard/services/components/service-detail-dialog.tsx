@@ -121,7 +121,7 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate, onE
     <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-[95vw] sm:max-w-lg p-0 overflow-hidden">
-        <div className="h-1 w-full bg-[#2d6a4f]" />
+        <div className="h-1 w-full bg-[#1a1a2e]" />
 
         <div className="p-5">
           <DialogHeader className="mb-4">
@@ -222,7 +222,7 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate, onE
                 <CreditCard className="h-3.5 w-3.5 text-muted-foreground mt-0.5 shrink-0" />
                 <div>
                   <p className="text-xs text-muted-foreground">Precio</p>
-                  <p className="font-semibold text-[#2d6a4f]">
+                  <p className="font-semibold text-[#1a1a2e]">
                     ${Number(service.service_price).toLocaleString("es-CL")}
                   </p>
                 </div>

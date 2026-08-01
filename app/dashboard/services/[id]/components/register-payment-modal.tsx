@@ -113,7 +113,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Receipt className="h-5 w-5 text-[#2d6a4f]" />
+            <Receipt className="h-5 w-5 text-[#1a1a2e]" />
             Registrar Pago
           </DialogTitle>
         </DialogHeader>
@@ -147,7 +147,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
                     onClick={() => setDocType(d.value as "factura" | "boleta" | "none")}
                     className={`border rounded-lg p-3 text-sm font-medium text-center transition-all ${
                       docType === d.value
-                        ? "border-[#2d6a4f] bg-[#2d6a4f]/5 text-[#2d6a4f]"
+                        ? "border-[#1a1a2e] bg-[#1a1a2e]/5 text-[#1a1a2e]"
                         : "border-border hover:border-muted-foreground"
                     }`}
                   >
@@ -206,7 +206,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
                   </Label>
                   {invoiceFile ? (
                     <div className="flex items-center gap-2 border rounded-lg px-3 py-2 bg-muted/50">
-                      <FileText className="h-4 w-4 text-[#2d6a4f] shrink-0" />
+                      <FileText className="h-4 w-4 text-[#1a1a2e] shrink-0" />
                       <span className="text-xs truncate flex-1">{invoiceFile.name}</span>
                       <button type="button" onClick={() => setInvoiceFile(null)} className="text-muted-foreground hover:text-destructive">
                         <X className="h-3.5 w-3.5" />
@@ -236,7 +236,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
             )}
 
             <div className="flex justify-end">
-              <Button size="sm" onClick={() => setStep("payment")} className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white">
+              <Button size="sm" onClick={() => setStep("payment")} className="bg-[#1a1a2e] hover:bg-[#141428] text-white">
                 Continuar →
               </Button>
             </div>
@@ -258,7 +258,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
                     htmlFor={`pay-${opt.value}`}
                     className={`flex items-center gap-2 border rounded-lg p-3 cursor-pointer transition-all ${
                       payStatus === opt.value
-                        ? "border-[#2d6a4f] bg-[#2d6a4f]/5"
+                        ? "border-[#1a1a2e] bg-[#1a1a2e]/5"
                         : "border-border hover:border-muted-foreground"
                     }`}
                   >
@@ -327,7 +327,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
                   </Label>
                   {receiptFile ? (
                     <div className="flex items-center gap-2 border rounded-lg px-3 py-2 bg-muted/50">
-                      <FileText className="h-4 w-4 text-[#2d6a4f] shrink-0" />
+                      <FileText className="h-4 w-4 text-[#1a1a2e] shrink-0" />
                       <span className="text-xs truncate flex-1">{receiptFile.name}</span>
                       <button type="button" onClick={() => setReceiptFile(null)} className="text-muted-foreground hover:text-destructive">
                         <X className="h-3.5 w-3.5" />
@@ -379,7 +379,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
         <DialogFooter className="gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button>
           {step === "payment" && (
-            <Button onClick={handleSave} disabled={saving} className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white">
+            <Button onClick={handleSave} disabled={saving} className="bg-[#1a1a2e] hover:bg-[#141428] text-white">
               {saving ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Guardando...</> : "Guardar registro"}
             </Button>
           )}

@@ -90,14 +90,14 @@ export function EditCategoriesModal({
                 onClick={() => toggle(cat.id)}
                 className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg border text-sm transition-colors ${
                   isSelected
-                    ? "border-[#2d6a4f] bg-[#2d6a4f]/5 text-foreground"
+                    ? "border-[#1a1a2e] bg-[#1a1a2e]/5 text-foreground"
                     : "border-border bg-background text-muted-foreground hover:bg-muted/50"
                 } ${isBeingRemoved ? "border-red-300 bg-red-50" : ""}`}
               >
                 <div className="flex items-center gap-2">
                   <div
                     className={`w-4 h-4 rounded border-2 flex items-center justify-center transition-colors ${
-                      isSelected ? "border-[#2d6a4f] bg-[#2d6a4f]" : "border-muted-foreground/30"
+                      isSelected ? "border-[#1a1a2e] bg-[#1a1a2e]" : "border-muted-foreground/30"
                     }`}
                   >
                     {isSelected && (
@@ -142,7 +142,7 @@ export function EditCategoriesModal({
           <Button
             onClick={handleSave}
             disabled={saving || !hasChanges || selected.length === 0}
-            className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white"
+            className="bg-[#1a1a2e] hover:bg-[#141428] text-white"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1.5" /> : null}
             {saving ? "Guardando..." : "Guardar cambios"}

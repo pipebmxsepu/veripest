@@ -283,7 +283,7 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
             <Button variant="outline" onClick={() => setEditingId(null)} disabled={saving}>
               Cancelar
             </Button>
-            <Button onClick={handleSave} disabled={saving} className="bg-[#2d6a4f] hover:bg-[#245a42] text-white">
+            <Button onClick={handleSave} disabled={saving} className="bg-[#1a1a2e] hover:bg-[#141428] text-white">
               {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               Guardar cambios
             </Button>

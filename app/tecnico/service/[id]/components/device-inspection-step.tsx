@@ -141,7 +141,7 @@ function BooleanButtons({
         variant={value === true ? "default" : "outline"}
         className={`flex-1 h-14 text-base font-semibold ${
           value === true
-            ? "bg-[#2d6a4f] hover:bg-[#1b4332] text-white border-[#2d6a4f]"
+            ? "bg-[#1a1a2e] hover:bg-[#141428] text-white border-[#1a1a2e]"
             : "bg-transparent border-2"
         }`}
         disabled={disabled}
@@ -1010,7 +1010,7 @@ export function DeviceInspectionStep({
               <button
                 type="button"
                 onClick={() => photoInputRef.current?.click()}
-                className="w-full flex items-center justify-center gap-2 py-8 border-2 border-dashed rounded-lg text-muted-foreground hover:border-[#2d6a4f] hover:text-[#2d6a4f] transition-colors"
+                className="w-full flex items-center justify-center gap-2 py-8 border-2 border-dashed rounded-lg text-muted-foreground hover:border-[#1a1a2e] hover:text-[#1a1a2e] transition-colors"
               >
                 <Camera className="h-5 w-5" />
                 <span className="text-sm font-medium">Tomar o seleccionar foto</span>
@@ -1084,7 +1084,7 @@ export function DeviceInspectionStep({
               <button
                 type="button"
                 onClick={() => setShowSecondBait(true)}
-                className="text-xs text-[#2d6a4f] font-medium underline underline-offset-2"
+                className="text-xs text-[#1a1a2e] font-medium underline underline-offset-2"
               >
                 + Agregar segundo producto de cebo
               </button>
@@ -1152,7 +1152,7 @@ export function DeviceInspectionStep({
           {/* Progress bar */}
           <div className="w-full bg-white/20 rounded-full h-1.5 mb-3">
             <div
-              className="bg-[#52b788] rounded-full h-1.5 transition-all duration-500"
+              className="bg-[#3a3a5c] rounded-full h-1.5 transition-all duration-500"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -1176,7 +1176,7 @@ export function DeviceInspectionStep({
                     isCurrent
                       ? "bg-white text-[#1b263b] shadow"
                       : isDone
-                      ? "bg-[#52b788] text-white"
+                      ? "bg-[#3a3a5c] text-white"
                       : "bg-white/15 text-white/70"
                   }`}
                 >
@@ -1192,7 +1192,7 @@ export function DeviceInspectionStep({
       <div className="max-w-xl mx-auto px-4 mt-5 space-y-5">
         {loadingFields ? (
           <div className="flex items-center justify-center py-20">
-            <div className="h-8 w-8 border-4 border-[#52b788]/30 border-t-[#52b788] rounded-full animate-spin" />
+            <div className="h-8 w-8 border-4 border-[#3a3a5c]/30 border-t-[#3a3a5c] rounded-full animate-spin" />
           </div>
         ) : (
           <Card className="border shadow-sm">
@@ -1220,7 +1220,7 @@ export function DeviceInspectionStep({
           <Button
             variant="outline"
             size="lg"
-            className="w-full border-dashed border-[#2d6a4f]/40 text-[#2d6a4f] hover:bg-[#2d6a4f]/5 bg-transparent"
+            className="w-full border-dashed border-[#1a1a2e]/40 text-[#1a1a2e] hover:bg-[#1a1a2e]/5 bg-transparent"
             onClick={() => {
               setReplicateTargets(new Set())
               setShowReplicate(true)
@@ -1248,7 +1248,7 @@ export function DeviceInspectionStep({
             className={`flex-1 font-semibold ${
               inspectedIds.has(currentDevice?.id)
                 ? "bg-[#1b263b] hover:bg-[#0f1a2a] text-white"
-                : "bg-[#2d6a4f] hover:bg-[#1b4332] text-white"
+                : "bg-[#1a1a2e] hover:bg-[#141428] text-white"
             }`}
             onClick={handleSave}
             disabled={isSaving || loadingFields}
@@ -1292,7 +1292,7 @@ export function DeviceInspectionStep({
           categoryInspectedCount === devices.length ? (
             <Button
               size="lg"
-              className="w-full bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold"
+              className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white font-semibold"
               onClick={() => onComplete(accumulated, savedData, inspectedIds)}
             >
               <ArrowRight className="h-5 w-5 mr-2" />
@@ -1372,7 +1372,7 @@ export function DeviceInspectionStep({
                                 isCurrent
                                   ? "bg-[#1b263b] text-white ring-2 ring-[#1b263b]/40"
                                   : isDone
-                                  ? "bg-[#52b788] text-white"
+                                  ? "bg-[#3a3a5c] text-white"
                                   : "bg-muted text-muted-foreground"
                               }`}
                             >
@@ -1390,7 +1390,7 @@ export function DeviceInspectionStep({
                               </Badge>
                             )}
                             {isDone && !isCurrent && (
-                              <Badge className="bg-[#52b788]/10 text-[#2d6a4f] border-[#52b788]/20 text-[10px]">
+                              <Badge className="bg-[#3a3a5c]/10 text-[#1a1a2e] border-[#3a3a5c]/20 text-[10px]">
                                 Lista
                               </Badge>
                             )}
@@ -1434,7 +1434,7 @@ export function DeviceInspectionStep({
             </span>
             <button
               type="button"
-              className="text-sm font-medium text-[#2d6a4f]"
+              className="text-sm font-medium text-[#1a1a2e]"
               onClick={() => {
                 if (replicateTargets.size === replicateCandidates.length) {
                   setReplicateTargets(new Set())
@@ -1477,7 +1477,7 @@ export function DeviceInspectionStep({
                       <p className="text-xs text-muted-foreground truncate">{zone}</p>
                     </div>
                     {alreadyDone && (
-                      <span className="text-[10px] text-[#2d6a4f] font-medium">Sobrescribir</span>
+                      <span className="text-[10px] text-[#1a1a2e] font-medium">Sobrescribir</span>
                     )}
                   </label>
                 )
@@ -1498,7 +1498,7 @@ export function DeviceInspectionStep({
             </Button>
             <Button
               size="lg"
-              className="flex-1 bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold"
+              className="flex-1 bg-[#1a1a2e] hover:bg-[#141428] text-white font-semibold"
               onClick={handleReplicate}
               disabled={isReplicating || replicateTargets.size === 0}
             >

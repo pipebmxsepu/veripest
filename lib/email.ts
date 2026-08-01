@@ -72,7 +72,7 @@ export function buildCertificateEmail(opts: {
     <head><meta charset="utf-8"></head>
     <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
       <div style="background: #f8f9fa; border-radius: 8px; padding: 24px; border: 1px solid #e9ecef;">
-        <h2 style="color: #2d6a4f; margin-top: 0;">Certificado de Servicio - ${opts.companyName}</h2>
+        <h2 style="color: #1a1a2e; margin-top: 0;">Certificado de Servicio - ${opts.companyName}</h2>
         <p>Estimado/a <strong>${opts.clientName}</strong>,</p>
         <p>Se ha generado el certificado del servicio realizado:</p>
         <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
@@ -81,7 +81,7 @@ export function buildCertificateEmail(opts: {
           <tr><td style="padding: 8px; color: #666;">Fecha:</td><td style="padding: 8px;">${opts.serviceDate}</td></tr>
           <tr><td style="padding: 8px; color: #666;">N° Certificado:</td><td style="padding: 8px; font-weight: bold;">${opts.certificateNumber}</td></tr>
         </table>
-        <a href="${opts.certificateUrl}" style="display: inline-block; background: #2d6a4f; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Descargar Certificado</a>
+        <a href="${opts.certificateUrl}" style="display: inline-block; background: #1a1a2e; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Descargar Certificado</a>
         <hr style="border: none; border-top: 1px solid #e9ecef; margin: 24px 0;">
         <p style="color: #666; font-size: 12px;">Este es un correo automático de ${opts.companyName}. Si tienes dudas, responde a este correo.</p>
       </div>
@@ -133,11 +133,11 @@ export function buildWelcomeEmail(opts: {
     <head><meta charset="utf-8"></head>
     <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
       <div style="background: #f8f9fa; border-radius: 8px; padding: 24px; border: 1px solid #e9ecef;">
-        <h2 style="color: #2d6a4f; margin-top: 0;">Bienvenido a VeriPest</h2>
+        <h2 style="color: #1a1a2e; margin-top: 0;">Bienvenido a VeriPest</h2>
         <p>Hola <strong>${opts.contactName}</strong>,</p>
         <p>Tu empresa <strong>${opts.companyName}</strong> ha sido registrada exitosamente en el plan <strong>${opts.planName}</strong>.</p>
         <p>Ya puedes acceder al portal de administración para comenzar a gestionar tus servicios:</p>
-        <a href="${opts.adminUrl}" style="display: inline-block; background: #2d6a4f; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; margin: 16px 0;">Acceder al Portal</a>
+        <a href="${opts.adminUrl}" style="display: inline-block; background: #1a1a2e; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; margin: 16px 0;">Acceder al Portal</a>
         <h3 style="margin-top: 24px;">Próximos pasos:</h3>
         <ol style="padding-left: 20px;">
           <li style="margin-bottom: 8px;">Crea los usuarios administradores de tu empresa</li>
@@ -234,10 +234,10 @@ export function buildTicketResponseEmail(opts: {
     <head><meta charset="utf-8"></head>
     <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
       <div style="background: #f8f9fa; border-radius: 8px; padding: 24px; border: 1px solid #e9ecef;">
-        <h2 style="color: #2d6a4f; margin-top: 0;">Nueva Respuesta en Ticket #${opts.ticketNumber}</h2>
+        <h2 style="color: #1a1a2e; margin-top: 0;">Nueva Respuesta en Ticket #${opts.ticketNumber}</h2>
         <p>Hola <strong>${opts.recipientName}</strong>,</p>
         <p><strong>${opts.authorName}</strong> ha respondido al ticket <strong>${opts.subject}</strong>:</p>
-        <div style="background: white; border-left: 4px solid #2d6a4f; padding: 12px 16px; margin: 16px 0; border-radius: 0 6px 6px 0;">
+        <div style="background: white; border-left: 4px solid #1a1a2e; padding: 12px 16px; margin: 16px 0; border-radius: 0 6px 6px 0;">
           ${opts.message.replace(/\n/g, "<br>")}
         </div>
         <hr style="border: none; border-top: 1px solid #e9ecef; margin: 24px 0;">

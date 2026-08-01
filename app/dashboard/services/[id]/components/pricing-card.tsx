@@ -36,7 +36,7 @@ export function PricingCard({ servicePrice, additionalCosts }: PricingCardProps)
             <Separator />
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold">Total</span>
-              <span className="font-bold text-xl text-[#2d6a4f]">
+              <span className="font-bold text-xl text-[#1a1a2e]">
                 ${(Number(servicePrice) + Number(additionalCosts)).toLocaleString("es-CL")}
               </span>
             </div>

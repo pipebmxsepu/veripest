@@ -513,7 +513,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
               <div className="px-6 pb-6">
                 <Button
                   size="lg"
-                  className="w-full bg-[#2d6a4f] hover:bg-[#1b4332] text-white font-semibold"
+                  className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white font-semibold"
                   onClick={() => setCurrentStep("summary")}
                 >
                   <ArrowRight className="h-5 w-5 mr-2" />

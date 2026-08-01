@@ -146,7 +146,7 @@ export default function ServiceDetailPage() {
   if (validating) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <Loader2 className="h-10 w-10 animate-spin text-[#2d6a4f]" />
+        <Loader2 className="h-10 w-10 animate-spin text-[#1a1a2e]" />
         <p className="text-base font-medium">Validando servicio...</p>
         <p className="text-sm text-muted-foreground">Preparando el flujo de certificación</p>
       </div>
@@ -279,7 +279,7 @@ export default function ServiceDetailPage() {
                 )}
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-muted-foreground">Monto</span>
-                  <span className="text-sm font-semibold text-[#2d6a4f]">${Number(income.amount).toLocaleString("es-CL")}</span>
+                  <span className="text-sm font-semibold text-[#1a1a2e]">${Number(income.amount).toLocaleString("es-CL")}</span>
                 </div>
                 {income.payment_status && (
                   <div className="flex items-center justify-between">
@@ -301,7 +301,7 @@ export default function ServiceDetailPage() {
                   {isCompleted ? "Aún no se ha registrado pago para este servicio." : "Disponible al completar el servicio."}
                 </p>
                 {isCompleted && (
-                  <Button size="sm" onClick={() => setShowPaymentModal(true)} className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white text-xs gap-1">
+                  <Button size="sm" onClick={() => setShowPaymentModal(true)} className="bg-[#1a1a2e] hover:bg-[#141428] text-white text-xs gap-1">
                     <Plus className="h-3.5 w-3.5" /> Registrar Pago
                   </Button>
                 )}
@@ -320,7 +320,7 @@ export default function ServiceDetailPage() {
                 </Button>
               )}
               {service.status === "completed" && (
-                <Button size="sm" className="w-full bg-[#2d6a4f] hover:bg-[#1b4332] text-white gap-1.5"
+                <Button size="sm" className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white gap-1.5"
                   onClick={() => setShowWizard(true)}>
                   <Award className="h-4 w-4" /> Certificado y envío
                 </Button>

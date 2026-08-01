@@ -73,8 +73,8 @@ function StepBar({ current }: { current: WizardStep }) {
                 <div
                   className={cn(
                     "h-8 w-8 rounded-full flex items-center justify-center text-sm font-semibold transition-colors",
-                    isDone    && "bg-[#2d6a4f] text-white",
-                    isActive  && "bg-[#2d6a4f] text-white ring-4 ring-[#2d6a4f]/20",
+                    isDone    && "bg-[#1a1a2e] text-white",
+                    isActive  && "bg-[#1a1a2e] text-white ring-4 ring-[#1a1a2e]/20",
                     isPending && "bg-muted text-muted-foreground"
                   )}
                 >
@@ -91,7 +91,7 @@ function StepBar({ current }: { current: WizardStep }) {
               </div>
               {/* Connector line */}
               {idx < STEPS.length - 1 && (
-                <div className={cn("flex-1 h-0.5 mx-1 mt-[-16px]", isDone ? "bg-[#2d6a4f]" : "bg-muted")} />
+                <div className={cn("flex-1 h-0.5 mx-1 mt-[-16px]", isDone ? "bg-[#1a1a2e]" : "bg-muted")} />
               )}
             </div>
           )
@@ -222,7 +222,7 @@ export function ServiceCompletionWizard({
         </button>
         <div className="flex-1">
           <div className="flex items-center gap-2">
-            <Award className="h-5 w-5 text-[#2d6a4f]" />
+            <Award className="h-5 w-5 text-[#1a1a2e]" />
             <h1 className="text-xl font-bold">Certificacion del servicio</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
@@ -231,7 +231,7 @@ export function ServiceCompletionWizard({
             {service.scheduled_date ? ` · ${format(new Date(service.scheduled_date), "d MMM yyyy", { locale: es })}` : ""}
           </p>
         </div>
-        <Badge variant="outline" className="hidden sm:flex items-center gap-1.5 border-[#2d6a4f]/30 text-[#2d6a4f]">
+        <Badge variant="outline" className="hidden sm:flex items-center gap-1.5 border-[#1a1a2e]/30 text-[#1a1a2e]">
           <CheckCircle2 className="h-3.5 w-3.5" />
           Servicio completado
         </Badge>
@@ -369,7 +369,7 @@ export function ServiceCompletionWizard({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Button
                 size="lg"
-                className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white h-auto py-4 flex-col gap-1"
+                className="bg-[#1a1a2e] hover:bg-[#141428] text-white h-auto py-4 flex-col gap-1"
                 onClick={() => handleGenerate(false)}
                 disabled={generating}
               >
@@ -413,11 +413,11 @@ export function ServiceCompletionWizard({
           {income?.invoice_url ? (
             <div className="space-y-3">
               <div className="flex items-center gap-3 border rounded-lg px-3 py-3 bg-muted/30">
-                <FileText className="h-5 w-5 text-[#2d6a4f]" />
+                <FileText className="h-5 w-5 text-[#1a1a2e]" />
                 <div className="flex-1">
                   <p className="text-sm font-medium">Documento ya registrado</p>
                   <a href={income.invoice_url} target="_blank" rel="noopener noreferrer"
-                     className="text-xs text-[#2d6a4f] hover:underline">
+                     className="text-xs text-[#1a1a2e] hover:underline">
                     Ver PDF
                   </a>
                 </div>
@@ -525,7 +525,7 @@ export function ServiceCompletionWizard({
 
           <Button
             size="lg"
-            className="w-full bg-[#2d6a4f] hover:bg-[#1b4332] text-white"
+            className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white"
             onClick={handleSend}
             disabled={sendingEmail || !sendEmail}
           >
@@ -559,7 +559,7 @@ export function ServiceCompletionWizard({
             )}
             <Button
               onClick={goNext}
-              className="bg-[#2d6a4f] hover:bg-[#1b4332] text-white"
+              className="bg-[#1a1a2e] hover:bg-[#141428] text-white"
             >
               Siguiente
               <ArrowRight className="h-4 w-4 ml-1.5" />

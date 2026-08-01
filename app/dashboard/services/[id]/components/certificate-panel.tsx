@@ -105,7 +105,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
     return (
       <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <Award className="h-4 w-4 text-[#2d6a4f]" />
+          <Award className="h-4 w-4 text-[#1a1a2e]" />
           <h2 className="text-sm font-semibold">Certificado</h2>
         </div>
         <p className="text-xs text-muted-foreground">
@@ -120,7 +120,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
     return (
       <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <Award className="h-4 w-4 text-[#2d6a4f]" />
+          <Award className="h-4 w-4 text-[#1a1a2e]" />
           <h2 className="text-sm font-semibold">Certificado</h2>
         </div>
         <div className="flex items-center gap-2">
@@ -135,7 +135,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
         )}
         <Separator />
         <div className="space-y-2">
-          <Button size="sm" className="w-full bg-[#2d6a4f] hover:bg-[#245a42] text-white" onClick={() => handleGenerate(false)} disabled={generating}>
+          <Button size="sm" className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white" onClick={() => handleGenerate(false)} disabled={generating}>
             {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
             Certificado Simplificado
           </Button>
@@ -153,7 +153,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
     return (
       <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <Award className="h-4 w-4 text-[#2d6a4f]" />
+          <Award className="h-4 w-4 text-[#1a1a2e]" />
           <h2 className="text-sm font-semibold">Certificado</h2>
         </div>
         <p className="text-xs text-muted-foreground leading-relaxed">
@@ -161,7 +161,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
         </p>
         <Button
           size="sm"
-          className="w-full bg-[#2d6a4f] hover:bg-[#245a42] text-white"
+          className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white"
           onClick={() => setStep("generate")}
         >
           <FileCheck className="h-4 w-4 mr-2" />
@@ -176,7 +176,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
     return (
       <div className="space-y-4">
         <div className="flex items-center gap-2">
-          <Award className="h-4 w-4 text-[#2d6a4f]" />
+          <Award className="h-4 w-4 text-[#1a1a2e]" />
           <h2 className="text-sm font-semibold">Generar Certificado</h2>
         </div>
 
@@ -210,7 +210,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
         </div>
 
         <div className="space-y-2">
-          <Button size="sm" className="w-full bg-[#2d6a4f] hover:bg-[#245a42] text-white" onClick={() => handleGenerate(false)} disabled={generating}>
+          <Button size="sm" className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white" onClick={() => handleGenerate(false)} disabled={generating}>
             {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
             Descargar simplificado
           </Button>
@@ -229,7 +229,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
             </div>
             <Button
               size="sm"
-              className="w-full bg-[#2d6a4f] hover:bg-[#245a42] text-white"
+              className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white"
               onClick={() => setStep("send")}
             >
               <Mail className="h-4 w-4 mr-2" />
@@ -253,7 +253,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <Award className="h-4 w-4 text-[#2d6a4f]" />
+        <Award className="h-4 w-4 text-[#1a1a2e]" />
         <h2 className="text-sm font-semibold">Enviar al Cliente</h2>
       </div>
 
@@ -276,7 +276,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
 
       <Button
         size="sm"
-        className="w-full bg-[#2d6a4f] hover:bg-[#245a42] text-white"
+        className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white"
         onClick={handleSend}
         disabled={sendingEmail || !sendEmail}
       >

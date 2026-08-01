@@ -172,7 +172,7 @@ export function TechnicianDashboard({
           <div className="flex gap-2 mt-5">
             <StatPill label="Pendientes" value={pendingServices.length} color="text-white" />
             <StatPill label="En curso" value={inProgressServices.length} color="text-amber-400" accent />
-            <StatPill label="Listos" value={completedServices.length} color="text-[#52b788]" />
+            <StatPill label="Listos" value={completedServices.length} color="text-[#3a3a5c]" />
           </div>
         </div>
       </div>
@@ -218,7 +218,7 @@ export function TechnicianDashboard({
                 >
                   <div
                     className={`relative w-8 h-8 rounded-lg flex items-center justify-center text-xs font-semibold transition-all
-                      ${isToday ? "bg-[#52b788] text-white" : isSelected ? "bg-white/20 text-white ring-1 ring-white/40" : cell.isCurrentMonth ? (count > 0 ? "bg-white/15 text-white" : "bg-white/5 text-white/30") : "text-white/15"}`}
+                      ${isToday ? "bg-[#3a3a5c] text-white" : isSelected ? "bg-white/20 text-white ring-1 ring-white/40" : cell.isCurrentMonth ? (count > 0 ? "bg-white/15 text-white" : "bg-white/5 text-white/30") : "text-white/15"}`}
                   >
                     {cell.day}
                   </div>
@@ -305,7 +305,7 @@ export function TechnicianDashboard({
               sub="completados"
             />
             <MetricTile
-              icon={<CheckCircle2 className="h-4 w-4 text-[#52b788]/60" />}
+              icon={<CheckCircle2 className="h-4 w-4 text-[#3a3a5c]/60" />}
               value={onTimeRate !== null ? `${onTimeRate}%` : "—"}
               label="A tiempo"
               sub="puntualidad"
@@ -368,7 +368,7 @@ function ServiceCard({ service }: { service: any }) {
   const statusMap: Record<string, { label: string; dot: string }> = {
     scheduled:  { label: "Programado",  dot: "bg-blue-400" },
     confirmed:  { label: "Confirmado",  dot: "bg-blue-500" },
-    completed:  { label: "Completado",  dot: "bg-[#52b788]" },
+    completed:  { label: "Completado",  dot: "bg-[#3a3a5c]" },
     cancelled:  { label: "Cancelado",   dot: "bg-red-400" },
     in_progress:{ label: "En curso",    dot: "bg-amber-400" },
   }
@@ -412,7 +412,7 @@ function ServiceCard({ service }: { service: any }) {
 function EmptyServiceCard({ isToday = true }: { isToday?: boolean }) {
   return (
     <div className="bg-white rounded-2xl px-4 py-8 text-center shadow-sm">
-      <CheckCircle2 className="h-10 w-10 text-[#52b788]/50 mx-auto mb-2" />
+      <CheckCircle2 className="h-10 w-10 text-[#3a3a5c]/50 mx-auto mb-2" />
       <p className="text-sm font-medium text-[#1b263b]/50">
         {isToday ? "Sin servicios programados para hoy" : "Sin servicios para este día"}
       </p>

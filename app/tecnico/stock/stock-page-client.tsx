@@ -222,7 +222,7 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
         {/* Solicitar button */}
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="w-full h-11 text-sm font-semibold shadow-md bg-[#2d6a4f] hover:bg-[#1b4332]">
+            <Button className="w-full h-11 text-sm font-semibold shadow-md bg-[#1a1a2e] hover:bg-[#141428]">
               <Plus className="h-4 w-4 mr-2" />
               Solicitar productos
             </Button>
