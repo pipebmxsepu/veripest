@@ -824,7 +824,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                     )} />
                   </div>
                 )}
-              </Card>
+              </div>
             )}
 
             {/* STEP 1: Technicians + Frequency */}
