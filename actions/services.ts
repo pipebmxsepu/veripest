@@ -956,6 +956,9 @@ export async function updateServiceAdmin(
     scheduled_time?: string
     estimated_duration_minutes?: number
     service_price?: number | null
+    frequency_id?: string | null
+    frequency_days?: number | null
+    is_recurring?: boolean
     // Reminder
     requires_reminder?: boolean
     reminder_days_before?: number | null
@@ -984,6 +987,7 @@ export async function updateServiceAdmin(
   if (updates.service_price !== undefined)        svcFields.service_price = updates.service_price
   if (updates.requires_reminder !== undefined)    svcFields.requires_reminder = updates.requires_reminder
   if (updates.reminder_days_before !== undefined) svcFields.reminder_days_before = updates.reminder_days_before
+  if (updates.is_recurring !== undefined)         svcFields.is_recurring = updates.is_recurring
 
   if (Object.keys(svcFields).length > 0) {
     const { error } = await supabase
@@ -991,6 +995,22 @@ export async function updateServiceAdmin(
       .update(svcFields)
       .eq("id", serviceId)
     results.push({ success: !error, error: error?.message })
+  }
+
+  // Update recurrence config if frequency changed
+  if (updates.frequency_id !== undefined) {
+    const isRecurring = updates.is_recurring || (updates.frequency_id && updates.frequency_id !== "once")
+    // Delete existing recurrence config
+    await supabase.from("service_recurrence_config").delete().eq("service_id", serviceId)
+    // Insert new config if recurring
+    if (isRecurring && updates.frequency_id && updates.frequency_id !== "once") {
+      const { error: recErr } = await supabase.from("service_recurrence_config").insert({
+        service_id: serviceId,
+        frequency_type: updates.frequency_id,
+        is_active: true,
+      })
+      if (recErr) console.error("Error updating recurrence config:", recErr)
+    }
   }
 
   // Fields that live on service_executions

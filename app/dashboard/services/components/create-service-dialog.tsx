@@ -43,6 +43,7 @@ interface CreateServiceDialogProps {
     service_categories?: string[]
     service_type_ids?: string[]
     frequency_id?: string
+    recurrence_type?: string
     scheduled_date?: string
     scheduled_time?: string
     special_instructions?: string
@@ -177,12 +178,26 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
       ? Array.from(new Set(editService.service_type_ids.map((typeId) => typesCache.current!.find((st: any) => st.id === typeId)?.category).filter(Boolean)))
       : editService.service_categories || []
 
+    // Map frequency: try frequency_id (UUID) → code, fallback to recurrence_type
+    let frequencyCode = ""
+    if (editService.frequency_id) {
+      const matchedFreq = freqCache.current?.find((f: any) => f.id === editService.frequency_id)
+      frequencyCode = matchedFreq?.code || editService.frequency_id
+    }
+    if (!frequencyCode && (editService as any).recurrence_type) {
+      frequencyCode = (editService as any).recurrence_type
+    }
+    if (!frequencyCode) {
+      const onceFreq = freqCache.current?.find((f: any) => f.code === "once")
+      if (onceFreq) frequencyCode = onceFreq.code
+    }
+
     form.reset({
       clientId: editService.client_id || "",
       locationId: editService.location_id || "",
       services: cats as string[],
       technicianIds: editService.technician_id ? [editService.technician_id] : [],
-      frequency: editService.frequency_id || "",
+      frequency: frequencyCode,
       schedulingType: "weekday",
       dayOfWeek: 1,
       weekOfMonth: 1,
@@ -199,7 +214,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
     if (editService.scheduled_date) {
       setDate(new Date(editService.scheduled_date))
     }
-    setStep(1)
+    setStep(0)
   }
 
   async function loadAllData() {
@@ -451,6 +466,8 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
           service_price: data.servicePrice ? Number.parseFloat(data.servicePrice) : null,
           requires_reminder: data.requiresReminder,
           reminder_days_before: data.requiresReminder ? Number.parseInt(data.reminderDaysBefore) : null,
+          frequency_id: data.frequency || undefined,
+          is_recurring: data.frequency !== "once" && data.frequency !== "",
         })
 
         if (!result.success) {
@@ -595,7 +612,8 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
           <DialogTitle className="text-lg font-bold">{isEditMode ? "Editar Servicio" : "Crear Nuevo Servicio"}</DialogTitle>
         </DialogHeader>
 
-        {/* Step indicator */}
+        {/* Step indicator - hidden in edit mode (full view) */}
+        {!isEditMode && (
         <div className="px-5 sm:px-6 pt-4">
           <div className="flex items-center justify-between relative">
             <div className="absolute top-4 left-[15%] right-[15%] h-[3px] bg-muted rounded-full" />
@@ -636,11 +654,12 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
             })}
           </div>
         </div>
+        )}
 
         <Form {...form}>
           <form onSubmit={handleSubmit} className="p-5 sm:px-6 space-y-4">
             {/* STEP 0: Client + Location + Services */}
-            {step === 0 && (
+            {(step === 0 || isEditMode) && (
               <div className="space-y-5">
                 {requiresNotice && (
                   <Alert className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30">
@@ -833,8 +852,17 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
               </div>
             )}
 
+            {/* Edit mode: separator between sections */}
+            {isEditMode && (
+              <div className="flex items-center gap-3 py-1">
+                <div className="flex-1 h-px bg-border/50" />
+                <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Técnicos y Frecuencia</span>
+                <div className="flex-1 h-px bg-border/50" />
+              </div>
+            )}
+
             {/* STEP 1: Technicians + Frequency */}
-            {step === 1 && (
+            {(step === 1 || isEditMode) && (
               <Card className="p-5 border-border/50 space-y-5">
                 <div>
                   <div className="flex items-center gap-2 mb-3">
@@ -1076,8 +1104,17 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
               </Card>
             )}
 
+            {/* Edit mode: separator between sections */}
+            {isEditMode && (
+              <div className="flex items-center gap-3 py-1">
+                <div className="flex-1 h-px bg-border/50" />
+                <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Fecha, Hora y Precio</span>
+                <div className="flex-1 h-px bg-border/50" />
+              </div>
+            )}
+
             {/* STEP 2: Date + Time + Price + Reminder + Notes */}
-            {step === 2 && (
+            {(step === 2 || isEditMode) && (
               <Card className="p-5 border-border/50 space-y-5">
                 <div>
                   <div className="flex items-center gap-2 mb-3">
@@ -1242,7 +1279,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
             {/* Navigation buttons */}
             <div className="flex justify-between gap-3 pt-3 border-t border-muted/50">
               <div>
-                {step > 0 && (
+                {!isEditMode && step > 0 && (
                   <Button type="button" variant="outline" onClick={prevStep} className="gap-1.5 h-9 border-muted-foreground/20 text-sm">
                     <ArrowLeft className="h-3.5 w-3.5" />
                     Anterior
@@ -1253,7 +1290,16 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                 <Button type="button" variant="ghost" onClick={() => setOpenSafe(false)} className="text-muted-foreground h-9 text-sm">
                   Cancelar
                 </Button>
-                {step < 2 ? (
+                {isEditMode ? (
+                  <Button type="submit" disabled={loading}
+                    className="h-9 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all text-sm">
+                    {loading ? (
+                      <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> Guardando...</>
+                    ) : (
+                      "Guardar Cambios"
+                    )}
+                  </Button>
+                ) : step < 2 ? (
                   <Button type="button" onClick={nextStep}
                     className="gap-1.5 h-9 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] dark:text-[#e2e8f0] text-white shadow-md hover:shadow-lg transition-all text-sm">
                     Siguiente
@@ -1263,9 +1309,9 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                   <Button type="submit" disabled={loading}
                     className="h-9 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] dark:text-[#e2e8f0] text-white shadow-md hover:shadow-lg transition-all text-sm">
                     {loading ? (
-                      <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> {isEditMode ? "Guardando..." : "Creando..."}</>
+                      <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> Creando...</>
                     ) : (
-                      isEditMode ? "Guardar Cambios" : "Crear Servicio"
+                      "Crear Servicio"
                     )}
                   </Button>
                 )}

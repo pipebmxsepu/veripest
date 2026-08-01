@@ -751,6 +751,7 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
           service_categories: editingService.service_categories || [],
           service_type_ids: editingService.service_type_ids || [],
           frequency_id: editingService.frequency_id,
+          recurrence_type: editingService.recurrence_type,
           scheduled_date: editingService.scheduled_date,
           scheduled_time: editingService.scheduled_time,
           special_instructions: editingService.special_instructions,
