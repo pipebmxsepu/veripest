@@ -594,13 +594,13 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
           <DialogTitle className="text-lg font-bold">{isEditMode ? "Editar Servicio" : "Crear Nuevo Servicio"}</DialogTitle>
         </DialogHeader>
 
-        {/* Compact step indicator */}
+        {/* Step indicator */}
         <div className="px-5 sm:px-6 pt-4">
           <div className="flex items-center justify-between relative">
-            <div className="absolute top-3 left-0 right-0 h-0.5 bg-muted" />
+            <div className="absolute top-4 left-[15%] right-[15%] h-[3px] bg-muted rounded-full" />
             <div
-              className="absolute top-3 left-0 h-0.5 bg-[#2d6a4f] transition-all duration-500 ease-out"
-              style={{ width: `${(step / (STEPS.length - 1)) * 100}%` }}
+              className="absolute top-4 left-[15%] h-[3px] bg-[#2d6a4f] rounded-full transition-all duration-500 ease-out"
+              style={{ width: `${(step / (STEPS.length - 1)) * 70}%` }}
             />
             {STEPS.map((s, i) => {
               const Icon = s.icon
@@ -610,23 +610,23 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                 <div key={i} className="flex flex-col items-center relative z-10">
                   <div
                     className={cn(
-                      "w-7 h-7 rounded-full flex items-center justify-center transition-all duration-300 border-2",
-                      isActive && "bg-[#2d6a4f] border-[#2d6a4f] text-white shadow-md shadow-[#2d6a4f]/20 scale-110",
+                      "w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 border-2",
+                      isActive && "bg-[#2d6a4f] border-[#2d6a4f] text-white shadow-lg shadow-[#2d6a4f]/25 scale-110 ring-2 ring-[#2d6a4f]/15",
                       isDone && "bg-[#2d6a4f] border-[#2d6a4f] text-white",
-                      !isActive && !isDone && "bg-background border-muted-foreground/30 text-muted-foreground",
+                      !isActive && !isDone && "bg-background border-muted-foreground/20 text-muted-foreground",
                     )}
                   >
                     {isDone ? (
-                      <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                       </svg>
                     ) : (
-                      <Icon className="h-3.5 w-3.5" />
+                      <Icon className="h-4 w-4" />
                     )}
                   </div>
                   <span className={cn(
-                    "text-[11px] font-medium mt-1.5 transition-colors",
-                    isActive ? "text-[#2d6a4f]" : isDone ? "text-[#2d6a4f]" : "text-muted-foreground",
+                    "text-xs mt-1.5 transition-colors",
+                    isActive ? "text-[#2d6a4f] font-semibold" : isDone ? "text-[#2d6a4f] font-medium" : "text-muted-foreground font-normal",
                   )}>
                     {s.label}
                   </span>
@@ -640,7 +640,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
           <form onSubmit={handleSubmit} className="p-5 sm:px-6 space-y-4">
             {/* STEP 0: Client + Location + Services */}
             {step === 0 && (
-              <Card className="p-5 border-border/50 space-y-5">
+              <div className="space-y-5">
                 {requiresNotice && (
                   <Alert className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950/30">
                     <AlertTriangle className="h-4 w-4 text-amber-600" />
@@ -738,7 +738,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                         </div>
                       )}
                     </div>
-                    <div className="grid grid-cols-1 gap-3">
+                    <div className="grid grid-cols-1 gap-2.5">
                       {SERVICE_CATEGORIES.map((cat) => {
                         const isContracted = locationServices.includes(cat.id)
                         const isSelected = formValues.services.includes(cat.id)
@@ -746,74 +746,81 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                         const catItems = serviceSummary.filter((i) => i.service_category === cat.id)
                         const devices = catItems.filter((i) => i.type === "device")
                         const zones = catItems.filter((i) => i.type === "zone")
-                        const totalCount = catItems.length
+                        const hasItems = catItems.length > 0
 
                         return (
                           <div key={cat.id} onClick={() => toggleService(cat.id)}
                             className={cn(
-                              "relative rounded-xl border-2 p-4 cursor-pointer transition-all duration-200",
+                              "group relative rounded-xl border-2 p-3 cursor-pointer transition-all duration-200",
                               isSelected
                                 ? "border-[#2d6a4f] bg-[#2d6a4f]/5 shadow-sm"
-                                : "border-border/50 hover:border-border hover:bg-accent/50",
-                              isContracted && !isSelected && "border-[#2d6a4f]/30 bg-[#2d6a4f]/[0.02]",
+                                : "border-border/50 hover:border-[#2d6a4f]/30 hover:bg-accent/30",
+                              isContracted && !isSelected && "border-[#2d6a4f]/20 bg-[#2d6a4f]/[0.02]",
                             )}>
-                            <div className="flex items-start space-x-3">
+                            <div className="flex items-center gap-3">
                               <Checkbox checked={isSelected} onCheckedChange={() => toggleService(cat.id)}
-                                className="data-[state=checked]:bg-[#2d6a4f] data-[state=checked]:border-[#2d6a4f] mt-0.5" />
+                                className="data-[state=checked]:bg-[#2d6a4f] data-[state=checked]:border-[#2d6a4f] shrink-0" />
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <span className="font-medium cursor-pointer text-sm">{cat.label}</span>
-                                  {isContracted && (
-                                    <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-[#2d6a4f] border-[#2d6a4f]/30 bg-[#2d6a4f]/5">Contratado</Badge>
+                                  <span className="font-medium text-sm">{cat.label}</span>
+                                  {hasItems && (
+                                    <span className="text-[11px] text-muted-foreground">
+                                      · {devices.length > 0 && `${devices.reduce((s, d) => s + d.quantity, 0)} dispositivo${devices.reduce((s, d) => s + d.quantity, 0) !== 1 ? "s" : ""}{devices.length > 0 && zones.length > 0 ? " · " : ""}{zones.length > 0 && `${zones.length} zona${zones.length !== 1 ? "s" : ""}`}
+                                    </span>
                                   )}
-                                  {totalCount > 0 && (
-                                    <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-blue-600 border-blue-200 bg-blue-50">
-                                      {totalCount} {devices.length > 0 ? "dispositivo" : "zona"}{totalCount !== 1 ? "s" : ""}
-                                    </Badge>
+                                  {isContracted && (
+                                    <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-[#2d6a4f] border-[#2d6a4f]/30 bg-[#2d6a4f]/5 ml-auto shrink-0">Contratado</Badge>
                                   )}
                                 </div>
-                                <p className="text-xs text-muted-foreground mt-0.5">{cat.description}</p>
+                              </div>
+                            </div>
 
-                                {/* 2-column grid: devices + zones */}
-                                {isSelected && catItems.length > 0 && (
-                                  <div className="mt-2.5 p-2.5 rounded-lg bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/30">
-                                    <div className="grid grid-cols-2 gap-x-4 gap-y-1">
-                                      {catItems.map((item, idx) => (
+                            {isSelected && hasItems && (
+                              <div className="mt-2.5 ml-8 p-2.5 rounded-lg bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/30">
+                                {devices.length > 0 && (
+                                  <div className="space-y-0.5">
+                                    {zones.length > 0 && (
+                                      <p className="text-[10px] font-semibold text-blue-600/70 dark:text-blue-400/70 uppercase tracking-wider mb-1">Dispositivos</p>
+                                    )}
+                                    <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+                                      {devices.map((item, idx) => (
                                         <div key={idx} className="flex items-center justify-between text-[11px] text-blue-700 dark:text-blue-300">
                                           <span className="truncate">{item.label}</span>
-                                          {item.type === "device" ? (
-                                            <span className="font-semibold ml-1 shrink-0">× {item.quantity}</span>
-                                          ) : (
-                                            <span className="text-[9px] text-emerald-600 dark:text-emerald-400 ml-1 shrink-0 italic">zona</span>
-                                          )}
+                                          <span className="font-semibold ml-1 shrink-0">× {item.quantity}</span>
                                         </div>
                                       ))}
                                     </div>
-                                    <p className="text-[10px] text-muted-foreground italic mt-1.5 pt-1.5 border-t border-blue-100 dark:border-blue-900/30">
-                                      El técnico ajustará en terreno
-                                    </p>
                                   </div>
                                 )}
-
-                                {/* No data indicator */}
-                                {isSelected && catItems.length === 0 && (
-                                  <div className="mt-2.5 p-2.5 rounded-lg bg-muted/30 border border-border/30">
-                                    <p className="text-[11px] text-muted-foreground italic">Sin registros — el técnico definirá en terreno</p>
+                                {zones.length > 0 && (
+                                  <div className={cn("space-y-0.5", devices.length > 0 && "mt-2 pt-2 border-t border-blue-100 dark:border-blue-900/30")}>
+                                    {devices.length > 0 && (
+                                      <p className="text-[10px] font-semibold text-emerald-600/70 dark:text-emerald-400/70 uppercase tracking-wider mb-1">Zonas</p>
+                                    )}
+                                    <div className="grid grid-cols-2 gap-x-4 gap-y-0.5">
+                                      {zones.map((item, idx) => (
+                                        <div key={idx} className="flex items-center text-[11px] text-emerald-700 dark:text-emerald-300">
+                                          <span className="w-1 h-1 rounded-full bg-emerald-400 mr-1.5 shrink-0" />
+                                          <span className="truncate">{item.label}</span>
+                                        </div>
+                                      ))}
+                                    </div>
                                   </div>
                                 )}
                               </div>
-                              {isSelected && (
-                                <div className="absolute top-2 right-2">
-                                  <CheckCircle2 className="h-4 w-4 text-[#2d6a4f]" />
-                                </div>
-                              )}
-                            </div>
+                            )}
+
+                            {isSelected && !hasItems && (
+                              <div className="mt-2.5 ml-8 p-2.5 rounded-lg bg-muted/30 border border-border/30">
+                                <p className="text-[11px] text-muted-foreground italic">Sin registros — el técnico definirá en terreno</p>
+                              </div>
+                            )}
                           </div>
                         )
                       })}
                     </div>
                     <FormField control={form.control} name="services" render={() => (
-                      <FormItem><FormMessage className="mt-3" /></FormItem>
+                      <FormItem><FormMessage className="mt-2" /></FormItem>
                     )} />
                   </div>
                 )}
