@@ -506,7 +506,8 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
             await updateLocationServices(data.locationId, [...locationServices, ...newCategories])
           }
           const serviceCount = result.count || result.data?.length || 1
-          toast.success(`${serviceCount === 1 ? "Servicio creado" : `${serviceCount} servicios creados`} exitosamente`, {
+          const countLabel = serviceCount === 1 ? "Servicio creado" : `${serviceCount} servicios creados`
+          toast.success(`${countLabel} exitosamente`, {
             description: `Para ${clients.find((c) => c.id === data.clientId)?.client_name || "el cliente"}`,
             duration: 4000,
           })
@@ -747,6 +748,11 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                         const devices = catItems.filter((i) => i.type === "device")
                         const zones = catItems.filter((i) => i.type === "zone")
                         const hasItems = catItems.length > 0
+                        const deviceCount = devices.reduce((s, d) => s + d.quantity, 0)
+                        const itemSummary = [
+                          deviceCount > 0 ? `${deviceCount} dispositivo${deviceCount !== 1 ? "s" : ""}` : "",
+                          zones.length > 0 ? `${zones.length} zona${zones.length !== 1 ? "s" : ""}` : "",
+                        ].filter(Boolean).join(" · ")
 
                         return (
                           <div key={cat.id} onClick={() => toggleService(cat.id)}
@@ -765,7 +771,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                                   <span className="font-medium text-sm">{cat.label}</span>
                                   {hasItems && (
                                     <span className="text-[11px] text-muted-foreground">
-                                      · {devices.length > 0 && `${devices.reduce((s, d) => s + d.quantity, 0)} dispositivo${devices.reduce((s, d) => s + d.quantity, 0) !== 1 ? "s" : ""}{devices.length > 0 && zones.length > 0 ? " · " : ""}{zones.length > 0 && `${zones.length} zona${zones.length !== 1 ? "s" : ""}`}
+                                      · {itemSummary}
                                     </span>
                                   )}
                                   {isContracted && (
