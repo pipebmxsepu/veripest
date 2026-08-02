@@ -442,6 +442,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         availableProducts={availableProducts}
         completedCategoryIds={completedCategories}
         areaServiceZones={areaServiceZones}
+        categorySteps={categorySteps}
         onComplete={() => {
           setCurrentStep("completed")
           router.push("/tecnico")
@@ -509,18 +510,22 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
                 </button>
               ))}
             </CardContent>
-            {allDone && (
-              <div className="px-6 pb-6">
-                <Button
-                  size="lg"
-                  className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white font-semibold"
-                  onClick={() => setCurrentStep("summary")}
-                >
-                  <ArrowRight className="h-5 w-5 mr-2" />
-                  Continuar al resumen
-                </Button>
-              </div>
-            )}
+            <div className="px-6 pb-6 space-y-3">
+              {!allDone && completedCategories.size > 0 && (
+                <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-center">
+                  Hay {categorySteps.length - completedCategories.size} categoría{categorySteps.length - completedCategories.size !== 1 ? "s" : ""} pendiente{categorySteps.length - completedCategories.size !== 1 ? "s" : ""}. Se registrará como "No realizado".
+                </p>
+              )}
+              <Button
+                size="lg"
+                className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white font-semibold"
+                onClick={() => setCurrentStep("summary")}
+                disabled={completedCategories.size === 0}
+              >
+                <ArrowRight className="h-5 w-5 mr-2" />
+                {allDone ? "Continuar al resumen" : "Ir al resumen"}
+              </Button>
+            </div>
           </Card>
         </div>
       </div>

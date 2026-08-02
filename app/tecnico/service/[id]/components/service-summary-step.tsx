@@ -32,10 +32,10 @@ interface ServiceSummaryStepProps {
   availableProducts: any[]
   onComplete: () => void
   onBackToInspection: () => void
-  // New: data from area form steps
   completedAreaData?: Record<string, Record<string, unknown>>
   completedCategoryIds?: Set<string>
   areaServiceZones?: Record<string, string>
+  categorySteps?: { id: string; name: string; category: string; type: string; deviceCount: number; completed: boolean }[]
 }
 
 interface ProductAssignment {
@@ -64,6 +64,7 @@ export function ServiceSummaryStep({
   completedAreaData = {},
   completedCategoryIds = new Set(),
   areaServiceZones = {},
+  categorySteps = [],
 }: ServiceSummaryStepProps) {
   // ── Auto-generate work description ──
   const autoWorkDescription = useMemo(() => {
@@ -268,6 +269,16 @@ export function ServiceSummaryStep({
       }
     }
 
+    // Add pending (skipped) categories
+    const skippedCats = categorySteps.filter((s) => !completedCategoryIds.has(s.id))
+    if (skippedCats.length > 0) {
+      const skippedNames = skippedCats.map((s) =>
+        SERVICE_CATEGORY_LABELS[s.category?.toLowerCase()] || s.name
+      )
+      const joined = skippedNames.join(", ")
+      parts.push(`Se dejaron pendientes: ${joined}.`)
+    }
+
     if (parts.length === 0) {
       const contractType = service?.service_type?.name ?? ""
       if (contractType) parts.push(`Se realiza ${contractType.toLowerCase()}.`)
@@ -276,7 +287,7 @@ export function ServiceSummaryStep({
     // Deduplicate identical sentences
     const unique = [...new Set(parts)]
     return unique.join(" ")
-  }, [inspectedDevices, devices, inspectionSavedData, service, completedCategoryIds, completedAreaData, areaServiceZones])
+  }, [inspectedDevices, devices, inspectionSavedData, service, completedCategoryIds, completedAreaData, areaServiceZones, categorySteps])
 
   // ── Extract detected pests from inspection data ──
   const detectedPests = useMemo<DetectedPest[]>(() => {
@@ -472,6 +483,11 @@ export function ServiceSummaryStep({
 
     return Object.values(zones)
   }, [inspectedDevices, devices])
+
+  // ── Pending (skipped) categories ──
+  const pendingCategories = useMemo(() => {
+    return categorySteps.filter((s) => !s.completed)
+  }, [categorySteps])
 
   const RECOMMENDATION_PRESETS: { category: string; label: string }[] = [
     // Limpieza
@@ -1154,6 +1170,38 @@ export function ServiceSummaryStep({
                         </div>
                       ))}
                     </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* ── Categorías Pendientes ── */}
+        {pendingCategories.length > 0 && (
+          <Card className="border border-amber-200 bg-amber-50/30 shadow-sm">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2 text-amber-700">
+                <AlertCircle className="h-4 w-4" />
+                Categorías No Realizadas
+              </CardTitle>
+              <p className="text-xs text-amber-600 mt-0.5">Estas categorías quedaron pendientes en este servicio</p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {pendingCategories.map((cat) => (
+                  <div key={cat.id} className="flex items-center justify-between rounded-lg border border-amber-200 bg-white p-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium text-foreground">
+                        {SERVICE_CATEGORY_LABELS[cat.category?.toLowerCase()] || cat.name}
+                      </span>
+                      <span className="text-[10px] text-muted-foreground">
+                        {cat.type === "device" ? `${cat.deviceCount} dispositivos` : "Formulario de área"}
+                      </span>
+                    </div>
+                    <span className="text-[11px] font-medium text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">
+                      No realizado
+                    </span>
                   </div>
                 ))}
               </div>
