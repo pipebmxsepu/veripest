@@ -155,12 +155,12 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col p-0">
+        <DialogHeader className="px-6 pt-6 pb-4">
           <DialogTitle>Editar Producto</DialogTitle>
           <DialogDescription>Actualiza la informacion del producto.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-5 pb-16">
+        <form id="edit-product-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 space-y-5">
           {/* ── Identificacion ── */}
           <div className="space-y-3">
             <div className="flex items-center gap-2">
@@ -354,14 +354,14 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
             </div>
           </div>
 
-          <div className="sticky bottom-0 bg-background pt-3 pb-1 border-t border-border flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>
-            <Button type="submit" disabled={loading}>
-              {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Guardar Cambios
-            </Button>
-          </div>
         </form>
+        <div className="flex-shrink-0 bg-background px-6 pt-3 pb-4 border-t border-border flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancelar</Button>
+          <Button type="submit" form="edit-product-form" disabled={loading}>
+            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Guardar Cambios
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   )
