@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Loader2, Beaker, Shield, Package, FileText, Tag, Hash, Layers, Link } from "lucide-react"
+import { Loader2, Beaker, Shield, Package, FileText, Tag, Layers } from "lucide-react"
 import { updateInventoryProduct } from "@/actions/inventory"
 import { toast } from "sonner"
 import type { InventoryProduct } from "@/types/operational"
@@ -169,17 +169,15 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <Label htmlFor="edit-name">Nombre Comercial *</Label>
+                <Label htmlFor="edit-name" className="mb-1.5">Nombre Comercial *</Label>
                 <Input id="edit-name" value={formData.name} onChange={(e) => updateField("name", e.target.value)} required />
               </div>
               <div>
-                <Label htmlFor="edit-laboratory">Laboratorio *</Label>
+                <Label htmlFor="edit-laboratory" className="mb-1.5">Laboratorio *</Label>
                 <Input id="edit-laboratory" value={formData.laboratory} onChange={(e) => updateField("laboratory", e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="edit-internal_code" className="flex items-center gap-1.5">
-                  <Hash className="h-3 w-3 text-muted-foreground" /> Codigo Interno
-                </Label>
+                <Label htmlFor="edit-internal_code" className="mb-1.5">Codigo Interno</Label>
                 <Input id="edit-internal_code" value={formData.internal_code} onChange={(e) => updateField("internal_code", e.target.value)} />
               </div>
             </div>
@@ -223,22 +221,22 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="edit-active_ingredient">Ingrediente Activo *</Label>
+                <Label htmlFor="edit-active_ingredient" className="mb-1.5">Ingrediente Activo *</Label>
                 <Input id="edit-active_ingredient" value={formData.active_ingredient} onChange={(e) => updateField("active_ingredient", e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="edit-formulation">Formulacion *</Label>
+                <Label htmlFor="edit-formulation" className="mb-1.5">Formulacion *</Label>
                 <Select value={formData.formulation} onValueChange={(value) => updateField("formulation", value)}>
                   <SelectTrigger><SelectValue placeholder="Seleccionar" /></SelectTrigger>
                   <SelectContent>{FORMULATIONS.map((f) => <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div>
-                <Label htmlFor="edit-concentration">Concentracion *</Label>
+                <Label htmlFor="edit-concentration" className="mb-1.5">Concentracion *</Label>
                 <Input id="edit-concentration" value={formData.concentration} onChange={(e) => updateField("concentration", e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="edit-dose">Dosis *</Label>
+                <Label htmlFor="edit-dose" className="mb-1.5">Dosis *</Label>
                 <Input id="edit-dose" value={formData.dose} onChange={(e) => updateField("dose", e.target.value)} />
               </div>
             </div>
@@ -254,23 +252,23 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="edit-isp_registry">Registro ISP *</Label>
+                <Label htmlFor="edit-isp_registry" className="mb-1.5">Registro ISP *</Label>
                 <Input id="edit-isp_registry" value={formData.isp_registry} onChange={(e) => updateField("isp_registry", e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="edit-isp_link" className="flex items-center gap-1.5"><Link className="h-3 w-3 text-muted-foreground" /> Link ISP</Label>
+                <Label htmlFor="edit-isp_link" className="mb-1.5">Link ISP</Label>
                 <Input id="edit-isp_link" type="url" value={formData.isp_link} onChange={(e) => updateField("isp_link", e.target.value)} placeholder="https://..." />
               </div>
               <div>
-                <Label htmlFor="edit-sag_registry">Registro SAG</Label>
+                <Label htmlFor="edit-sag_registry" className="mb-1.5">Registro SAG</Label>
                 <Input id="edit-sag_registry" value={formData.sag_registry} onChange={(e) => updateField("sag_registry", e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="edit-manufacturer_link" className="flex items-center gap-1.5"><Link className="h-3 w-3 text-muted-foreground" /> Link del Fabricante</Label>
+                <Label htmlFor="edit-manufacturer_link" className="mb-1.5">Link del Fabricante</Label>
                 <Input id="edit-manufacturer_link" type="url" value={formData.manufacturer_link} onChange={(e) => updateField("manufacturer_link", e.target.value)} placeholder="https://..." />
               </div>
               <div>
-                <Label htmlFor="edit-toxicity_level">Clase Toxicologica</Label>
+                <Label htmlFor="edit-toxicity_level" className="mb-1.5">Clase Toxicologica</Label>
                 <Select value={formData.toxicity_level} onValueChange={(value) => updateField("toxicity_level", value)}>
                   <SelectTrigger><SelectValue placeholder="Seleccionar nivel" /></SelectTrigger>
                   <SelectContent>
@@ -282,7 +280,7 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
                 </Select>
               </div>
               <div>
-                <Label htmlFor="edit-expiration_months">Meses hasta Vencimiento</Label>
+                <Label htmlFor="edit-expiration_months" className="mb-1.5">Meses hasta Vencimiento</Label>
                 <Input id="edit-expiration_months" type="number" value={formData.expiration_months} onChange={(e) => updateField("expiration_months", e.target.value)} />
               </div>
             </div>
@@ -298,7 +296,7 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="edit-storage_unit">Unidad de Almacenamiento *</Label>
+                <Label htmlFor="edit-storage_unit" className="mb-1.5">Unidad de Almacenamiento *</Label>
                 <Select value={formData.storage_unit} onValueChange={(value) => updateField("storage_unit", value)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -311,7 +309,7 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
                 </Select>
               </div>
               <div>
-                <Label htmlFor="edit-application_unit">Unidad de Aplicacion *</Label>
+                <Label htmlFor="edit-application_unit" className="mb-1.5">Unidad de Aplicacion *</Label>
                 <Select value={formData.application_unit} onValueChange={(value) => updateField("application_unit", value)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -322,11 +320,11 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
                 </Select>
               </div>
               <div>
-                <Label htmlFor="edit-conversion_factor">Factor de Conversion</Label>
+                <Label htmlFor="edit-conversion_factor" className="mb-1.5">Factor de Conversion</Label>
                 <Input id="edit-conversion_factor" type="number" value={formData.conversion_factor} onChange={(e) => updateField("conversion_factor", e.target.value)} />
               </div>
               <div>
-                <Label htmlFor="edit-minimum_stock">Stock Minimo</Label>
+                <Label htmlFor="edit-minimum_stock" className="mb-1.5">Stock Minimo</Label>
                 <Input id="edit-minimum_stock" type="number" value={formData.minimum_stock} onChange={(e) => updateField("minimum_stock", e.target.value)} />
               </div>
             </div>
@@ -341,16 +339,16 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
               <h3 className="text-sm font-semibold text-foreground">Informacion Adicional</h3>
             </div>
             <div>
-              <Label htmlFor="edit-description">Descripcion</Label>
+              <Label htmlFor="edit-description" className="mb-1.5">Descripcion</Label>
               <Textarea id="edit-description" value={formData.description} onChange={(e) => updateField("description", e.target.value)} rows={2} />
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="edit-safety_instructions">Instrucciones de Seguridad</Label>
+                <Label htmlFor="edit-safety_instructions" className="mb-1.5">Instrucciones de Seguridad</Label>
                 <Textarea id="edit-safety_instructions" value={formData.safety_instructions} onChange={(e) => updateField("safety_instructions", e.target.value)} rows={2} />
               </div>
               <div>
-                <Label htmlFor="edit-storage_conditions">Condiciones de Almacenamiento</Label>
+                <Label htmlFor="edit-storage_conditions" className="mb-1.5">Condiciones de Almacenamiento</Label>
                 <Textarea id="edit-storage_conditions" value={formData.storage_conditions} onChange={(e) => updateField("storage_conditions", e.target.value)} rows={2} />
               </div>
             </div>

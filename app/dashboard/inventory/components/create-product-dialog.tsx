@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Plus, Loader2, Beaker, Shield, Package, FileText, Tag, Hash, Layers, FlaskConical, Link, Activity } from "lucide-react"
+import { Plus, Loader2, Beaker, Shield, Package, FileText, Tag, Layers } from "lucide-react"
 import { createInventoryProduct } from "@/actions/inventory"
 import { toast } from "sonner"
 
@@ -158,18 +158,15 @@ export function CreateProductDialog() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <Label htmlFor="name">Nombre Comercial *</Label>
+                <Label htmlFor="name" className="mb-1.5">Nombre Comercial *</Label>
                 <Input id="name" value={formData.name} onChange={(e) => updateField("name", e.target.value)} placeholder="Ej: Rodenticida Brodifacoum" required />
               </div>
               <div>
-                <Label htmlFor="laboratory">Laboratorio *</Label>
+                <Label htmlFor="laboratory" className="mb-1.5">Laboratorio *</Label>
                 <Input id="laboratory" value={formData.laboratory} onChange={(e) => updateField("laboratory", e.target.value)} placeholder="Ej: BASF, Bayer, Syngenta" />
               </div>
               <div>
-                <Label htmlFor="internal_code" className="flex items-center gap-1.5">
-                  <Hash className="h-3 w-3 text-muted-foreground" />
-                  Codigo Interno
-                </Label>
+                <Label htmlFor="internal_code" className="mb-1.5">Codigo Interno</Label>
                 <Input id="internal_code" value={formData.internal_code} onChange={(e) => updateField("internal_code", e.target.value)} placeholder="Ej: ROD-001" />
               </div>
             </div>
@@ -223,11 +220,11 @@ export function CreateProductDialog() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="active_ingredient">Ingrediente Activo *</Label>
+                <Label htmlFor="active_ingredient" className="mb-1.5">Ingrediente Activo *</Label>
                 <Input id="active_ingredient" value={formData.active_ingredient} onChange={(e) => updateField("active_ingredient", e.target.value)} placeholder="Ej: Brodifacoum" />
               </div>
               <div>
-                <Label htmlFor="formulation">Formulacion *</Label>
+                <Label htmlFor="formulation" className="mb-1.5">Formulacion *</Label>
                 <Select value={formData.formulation} onValueChange={(value) => updateField("formulation", value)}>
                   <SelectTrigger><SelectValue placeholder="Seleccionar" /></SelectTrigger>
                   <SelectContent>
@@ -238,11 +235,11 @@ export function CreateProductDialog() {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="concentration">Concentracion *</Label>
+                <Label htmlFor="concentration" className="mb-1.5">Concentracion *</Label>
                 <Input id="concentration" value={formData.concentration} onChange={(e) => updateField("concentration", e.target.value)} placeholder="Ej: 0.005%" />
               </div>
               <div>
-                <Label htmlFor="dose">Dosis *</Label>
+                <Label htmlFor="dose" className="mb-1.5">Dosis *</Label>
                 <Input id="dose" value={formData.dose} onChange={(e) => updateField("dose", e.target.value)} placeholder="Ej: 5ml/m2" />
               </div>
             </div>
@@ -260,29 +257,23 @@ export function CreateProductDialog() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="isp_registry">Registro ISP *</Label>
+                <Label htmlFor="isp_registry" className="mb-1.5">Registro ISP *</Label>
                 <Input id="isp_registry" value={formData.isp_registry} onChange={(e) => updateField("isp_registry", e.target.value)} placeholder="Numero de registro ISP" />
               </div>
               <div>
-                <Label htmlFor="isp_link" className="flex items-center gap-1.5">
-                  <Link className="h-3 w-3 text-muted-foreground" />
-                  Link ISP
-                </Label>
+                <Label htmlFor="isp_link" className="mb-1.5">Link ISP</Label>
                 <Input id="isp_link" type="url" value={formData.isp_link} onChange={(e) => updateField("isp_link", e.target.value)} placeholder="https://..." />
               </div>
               <div>
-                <Label htmlFor="sag_registry">Registro SAG</Label>
+                <Label htmlFor="sag_registry" className="mb-1.5">Registro SAG</Label>
                 <Input id="sag_registry" value={formData.sag_registry} onChange={(e) => updateField("sag_registry", e.target.value)} placeholder="Numero de registro SAG" />
               </div>
               <div>
-                <Label htmlFor="manufacturer_link" className="flex items-center gap-1.5">
-                  <Link className="h-3 w-3 text-muted-foreground" />
-                  Link del Fabricante
-                </Label>
+                <Label htmlFor="manufacturer_link" className="mb-1.5">Link del Fabricante</Label>
                 <Input id="manufacturer_link" type="url" value={formData.manufacturer_link} onChange={(e) => updateField("manufacturer_link", e.target.value)} placeholder="https://..." />
               </div>
               <div>
-                <Label htmlFor="toxicity_level">Clase Toxicologica</Label>
+                <Label htmlFor="toxicity_level" className="mb-1.5">Clase Toxicologica</Label>
                 <Select value={formData.toxicity_level} onValueChange={(value) => updateField("toxicity_level", value)}>
                   <SelectTrigger><SelectValue placeholder="Seleccionar nivel" /></SelectTrigger>
                   <SelectContent>
@@ -294,7 +285,7 @@ export function CreateProductDialog() {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="expiration_months">Meses hasta Vencimiento</Label>
+                <Label htmlFor="expiration_months" className="mb-1.5">Meses hasta Vencimiento</Label>
                 <Input id="expiration_months" type="number" value={formData.expiration_months} onChange={(e) => updateField("expiration_months", e.target.value)} placeholder="Ej: 24" />
               </div>
             </div>
@@ -312,7 +303,7 @@ export function CreateProductDialog() {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <Label htmlFor="storage_unit">Unidad de Almacenamiento *</Label>
+                <Label htmlFor="storage_unit" className="mb-1.5">Unidad de Almacenamiento *</Label>
                 <Select value={formData.storage_unit} onValueChange={(value) => updateField("storage_unit", value)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -325,7 +316,7 @@ export function CreateProductDialog() {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="application_unit">Unidad de Aplicacion *</Label>
+                <Label htmlFor="application_unit" className="mb-1.5">Unidad de Aplicacion *</Label>
                 <Select value={formData.application_unit} onValueChange={(value) => updateField("application_unit", value)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -336,12 +327,12 @@ export function CreateProductDialog() {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="conversion_factor">Factor de Conversion</Label>
+                <Label htmlFor="conversion_factor" className="mb-1.5">Factor de Conversion</Label>
                 <Input id="conversion_factor" type="number" value={formData.conversion_factor} onChange={(e) => updateField("conversion_factor", e.target.value)} placeholder="Ej: 1000" />
                 <p className="text-[11px] text-muted-foreground mt-0.5">Unidades de aplicacion por unidad de almacenamiento</p>
               </div>
               <div>
-                <Label htmlFor="minimum_stock">Stock Minimo</Label>
+                <Label htmlFor="minimum_stock" className="mb-1.5">Stock Minimo</Label>
                 <Input id="minimum_stock" type="number" value={formData.minimum_stock} onChange={(e) => updateField("minimum_stock", e.target.value)} placeholder="Ej: 5" />
               </div>
             </div>
@@ -359,16 +350,16 @@ export function CreateProductDialog() {
             </div>
             <div className="space-y-3">
               <div>
-                <Label htmlFor="description">Descripcion</Label>
+                <Label htmlFor="description" className="mb-1.5">Descripcion</Label>
                 <Textarea id="description" value={formData.description} onChange={(e) => updateField("description", e.target.value)} placeholder="Descripcion del producto..." rows={2} />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <Label htmlFor="safety_instructions">Instrucciones de Seguridad</Label>
+                  <Label htmlFor="safety_instructions" className="mb-1.5">Instrucciones de Seguridad</Label>
                   <Textarea id="safety_instructions" value={formData.safety_instructions} onChange={(e) => updateField("safety_instructions", e.target.value)} placeholder="EPP requerido, precauciones..." rows={2} />
                 </div>
                 <div>
-                  <Label htmlFor="storage_conditions">Condiciones de Almacenamiento</Label>
+                  <Label htmlFor="storage_conditions" className="mb-1.5">Condiciones de Almacenamiento</Label>
                   <Textarea id="storage_conditions" value={formData.storage_conditions} onChange={(e) => updateField("storage_conditions", e.target.value)} placeholder="Temperatura, humedad, etc." rows={2} />
                 </div>
               </div>
