@@ -11,6 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CheckCircle2,
+  Check,
   AlertCircle,
   Plus,
   Minus,
@@ -1150,12 +1151,15 @@ export function DeviceInspectionStep({
           </div>
 
           {/* Progress bar */}
-          <div className="w-full bg-white/20 rounded-full h-1.5 mb-3">
+          <div className="w-full bg-white/20 rounded-full h-1.5 mb-2">
             <div
-              className="bg-[#3a3a5c] rounded-full h-1.5 transition-all duration-500"
+              className="bg-green-400 rounded-full h-1.5 transition-all duration-500"
               style={{ width: `${progress}%` }}
             />
           </div>
+          <p className="text-white/60 text-[11px] mb-2.5 tabular-nums">
+            {categoryInspectedCount} de {devices.length} completados
+          </p>
 
           {/* Device carousel chips */}
           <div
@@ -1172,15 +1176,19 @@ export function DeviceInspectionStep({
                   data-chip={i}
                   type="button"
                   onClick={() => setCurrentIndex(i)}
-                  className={`flex-shrink-0 h-7 min-w-7 px-2 rounded-full text-xs font-bold transition-all ${
+                  className={`flex-shrink-0 h-7 min-w-7 px-2 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-0.5 ${
                     isCurrent
                       ? "bg-white text-[#1b263b] shadow"
                       : isDone
-                      ? "bg-[#3a3a5c] text-white"
+                      ? "bg-green-500/80 text-white"
                       : "bg-white/15 text-white/70"
                   }`}
                 >
-                  {d.device_number ?? i + 1}
+                  {isDone && !isCurrent ? (
+                    <Check className="h-3 w-3" />
+                  ) : (
+                    d.device_number ?? i + 1
+                  )}
                 </button>
               )
             })}

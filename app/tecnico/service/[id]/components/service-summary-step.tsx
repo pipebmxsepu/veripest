@@ -706,6 +706,11 @@ export function ServiceSummaryStep({
 
   const totalBaitGrams = accumulatedMaterials.total_bait_grams
 
+  const missingProductCount = assignments.filter((a) => {
+    const filtered = getProductsForCategory(a.service_category, a.device_type_name)
+    return filtered.length > 0 && !a.product_id
+  }).length
+
   return (
     <div className="min-h-screen bg-gray-50 pb-8">
       {/* Header */}
@@ -812,11 +817,38 @@ export function ServiceSummaryStep({
                 </div>
               </div>
 
-              {assignments.map((assignment, idx) => {
-                const filteredProducts = getProductsForCategory(assignment.service_category, assignment.device_type_name)
+              {(() => {
+                const CATEGORY_ORDER = ["desratizacion", "desinsectacion", "mantenimiento", "desinfeccion", "fumigacion", "limpieza", "general"]
+                const grouped: Record<string, typeof assignments> = {}
+                for (const a of assignments) {
+                  const cat = a.service_category || "general"
+                  if (!grouped[cat]) grouped[cat] = []
+                  grouped[cat].push(a)
+                }
+                const orderedCats = Object.keys(grouped).sort((a, b) => {
+                  const ai = CATEGORY_ORDER.indexOf(a)
+                  const bi = CATEGORY_ORDER.indexOf(b)
+                  return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi)
+                })
 
-                return (
-                  <div key={idx} className="border rounded-lg p-3 space-y-3">
+                return orderedCats.map((cat) => {
+                  const catAssignments = grouped[cat]
+                  return (
+                    <div key={cat} className="space-y-3">
+                      <div className="flex items-center gap-2 pt-1">
+                        <div className="h-px flex-1 bg-border/50" />
+                        <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider whitespace-nowrap">
+                          {SERVICE_CATEGORY_LABELS[cat] || cat} ({catAssignments.length})
+                        </span>
+                        <div className="h-px flex-1 bg-border/50" />
+                      </div>
+                      {catAssignments.map((assignment) => {
+                        const idx = assignments.indexOf(assignment)
+                        const filteredProducts = getProductsForCategory(assignment.service_category, assignment.device_type_name)
+                        const hasMissingProduct = filteredProducts.length > 0 && !assignment.product_id
+
+                        return (
+                          <div key={idx} className={`border rounded-lg p-3 space-y-3 ${hasMissingProduct ? "border-amber-300 bg-amber-50/30" : ""}`}>
                     <div className="flex items-center justify-between">
                       <div>
                         <div className="flex items-center gap-2">
@@ -829,6 +861,11 @@ export function ServiceSummaryStep({
                           {assignment.material_type === "cv_plate" && (
                             <Badge variant="outline" className="text-[10px] bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-300">
                               Lámina reemplazada
+                            </Badge>
+                          )}
+                          {assignment.material_type === "plate" && (
+                            <Badge variant="outline" className="text-[10px] bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/30 dark:text-purple-300">
+                              Placa TUV reemplazada
                             </Badge>
                           )}
                         </div>
@@ -860,8 +897,12 @@ export function ServiceSummaryStep({
                                 const isOutOfStock = stock <= 0
                                 return (
                                   <SelectItem key={p.id} value={p.id} className="text-sm">
-                                    {p.product?.name ?? p.name} — {stock} {p.product?.application_unit ?? p.application_unit}
-                                    {isOutOfStock && <span className="ml-1 text-amber-600 font-medium">(sin stock)</span>}
+                                    <div className="flex items-center justify-between w-full gap-4">
+                                      <span className="truncate">{p.product?.name ?? p.name}</span>
+                                      <span className={`text-[11px] tabular-nums whitespace-nowrap ${isOutOfStock ? "text-amber-600 font-medium" : "text-muted-foreground"}`}>
+                                        {stock} {p.product?.application_unit ?? p.application_unit}
+                                      </span>
+                                    </div>
                                   </SelectItem>
                                 )
                               })}
@@ -876,6 +917,13 @@ export function ServiceSummaryStep({
                             return (
                               <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
                                 Este producto no tiene stock disponible. Se registrará como uso con déficit y la administración será notificada.
+                              </p>
+                            )
+                          }
+                          if (selectedProduct && assignment.total_quantity > stock) {
+                            return (
+                              <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1.5 font-medium">
+                                Stock insuficiente: necesitás {assignment.total_quantity} {assignment.unit} pero solo tenés {stock} {assignment.unit} disponibles. Se registrará con déficit.
                               </p>
                             )
                           }
@@ -909,8 +957,12 @@ export function ServiceSummaryStep({
                                     const isOutOfStock = stock <= 0
                                     return (
                                       <SelectItem key={p.id} value={p.id} className="text-sm">
-                                        {p.product?.name ?? p.name} — {stock} {p.product?.application_unit ?? p.application_unit}
-                                        {isOutOfStock && <span className="ml-1 text-amber-600 font-medium">(sin stock)</span>}
+                                        <div className="flex items-center justify-between w-full gap-4">
+                                          <span className="truncate">{p.product?.name ?? p.name}</span>
+                                          <span className={`text-[11px] tabular-nums whitespace-nowrap ${isOutOfStock ? "text-amber-600 font-medium" : "text-muted-foreground"}`}>
+                                            {stock} {p.product?.application_unit ?? p.application_unit}
+                                          </span>
+                                        </div>
                                       </SelectItem>
                                     )
                                   })}
@@ -930,6 +982,25 @@ export function ServiceSummaryStep({
                                 className="text-sm"
                               />
                             </div>
+                            {(() => {
+                              const selectedProduct2 = filteredProducts.find((p) => p.id === assignment.product_id_2)
+                              const stock2 = selectedProduct2?.current_stock ?? selectedProduct2?.technician_stock ?? 0
+                              if (selectedProduct2 && stock2 <= 0) {
+                                return (
+                                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5">
+                                    Este producto no tiene stock disponible. Se registrará como uso con déficit.
+                                  </p>
+                                )
+                              }
+                              if (selectedProduct2 && assignment.quantity_2 > stock2) {
+                                return (
+                                  <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1.5 font-medium">
+                                    Stock insuficiente: necesitás {assignment.quantity_2} {assignment.unit} pero solo tenés {stock2} {assignment.unit}.
+                                  </p>
+                                )
+                              }
+                              return null
+                            })()}
                             <button
                               type="button"
                               onClick={() => updateAssignment(idx, { split: false, product_id_2: null, quantity_2: 0 })}
@@ -950,6 +1021,10 @@ export function ServiceSummaryStep({
                   </div>
                 )
               })}
+                    </div>
+                  )
+                })
+              })()}
               {assignments.some((a) => a.product_id) && (
                 <p className="text-xs text-muted-foreground">
                   Si algún producto no tiene stock suficiente, se registrará como déficit y la administración lo ajustará.
@@ -1178,10 +1253,16 @@ export function ServiceSummaryStep({
           <p className="text-xs text-blue-600 text-center font-medium">Borrador guardado automáticamente</p>
         )}
 
+        {missingProductCount > 0 && (
+          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-3 py-2 text-center font-medium">
+            Faltan {missingProductCount} producto{missingProductCount > 1 ? "s" : ""} por seleccionar
+          </p>
+        )}
+
         <Button
           onClick={() => setShowConfirm(true)}
-          disabled={isCompleting}
-          className="w-full bg-[#1b263b] hover:bg-[#0f172a] text-white font-semibold"
+          disabled={isCompleting || missingProductCount > 0}
+          className="w-full bg-[#1b263b] hover:bg-[#0f172a] text-white font-semibold disabled:opacity-50"
           size="lg"
         >
           <FileText className="h-5 w-5 mr-2" />
