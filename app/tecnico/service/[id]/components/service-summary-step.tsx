@@ -15,9 +15,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { CheckCircle2, AlertCircle, FileText, Package, ArrowLeft, Pen, Trash2, User, WifiOff, Camera, X, MapPin, ChevronDown, ChevronRight, Sparkles } from "lucide-react"
+import { CheckCircle2, AlertCircle, FileText, Package, ArrowLeft, Pen, Trash2, User, WifiOff, Camera, X, MapPin, ChevronDown, ChevronRight, Sparkles, Bug, Activity, Shield, Clock } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import type { AccumulatedMaterials } from "@/types/service-execution"
+import type { AccumulatedMaterials, DetectedPest, EquipmentCondition, ZoneSummary } from "@/types/service-execution"
 import { queueOperation, saveDraftCompletion, saveDraftProductUsage } from "@/lib/offline-db"
 import { SERVICE_CATEGORY_LABELS } from "@/lib/service-categories"
 
@@ -99,29 +99,30 @@ export function ServiceSummaryStep({
         let motivoReposicion = ""
         let unidadesReemplazadas: string[] = []
         let reemplazosLamina: string[] = []
+        const speciesFound: Record<string, number> = {}
 
         for (const device of data.devices) {
           const saved = inspectionSavedData[device.id] || {}
           const typeName = device.device_type?.name || device.device_types?.name || ""
 
-          // Check for captures (trampas de captura viva)
           const estado = saved["estado"] || saved["estado_conservacion"] || ""
           if (estado === "Captura" || estado === "Con captura") {
             tieneCaptura = true
             const qty = Number(saved["cantidad_capturada"] || saved["cantidad_roedores"] || 0)
             totalCapturados += qty
+            const species = String(saved["especie_capturada"] || "Roedor")
+            if (species !== "Otro" && species !== "No aplica") {
+              speciesFound[species] = (speciesFound[species] || 0) + qty
+            }
           }
 
-          // Check bait replacement
           if (saved["repone_cebo"] === true) {
             tieneReposicionCebo = true
             const motivo = saved["motivo_reposicion_cebo"]
-            if (motivo && !motivoReposicion) motivoReposicion = motivo
+            if (motivo && !motivoReposicion) motivoReposicion = String(motivo)
           }
 
-          // Check replaced units (present=false + repone, or broken/lost)
           if (saved["unidad_presente"] === false && saved["repone_unidad"] === true) {
-            const reason = saved["estado_conservacion"] || "deterioro"
             unidadesReemplazadas.push(typeName || "unidad")
           } else if (estado === "Extraviada" || estado === "Bloqueada") {
             if (saved["repone_unidad"] === true) {
@@ -138,8 +139,14 @@ export function ServiceSummaryStep({
 
         // Captures sentence
         if (tieneCaptura && totalCapturados > 0) {
-          const word = totalCapturados === 1 ? "roedor" : "roedores"
-          parts.push(`Se ${totalCapturados === 1 ? "retira" : "retiran"} ${totalCapturados} ${word} capturado${totalCapturados === 1 ? "" : "s"}${zoneText}.`)
+          const speciesList = Object.entries(speciesFound)
+          if (speciesList.length > 0) {
+            const speciesText = speciesList.map(([sp, qty]) => `${qty} ${sp.toLowerCase()}${qty > 1 ? "s" : ""}`).join(", ")
+            parts.push(`Se ${totalCapturados === 1 ? "retira" : "retiran"} ${totalCapturados} ${totalCapturados === 1 ? "roedor" : "roedores"} capturado${totalCapturados === 1 ? "" : "s"} (${speciesText})${zoneText}.`)
+          } else {
+            const word = totalCapturados === 1 ? "roedor" : "roedores"
+            parts.push(`Se ${totalCapturados === 1 ? "retira" : "retiran"} ${totalCapturados} ${word} capturado${totalCapturados === 1 ? "" : "s"}${zoneText}.`)
+          }
         }
 
         // Bait replacement sentence with reason
@@ -167,18 +174,30 @@ export function ServiceSummaryStep({
         let ubicacion = ""
         let cambioLaminaCount = 0
         let cambioTuboCount = 0
+        const insectNames: Record<string, string> = {
+          moscas: "moscas", moscas_metalicas: "moscas metálicas", moscas_cadavericas: "moscas cadavéricas",
+          drosofilas: "drosófilas", avispas: "avispas", zancudos: "zancudos", polillas: "polillas",
+          otros_insectos: "otros insectos", cucarachas: "cucarachas", mosquitos: "mosquitos",
+        }
+        const insectsFound: string[] = []
         for (const device of data.devices) {
           const saved = inspectionSavedData[device.id] || {}
           const tipoTratamiento = saved["tipo_tratamiento"] || saved["metodologia"]
           if (tipoTratamiento) tieneTratamiento = true
           const ubic = saved["ubicacion_tratamiento"] || saved["zona_tratamiento"]
-          if (ubic) ubicacion = ubic
-          // TUV plate/tube changes
+          if (ubic) ubicacion = String(ubic)
           if (saved["cambio_placa"] === true || saved["cambio_placa_adhesiva"] === true || saved["cambio_lamina"] === true) {
             cambioLaminaCount++
           }
           if (saved["cambio_tubo"] === true) {
             cambioTuboCount++
+          }
+          for (const [field, label] of Object.entries(insectNames)) {
+            const qty = Number(saved[field] || 0)
+            if (qty > 0) {
+              const text = qty === 1 ? `1 ${label}` : `${qty} ${label}`
+              if (!insectsFound.some((s) => s.endsWith(label))) insectsFound.push(text)
+            }
           }
         }
         const ubicText = ubicacion ? ` en ${ubicacion}` : zoneText
@@ -187,7 +206,9 @@ export function ServiceSummaryStep({
         } else {
           parts.push(`Se desinsecta${zoneText}.`)
         }
-        // TUV lamina/tubo replacement
+        if (insectsFound.length > 0) {
+          parts.push(`Se detectan ${insectsFound.join(", ")}.`)
+        }
         if (cambioLaminaCount > 0) {
           parts.push(`Se ${cambioLaminaCount === 1 ? "cambia" : "cambian"} ${cambioLaminaCount === 1 ? "la lámina adhesiva" : `${cambioLaminaCount} láminas adhesivas`}${zoneText}.`)
         }
@@ -239,6 +260,184 @@ export function ServiceSummaryStep({
     const unique = [...new Set(parts)]
     return unique.join(" ")
   }, [inspectedDevices, devices, inspectionSavedData, service, completedCategoryIds, completedAreaData, areaServiceZones])
+
+  // ── Extract detected pests from inspection data ──
+  const detectedPests = useMemo<DetectedPest[]>(() => {
+    const pests: DetectedPest[] = []
+    const seen = new Set<string>()
+
+    for (const deviceId of Array.from(inspectedDevices)) {
+      const saved = inspectionSavedData[deviceId]
+      if (!saved) continue
+      const device = devices.find((d) => d.id === deviceId)
+      const zone = device?.location_zones?.name || device?.location_detail || device?.zone_name || ""
+
+      // Insect counts from TUV / desinsectacion devices
+      const insectFields: Record<string, string> = {
+        moscas: "Moscas",
+        moscas_metalicas: "Moscas metálicas",
+        moscas_cadavericas: "Moscas cadavéricas",
+        drosofilas: "Drosófilas",
+        avispas: "Avispas",
+        zancudos: "Zancudos/Mosquitos",
+        polillas: "Polillas",
+        otros_insectos: "Otros insectos",
+        cucarachas: "Cucarachas",
+      }
+      for (const [field, label] of Object.entries(insectFields)) {
+        const val = Number(saved[field] || 0)
+        if (val > 0) {
+          const key = `${label}::${zone}`
+          if (!seen.has(key)) {
+            seen.add(key)
+            pests.push({ name: label, count: val, source: "inspection", zone })
+          }
+        }
+      }
+
+      // Rodent captures from desratizacion
+      const captured = Number(saved["cantidad_capturada"] || saved["cantidad_roedores"] || 0)
+      if (captured > 0) {
+        const species = saved["especie_capturada"] || "Roedor"
+        const name = species !== "Otro" ? String(species) : "Roedor"
+        const key = `${name}::${zone}`
+        if (!seen.has(key)) {
+          seen.add(key)
+          pests.push({ name, count: captured, source: "inspection", zone })
+        }
+      }
+    }
+
+    // Pests from area forms (desinsectacion quimica)
+    for (const [catId, areaData] of Object.entries(completedAreaData)) {
+      if (!catId.startsWith("area_")) continue
+      const zone = areaServiceZones[catId.replace("area_", "")] || ""
+
+      const voladores = areaData["plaga_voladores"]
+      if (Array.isArray(voladores)) {
+        for (const p of voladores) {
+          const key = `${p}::${zone}`
+          if (!seen.has(key)) {
+            seen.add(key)
+            pests.push({ name: String(p), count: null, source: "area_form", zone })
+          }
+        }
+      }
+
+      const rastreros = areaData["plaga_rastreros"]
+      if (Array.isArray(rastreros)) {
+        for (const p of rastreros) {
+          const key = `${p}::${zone}`
+          if (!seen.has(key)) {
+            seen.add(key)
+            pests.push({ name: String(p), count: null, source: "area_form", zone })
+          }
+        }
+      }
+
+      const aracnidos = areaData["plaga_aracnidos"]
+      if (Array.isArray(aracnidos)) {
+        for (const p of aracnidos) {
+          const key = `${p}::${zone}`
+          if (!seen.has(key)) {
+            seen.add(key)
+            pests.push({ name: String(p), count: null, source: "area_form", zone })
+          }
+        }
+      }
+
+      const enTransito = areaData["plaga_en_transito"]
+      if (Array.isArray(enTransito)) {
+        for (const p of enTransito) {
+          const key = `${p}::${zone}`
+          if (!seen.has(key)) {
+            seen.add(key)
+            pests.push({ name: String(p), count: null, source: "area_form", zone })
+          }
+        }
+      }
+    }
+
+    return pests
+  }, [inspectedDevices, inspectionSavedData, devices, completedAreaData, areaServiceZones])
+
+  // ── Extract equipment conditions ──
+  const equipmentConditions = useMemo<EquipmentCondition[]>(() => {
+    const conditions: EquipmentCondition[] = []
+
+    for (const deviceId of Array.from(inspectedDevices)) {
+      const saved = inspectionSavedData[deviceId]
+      if (!saved) continue
+      const device = devices.find((d) => d.id === deviceId)
+      if (!device) continue
+      const typeName = device.device_type?.name || device.device_types?.name || "Dispositivo"
+      const zone = device.location_zones?.name || device.location_detail || device.zone_name || ""
+
+      const details: string[] = []
+      let condition = "Ok"
+
+      // Equipment presence
+      if (saved["unidad_presente"] === false) {
+        condition = "Ausente"
+        if (saved["repone_unidad"] === true) details.push("Reemplazado")
+      }
+
+      // Conservation / equipment state
+      const estado = String(saved["estado_equipo"] || saved["estado_conservacion"] || "")
+      if (estado) {
+        if (estado.includes("S") || estado.includes("suc")) { condition = "Sucio"; details.push(estado) }
+        else if (estado.includes("D") || estado.includes("dañ") || estado.includes("dan")) { condition = "Dañado"; details.push(estado) }
+        else if (estado.includes("B") || estado.includes("buen")) { if (condition === "Ok") details.push("Buen estado") }
+        else if (estado === "Extraviada" || estado === "Bloqueada") { condition = estado; details.push(estado) }
+        else if (estado === "Captura" || estado === "Con captura") { details.push("Con captura") }
+      }
+
+      // Adhesive plate saturation
+      const laminaEstado = saved["estado_lamina_adhesiva"]
+      if (laminaEstado) details.push(`Lámina: ${laminaEstado}`)
+
+      // UV tube status
+      const tuboEstado = saved["estado_tubo_uv"]
+      if (tuboEstado) details.push(`Tubo UV: ${tuboEstado}`)
+
+      // Bait consumption
+      const consumo = saved["porcentaje_consumo"]
+      if (consumo) details.push(`Consumo cebo: ${consumo}%`)
+
+      conditions.push({
+        device_id: deviceId,
+        device_name: `${typeName} #${device.device_number || ""}`.trim(),
+        zone,
+        condition,
+        details,
+      })
+    }
+
+    return conditions
+  }, [inspectedDevices, inspectionSavedData, devices])
+
+  // ── Zone summary ──
+  const zoneSummaries = useMemo<ZoneSummary[]>(() => {
+    const zones: Record<string, ZoneSummary> = {}
+
+    for (const deviceId of Array.from(inspectedDevices)) {
+      const device = devices.find((d) => d.id === deviceId)
+      if (!device) continue
+      const zone = device.location_zones?.name || device.location_detail || device.zone_name || "Sin zona"
+      const cat = device.device_type?.service_category || "general"
+      const typeName = device.device_type?.name || device.device_types?.name || "Dispositivo"
+
+      if (!zones[zone]) zones[zone] = { zone, categories: {} }
+      if (!zones[zone].categories[cat]) zones[zone].categories[cat] = { device_count: 0, details: [] }
+      zones[zone].categories[cat].device_count++
+      const detail = `${typeName} #${device.device_number || ""}`.trim()
+      if (!zones[zone].categories[cat].details.includes(detail)) {
+        zones[zone].categories[cat].details.push(detail)
+      }
+    }
+
+    return Object.values(zones)
+  }, [inspectedDevices, devices])
 
   const RECOMMENDATION_PRESETS: { category: string; label: string }[] = [
     // Limpieza
@@ -743,6 +942,9 @@ export function ServiceSummaryStep({
         <nav className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-hide" style={{ scrollbarWidth: "none" }}>
           {[
             { id: "sec-work", icon: FileText, label: "Trabajo" },
+            ...(detectedPests.length > 0 ? [{ id: "sec-pests", icon: Bug, label: "Plagas" }] : []),
+            ...(equipmentConditions.length > 0 ? [{ id: "sec-conditions", icon: Shield, label: "Equipos" }] : []),
+            ...(zoneSummaries.length > 0 ? [{ id: "sec-zones", icon: MapPin, label: "Zonas" }] : []),
             ...(assignments.length > 0 ? [{ id: "sec-products", icon: Package, label: "Productos" }] : []),
             { id: "sec-client", icon: User, label: "Cliente" },
             { id: "sec-photos", icon: Camera, label: "Fotos" },
@@ -759,6 +961,36 @@ export function ServiceSummaryStep({
             </button>
           ))}
         </nav>
+
+        {/* ── Stats Overview ── */}
+        {(inspectedDevices.size > 0 || detectedPests.length > 0 || zoneSummaries.length > 0) && (
+          <div className="flex gap-2 flex-wrap">
+            {inspectedDevices.size > 0 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-gray-200">
+                <Activity className="h-3.5 w-3.5 text-blue-600" />
+                {inspectedDevices.size} dispositivo{inspectedDevices.size !== 1 ? "s" : ""}
+              </span>
+            )}
+            {detectedPests.length > 0 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-gray-200">
+                <Bug className="h-3.5 w-3.5 text-amber-600" />
+                {detectedPests.length} plaga{detectedPests.length !== 1 ? "s" : ""}
+              </span>
+            )}
+            {zoneSummaries.length > 0 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-gray-200">
+                <MapPin className="h-3.5 w-3.5 text-emerald-600" />
+                {zoneSummaries.length} zona{zoneSummaries.length !== 1 ? "s" : ""}
+              </span>
+            )}
+            {assignments.length > 0 && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-gray-200">
+                <Package className="h-3.5 w-3.5 text-purple-600" />
+                {assignments.length} producto{assignments.length !== 1 ? "s" : ""}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* ── Trabajo Realizado ── */}
         <Card id="sec-work" className="border shadow-sm scroll-mt-4">
@@ -778,6 +1010,122 @@ export function ServiceSummaryStep({
             />
           </CardContent>
         </Card>
+
+        {/* ── Plagas Detectadas ── */}
+        {detectedPests.length > 0 && (
+          <Card id="sec-pests" className="border shadow-sm scroll-mt-4">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Bug className="h-4 w-4 text-amber-600" />
+                Plagas Detectadas
+              </CardTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">Evidencia encontrada durante la inspección</p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {(() => {
+                  const grouped: Record<string, DetectedPest[]> = {}
+                  for (const pest of detectedPests) {
+                    const key = pest.zone || "General"
+                    if (!grouped[key]) grouped[key] = []
+                    grouped[key].push(pest)
+                  }
+                  return Object.entries(grouped).map(([zone, pests]) => (
+                    <div key={zone} className="rounded-lg border bg-muted/30 p-3">
+                      {zone !== "General" && (
+                        <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2 flex items-center gap-1">
+                          <MapPin className="h-3 w-3" /> {zone}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        {pests.map((pest) => (
+                          <span key={`${pest.name}-${pest.zone}`} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border text-xs">
+                            <span className="font-medium text-foreground">{pest.name}</span>
+                            {pest.count !== null && (
+                              <span className="text-amber-600 font-bold">{pest.count}</span>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                })()}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* ── Condiciones de Equipos ── */}
+        {equipmentConditions.length > 0 && (
+          <Card id="sec-conditions" className="border shadow-sm scroll-mt-4">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Shield className="h-4 w-4 text-blue-600" />
+                Condiciones de Equipos
+              </CardTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">Estado de cada unidad inspeccionada</p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {equipmentConditions.map((eq) => {
+                  const condColor = eq.condition === "Ok" || eq.condition.includes("Buen")
+                    ? "bg-emerald-100 text-emerald-700 border-emerald-200"
+                    : eq.condition === "Ausente" || eq.condition === "Extraviada"
+                    ? "bg-red-100 text-red-700 border-red-200"
+                    : eq.condition === "Dañado" || eq.condition === "Bloqueada"
+                    ? "bg-amber-100 text-amber-700 border-amber-200"
+                    : "bg-gray-100 text-gray-700 border-gray-200"
+                  return (
+                    <div key={eq.device_id} className="flex items-center justify-between rounded-lg border p-2.5 gap-2">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium truncate">{eq.device_name}</p>
+                        {eq.zone && <p className="text-[10px] text-muted-foreground">{eq.zone}</p>}
+                        {eq.details.length > 0 && (
+                          <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{eq.details.join(" · ")}</p>
+                        )}
+                      </div>
+                      <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full border whitespace-nowrap ${condColor}`}>
+                        {eq.condition}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* ── Resumen por Zonas ── */}
+        {zoneSummaries.length > 0 && (
+          <Card id="sec-zones" className="border shadow-sm scroll-mt-4">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <MapPin className="h-4 w-4 text-emerald-600" />
+                Zonas Tratadas
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {zoneSummaries.map((zs) => (
+                  <div key={zs.zone} className="rounded-lg border bg-muted/30 p-3">
+                    <p className="text-sm font-semibold mb-1.5">{zs.zone}</p>
+                    <div className="space-y-1">
+                      {Object.entries(zs.categories).map(([cat, data]) => (
+                        <div key={cat} className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <Badge variant="secondary" className="text-[10px]">
+                            {SERVICE_CATEGORY_LABELS[cat] || cat}
+                          </Badge>
+                          <span>{data.device_count} dispositivo{data.device_count !== 1 ? "s" : ""}</span>
+                          <span className="text-[10px]">({data.details.join(", ")})</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* ── Materiales Usados ── */}
         {assignments.length > 0 && (

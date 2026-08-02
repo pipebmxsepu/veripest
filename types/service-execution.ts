@@ -163,3 +163,23 @@ export interface SignatureData {
   client_position: string
   satisfaction_rating: number
 }
+
+export interface DetectedPest {
+  name: string
+  count: number | null
+  source: "inspection" | "area_form"
+  zone: string
+}
+
+export interface EquipmentCondition {
+  device_id: string
+  device_name: string
+  zone: string
+  condition: string
+  details: string[]
+}
+
+export interface ZoneSummary {
+  zone: string
+  categories: Record<string, { device_count: number; details: string[] }>
+}
