@@ -78,9 +78,9 @@ export function ManageWarehousesDialog() {
   const loadData = async () => {
     setLoading(true)
     try {
-      const [warehousesData, techniciansData] = await Promise.all([getTechnicianWarehouses(), getTechnicians()])
+      const [warehousesData, techniciansResult] = await Promise.all([getTechnicianWarehouses(), getTechnicians()])
       setWarehouses(warehousesData)
-      setTechnicians(techniciansData)
+      setTechnicians(techniciansResult.success ? techniciansResult.data || [] : [])
     } catch (error) {
       console.error("Error loading data:", error)
     } finally {
