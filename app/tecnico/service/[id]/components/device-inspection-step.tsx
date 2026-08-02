@@ -768,10 +768,10 @@ export function DeviceInspectionStep({
     const grams1 = Number(formData["cantidad_cebo"] ?? formData["cantidad_cebo_gr"] ?? formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
     const grams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
 
-    // Split plates: TUV (cambio_lamina/cambio_placa) vs Captura Viva (reemplazo_lamina) vs Adhesive trap (cambio_tablero)
-    const isTuvPlate = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["cambio_lamina"] === true || formData["cambio_tablero"] === true
+    // Split plates: TUV (cambio_lamina/cambio_placa/uso_laminas) vs Captura Viva (reemplazo_lamina) vs Adhesive trap (cambio_tablero)
+    const isTuvPlate = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["cambio_lamina"] === true || formData["uso_laminas"] === true || formData["cambio_tablero"] === true
     const isCvPlate = formData["reemplazo_lamina"] === true
-    const tuvPlates = isTuvPlate ? Number(formData["cantidad_placas"] ?? formData["cantidad_laminas_usadas"]) || 1 : 0
+    const tuvPlates = isTuvPlate ? Number(formData["cantidad_placas"] ?? formData["cantidad_laminas_usadas"] ?? formData["cantidad_producto"]) || 1 : 0
     const cvPlates = isCvPlate ? Number(formData["cantidad_laminas_usadas"] ?? formData["cantidad_placas"]) || 1 : 0
     const tubes = formData["cambio_tubo"] === true ? 1 : 0
 

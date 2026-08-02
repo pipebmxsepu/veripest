@@ -198,7 +198,8 @@ export function ServiceSummaryStep({
           if (tipoTratamiento) tieneTratamiento = true
           const ubic = saved["ubicacion_tratamiento"] || saved["zona_tratamiento"]
           if (ubic) ubicacion = String(ubic)
-          if (saved["cambio_placa"] === true || saved["cambio_placa_adhesiva"] === true || saved["cambio_lamina"] === true) {
+          // Plate change — DB: "uso_laminas", hardcoded: "cambio_lamina"/"cambio_placa"
+          if (saved["cambio_placa"] === true || saved["cambio_placa_adhesiva"] === true || saved["cambio_lamina"] === true || saved["uso_laminas"] === true) {
             cambioLaminaCount++
           }
           if (saved["cambio_tubo"] === true) {
@@ -207,19 +208,32 @@ export function ServiceSummaryStep({
           if (saved["cambio_tablero"] === true) {
             cambioTableroCount++
           }
-          // Equipment status
+          // Equipment status — DB: "estado", hardcoded: "estado_equipo"/"estado_tubo_uv"
+          const estadoEquipo = saved["estado_equipo"] || saved["estado"]
           if (saved["equipo_operativo"] === true) equipoOperativoCount++
           else if (saved["equipo_operativo"] === false) equipoNoOperativoCount++
           const tuboEstado = saved["estado_tubo_uv"]
           if (tuboEstado) equipoDetailsSet.add(`Tubo UV: ${tuboEstado}`)
-          const laminaEstado = saved["estado_lamina_adhesiva"]
+          // Lamina status — DB: "porcentaje_saturacion", hardcoded: "estado_lamina_adhesiva"
+          const laminaEstado = saved["estado_lamina_adhesiva"] || saved["porcentaje_saturacion"]
           if (laminaEstado) equipoDetailsSet.add(`Lámina: ${laminaEstado}`)
-          // Individual insect counts (TUV lamps)
+          if (estadoEquipo) equipoDetailsSet.add(`Equipo: ${estadoEquipo}`)
+          // Individual insect counts (hardcoded form)
           for (const [field, label] of Object.entries(insectNames)) {
             const qty = Number(saved[field] || 0)
             if (qty > 0) {
               const text = qty === 1 ? `1 ${label}` : `${qty} ${label}`
               if (!insectsFound.some((s) => s.endsWith(label))) insectsFound.push(text)
+            }
+          }
+          // DB form: tipo_insectos multiselect + percentage fields
+          const tipoInsectos = saved["tipo_insectos"]
+          if (Array.isArray(tipoInsectos) && tipoInsectos.length > 0) {
+            for (const insect of tipoInsectos) {
+              const insectLower = String(insect).toLowerCase()
+              if (!insectsFound.some((s) => s.toLowerCase().includes(insectLower))) {
+                insectsFound.push(String(insect))
+              }
             }
           }
           // Adhesive traps: tipo_insecto + cantidad_aproximada
@@ -356,6 +370,19 @@ export function ServiceSummaryStep({
         }
       }
 
+      // DB form: tipo_insectos multiselect (no individual counts)
+      const tipoInsectos = saved["tipo_insectos"]
+      if (Array.isArray(tipoInsectos)) {
+        for (const insect of tipoInsectos) {
+          const insectStr = String(insect)
+          const key = `${insectStr}::${zone}`
+          if (!seen.has(key)) {
+            seen.add(key)
+            pests.push({ name: insectStr, count: null, source: "inspection", zone })
+          }
+        }
+      }
+
       // Adhesive traps: tipo_insecto (select) + cantidad_aproximada (select range)
       if (saved["insectos_capturados"] === true && saved["tipo_insecto"]) {
         const tipoLabel = String(saved["tipo_insecto"])
@@ -454,29 +481,35 @@ export function ServiceSummaryStep({
       const details: string[] = []
       let condition = "Ok"
 
-      // Equipment presence
-      if (saved["unidad_presente"] === false) {
+      // Equipment presence — DB: "equipo_presente", hardcoded: "unidad_presente"
+      if (saved["unidad_presente"] === false || saved["equipo_presente"] === false) {
         condition = "Ausente"
         if (saved["repone_unidad"] === true) details.push("Reemplazado")
       }
 
-      // Conservation / equipment state
-      const estado = String(saved["estado_equipo"] || saved["estado_conservacion"] || "")
+      // Conservation / equipment state — DB: "estado", hardcoded: "estado_equipo"
+      const estado = String(saved["estado_equipo"] || saved["estado"] || saved["estado_conservacion"] || "")
       if (estado) {
         if (estado.includes("S") || estado.includes("suc")) { condition = "Sucio"; details.push(estado) }
         else if (estado.includes("D") || estado.includes("dañ") || estado.includes("dan")) { condition = "Dañado"; details.push(estado) }
-        else if (estado.includes("B") || estado.includes("buen")) { if (condition === "Ok") details.push("Buen estado") }
-        else if (estado === "Extraviada" || estado === "Bloqueada") { condition = estado; details.push(estado) }
+        else if (estado.includes("B") || estado.includes("buen") || estado === "Bien") { if (condition === "Ok") details.push("Buen estado") }
+        else if (estado === "Extraviada" || estado === "Bloqueada" || estado === "Extraviado") { condition = estado; details.push(estado) }
         else if (estado === "Captura" || estado === "Con captura") { details.push("Con captura") }
+        else if (estado === "Saturada") { condition = "Saturada"; details.push("Saturada") }
+        else if (estado === "Mal estado") { condition = "Dañado"; details.push("Mal estado") }
       }
 
-      // Adhesive plate saturation
-      const laminaEstado = saved["estado_lamina_adhesiva"]
+      // Adhesive plate saturation — DB: "porcentaje_saturacion", hardcoded: "estado_lamina_adhesiva"
+      const laminaEstado = saved["estado_lamina_adhesiva"] || saved["porcentaje_saturacion"]
       if (laminaEstado) details.push(`Lámina: ${laminaEstado}`)
 
       // UV tube status
       const tuboEstado = saved["estado_tubo_uv"]
       if (tuboEstado) details.push(`Tubo UV: ${tuboEstado}`)
+
+      // DB: motivo_mal_estado
+      const motivoMalEstado = saved["motivo_mal_estado"]
+      if (motivoMalEstado) details.push(`Motivo: ${motivoMalEstado}`)
 
       // Bait consumption
       const consumo = saved["porcentaje_consumo"]
