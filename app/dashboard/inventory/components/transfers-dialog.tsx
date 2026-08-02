@@ -19,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
-import { ArrowLeftRight, Loader2, ArrowRight, ArrowLeft, ArrowLeftRight as ArrowBoth, Package, MapPin, AlertTriangle, RotateCcw, Search, X } from "lucide-react"
+import { ArrowLeftRight, Loader2, ArrowRight, ArrowLeft, ArrowLeftRight as ArrowBoth, Package, MapPin, AlertTriangle, RotateCcw, Search, X, MessageSquare } from "lucide-react"
 import { getTechnicianWarehouses, getWarehouseTransfers, createWarehouseTransfer, revertWarehouseTransfer } from "@/actions/inventory"
 import { toast } from "sonner"
 import { ConfirmDialog } from "./confirm-dialog"
@@ -168,9 +168,9 @@ export function TransfersDialog({ products, trigger = true, openExternally, onOp
 
   const getTransferDirectionInfo = (type: string) => {
     const config: Record<string, { icon: typeof ArrowRight; color: string; bg: string }> = {
-      main_to_technician: { icon: ArrowRight, color: "text-emerald-700", bg: "bg-emerald-50 border-emerald-200" },
-      technician_to_main: { icon: ArrowLeft, color: "text-blue-700", bg: "bg-blue-50 border-blue-200" },
-      technician_to_technician: { icon: ArrowBoth, color: "text-purple-700", bg: "bg-purple-50 border-purple-200" },
+      main_to_technician: { icon: ArrowRight, color: "text-emerald-700 dark:text-emerald-300", bg: "bg-emerald-50 border-emerald-200 dark:bg-emerald-900/30 dark:border-emerald-700" },
+      technician_to_main: { icon: ArrowLeft, color: "text-blue-700 dark:text-blue-300", bg: "bg-blue-50 border-blue-200 dark:bg-blue-900/30 dark:border-blue-700" },
+      technician_to_technician: { icon: ArrowBoth, color: "text-purple-700 dark:text-purple-300", bg: "bg-purple-50 border-purple-200 dark:bg-purple-900/30 dark:border-purple-700" },
     }
     return config[type] || config.main_to_technician
   }
@@ -261,14 +261,14 @@ export function TransfersDialog({ products, trigger = true, openExternally, onOp
                   onClick={() => setFormData({ ...formData, transfer_type: "main_to_technician", to_warehouse_id: "", from_warehouse_id: "" })}
                   className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all ${
                     formData.transfer_type === "main_to_technician"
-                      ? "border-[#1a1a2e] bg-[#1a1a2e]/5 shadow-sm"
+                      ? "border-primary bg-primary/5 shadow-sm"
                       : "border-border/60 hover:border-border hover:bg-muted/30"
                   }`}
                 >
-                  <div className={`rounded-full p-2 ${formData.transfer_type === "main_to_technician" ? "bg-[#1a1a2e]/10" : "bg-muted"}`}>
-                    <ArrowRight className={`h-5 w-5 ${formData.transfer_type === "main_to_technician" ? "text-[#1a1a2e]" : "text-muted-foreground"}`} />
+                  <div className={`rounded-full p-2 ${formData.transfer_type === "main_to_technician" ? "bg-primary/10" : "bg-muted"}`}>
+                    <ArrowRight className={`h-5 w-5 ${formData.transfer_type === "main_to_technician" ? "text-primary" : "text-muted-foreground"}`} />
                   </div>
-                  <span className={`text-sm font-medium ${formData.transfer_type === "main_to_technician" ? "text-[#1a1a2e]" : "text-muted-foreground"}`}>Bodega → Técnico</span>
+                  <span className={`text-sm font-medium ${formData.transfer_type === "main_to_technician" ? "text-primary" : "text-muted-foreground"}`}>Bodega → Técnico</span>
                   <span className="text-[10px] text-muted-foreground">Enviar producto</span>
                 </button>
                 <button
@@ -276,14 +276,14 @@ export function TransfersDialog({ products, trigger = true, openExternally, onOp
                   onClick={() => setFormData({ ...formData, transfer_type: "technician_to_main", to_warehouse_id: "", from_warehouse_id: "" })}
                   className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all ${
                     formData.transfer_type === "technician_to_main"
-                      ? "border-[#1a1a2e] bg-[#1a1a2e]/5 shadow-sm"
+                      ? "border-primary bg-primary/5 shadow-sm"
                       : "border-border/60 hover:border-border hover:bg-muted/30"
                   }`}
                 >
-                  <div className={`rounded-full p-2 ${formData.transfer_type === "technician_to_main" ? "bg-[#1a1a2e]/10" : "bg-muted"}`}>
-                    <ArrowLeft className={`h-5 w-5 ${formData.transfer_type === "technician_to_main" ? "text-[#1a1a2e]" : "text-muted-foreground"}`} />
+                  <div className={`rounded-full p-2 ${formData.transfer_type === "technician_to_main" ? "bg-primary/10" : "bg-muted"}`}>
+                    <ArrowLeft className={`h-5 w-5 ${formData.transfer_type === "technician_to_main" ? "text-primary" : "text-muted-foreground"}`} />
                   </div>
-                  <span className={`text-sm font-medium ${formData.transfer_type === "technician_to_main" ? "text-[#1a1a2e]" : "text-muted-foreground"}`}>Técnico → Bodega</span>
+                  <span className={`text-sm font-medium ${formData.transfer_type === "technician_to_main" ? "text-primary" : "text-muted-foreground"}`}>Técnico → Bodega</span>
                   <span className="text-[10px] text-muted-foreground">Devolución</span>
                 </button>
               </div>
@@ -327,7 +327,7 @@ export function TransfersDialog({ products, trigger = true, openExternally, onOp
                             <div className={`flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold ${getAvatarColor(wh.technician?.full_name)}`}>{getInitials(wh.technician?.full_name)}</div>
                             <div className="flex flex-col">
                               <span className="font-medium text-sm">{wh.technician?.full_name || "Sin nombre"}</span>
-                              <span className="text-[10px] text-muted-foreground">Bodega principal</span>
+                               <span className="text-[10px] text-muted-foreground">Bodega del técnico</span>
                             </div>
                           </div>
                         </SelectItem>
@@ -352,7 +352,7 @@ export function TransfersDialog({ products, trigger = true, openExternally, onOp
               </div>
 
               <div>
-                <Label className="flex items-center gap-1.5"><span className="text-muted-foreground text-xs">💬</span>Motivo (opcional)</Label>
+                <Label className="flex items-center gap-1.5"><MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />Motivo (opcional)</Label>
                 <Textarea value={formData.reason} onChange={(e) => setFormData({ ...formData, reason: e.target.value })} placeholder="Razón de la transferencia..." rows={2} />
               </div>
 

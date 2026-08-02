@@ -7,7 +7,7 @@ interface SparklineProps {
   width?: number
 }
 
-export function Sparkline({ data, color = "#1a1a2e", height = 32, width = 80 }: SparklineProps) {
+export function Sparkline({ data, color = "hsl(var(--primary))", height = 32, width = 80 }: SparklineProps) {
   if (!data || data.length < 2) return null
 
   const min = Math.min(...data)

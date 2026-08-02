@@ -43,6 +43,9 @@ export function InventoryAlertsCard({ alerts }: InventoryAlertsCardProps) {
   }
 
   const handleResolve = async (alertId: string) => {
+    const alert = alerts.find((a) => a.id === alertId)
+    const confirmed = window.confirm(`¿Marcar como resuelta la alerta "${alert?.product?.name || 'Producto'}"?`)
+    if (!confirmed) return
     const result = await resolveInventoryAlert(alertId)
     if (result.success) {
       toast.success("Alerta resuelta")
@@ -52,13 +55,13 @@ export function InventoryAlertsCard({ alerts }: InventoryAlertsCardProps) {
   }
 
   return (
-    <Card className="border-amber-500/30 bg-amber-500/[0.02]">
+    <Card className="border-amber-500/30 bg-amber-500/[0.05]">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <AlertTriangle className="h-4 w-4 text-amber-500" />
             Alertas de Inventario
-            <Badge variant="secondary" className="text-[10px] px-1.5 py-0 font-normal">{alerts.length}</Badge>
+            <Badge variant="secondary" className="text-[11px] px-1.5 py-0.5 font-normal">{alerts.length}</Badge>
           </CardTitle>
           {alerts.length > 1 && (
             <Button
@@ -78,7 +81,7 @@ export function InventoryAlertsCard({ alerts }: InventoryAlertsCardProps) {
           {(expanded ? alerts : alerts.slice(0, 2)).map((alert) => (
             <div key={alert.id} className="flex items-center justify-between gap-3 rounded-lg border bg-background p-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
-                <Badge className={`${getSeverityColor(alert.severity)} text-[10px] px-1.5 py-0 shrink-0`}>
+                <Badge className={`${getSeverityColor(alert.severity)} text-[11px] px-1.5 py-0.5 shrink-0`}>
                   {getAlertTypeLabel(alert.alert_type)}
                 </Badge>
                 <div className="min-w-0">
@@ -98,9 +101,9 @@ export function InventoryAlertsCard({ alerts }: InventoryAlertsCardProps) {
             </div>
           ))}
           {!expanded && alerts.length > 2 && (
-            <p className="text-[11px] text-muted-foreground text-center">
+            <button onClick={() => setExpanded(true)} className="text-[11px] text-muted-foreground text-center hover:text-foreground transition-colors w-full">
               +{alerts.length - 2} alerta{alerts.length - 2 !== 1 ? "s" : ""} más
-            </p>
+            </button>
           )}
         </div>
       </CardContent>

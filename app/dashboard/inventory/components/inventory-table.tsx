@@ -16,6 +16,7 @@ import { ProductMovementsDialog } from "./product-movements-dialog"
 import { AdjustStockDialog } from "./adjust-stock-dialog"
 import { ConfirmDialog } from "./confirm-dialog"
 import { deleteInventoryProduct } from "@/actions/inventory"
+import { formatCurrency } from "@/lib/utils/format"
 import { toast } from "sonner"
 
 interface InventoryTableProps {
@@ -103,16 +104,12 @@ export function InventoryTable({ products }: InventoryTableProps) {
     toast.success("CSV exportado correctamente")
   }
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", minimumFractionDigits: 0 }).format(amount)
-  }
-
   const getStockStatus = (product: InventoryProduct) => {
     const stock = product.main_warehouse_stock || 0
     const minStock = product.minimum_stock || 0
-    if (stock === 0) return <Badge variant="destructive" className="text-[10px] px-1.5 py-0">Sin Stock</Badge>
-    if (stock <= minStock) return <Badge className="bg-amber-500/10 text-amber-700 border-amber-500/20 text-[10px] px-1.5 py-0">Stock Bajo</Badge>
-    return <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-500/20 text-[10px] px-1.5 py-0">Normal</Badge>
+    if (stock === 0) return <Badge variant="destructive" className="text-[11px] px-1.5 py-0.5">Sin Stock</Badge>
+    if (stock <= minStock) return <Badge className="bg-amber-500/10 text-amber-700 border-amber-500/20 text-[11px] px-1.5 py-0.5">Stock Bajo</Badge>
+    return <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-500/20 text-[11px] px-1.5 py-0.5">Normal</Badge>
   }
 
   const getToxicityBadge = (level?: number) => {
@@ -120,7 +117,7 @@ export function InventoryTable({ products }: InventoryTableProps) {
     const config = TOXICITY_LABELS[level]
     if (!config) return null
     return (
-      <Badge className={`${config.color} text-[10px] px-1.5 py-0 border`} title={config.tooltip}>
+      <Badge className={`${config.color} text-[11px] px-1.5 py-0.5 border`} title={config.tooltip}>
         <Shield className="h-2.5 w-2.5 mr-0.5" />
         {config.label}
       </Badge>
@@ -164,21 +161,24 @@ export function InventoryTable({ products }: InventoryTableProps) {
             <Download className="mr-1.5 h-3.5 w-3.5" />
             CSV
           </Button>
+          <Button variant="outline" size="icon" onClick={exportCSV} className="sm:hidden h-8 w-8 shrink-0">
+            <Download className="h-3.5 w-3.5" />
+          </Button>
         </div>
 
         {/* Advanced Filters */}
         <div className="flex flex-wrap items-center gap-2">
           <Filter className="h-3.5 w-3.5 text-muted-foreground" />
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-            <SelectTrigger className="w-[150px] h-8 text-xs"><SelectValue placeholder="Categoría" /></SelectTrigger>
+            <SelectTrigger className="w-[140px] h-8 text-xs"><SelectValue placeholder="Categoría" /></SelectTrigger>
             <SelectContent>{CATEGORIES.map((c) => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
           </Select>
           <Select value={stockFilter} onValueChange={setStockFilter}>
-            <SelectTrigger className="w-[130px] h-8 text-xs"><SelectValue placeholder="Stock" /></SelectTrigger>
+            <SelectTrigger className="w-[140px] h-8 text-xs"><SelectValue placeholder="Stock" /></SelectTrigger>
             <SelectContent>{STOCK_STATUSES.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
           </Select>
           <Select value={toxicityFilter} onValueChange={setToxicityFilter}>
-            <SelectTrigger className="w-[130px] h-8 text-xs"><SelectValue placeholder="Toxicidad" /></SelectTrigger>
+            <SelectTrigger className="w-[140px] h-8 text-xs"><SelectValue placeholder="Toxicidad" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Todas</SelectItem>
               <SelectItem value="1">Nivel 1 - Baja</SelectItem>
@@ -245,7 +245,7 @@ export function InventoryTable({ products }: InventoryTableProps) {
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Button variant="ghost" size="icon" className="h-7 w-7 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
                             <MoreHorizontal className="h-3.5 w-3.5" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -277,7 +277,7 @@ export function InventoryTable({ products }: InventoryTableProps) {
           <div className="md:hidden space-y-2">
             {filteredProducts.map((product) => (
               <Card key={product.id} className="group">
-                <CardContent className="p-3">
+                <CardContent className="p-4">
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <div className="flex-1 min-w-0">
                       <h3 className="font-medium text-sm truncate">{product.name}</h3>
@@ -307,7 +307,7 @@ export function InventoryTable({ products }: InventoryTableProps) {
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </div>
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
                     <div className="flex justify-between"><span className="text-muted-foreground">Stock:</span><span className="font-bold tabular-nums">{product.main_warehouse_stock || 0} {product.storage_unit}</span></div>
                     <div className="flex justify-between"><span className="text-muted-foreground">Mín:</span><span className="tabular-nums">{product.minimum_stock || 0}</span></div>
                     <div className="flex justify-between"><span className="text-muted-foreground">Costo:</span><span className="font-medium tabular-nums">{formatCurrency(product.average_cost_per_unit || 0)}</span></div>

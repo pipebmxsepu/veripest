@@ -23,6 +23,7 @@ import { toast } from "sonner"
 export function CreateProductDialog() {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
+  const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     name: "",
     internal_code: "",
@@ -51,6 +52,7 @@ export function CreateProductDialog() {
   ]
 
   const applyTemplate = (template: typeof PRODUCT_TEMPLATES[0]) => {
+    setSelectedTemplate(template.name)
     setFormData({
       ...formData,
       name: template.name,
@@ -137,27 +139,31 @@ export function CreateProductDialog() {
           {/* Template Selector */}
           <div className="space-y-2">
             <div className="flex items-center gap-2">
-              <div className="rounded-lg bg-indigo-50 p-1.5">
-                <LayoutTemplate className="h-4 w-4 text-indigo-600" />
+              <div className="rounded-lg bg-indigo-50 dark:bg-indigo-900/30 p-1.5">
+                <LayoutTemplate className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
               </div>
               <h3 className="text-sm font-semibold text-foreground">Usar Template</h3>
             </div>
             <div className="flex flex-wrap gap-2">
               {PRODUCT_TEMPLATES.map((t) => (
-                <button key={t.name} type="button" onClick={() => applyTemplate(t)} className="rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium hover:bg-muted/50 transition-colors">
+                <button key={t.name} type="button" onClick={() => applyTemplate(t)} className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  selectedTemplate === t.name
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border/60 hover:bg-muted/50"
+                }`}>
                   {t.name}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className="h-px bg-border/50" />
+          <div className="h-px bg-border" />
 
           {/* ── Información Básica ── */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <div className="rounded-lg bg-[#1a1a2e]/10 p-1.5">
-                <Package className="h-4 w-4 text-[#1a1a2e]" />
+              <div className="rounded-lg bg-primary/10 p-1.5">
+                <Package className="h-4 w-4 text-primary" />
               </div>
               <h3 className="text-sm font-semibold text-foreground">Información Básica</h3>
             </div>
@@ -226,13 +232,13 @@ export function CreateProductDialog() {
             </div>
           </div>
 
-          <div className="h-px bg-border/50" />
+          <div className="h-px bg-border" />
 
           {/* ── Registros Sanitarios ── */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <div className="rounded-lg bg-amber-50 p-1.5">
-                <Shield className="h-4 w-4 text-amber-600" />
+              <div className="rounded-lg bg-amber-50 dark:bg-amber-900/30 p-1.5">
+                <Shield className="h-4 w-4 text-amber-600 dark:text-amber-400" />
               </div>
               <h3 className="text-sm font-semibold text-foreground">Registros Sanitarios</h3>
             </div>
@@ -258,13 +264,13 @@ export function CreateProductDialog() {
             </div>
           </div>
 
-          <div className="h-px bg-border/50" />
+          <div className="h-px bg-border" />
 
           {/* ── Composición ── */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <div className="rounded-lg bg-blue-50 p-1.5">
-                <Beaker className="h-4 w-4 text-blue-600" />
+              <div className="rounded-lg bg-blue-50 dark:bg-blue-900/30 p-1.5">
+                <Beaker className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               </div>
               <h3 className="text-sm font-semibold text-foreground">Composición</h3>
             </div>
@@ -297,10 +303,10 @@ export function CreateProductDialog() {
                     <SelectValue placeholder="Seleccionar nivel" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="1">Nivel 1 - Bajo</SelectItem>
-                    <SelectItem value="2">Nivel 2 - Moderado</SelectItem>
-                    <SelectItem value="3">Nivel 3 - Alto</SelectItem>
-                    <SelectItem value="4">Nivel 4 - Muy Alto</SelectItem>
+                    <SelectItem value="1">Nivel 1 - Baja</SelectItem>
+                    <SelectItem value="2">Nivel 2 - Media</SelectItem>
+                    <SelectItem value="3">Nivel 3 - Alta</SelectItem>
+                    <SelectItem value="4">Nivel 4 - Extrema</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -317,13 +323,13 @@ export function CreateProductDialog() {
             </div>
           </div>
 
-          <div className="h-px bg-border/50" />
+          <div className="h-px bg-border" />
 
           {/* ── Unidades y Stock ── */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <div className="rounded-lg bg-emerald-50 p-1.5">
-                <Package className="h-4 w-4 text-emerald-600" />
+              <div className="rounded-lg bg-emerald-50 dark:bg-emerald-900/30 p-1.5">
+                <Package className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               </div>
               <h3 className="text-sm font-semibold text-foreground">Unidades y Stock</h3>
             </div>
@@ -394,13 +400,13 @@ export function CreateProductDialog() {
             </div>
           </div>
 
-          <div className="h-px bg-border/50" />
+          <div className="h-px bg-border" />
 
           {/* ── Información Adicional ── */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <div className="rounded-lg bg-purple-50 p-1.5">
-                <FileText className="h-4 w-4 text-purple-600" />
+              <div className="rounded-lg bg-purple-50 dark:bg-purple-900/30 p-1.5">
+                <FileText className="h-4 w-4 text-purple-600 dark:text-purple-400" />
               </div>
               <h3 className="text-sm font-semibold text-foreground">Información Adicional</h3>
             </div>
@@ -436,11 +442,11 @@ export function CreateProductDialog() {
             </div>
           </div>
 
-          <div className="sticky bottom-0 bg-background pt-3 pb-1 -mb-1 border-t border-border/50 flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setOpen(false)} className="text-muted-foreground">
+          <div className="sticky bottom-0 bg-background pt-3 pb-1 border-t border-border flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={loading} className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white">
+            <Button type="submit" disabled={loading}>
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Crear Producto
             </Button>

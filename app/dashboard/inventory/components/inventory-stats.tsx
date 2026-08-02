@@ -3,6 +3,7 @@
 import { Card, CardContent } from "@/components/ui/card"
 import { Package, DollarSign, AlertTriangle, PackageX } from "lucide-react"
 import { Sparkline } from "./sparkline"
+import { formatCurrency } from "@/lib/utils/format"
 
 interface InventoryStatsProps {
   stats: {
@@ -17,14 +18,6 @@ interface InventoryStatsProps {
 }
 
 export function InventoryStats({ stats }: InventoryStatsProps) {
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("es-CL", {
-      style: "currency",
-      currency: "CLP",
-      minimumFractionDigits: 0,
-    }).format(amount)
-  }
-
   const items = [
     {
       title: "Productos",
@@ -80,12 +73,12 @@ export function InventoryStats({ stats }: InventoryStatsProps) {
     <div className="grid gap-3 md:gap-4 grid-cols-2 lg:grid-cols-4">
       {items.map((item) => (
         <Card key={item.title} className="relative overflow-hidden border-0 shadow-sm hover:shadow-md transition-shadow">
-          <div className={`absolute inset-0 bg-gradient-to-br ${item.gradient} opacity-[0.03]`} />
+          <div className={`absolute inset-0 bg-gradient-to-br ${item.gradient} opacity-[0.08]`} />
           <CardContent className="relative p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0 flex-1">
-                <p className="text-[10px] md:text-xs font-medium uppercase tracking-wider text-muted-foreground">{item.title}</p>
-                <p className={`text-xl md:text-2xl font-bold tabular-nums mt-0.5 ${item.valueColor}`}>{item.value}</p>
+                <p className="text-[11px] md:text-xs font-medium uppercase tracking-wider text-muted-foreground">{item.title}</p>
+                <p className={`text-xl md:text-2xl font-bold tabular-nums mt-1.5 ${item.valueColor}`}>{item.value}</p>
                 <p className="text-[10px] md:text-xs text-muted-foreground truncate">{item.subtitle}</p>
               </div>
               <div className="flex flex-col items-end gap-1">
@@ -93,7 +86,7 @@ export function InventoryStats({ stats }: InventoryStatsProps) {
                   <item.icon className={`h-4 w-4 md:h-5 md:w-5 ${item.iconColor}`} />
                 </div>
                 {item.sparkData && item.sparkData.length >= 2 && (
-                  <Sparkline data={item.sparkData} color={item.sparkColor} height={24} width={60} />
+                  <Sparkline data={item.sparkData} color={item.sparkColor} height={32} width={80} />
                 )}
               </div>
             </div>

@@ -47,20 +47,20 @@ export default async function InventoryPage() {
 
       {alerts.length > 0 && <InventoryAlertsCard alerts={alerts} />}
 
-      <Suspense fallback={<div>Cargando estadísticas...</div>}>
+      <Suspense fallback={<div className="grid gap-3 md:gap-4 grid-cols-2 lg:grid-cols-4">{[1,2,3,4].map(i => <div key={i} className="h-24 rounded-lg bg-muted animate-pulse" />)}</div>}>
         <InventoryStats stats={stats} />
       </Suspense>
 
       <Tabs defaultValue="main" className="w-full">
-        <TabsList className="grid w-full max-w-xl grid-cols-6">
-          <TabsTrigger value="main" className="gap-1.5"><Package className="h-3.5 w-3.5" /><span className="hidden sm:inline">Principal</span></TabsTrigger>
-          <TabsTrigger value="technicians" className="gap-1.5"><Users className="h-3.5 w-3.5" /><span className="hidden sm:inline">Técnicos</span></TabsTrigger>
-          <TabsTrigger value="consumption" className="gap-1.5"><Activity className="h-3.5 w-3.5" /><span className="hidden sm:inline">Consumo</span></TabsTrigger>
-          <TabsTrigger value="spending" className="gap-1.5"><DollarSign className="h-3.5 w-3.5" /><span className="hidden sm:inline">Gastos</span></TabsTrigger>
-          <TabsTrigger value="alerts" className="gap-1.5"><AlertTriangle className="h-3.5 w-3.5" /><span className="hidden sm:inline">Alertas</span></TabsTrigger>
+        <TabsList className="grid w-full max-w-2xl grid-cols-3 sm:grid-cols-6">
+          <TabsTrigger value="main" className="gap-1.5"><Package className="h-3.5 w-3.5" /><span className="text-xs sm:text-sm">Principal</span></TabsTrigger>
+          <TabsTrigger value="technicians" className="gap-1.5"><Users className="h-3.5 w-3.5" /><span className="text-xs sm:text-sm">Técnicos</span></TabsTrigger>
+          <TabsTrigger value="consumption" className="gap-1.5"><Activity className="h-3.5 w-3.5" /><span className="text-xs sm:text-sm">Consumo</span></TabsTrigger>
+          <TabsTrigger value="spending" className="gap-1.5"><DollarSign className="h-3.5 w-3.5" /><span className="text-xs sm:text-sm">Gastos</span></TabsTrigger>
+          <TabsTrigger value="alerts" className="gap-1.5"><AlertTriangle className="h-3.5 w-3.5" /><span className="text-xs sm:text-sm">Alertas</span></TabsTrigger>
           <TabsTrigger value="requests" className="relative gap-1.5">
             <ClipboardList className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Solicitudes</span>
+            <span className="text-xs sm:text-sm">Solicitudes</span>
             {pendingRequestsCount > 0 && (
               <span className="absolute -top-1 -right-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white">
                 {pendingRequestsCount}
@@ -87,7 +87,7 @@ export default async function InventoryPage() {
         </TabsContent>
 
         <TabsContent value="technicians" className="space-y-6">
-          <Suspense fallback={<div>Cargando stock de técnicos...</div>}>
+          <Suspense fallback={<div className="space-y-4">{[1,2,3].map(i => <div key={i} className="h-32 rounded-lg bg-muted animate-pulse" />)}</div>}>
             <TechnicianStockDashboard />
           </Suspense>
         </TabsContent>
@@ -113,7 +113,7 @@ export default async function InventoryPage() {
         </TabsContent>
 
         <TabsContent value="alerts" className="space-y-6">
-          <Suspense fallback={<div>Cargando alertas...</div>}>
+          <Suspense fallback={<div className="space-y-4">{[1,2,3].map(i => <div key={i} className="h-20 rounded-lg bg-muted animate-pulse" />)}</div>}>
             <InventoryAlertsWithTransfer products={products} />
           </Suspense>
         </TabsContent>

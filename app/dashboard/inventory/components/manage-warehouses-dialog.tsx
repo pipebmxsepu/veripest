@@ -202,7 +202,8 @@ export function ManageWarehousesDialog() {
 
           {loading ? (
             <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground mr-2" />
+              <span className="text-sm text-muted-foreground">Cargando bodegas...</span>
             </div>
           ) : warehouses.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 text-center">
@@ -221,7 +222,7 @@ export function ManageWarehousesDialog() {
                 return (
                   <div
                     key={warehouse.id}
-                    className="rounded-xl border border-border/50 overflow-hidden transition-all"
+                    className="rounded-xl border overflow-hidden transition-all"
                   >
                     {/* Warehouse header */}
                     <button
@@ -238,14 +239,14 @@ export function ManageWarehousesDialog() {
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         {totalProducts > 0 ? (
-                          <Badge variant="outline" className="text-[10px]">
+                          <Badge variant="outline" className="text-[11px]">
                             {totalProducts} producto{totalProducts !== 1 ? "s" : ""}
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="text-[10px] bg-muted">Vacía</Badge>
+                          <Badge variant="outline" className="text-[11px] bg-muted">Vacía</Badge>
                         )}
                         <Badge
-                          className={`text-[10px] ${warehouse.is_active ? "bg-emerald-500/10 text-emerald-600" : "bg-red-500/10 text-red-600"}`}
+                          className={`text-[11px] ${warehouse.is_active ? "bg-emerald-500/10 text-emerald-600" : "bg-red-500/10 text-red-600"}`}
                         >
                           {warehouse.is_active ? "Activa" : "Inactiva"}
                         </Badge>
@@ -259,7 +260,7 @@ export function ManageWarehousesDialog() {
 
                     {/* Expanded stock view */}
                     {isExpanded && (
-                      <div className="border-t bg-muted/20 px-3 pb-3">
+                      <div className="border-t bg-muted/30 px-3 pb-3">
                         {loadingStock === warehouse.id ? (
                           <div className="flex items-center justify-center py-4">
                             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -270,7 +271,7 @@ export function ManageWarehousesDialog() {
                             <p className="text-xs text-muted-foreground">Sin productos en esta bodega</p>
                           </div>
                         ) : (
-                          <div className="space-y-1.5 pt-2">
+                          <div className="space-y-2 pt-2">
                             {stockItems.map((item) => {
                               const status = getStockStatus(item.current_stock, item.minimum_stock)
                               return (
@@ -296,7 +297,7 @@ export function ManageWarehousesDialog() {
                                       {item.current_stock.toLocaleString("es-CL", { maximumFractionDigits: 2 })}
                                       <span className="text-xs font-normal text-muted-foreground ml-0.5">{item.application_unit}</span>
                                     </span>
-                                    <Badge variant="outline" className={`text-[9px] ${status.color}`}>
+                                    <Badge variant="outline" className={`text-[11px] ${status.color}`}>
                                       {status.label}
                                     </Badge>
                                   </div>
