@@ -120,11 +120,15 @@ export function TechnicianDashboard({
     }
   }, [weekServices, todayServices, upcomingServices])
 
-  // Stats from allServices using client-side todayStr (avoids server timezone mismatch)
-  const todayFromAll = useMemo(() => allServices.filter((s) => s.scheduled_date?.slice(0, 10) === todayStr), [allServices, todayStr])
-  const pendingServices = useMemo(() => todayFromAll.filter((s) => s.status === "scheduled" || s.status === "confirmed"), [todayFromAll])
-  const inProgressServices = useMemo(() => todayFromAll.filter((s) => s.status === "in_progress"), [todayFromAll])
-  const completedServices = useMemo(() => todayFromAll.filter((s) => s.status === "completed"), [todayFromAll])
+  // Stats: count by calendar MONTH (matching the visible calendar), not just today
+  const monthServices = useMemo(() => {
+    const monthPrefix = `${calYear}-${String(calMonth + 1).padStart(2, "0")}`
+    return allServices.filter((s) => s.scheduled_date?.slice(0, 7) === monthPrefix)
+  }, [allServices, calMonth, calYear])
+
+  const pendingServices = useMemo(() => monthServices.filter((s) => s.status === "scheduled" || s.status === "confirmed" || s.status === "pending_validation"), [monthServices])
+  const inProgressServices = useMemo(() => monthServices.filter((s) => s.status === "in_progress"), [monthServices])
+  const completedServices = useMemo(() => monthServices.filter((s) => s.status === "completed" || s.status === "validated"), [monthServices])
 
   const selectedDayServices = useMemo(() => {
     return allServices.filter((s) => s.scheduled_date?.slice(0, 10) === selectedDate)
