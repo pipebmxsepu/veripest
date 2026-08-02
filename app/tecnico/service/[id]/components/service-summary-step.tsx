@@ -248,37 +248,27 @@ export function ServiceSummaryStep({
         }
         const ubicText = ubicacion ? ` en ${ubicacion}` : zoneText
         if (tieneTuv && !tieneTratamiento) {
-          parts.push(`Se realiza mantención de equipo TUV${zoneText}.`)
+          const accion = cambioLaminaCount > 0 ? "lámina adhesiva" : "equipo TUV"
+          parts.push(`Se cambia ${accion} de equipo TUV${zoneText}.`)
         } else if (tieneTratamiento) {
           parts.push(`Se desinsecta${ubicText}.`)
         } else {
           parts.push(`Se desinsecta${zoneText}.`)
         }
 
-        // TUV equipment status summary
-        if (equipoDetailsSet.size > 0) {
-          parts.push(`Equipo: ${Array.from(equipoDetailsSet).join(", ")}.`)
-        }
-
-        // Operational status
-        if (equipoOperativoCount > 0) {
-          parts.push(`${equipoOperativoCount} equipo${equipoOperativoCount !== 1 ? "s" : ""} queda${equipoOperativoCount === 1 ? "" : "n"} operativo${equipoOperativoCount === 1 ? "" : "s"}.`)
-        }
-        if (equipoNoOperativoCount > 0) {
-          parts.push(`${equipoNoOperativoCount} equipo${equipoNoOperativoCount !== 1 ? "s" : ""} no operativo${equipoNoOperativoCount === 1 ? "" : "s"}.`)
-        }
-
         if (insectsFound.length > 0) {
           parts.push(`Se detectan ${insectsFound.join(", ")}.`)
         }
-        if (cambioLaminaCount > 0) {
-          parts.push(`Se ${cambioLaminaCount === 1 ? "cambia" : "cambian"} ${cambioLaminaCount === 1 ? "la lámina adhesiva" : `${cambioLaminaCount} láminas adhesivas`}${zoneText}.`)
-        }
-        if (cambioTableroCount > 0) {
-          parts.push(`Se ${cambioTableroCount === 1 ? "cambia" : "cambian"} ${cambioTableroCount === 1 ? "el tablero adhesivo" : `${cambioTableroCount} tableros adhesivos`}${zoneText}.`)
-        }
-        if (cambioTuboCount > 0) {
-          parts.push(`Se ${cambioTuboCount === 1 ? "cambia" : "cambian"} ${cambioTuboCount === 1 ? "el tubo UV" : `${cambioTuboCount} tubos UV`}${zoneText}.`)
+        if (!tieneTuv) {
+          if (cambioLaminaCount > 0) {
+            parts.push(`Se ${cambioLaminaCount === 1 ? "cambia" : "cambian"} ${cambioLaminaCount === 1 ? "la lámina adhesiva" : `${cambioLaminaCount} láminas adhesivas`}${zoneText}.`)
+          }
+          if (cambioTableroCount > 0) {
+            parts.push(`Se ${cambioTableroCount === 1 ? "cambia" : "cambian"} ${cambioTableroCount === 1 ? "el tablero adhesivo" : `${cambioTableroCount} tableros adhesivos`}${zoneText}.`)
+          }
+          if (cambioTuboCount > 0) {
+            parts.push(`Se ${cambioTuboCount === 1 ? "cambia" : "cambian"} ${cambioTuboCount === 1 ? "el tubo UV" : `${cambioTuboCount} tubos UV`}${zoneText}.`)
+          }
         }
       }
 
