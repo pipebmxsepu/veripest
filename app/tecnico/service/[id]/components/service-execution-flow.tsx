@@ -115,7 +115,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           const grams1 = Number(fd["cantidad_cebo"] ?? fd["cantidad_cebo_gr"] ?? fd["cantidad_cebo_gr_1"] ?? fd["gramos_cebo_1"] ?? 0)
           const grams2 = Number(fd["cantidad_cebo_ausente"] ?? fd["cantidad_cebo_gr_2"] ?? fd["gramos_cebo_2"] ?? 0)
 
-          const isTuvPlate = fd["cambio_placa"] === true || fd["cambio_placa_adhesiva"] === true || fd["cambio_lamina"] === true
+          const isTuvPlate = fd["cambio_placa"] === true || fd["cambio_placa_adhesiva"] === true || fd["cambio_lamina"] === true || fd["cambio_tablero"] === true
           const isCvPlate = fd["reemplazo_lamina"] === true
           const tuvPlates = isTuvPlate ? Number(fd["cantidad_placas"] ?? fd["cantidad_laminas_usadas"]) || 1 : 0
           const cvPlates = isCvPlate ? Number(fd["cantidad_laminas_usadas"] ?? fd["cantidad_placas"]) || 1 : 0

@@ -174,6 +174,7 @@ export function ServiceSummaryStep({
         let ubicacion = ""
         let cambioLaminaCount = 0
         let cambioTuboCount = 0
+        let cambioTableroCount = 0
         const insectNames: Record<string, string> = {
           moscas: "moscas", moscas_metalicas: "moscas metálicas", moscas_cadavericas: "moscas cadavéricas",
           drosofilas: "drosófilas", avispas: "avispas", zancudos: "zancudos", polillas: "polillas",
@@ -192,12 +193,25 @@ export function ServiceSummaryStep({
           if (saved["cambio_tubo"] === true) {
             cambioTuboCount++
           }
+          if (saved["cambio_tablero"] === true) {
+            cambioTableroCount++
+          }
+          // Individual insect counts (TUV lamps)
           for (const [field, label] of Object.entries(insectNames)) {
             const qty = Number(saved[field] || 0)
             if (qty > 0) {
               const text = qty === 1 ? `1 ${label}` : `${qty} ${label}`
               if (!insectsFound.some((s) => s.endsWith(label))) insectsFound.push(text)
             }
+          }
+          // Adhesive traps: tipo_insecto + cantidad_aproximada
+          if (saved["insectos_capturados"] === true && saved["tipo_insecto"]) {
+            const tipoLabel = String(saved["tipo_insecto"])
+            const tipoFinal = saved["tipo_insecto_otro"] && tipoLabel === "Otro" ? String(saved["tipo_insecto_otro"]) : tipoLabel
+            const plural = tipoFinal.endsWith("a") ? `${tipoFinal}s` : `${tipoFinal}s`
+            const rango = saved["cantidad_aproximada"] ? String(saved["cantidad_aproximada"]) : ""
+            const text = rango ? `${rango} ${plural.toLowerCase()}` : plural.toLowerCase()
+            if (!insectsFound.some((s) => s.toLowerCase().includes(plural.toLowerCase()))) insectsFound.push(text)
           }
         }
         const ubicText = ubicacion ? ` en ${ubicacion}` : zoneText
@@ -211,6 +225,9 @@ export function ServiceSummaryStep({
         }
         if (cambioLaminaCount > 0) {
           parts.push(`Se ${cambioLaminaCount === 1 ? "cambia" : "cambian"} ${cambioLaminaCount === 1 ? "la lámina adhesiva" : `${cambioLaminaCount} láminas adhesivas`}${zoneText}.`)
+        }
+        if (cambioTableroCount > 0) {
+          parts.push(`Se ${cambioTableroCount === 1 ? "cambia" : "cambian"} ${cambioTableroCount === 1 ? "el tablero adhesivo" : `${cambioTableroCount} tableros adhesivos`}${zoneText}.`)
         }
         if (cambioTuboCount > 0) {
           parts.push(`Se ${cambioTuboCount === 1 ? "cambia" : "cambian"} ${cambioTuboCount === 1 ? "el tubo UV" : `${cambioTuboCount} tubos UV`}${zoneText}.`)
@@ -292,6 +309,23 @@ export function ServiceSummaryStep({
             seen.add(key)
             pests.push({ name: label, count: val, source: "inspection", zone })
           }
+        }
+      }
+
+      // Adhesive traps: tipo_insecto (select) + cantidad_aproximada (select range)
+      if (saved["insectos_capturados"] === true && saved["tipo_insecto"]) {
+        const tipoLabel = String(saved["tipo_insecto"])
+        const tipoFinal = saved["tipo_insecto_otro"] && tipoLabel === "Otro" ? String(saved["tipo_insecto_otro"]) : tipoLabel
+        const rango = saved["cantidad_aproximada"] ? String(saved["cantidad_aproximada"]) : null
+        const countApprox = rango === "Más de 50" ? 50
+          : rango === "21-50" ? 35
+          : rango === "6-20" ? 13
+          : rango === "1-5" ? 3
+          : null
+        const key = `${tipoFinal}::${zone}`
+        if (!seen.has(key)) {
+          seen.add(key)
+          pests.push({ name: tipoFinal, count: countApprox, source: "inspection", zone })
         }
       }
 
