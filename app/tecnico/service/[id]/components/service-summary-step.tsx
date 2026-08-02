@@ -176,9 +176,12 @@ export function ServiceSummaryStep({
         let cambioLaminaCount = 0
         let cambioTuboCount = 0
         let cambioTableroCount = 0
+        let equipoOperativoCount = 0
+        let equipoNoOperativoCount = 0
+        const equipoDetailsSet = new Set<string>()
         const insectNames: Record<string, string> = {
           moscas: "moscas", moscas_metalicas: "moscas metálicas", moscas_cadavericas: "moscas cadavéricas",
-          drosofilas: "drosófilas", avispas: "avispas", zancudos: "zancudos", polillas: "polillas",
+          drosofilas: "drosófilas", avispas: "avispas", zancudos_mosquitos: "zancudos/mosquitos", polillas: "polillas",
           otros_insectos: "otros insectos", cucarachas: "cucarachas", mosquitos: "mosquitos",
         }
         const insectsFound: string[] = []
@@ -197,6 +200,13 @@ export function ServiceSummaryStep({
           if (saved["cambio_tablero"] === true) {
             cambioTableroCount++
           }
+          // Equipment status
+          if (saved["equipo_operativo"] === true) equipoOperativoCount++
+          else if (saved["equipo_operativo"] === false) equipoNoOperativoCount++
+          const tuboEstado = saved["estado_tubo_uv"]
+          if (tuboEstado) equipoDetailsSet.add(`Tubo UV: ${tuboEstado}`)
+          const laminaEstado = saved["estado_lamina_adhesiva"]
+          if (laminaEstado) equipoDetailsSet.add(`Lámina: ${laminaEstado}`)
           // Individual insect counts (TUV lamps)
           for (const [field, label] of Object.entries(insectNames)) {
             const qty = Number(saved[field] || 0)
@@ -221,6 +231,20 @@ export function ServiceSummaryStep({
         } else {
           parts.push(`Se desinsecta${zoneText}.`)
         }
+
+        // TUV equipment status summary
+        if (equipoDetailsSet.size > 0) {
+          parts.push(`Equipo: ${Array.from(equipoDetailsSet).join(", ")}.`)
+        }
+
+        // Operational status
+        if (equipoOperativoCount > 0) {
+          parts.push(`${equipoOperativoCount} equipo${equipoOperativoCount !== 1 ? "s" : ""} queda${equipoOperativoCount === 1 ? "" : "n"} operativo${equipoOperativoCount === 1 ? "" : "s"}.`)
+        }
+        if (equipoNoOperativoCount > 0) {
+          parts.push(`${equipoNoOperativoCount} equipo${equipoNoOperativoCount !== 1 ? "s" : ""} no operativo${equipoNoOperativoCount === 1 ? "" : "s"}.`)
+        }
+
         if (insectsFound.length > 0) {
           parts.push(`Se detectan ${insectsFound.join(", ")}.`)
         }
@@ -307,7 +331,7 @@ export function ServiceSummaryStep({
         moscas_cadavericas: "Moscas cadavéricas",
         drosofilas: "Drosófilas",
         avispas: "Avispas",
-        zancudos: "Zancudos/Mosquitos",
+        zancudos_mosquitos: "Zancudos/Mosquitos",
         polillas: "Polillas",
         otros_insectos: "Otros insectos",
         cucarachas: "Cucarachas",
@@ -1210,18 +1234,24 @@ export function ServiceSummaryStep({
         )}
 
         {/* ── Materiales Usados ── */}
-        {assignments.length > 0 && (
-          <Card id="sec-products" className="border shadow-sm scroll-mt-4">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Package className="h-4 w-4" />
-                Productos Utilizados
-              </CardTitle>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Selecciona el producto de tu bodega para cada material
-              </p>
-            </CardHeader>
-            <CardContent className="space-y-4">
+        <Card id="sec-products" className="border shadow-sm scroll-mt-4">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Package className="h-4 w-4" />
+              Productos Utilizados
+            </CardTitle>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Selecciona el producto de tu bodega para cada material
+            </p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {assignments.length === 0 ? (
+              <div className="text-center py-6">
+                <Package className="h-8 w-8 mx-auto text-muted-foreground/40 mb-2" />
+                <p className="text-sm text-muted-foreground">No se consumieron materiales en esta visita</p>
+                <p className="text-xs text-muted-foreground/60 mt-1">Si cambiaste láminas, tubos o cebos, revisa que las inspecciones estén guardadas</p>
+              </div>
+            ) : (<>
               {/* Summary of auto-calculated materials */}
               <div className="bg-[#1a1a2e]/5 border border-[#1a1a2e]/20 rounded-xl p-3">
                 <div className="flex items-center gap-2 mb-2">
@@ -1460,9 +1490,9 @@ export function ServiceSummaryStep({
                   Si algún producto no tiene stock suficiente, se registrará como déficit y la administración lo ajustará.
                 </p>
               )}
-            </CardContent>
-          </Card>
-        )}
+            </>)}
+          </CardContent>
+        </Card>
 
         {/* ── Datos del Representante ── */}
         <Card id="sec-client" className="border shadow-sm scroll-mt-4">
