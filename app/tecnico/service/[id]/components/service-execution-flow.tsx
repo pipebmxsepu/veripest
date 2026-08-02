@@ -302,8 +302,9 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     }
   }
 
-  async function handleDeviceInspected(deviceId: string, materials: Partial<AccumulatedMaterials>) {
+  async function handleDeviceInspected(deviceId: string, materials: Partial<AccumulatedMaterials>, formData: Record<string, unknown>) {
     setInspectedDevices((prev) => new Set(prev).add(deviceId))
+    setInspectionSavedData((prev) => ({ ...prev, [deviceId]: formData }))
 
     // Propagate materials to parent accumulated state
     setAccumulatedMaterials((prev) => ({

@@ -172,6 +172,7 @@ export function ServiceSummaryStep({
       // ── DESINSECTACIÓN ──
       else if (cat === "desinsectacion" || cat === "desinsectación") {
         let tieneTratamiento = false
+        let tieneTuv = false
         let ubicacion = ""
         let cambioLaminaCount = 0
         let cambioTuboCount = 0
@@ -179,6 +180,10 @@ export function ServiceSummaryStep({
         let equipoOperativoCount = 0
         let equipoNoOperativoCount = 0
         const equipoDetailsSet = new Set<string>()
+        const isUVLampName = (n: string) => {
+          const nl = n.toLowerCase()
+          return nl.includes("tuv") || nl.includes("uv") || nl.includes("lampara") || nl.includes("lámpara") || nl.includes("luz") || nl.includes("electro") || nl.includes("insectocutor") || nl.includes("control de vuelo") || nl.includes("equipo uv")
+        }
         const insectNames: Record<string, string> = {
           moscas: "moscas", moscas_metalicas: "moscas metálicas", moscas_cadavericas: "moscas cadavéricas",
           drosofilas: "drosófilas", avispas: "avispas", zancudos_mosquitos: "zancudos/mosquitos", polillas: "polillas",
@@ -187,6 +192,8 @@ export function ServiceSummaryStep({
         const insectsFound: string[] = []
         for (const device of data.devices) {
           const saved = inspectionSavedData[device.id] || {}
+          const typeName = device.device_type?.name || device.device_types?.name || ""
+          if (isUVLampName(typeName)) tieneTuv = true
           const tipoTratamiento = saved["tipo_tratamiento"] || saved["metodologia"]
           if (tipoTratamiento) tieneTratamiento = true
           const ubic = saved["ubicacion_tratamiento"] || saved["zona_tratamiento"]
@@ -226,7 +233,9 @@ export function ServiceSummaryStep({
           }
         }
         const ubicText = ubicacion ? ` en ${ubicacion}` : zoneText
-        if (tieneTratamiento) {
+        if (tieneTuv && !tieneTratamiento) {
+          parts.push(`Se realiza mantención de equipo TUV${zoneText}.`)
+        } else if (tieneTratamiento) {
           parts.push(`Se desinsecta${ubicText}.`)
         } else {
           parts.push(`Se desinsecta${zoneText}.`)

@@ -42,7 +42,7 @@ interface DeviceInspectionStepProps {
   executionId: string
   devices: any[]
   availableProducts: any[]
-  onDeviceInspected: (deviceId: string, materials: Partial<AccumulatedMaterials>) => void
+  onDeviceInspected: (deviceId: string, materials: Partial<AccumulatedMaterials>, formData: Record<string, unknown>) => void
   onComplete: (materials: AccumulatedMaterials, savedData: Record<string, Record<string, unknown>>, inspectedIds: Set<string>) => void
   onBack?: () => void
   locationCoords: GPSCoordinates | null
@@ -814,7 +814,7 @@ export function DeviceInspectionStep({
     // Update per-device tracking
     setDeviceMaterialsMap((prev) => ({ ...prev, [currentDevice.id]: newDeviceMaterials }))
     setAccumulated(nextAccumulated)
-    onDeviceInspected(currentDevice.id, newDeviceMaterials)
+    onDeviceInspected(currentDevice.id, newDeviceMaterials, { ...formData })
 
     // Don't auto-advance: let the user navigate manually or use "Continuar al siguiente paso".
     // If this was the last device, the completion button below will call onComplete.
