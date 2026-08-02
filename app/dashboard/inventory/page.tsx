@@ -9,6 +9,7 @@ import { ManageWarehousesDialog } from "./components/manage-warehouses-dialog"
 import { TransfersDialog } from "./components/transfers-dialog"
 import { TechnicianStockDashboard } from "./components/technician-stock-dashboard"
 import { InventoryAlertsPanel } from "./components/inventory-alerts-panel"
+import { InventoryAlertsWithTransfer } from "./components/inventory-alerts-with-transfer"
 import { StockRequestsPanel } from "./components/stock-requests-panel"
 import { ServiceConsumptionPanel } from "./components/service-consumption-panel"
 import { TechnicianSpendingPanel } from "./components/technician-spending-panel"
@@ -113,7 +114,7 @@ export default async function InventoryPage() {
 
         <TabsContent value="alerts" className="space-y-6">
           <Suspense fallback={<div>Cargando alertas...</div>}>
-            <InventoryAlertsPanel />
+            <InventoryAlertsWithTransfer products={products} />
           </Suspense>
         </TabsContent>
 

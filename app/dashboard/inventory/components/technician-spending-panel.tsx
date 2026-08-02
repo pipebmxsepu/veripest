@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { DollarSign, Package, Wrench, TrendingUp, BarChart3 } from "lucide-react"
+import { DollarSign, Package, Wrench, TrendingUp, BarChart3, AlertTriangle } from "lucide-react"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
 
 interface SpendingRecord {
@@ -29,6 +29,10 @@ const formatCurrency = (amount: number) => {
 export function TechnicianSpendingPanel({ records }: TechnicianSpendingPanelProps) {
   const totalCompanySpent = records.reduce((sum, r) => sum + r.total_spent, 0)
   const totalServices = new Set(records.flatMap((r) => Array.from({ length: r.service_count }))).size
+  const avgSpent = records.length > 0 ? totalCompanySpent / records.length : 0
+
+  // Flag technicians spending 3x average
+  const highSpenders = records.filter((r) => r.total_spent > avgSpent * 3 && records.length > 1)
 
   // Chart data
   const chartData = records.slice(0, 8).map((r) => ({
@@ -116,7 +120,15 @@ export function TechnicianSpendingPanel({ records }: TechnicianSpendingPanelProp
                     {idx + 1}
                   </div>
                   <div>
-                    <p className="font-semibold">{record.technician_name}</p>
+                    <p className="font-semibold flex items-center gap-2">
+                      {record.technician_name}
+                      {highSpenders.some((h) => h.technician_id === record.technician_id) && (
+                        <Badge variant="outline" className="text-[9px] bg-amber-50 text-amber-700 border-amber-200">
+                          <AlertTriangle className="h-2.5 w-2.5 mr-0.5" />
+                          Gasto alto
+                        </Badge>
+                      )}
+                    </p>
                     <div className="flex items-center gap-3 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1">
                         <Package className="h-3 w-3" />

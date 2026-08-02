@@ -23,6 +23,7 @@ import {
   Package,
   Loader2,
   InboxIcon,
+  CircleDot,
 } from "lucide-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
@@ -61,6 +62,8 @@ export function StockRequestsPanel({ requests }: StockRequestsPanelProps) {
 
   const pending = requests.filter((r) => r.status === "pending")
   const processed = requests.filter((r) => r.status !== "pending")
+  const approved = requests.filter((r) => r.status === "approved")
+  const rejected = requests.filter((r) => r.status === "rejected")
 
   const openReview = (request: StockRequest, action: "approved" | "rejected") => {
     setAdminNotes("")
@@ -141,6 +144,36 @@ export function StockRequestsPanel({ requests }: StockRequestsPanelProps) {
             </p>
           )}
 
+          {/* Timeline */}
+          <div className="flex items-center gap-1.5 mt-2 mb-1">
+            <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+              <CircleDot className="h-2.5 w-2.5 text-blue-500" />
+              <span>Solicitado {format(new Date(req.created_at), "dd MMM, HH:mm", { locale: es })}</span>
+            </div>
+            {req.status !== "pending" && req.reviewed_at && (
+              <>
+                <div className="h-px flex-1 bg-border" />
+                <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                  {req.status === "approved" ? (
+                    <CheckCircle2 className="h-2.5 w-2.5 text-green-500" />
+                  ) : (
+                    <XCircle className="h-2.5 w-2.5 text-red-500" />
+                  )}
+                  <span>{req.status === "approved" ? "Aprobado" : "Rechazado"} {format(new Date(req.reviewed_at), "dd MMM, HH:mm", { locale: es })}</span>
+                </div>
+              </>
+            )}
+            {req.status === "pending" && (
+              <>
+                <div className="h-px flex-1 bg-border border-dashed" />
+                <div className="flex items-center gap-1 text-[10px] text-amber-500">
+                  <Clock className="h-2.5 w-2.5" />
+                  <span>Pendiente</span>
+                </div>
+              </>
+            )}
+          </div>
+
           <div className="flex items-center justify-between mt-3">
             <span className="text-xs text-muted-foreground">
               {format(new Date(req.created_at), "dd MMM yyyy, HH:mm", { locale: es })}
@@ -175,6 +208,28 @@ export function StockRequestsPanel({ requests }: StockRequestsPanelProps) {
 
   return (
     <>
+      {/* Summary */}
+      <div className="grid grid-cols-3 gap-3 mb-4">
+        <Card>
+          <CardContent className="p-3 text-center">
+            <p className="text-xl font-bold text-amber-600">{pending.length}</p>
+            <p className="text-[10px] text-muted-foreground">Pendientes</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-3 text-center">
+            <p className="text-xl font-bold text-green-600">{approved.length}</p>
+            <p className="text-[10px] text-muted-foreground">Aprobadas</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-3 text-center">
+            <p className="text-xl font-bold text-red-600">{rejected.length}</p>
+            <p className="text-[10px] text-muted-foreground">Rechazadas</p>
+          </CardContent>
+        </Card>
+      </div>
+
       <Tabs defaultValue="pending" className="w-full">
         <TabsList className="grid w-full max-w-xs grid-cols-2 mb-4">
           <TabsTrigger value="pending" className="relative">

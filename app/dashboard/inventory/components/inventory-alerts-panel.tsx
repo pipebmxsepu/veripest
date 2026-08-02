@@ -12,7 +12,7 @@ import { generateInventoryAlerts, getRechargeRecommendations } from "@/actions/i
 import type { InventoryAlertItem } from "@/actions/inventory-alerts"
 import { toast } from "sonner"
 
-export function InventoryAlertsPanel() {
+export function InventoryAlertsPanel({ onTransferRequest }: { onTransferRequest?: (productId: string) => void }) {
   const [alerts, setAlerts] = useState<InventoryAlertItem[]>([])
   const [recommendations, setRecommendations] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -237,8 +237,8 @@ export function InventoryAlertsPanel() {
                         ))}
                       </div>
                       <Separator className="my-3" />
-                      <Button variant="outline" size="sm" className="w-full bg-transparent">
-                        Crear Transferencia para {rec.technician}
+                      <Button variant="outline" size="sm" className="w-full bg-transparent" onClick={() => onTransferRequest?.(item.productId)}>
+                        Transferir {item.productName} a {rec.technician}
                       </Button>
                     </div>
                   ))}

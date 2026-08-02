@@ -48,6 +48,69 @@ export async function getInventoryProducts(): Promise<InventoryProduct[]> {
   return products || []
 }
 
+export async function getInventoryProductsPaginated(
+  page: number = 1,
+  pageSize: number = 20,
+  filters?: {
+    search?: string
+    category?: string
+    stockStatus?: string
+    toxicityLevel?: number
+  }
+): Promise<{ products: InventoryProduct[]; total: number; page: number; pageSize: number }> {
+  const auth = await checkAuth()
+  if (!auth.success) return { products: [], total: 0, page, pageSize }
+
+  const supabase = await createClient()
+  let query = supabase
+    .from("inventory_products")
+    .select("*", { count: "exact" })
+    .eq("is_active", true)
+
+  if (filters?.search) {
+    query = query.or(`name.ilike.%${filters.search}%,internal_code.ilike.%${filters.search}%,brand.ilike.%${filters.search}%`)
+  }
+  if (filters?.category && filters.category !== "all") {
+    query = query.eq("service_category", filters.category)
+  }
+  if (filters?.toxicityLevel) {
+    query = query.eq("toxicity_level", filters.toxicityLevel)
+  }
+
+  const from = (page - 1) * pageSize
+  const to = from + pageSize - 1
+
+  const { data, error, count } = await query
+    .order("name")
+    .range(from, to)
+
+  if (error) {
+    console.error("Error fetching paginated products:", error)
+    return { products: [], total: 0, page, pageSize }
+  }
+
+  let products = data || []
+
+  // Stock status filter must be done in JS since it's computed
+  if (filters?.stockStatus && filters.stockStatus !== "all") {
+    products = products.filter((p) => {
+      const stock = p.main_warehouse_stock || 0
+      const min = p.minimum_stock || 0
+      if (filters.stockStatus === "out") return stock === 0
+      if (filters.stockStatus === "low") return stock > 0 && stock <= min
+      if (filters.stockStatus === "normal") return stock > min
+      return true
+    })
+  }
+
+  return {
+    products,
+    total: count || 0,
+    page,
+    pageSize,
+  }
+}
+
 export async function getInventoryProductById(productId: string): Promise<InventoryProduct | null> {
   const auth = await checkAuth()
   if (!auth.success) return null
@@ -580,6 +643,55 @@ export async function getWarehouseTransfers(): Promise<WarehouseTransfer[]> {
   }
 
   return transfers || []
+}
+
+export async function revertWarehouseTransfer(transferId: string): Promise<{ success: boolean; error?: string }> {
+  const auth = await checkAuth()
+  if (!auth.success) return { success: false, error: "No autenticado" }
+
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "No autenticado" }
+
+  // Get the transfer
+  const { data: transfer, error: fetchError } = await supabase
+    .from("warehouse_transfers")
+    .select("*")
+    .eq("id", transferId)
+    .single()
+
+  if (fetchError || !transfer) return { success: false, error: "Transferencia no encontrada" }
+
+  // Check if transfer is recent (within 24 hours)
+  const transferDate = new Date(transfer.created_at)
+  const now = new Date()
+  const hoursDiff = (now.getTime() - transferDate.getTime()) / (1000 * 60 * 60)
+  if (hoursDiff > 24) return { success: false, error: "Solo se pueden revertir transferencias de las últimas 24 horas" }
+
+  // Reverse the transfer
+  const reverseType = transfer.transfer_type === "main_to_technician" ? "technician_to_main" : "main_to_technician"
+
+  const { error: reverseError } = await supabase.from("warehouse_transfers").insert({
+    company_id: transfer.company_id,
+    product_id: transfer.product_id,
+    transfer_type: reverseType,
+    from_warehouse_id: transfer.to_warehouse_id,
+    to_warehouse_id: transfer.from_warehouse_id,
+    quantity: transfer.quantity,
+    reason: `Reversión de transferencia ${transferId.slice(0, 8)}`,
+    authorized_by: user.id,
+  })
+
+  if (reverseError) {
+    console.error("Error reverting transfer:", reverseError)
+    return { success: false, error: "Error al revertir la transferencia" }
+  }
+
+  revalidatePath("/dashboard/inventory")
+  return { success: true }
 }
 
 export async function createWarehouseTransfer(transferData: {

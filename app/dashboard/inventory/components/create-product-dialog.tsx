@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Plus, Loader2, Beaker, Shield, Package, FileText, Tag, FlaskConical, Hash, Boxes } from "lucide-react"
+import { Plus, Loader2, Beaker, Shield, Package, FileText, Tag, FlaskConical, Hash, Boxes, LayoutTemplate } from "lucide-react"
 import { createInventoryProduct } from "@/actions/inventory"
 import { toast } from "sonner"
 
@@ -42,6 +42,26 @@ export function CreateProductDialog() {
     storage_conditions: "",
     expiration_months: "",
   })
+
+  const PRODUCT_TEMPLATES = [
+    { name: "Rodenticida bloques", category: "desratizacion", unit: "kg", appUnit: "gr", conversion: "1000", toxicity: "3", desc: "Cebo rodenticida en forma de bloque para control de roedores" },
+    { name: "Insecticida líquido", category: "desinsectacion", unit: "lt", appUnit: "ml", conversion: "1000", toxicity: "2", desc: "Insecticida líquido de uso general para control de insectos" },
+    { name: "Gel USB / Insecticida gel", category: "desinsectacion", unit: "unit", appUnit: "unit", conversion: "1", toxicity: "2", desc: "Gel insecticida en jeringa para aplicación precisa" },
+    { name: "Desinfectante", category: "sanitizacion", unit: "lt", appUnit: "ml", conversion: "1000", toxicity: "1", desc: "Desinfectante de amplio espectro para superficies" },
+  ]
+
+  const applyTemplate = (template: typeof PRODUCT_TEMPLATES[0]) => {
+    setFormData({
+      ...formData,
+      name: template.name,
+      service_category: template.category,
+      storage_unit: template.unit,
+      application_unit: template.appUnit,
+      conversion_factor: template.conversion,
+      toxicity_level: template.toxicity,
+      description: template.desc,
+    })
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -114,6 +134,25 @@ export function CreateProductDialog() {
           <DialogDescription>Registra un nuevo producto químico en el inventario.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-5">
+          {/* Template Selector */}
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <div className="rounded-lg bg-indigo-50 p-1.5">
+                <LayoutTemplate className="h-4 w-4 text-indigo-600" />
+              </div>
+              <h3 className="text-sm font-semibold text-foreground">Usar Template</h3>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {PRODUCT_TEMPLATES.map((t) => (
+                <button key={t.name} type="button" onClick={() => applyTemplate(t)} className="rounded-lg border border-border/60 px-3 py-1.5 text-xs font-medium hover:bg-muted/50 transition-colors">
+                  {t.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="h-px bg-border/50" />
+
           {/* ── Información Básica ── */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">

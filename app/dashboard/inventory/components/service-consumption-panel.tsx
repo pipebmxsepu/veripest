@@ -40,6 +40,7 @@ export function ServiceConsumptionPanel({ records }: ServiceConsumptionPanelProp
   const [search, setSearch] = useState("")
   const [productFilter, setProductFilter] = useState("all")
   const [techFilter, setTechFilter] = useState("all")
+  const [dateRange, setDateRange] = useState("all")
 
   const uniqueProducts = [...new Map(records.map((r) => [r.product_id, r.product_name])).entries()]
     .map(([id, name]) => ({ id, name }))
@@ -58,7 +59,17 @@ export function ServiceConsumptionPanel({ records }: ServiceConsumptionPanelProp
       r.location_name.toLowerCase().includes(search.toLowerCase())
     const matchesProduct = productFilter === "all" || r.product_id === productFilter
     const matchesTech = techFilter === "all" || r.technician_id === techFilter
-    return matchesSearch && matchesProduct && matchesTech
+
+    let matchesDate = true
+    if (dateRange !== "all") {
+      const recordDate = new Date(r.service_date)
+      const now = new Date()
+      if (dateRange === "7d") matchesDate = (now.getTime() - recordDate.getTime()) <= 7 * 24 * 60 * 60 * 1000
+      else if (dateRange === "30d") matchesDate = (now.getTime() - recordDate.getTime()) <= 30 * 24 * 60 * 60 * 1000
+      else if (dateRange === "90d") matchesDate = (now.getTime() - recordDate.getTime()) <= 90 * 24 * 60 * 60 * 1000
+    }
+
+    return matchesSearch && matchesProduct && matchesTech && matchesDate
   })
 
   const totalUsed = filtered.reduce((sum, r) => sum + r.quantity_used, 0)
@@ -167,6 +178,17 @@ export function ServiceConsumptionPanel({ records }: ServiceConsumptionPanelProp
             className="pl-9"
           />
         </div>
+        <Select value={dateRange} onValueChange={setDateRange}>
+          <SelectTrigger className="w-full sm:w-[150px]">
+            <SelectValue placeholder="Período" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Todo el tiempo</SelectItem>
+            <SelectItem value="7d">Últimos 7 días</SelectItem>
+            <SelectItem value="30d">Últimos 30 días</SelectItem>
+            <SelectItem value="90d">Últimos 90 días</SelectItem>
+          </SelectContent>
+        </Select>
         <Select value={productFilter} onValueChange={setProductFilter}>
           <SelectTrigger className="w-full sm:w-[200px]">
             <SelectValue placeholder="Todos los productos" />
