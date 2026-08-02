@@ -68,10 +68,10 @@ export async function getInventoryProductsPaginated(
     .eq("is_active", true)
 
   if (filters?.search) {
-    query = query.or(`name.ilike.%${filters.search}%,internal_code.ilike.%${filters.search}%,brand.ilike.%${filters.search}%`)
+    query = query.or(`name.ilike.%${filters.search}%,internal_code.ilike.%${filters.search}%,brand.ilike.%${filters.search}%,laboratory.ilike.%${filters.search}%`)
   }
   if (filters?.category && filters.category !== "all") {
-    query = query.eq("service_category", filters.category)
+    query = query.contains("service_categories", [filters.category])
   }
   if (filters?.toxicityLevel) {
     query = query.eq("toxicity_level", filters.toxicityLevel)
@@ -130,12 +130,16 @@ export async function getInventoryProductById(productId: string): Promise<Invent
 export async function createInventoryProduct(productData: {
   name: string
   internal_code?: string
-  brand?: string
-  service_category?: string
+  laboratory?: string
+  service_categories?: string[]
   isp_registry?: string
+  isp_link?: string
+  manufacturer_link?: string
   sag_registry?: string
   active_ingredient?: string
+  formulation?: string
   concentration?: string
+  dose?: string
   toxicity_level?: number
   storage_unit: string
   application_unit: string

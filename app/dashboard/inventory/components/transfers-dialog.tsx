@@ -303,7 +303,7 @@ export function TransfersDialog({ products, trigger = true, openExternally, onOp
                               <span className="font-medium">{product.name}</span>
                               <span className={`text-xs font-bold tabular-nums ${getStockColor(stock, min)}`}>{stock} {product.storage_unit}</span>
                             </div>
-                            {product.service_category && <span className="text-[10px] text-muted-foreground capitalize">{product.service_category}</span>}
+                            {(product.service_categories || []).length > 0 && <span className="text-[10px] text-muted-foreground capitalize">{(product.service_categories || []).join(", ")}</span>}
                           </div>
                         </SelectItem>
                       )

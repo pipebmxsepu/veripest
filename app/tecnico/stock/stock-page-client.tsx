@@ -44,7 +44,7 @@ interface StockItem {
     id: string
     name: string
     storage_unit: string
-    brand?: string
+    laboratory?: string
     minimum_stock: number
   }
 }
@@ -130,7 +130,7 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
     const q = search.toLowerCase()
     return (
       item.product.name.toLowerCase().includes(q) ||
-      item.product.brand?.toLowerCase().includes(q)
+      item.product.laboratory?.toLowerCase().includes(q)
     )
   })
 
@@ -250,7 +250,7 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
                       return (
                         <SelectItem key={p.id} value={p.id}>
                           <div className="flex flex-col">
-                            <span>{p.name}{p.brand ? ` — ${p.brand}` : ""}</span>
+                            <span>{p.name}{p.laboratory ? ` — ${p.laboratory}` : ""}</span>
                             {stockItem && (
                               <span className="text-xs text-muted-foreground">
                                 Stock actual: {stockItem.current_stock} {p.storage_unit}
@@ -369,8 +369,8 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-semibold text-[#1b263b] text-sm truncate">{item.product.name}</p>
-                      {item.product.brand && (
-                        <p className="text-xs text-[#1b263b]/40">{item.product.brand}</p>
+                      {item.product.laboratory && (
+                        <p className="text-xs text-[#1b263b]/40">{item.product.laboratory}</p>
                       )}
                       <div className="flex items-center gap-2 mt-0.5">
                         {isLow && (

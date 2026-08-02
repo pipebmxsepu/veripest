@@ -85,7 +85,7 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
   const stock = product.main_warehouse_stock || 0
   const min = product.minimum_stock || 0
   const stockPercent = min > 0 ? Math.min((stock / min) * 100, 100) : 100
-  const cat = product.service_category ? SERVICE_CATEGORY_MAP[product.service_category] : null
+  const categories = (product.service_categories || []).map((c) => SERVICE_CATEGORY_MAP[c]).filter(Boolean)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -95,10 +95,13 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
             <Package className="h-5 w-5 text-muted-foreground" />
             {product.name}
           </DialogTitle>
-          {cat && (
-            <div className="flex items-center gap-1.5 mt-1">
-              <span className="text-sm">{cat.icon}</span>
-              <span className="text-xs text-muted-foreground">{cat.label}</span>
+          {categories.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+              {categories.map((c) => (
+                <span key={c.label} className="inline-flex items-center gap-1 text-xs text-muted-foreground bg-muted rounded px-1.5 py-0.5">
+                  <span>{c.icon}</span> {c.label}
+                </span>
+              ))}
             </div>
           )}
           <DialogDescription>Detalles completos del producto en inventario.</DialogDescription>
@@ -124,8 +127,15 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
                 <div className="flex items-center gap-2">
                   <Tag className="h-3.5 w-3.5 text-muted-foreground" />
                   <div>
-                    <p className="text-muted-foreground text-[11px]">Nombre</p>
+                    <p className="text-muted-foreground text-[11px]">Nombre Comercial</p>
                     <p className="font-medium">{product.name}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Boxes className="h-3.5 w-3.5 text-muted-foreground" />
+                  <div>
+                    <p className="text-muted-foreground text-[11px]">Laboratorio</p>
+                    <p className="font-medium">{product.laboratory || "-"}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
@@ -136,17 +146,14 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Boxes className="h-3.5 w-3.5 text-muted-foreground" />
+                  <Layers className="h-3.5 w-3.5 text-muted-foreground" />
                   <div>
-                    <p className="text-muted-foreground text-[11px]">Marca</p>
-                    <p className="font-medium">{product.brand || "-"}</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <FlaskConical className="h-3.5 w-3.5 text-muted-foreground" />
-                  <div>
-                    <p className="text-muted-foreground text-[11px]">Categoria</p>
-                    <p className="font-medium capitalize">{product.service_category ? SERVICE_CATEGORY_MAP[product.service_category]?.label || product.service_category : "General"}</p>
+                    <p className="text-muted-foreground text-[11px]">Servicios</p>
+                    <p className="font-medium">
+                      {(product.service_categories || []).length > 0
+                        ? (product.service_categories || []).map((c) => SERVICE_CATEGORY_MAP[c]?.label || c).join(", ")
+                        : "General"}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -171,6 +178,18 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
                   <p className="text-muted-foreground text-[11px]">Registro SAG</p>
                   <p className="font-medium">{product.sag_registry || "-"}</p>
                 </div>
+                {product.isp_link && (
+                  <div className="col-span-2">
+                    <p className="text-muted-foreground text-[11px]">Link ISP</p>
+                    <a href={product.isp_link} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline text-xs break-all">{product.isp_link}</a>
+                  </div>
+                )}
+                {product.manufacturer_link && (
+                  <div className="col-span-2">
+                    <p className="text-muted-foreground text-[11px]">Link del Fabricante</p>
+                    <a href={product.manufacturer_link} target="_blank" rel="noopener noreferrer" className="font-medium text-primary hover:underline text-xs break-all">{product.manufacturer_link}</a>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -190,11 +209,19 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
                   <p className="font-medium">{product.active_ingredient || "-"}</p>
                 </div>
                 <div>
+                  <p className="text-muted-foreground text-[11px]">Formulacion</p>
+                  <p className="font-medium">{product.formulation || "-"}</p>
+                </div>
+                <div>
                   <p className="text-muted-foreground text-[11px]">Concentracion</p>
                   <p className="font-medium">{product.concentration || "-"}</p>
                 </div>
                 <div>
-                  <p className="text-muted-foreground text-[11px]">Toxicidad</p>
+                  <p className="text-muted-foreground text-[11px]">Dosis</p>
+                  <p className="font-medium">{product.dose || "-"}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground text-[11px]">Clase Toxicologica</p>
                   {getToxicityBadge(product.toxicity_level)}
                 </div>
                 <div>
