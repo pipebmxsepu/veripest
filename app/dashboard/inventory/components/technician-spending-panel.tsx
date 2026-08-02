@@ -2,7 +2,8 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { DollarSign, Package, Wrench, TrendingUp } from "lucide-react"
+import { DollarSign, Package, Wrench, TrendingUp, BarChart3 } from "lucide-react"
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
 
 interface SpendingRecord {
   technician_id: string
@@ -17,9 +18,24 @@ interface TechnicianSpendingPanelProps {
   records: SpendingRecord[]
 }
 
+const formatCurrency = (amount: number) => {
+  return new Intl.NumberFormat("es-CL", {
+    style: "currency",
+    currency: "CLP",
+    minimumFractionDigits: 0,
+  }).format(amount)
+}
+
 export function TechnicianSpendingPanel({ records }: TechnicianSpendingPanelProps) {
   const totalCompanySpent = records.reduce((sum, r) => sum + r.total_spent, 0)
   const totalServices = new Set(records.flatMap((r) => Array.from({ length: r.service_count }))).size
+
+  // Chart data
+  const chartData = records.slice(0, 8).map((r) => ({
+    name: r.technician_name.split(" ")[0],
+    gasto: Math.round(r.total_spent),
+    servicios: r.service_count,
+  }))
 
   if (records.length === 0) {
     return (
@@ -62,6 +78,32 @@ export function TechnicianSpendingPanel({ records }: TechnicianSpendingPanelProp
           </CardContent>
         </Card>
       </div>
+
+      {/* Bar Chart */}
+      {chartData.length > 1 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-muted-foreground" />
+              Comparativa de Gastos
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={250}>
+              <BarChart data={chartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
+                <Tooltip
+                  formatter={(value: number) => [formatCurrency(value), "Gasto"]}
+                  labelStyle={{ fontWeight: 600 }}
+                />
+                <Bar dataKey="gasto" fill="#1a1a2e" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Technician ranking */}
       <div className="space-y-3">

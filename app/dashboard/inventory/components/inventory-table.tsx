@@ -7,11 +7,12 @@ import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Search, Eye, Pencil, Trash2, History, Package, MoreHorizontal, X, Shield } from "lucide-react"
+import { Search, Eye, Pencil, Trash2, History, Package, MoreHorizontal, X, Shield, Settings, Download } from "lucide-react"
 import type { InventoryProduct } from "@/types/operational"
 import { ViewProductDialog } from "./view-product-dialog"
 import { EditProductDialog } from "./edit-product-dialog"
 import { ProductMovementsDialog } from "./product-movements-dialog"
+import { AdjustStockDialog } from "./adjust-stock-dialog"
 import { deleteInventoryProduct } from "@/actions/inventory"
 import { toast } from "sonner"
 
@@ -32,6 +33,7 @@ export function InventoryTable({ products }: InventoryTableProps) {
   const [viewDialogOpen, setViewDialogOpen] = useState(false)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [movementsDialogOpen, setMovementsDialogOpen] = useState(false)
+  const [adjustDialogOpen, setAdjustDialogOpen] = useState(false)
 
   const filteredProducts = products.filter(
     (product) =>
@@ -39,6 +41,32 @@ export function InventoryTable({ products }: InventoryTableProps) {
       product.internal_code?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       product.brand?.toLowerCase().includes(searchTerm.toLowerCase()),
   )
+
+  const exportCSV = () => {
+    const headers = ["Nombre", "Código", "Marca", "Categoría", "Stock", "Stock Mínimo", "Unidad", "Costo Unitario", "Toxicidad", "Estado"]
+    const rows = filteredProducts.map((p) => [
+      p.name,
+      p.internal_code || "",
+      p.brand || "",
+      p.service_category || "",
+      p.main_warehouse_stock || 0,
+      p.minimum_stock || 0,
+      p.storage_unit,
+      p.average_cost_per_unit || 0,
+      p.toxicity_level || "",
+      (p.main_warehouse_stock || 0) === 0 ? "Sin Stock" : (p.main_warehouse_stock || 0) <= (p.minimum_stock || 0) ? "Stock Bajo" : "Normal",
+    ])
+
+    const csv = [headers, ...rows].map((row) => row.map((cell) => `"${cell}"`).join(",")).join("\n")
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `inventario_${new Date().toISOString().slice(0, 10)}.csv`
+    link.click()
+    URL.revokeObjectURL(url)
+    toast.success("CSV exportado correctamente")
+  }
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("es-CL", {
@@ -103,6 +131,10 @@ export function InventoryTable({ products }: InventoryTableProps) {
         <span className="text-xs text-muted-foreground hidden sm:block">
           {filteredProducts.length} producto{filteredProducts.length !== 1 ? "s" : ""}
         </span>
+        <Button variant="outline" size="sm" onClick={exportCSV} className="hidden sm:flex">
+          <Download className="mr-1.5 h-3.5 w-3.5" />
+          CSV
+        </Button>
       </div>
 
       {filteredProducts.length === 0 ? (
@@ -167,6 +199,10 @@ export function InventoryTable({ products }: InventoryTableProps) {
                             <History className="mr-2 h-3.5 w-3.5" />
                             Movimientos
                           </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => { setSelectedProduct(product); setAdjustDialogOpen(true) }}>
+                            <Settings className="mr-2 h-3.5 w-3.5" />
+                            Ajustar Stock
+                          </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => { setSelectedProduct(product); setEditDialogOpen(true) }}>
                             <Pencil className="mr-2 h-3.5 w-3.5" />
                             Editar
@@ -211,6 +247,10 @@ export function InventoryTable({ products }: InventoryTableProps) {
                           <History className="mr-2 h-3.5 w-3.5" />
                           Movimientos
                         </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => { setSelectedProduct(product); setAdjustDialogOpen(true) }}>
+                          <Settings className="mr-2 h-3.5 w-3.5" />
+                          Ajustar Stock
+                        </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => { setSelectedProduct(product); setEditDialogOpen(true) }}>
                           <Pencil className="mr-2 h-3.5 w-3.5" />
                           Editar
@@ -252,6 +292,7 @@ export function InventoryTable({ products }: InventoryTableProps) {
           <ViewProductDialog product={selectedProduct} open={viewDialogOpen} onOpenChange={setViewDialogOpen} />
           <EditProductDialog product={selectedProduct} open={editDialogOpen} onOpenChange={setEditDialogOpen} />
           <ProductMovementsDialog product={selectedProduct} open={movementsDialogOpen} onOpenChange={setMovementsDialogOpen} />
+          <AdjustStockDialog product={selectedProduct} open={adjustDialogOpen} onOpenChange={setAdjustDialogOpen} />
         </>
       )}
     </div>

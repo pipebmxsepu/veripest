@@ -304,6 +304,68 @@ export async function createInventoryMovement(movementData: {
   return { success: true }
 }
 
+export async function adjustInventoryStock(
+  productId: string,
+  newStock: number,
+  reason: string
+): Promise<{ success: boolean; error?: string }> {
+  const auth = await checkAuth()
+  if (!auth.success) return { success: false, error: "No autenticado" }
+
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "No autenticado" }
+
+  const { data: profile } = await supabase.from("user_profiles").select("company_id").eq("id", user.id).single()
+  if (!profile?.company_id) return { success: false, error: "No se encontró la empresa" }
+
+  const { data: product } = await supabase
+    .from("inventory_products")
+    .select("main_warehouse_stock, name")
+    .eq("id", productId)
+    .single()
+
+  if (!product) return { success: false, error: "Producto no encontrado" }
+
+  const currentStock = product.main_warehouse_stock || 0
+  const difference = newStock - currentStock
+
+  if (difference === 0) return { success: false, error: "El stock ya es ese valor" }
+
+  // Update product stock
+  const { error: updateError } = await supabase
+    .from("inventory_products")
+    .update({ main_warehouse_stock: newStock })
+    .eq("id", productId)
+
+  if (updateError) {
+    console.error("Error adjusting stock:", updateError)
+    return { success: false, error: "Error al ajustar el stock" }
+  }
+
+  // Create movement record
+  const { error: movementError } = await supabase.from("inventory_movements").insert({
+    company_id: profile.company_id,
+    product_id: productId,
+    movement_type: "adjustment",
+    quantity: Math.abs(difference),
+    unit_cost: 0,
+    stock_after: newStock,
+    performed_by: user.id,
+    notes: `Ajuste manual: ${currentStock} → ${newStock}. Motivo: ${reason}`,
+  })
+
+  if (movementError) {
+    console.error("Error creating adjustment movement:", movementError)
+  }
+
+  revalidatePath("/dashboard/inventory")
+  return { success: true }
+}
+
 // =====================================================
 // ALERTAS DE INVENTARIO
 // =====================================================
@@ -387,6 +449,48 @@ export async function getTechnicianWarehouses(): Promise<TechnicianWarehouse[]> 
   }
 
   return warehouses || []
+}
+
+export async function getTechnicianWarehouseStock(warehouseId: string): Promise<Array<{
+  product_id: string
+  product_name: string
+  product_code: string | null
+  current_stock: number
+  application_unit: string
+  minimum_stock: number
+}>> {
+  const auth = await checkAuth()
+  if (!auth.success) return []
+
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("technician_warehouse_stock")
+    .select(`
+      product_id,
+      current_stock,
+      application_unit:inventory_products(application_unit),
+      minimum_stock:inventory_products(minimum_stock),
+      product_name:inventory_products(name),
+      product_code:inventory_products(internal_code)
+    `)
+    .eq("warehouse_id", warehouseId)
+    .gt("current_stock", 0)
+    .order("current_stock", { ascending: false })
+
+  if (error) {
+    console.error("Error fetching warehouse stock:", error)
+    return []
+  }
+
+  return (data || []).map((item: any) => ({
+    product_id: item.product_id,
+    product_name: item.product_name || "Producto",
+    product_code: item.product_code,
+    current_stock: item.current_stock || 0,
+    application_unit: item.application_unit || "unit",
+    minimum_stock: item.minimum_stock || 0,
+  }))
 }
 
 export async function createTechnicianWarehouse(warehouseData: {
@@ -784,9 +888,11 @@ export async function getInventoryStats(): Promise<{
   lowStockProducts: number
   outOfStockProducts: number
   pendingAlerts: number
+  stockTrend: number[]
+  purchasesTrend: number[]
 }> {
   const auth = await checkAuth()
-  if (!auth.success) return { totalProducts: 0, totalStockValue: 0, lowStockProducts: 0, outOfStockProducts: 0, pendingAlerts: 0 }
+  if (!auth.success) return { totalProducts: 0, totalStockValue: 0, lowStockProducts: 0, outOfStockProducts: 0, pendingAlerts: 0, stockTrend: [], purchasesTrend: [] }
 
   const supabase = await createClient()
 
@@ -797,6 +903,16 @@ export async function getInventoryStats(): Promise<{
 
   const { data: alerts } = await supabase.from("inventory_alerts").select("id").eq("is_resolved", false)
 
+  // Get last 7 days of movements for sparklines
+  const sevenDaysAgo = new Date()
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7)
+
+  const { data: movements } = await supabase
+    .from("inventory_movements")
+    .select("movement_type, quantity, created_at")
+    .gte("created_at", sevenDaysAgo.toISOString())
+    .order("created_at", { ascending: true })
+
   if (!products) {
     return {
       totalProducts: 0,
@@ -804,6 +920,8 @@ export async function getInventoryStats(): Promise<{
       lowStockProducts: 0,
       outOfStockProducts: 0,
       pendingAlerts: 0,
+      stockTrend: [],
+      purchasesTrend: [],
     }
   }
 
@@ -818,12 +936,44 @@ export async function getInventoryStats(): Promise<{
   const outOfStockProducts = products.filter((p) => (p.main_warehouse_stock || 0) === 0).length
   const pendingAlerts = alerts?.length || 0
 
+  // Build 7-day stock trend (cumulative stock changes per day)
+  const stockTrend: number[] = []
+  const purchasesTrend: number[] = []
+  for (let i = 6; i >= 0; i--) {
+    const dayStart = new Date()
+    dayStart.setDate(dayStart.getDate() - i)
+    dayStart.setHours(0, 0, 0, 0)
+    const dayEnd = new Date(dayStart)
+    dayEnd.setHours(23, 59, 59, 999)
+
+    const dayMovements = (movements || []).filter((m) => {
+      const d = new Date(m.created_at)
+      return d >= dayStart && d <= dayEnd
+    })
+
+    const stockChange = dayMovements.reduce((sum, m) => {
+      if (["purchase", "transfer_in", "return_to_supplier"].includes(m.movement_type)) return sum + m.quantity
+      if (["transfer_out", "waste"].includes(m.movement_type)) return sum - m.quantity
+      if (m.movement_type === "adjustment") return sum + m.quantity
+      return sum
+    }, 0)
+
+    const purchases = dayMovements
+      .filter((m) => m.movement_type === "purchase")
+      .reduce((sum, m) => sum + m.quantity, 0)
+
+    stockTrend.push(stockChange)
+    purchasesTrend.push(purchases)
+  }
+
   return {
     totalProducts,
     totalStockValue,
     lowStockProducts,
     outOfStockProducts,
     pendingAlerts,
+    stockTrend,
+    purchasesTrend,
   }
 }
 

@@ -12,7 +12,7 @@ import { InventoryAlertsPanel } from "./components/inventory-alerts-panel"
 import { StockRequestsPanel } from "./components/stock-requests-panel"
 import { ServiceConsumptionPanel } from "./components/service-consumption-panel"
 import { TechnicianSpendingPanel } from "./components/technician-spending-panel"
-import { PackageSearch } from "lucide-react"
+import { PackageSearch, Package, Users, Activity, DollarSign, AlertTriangle, ClipboardList } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 export default async function InventoryPage() {
@@ -52,15 +52,16 @@ export default async function InventoryPage() {
 
       <Tabs defaultValue="main" className="w-full">
         <TabsList className="grid w-full max-w-xl grid-cols-6">
-          <TabsTrigger value="main">Principal</TabsTrigger>
-          <TabsTrigger value="technicians">Técnicos</TabsTrigger>
-          <TabsTrigger value="consumption">Consumo</TabsTrigger>
-          <TabsTrigger value="spending">Gastos</TabsTrigger>
-          <TabsTrigger value="alerts">Alertas</TabsTrigger>
-          <TabsTrigger value="requests" className="relative">
-            Solicitudes
+          <TabsTrigger value="main" className="gap-1.5"><Package className="h-3.5 w-3.5" /><span className="hidden sm:inline">Principal</span></TabsTrigger>
+          <TabsTrigger value="technicians" className="gap-1.5"><Users className="h-3.5 w-3.5" /><span className="hidden sm:inline">Técnicos</span></TabsTrigger>
+          <TabsTrigger value="consumption" className="gap-1.5"><Activity className="h-3.5 w-3.5" /><span className="hidden sm:inline">Consumo</span></TabsTrigger>
+          <TabsTrigger value="spending" className="gap-1.5"><DollarSign className="h-3.5 w-3.5" /><span className="hidden sm:inline">Gastos</span></TabsTrigger>
+          <TabsTrigger value="alerts" className="gap-1.5"><AlertTriangle className="h-3.5 w-3.5" /><span className="hidden sm:inline">Alertas</span></TabsTrigger>
+          <TabsTrigger value="requests" className="relative gap-1.5">
+            <ClipboardList className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Solicitudes</span>
             {pendingRequestsCount > 0 && (
-              <span className="ml-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white">
+              <span className="absolute -top-1 -right-1 inline-flex h-4 w-4 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white">
                 {pendingRequestsCount}
               </span>
             )}

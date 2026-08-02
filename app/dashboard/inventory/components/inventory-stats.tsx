@@ -2,6 +2,7 @@
 
 import { Card, CardContent } from "@/components/ui/card"
 import { Package, DollarSign, AlertTriangle, PackageX } from "lucide-react"
+import { Sparkline } from "./sparkline"
 
 interface InventoryStatsProps {
   stats: {
@@ -10,6 +11,8 @@ interface InventoryStatsProps {
     lowStockProducts: number
     outOfStockProducts: number
     pendingAlerts: number
+    stockTrend: number[]
+    purchasesTrend: number[]
   }
 }
 
@@ -32,6 +35,8 @@ export function InventoryStats({ stats }: InventoryStatsProps) {
       iconBg: "bg-blue-100 dark:bg-blue-900/50",
       iconColor: "text-blue-600 dark:text-blue-400",
       valueColor: "text-blue-700 dark:text-blue-300",
+      sparkData: stats.purchasesTrend,
+      sparkColor: "#3b82f6",
     },
     {
       title: "Valor Stock",
@@ -42,6 +47,8 @@ export function InventoryStats({ stats }: InventoryStatsProps) {
       iconBg: "bg-emerald-100 dark:bg-emerald-900/50",
       iconColor: "text-emerald-600 dark:text-emerald-400",
       valueColor: "text-emerald-700 dark:text-emerald-300",
+      sparkData: stats.stockTrend,
+      sparkColor: "#10b981",
     },
     {
       title: "Stock Bajo",
@@ -52,6 +59,8 @@ export function InventoryStats({ stats }: InventoryStatsProps) {
       iconBg: "bg-amber-100 dark:bg-amber-900/50",
       iconColor: "text-amber-600 dark:text-amber-400",
       valueColor: "text-amber-700 dark:text-amber-300",
+      sparkData: undefined,
+      sparkColor: "#f59e0b",
     },
     {
       title: "Sin Stock",
@@ -62,6 +71,8 @@ export function InventoryStats({ stats }: InventoryStatsProps) {
       iconBg: "bg-red-100 dark:bg-red-900/50",
       iconColor: "text-red-600 dark:text-red-400",
       valueColor: "text-red-700 dark:text-red-300",
+      sparkData: undefined,
+      sparkColor: "#ef4444",
     },
   ]
 
@@ -77,8 +88,13 @@ export function InventoryStats({ stats }: InventoryStatsProps) {
                 <p className={`text-xl md:text-2xl font-bold tabular-nums mt-0.5 ${item.valueColor}`}>{item.value}</p>
                 <p className="text-[10px] md:text-xs text-muted-foreground truncate">{item.subtitle}</p>
               </div>
-              <div className={`${item.iconBg} rounded-lg p-2 shrink-0`}>
-                <item.icon className={`h-4 w-4 md:h-5 md:w-5 ${item.iconColor}`} />
+              <div className="flex flex-col items-end gap-1">
+                <div className={`${item.iconBg} rounded-lg p-2 shrink-0`}>
+                  <item.icon className={`h-4 w-4 md:h-5 md:w-5 ${item.iconColor}`} />
+                </div>
+                {item.sparkData && item.sparkData.length >= 2 && (
+                  <Sparkline data={item.sparkData} color={item.sparkColor} height={24} width={60} />
+                )}
               </div>
             </div>
           </CardContent>

@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Plus, Loader2, Beaker, Shield, Package, FileText } from "lucide-react"
+import { Plus, Loader2, Beaker, Shield, Package, FileText, Tag, FlaskConical, Hash, Boxes } from "lucide-react"
 import { createInventoryProduct } from "@/actions/inventory"
 import { toast } from "sonner"
 
@@ -124,7 +124,10 @@ export function CreateProductDialog() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
-                <Label htmlFor="name">Nombre del Producto *</Label>
+                <Label htmlFor="name" className="flex items-center gap-1.5">
+                  <Tag className="h-3.5 w-3.5 text-muted-foreground" />
+                  Nombre del Producto *
+                </Label>
                 <Input
                   id="name"
                   value={formData.name}
@@ -134,7 +137,10 @@ export function CreateProductDialog() {
                 />
               </div>
               <div>
-                <Label htmlFor="internal_code">Código Interno</Label>
+                <Label htmlFor="internal_code" className="flex items-center gap-1.5">
+                  <Hash className="h-3.5 w-3.5 text-muted-foreground" />
+                  Código Interno
+                </Label>
                 <Input
                   id="internal_code"
                   value={formData.internal_code}
@@ -143,7 +149,10 @@ export function CreateProductDialog() {
                 />
               </div>
               <div>
-                <Label htmlFor="brand">Marca</Label>
+                <Label htmlFor="brand" className="flex items-center gap-1.5">
+                  <Boxes className="h-3.5 w-3.5 text-muted-foreground" />
+                  Marca
+                </Label>
                 <Input
                   id="brand"
                   value={formData.brand}
@@ -152,7 +161,10 @@ export function CreateProductDialog() {
                 />
               </div>
               <div>
-                <Label htmlFor="service_category">Categoría de Servicio</Label>
+                <Label htmlFor="service_category" className="flex items-center gap-1.5">
+                  <FlaskConical className="h-3.5 w-3.5 text-muted-foreground" />
+                  Categoría de Servicio
+                </Label>
                 <Select
                   value={formData.service_category}
                   onValueChange={(value) => setFormData({ ...formData, service_category: value })}
@@ -278,7 +290,10 @@ export function CreateProductDialog() {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <Label htmlFor="storage_unit">Unidad de Almacenamiento *</Label>
+                <Label htmlFor="storage_unit" className="flex items-center gap-1.5">
+                  <Package className="h-3.5 w-3.5 text-muted-foreground" />
+                  Unidad de Almacenamiento *
+                </Label>
                 <Select
                   value={formData.storage_unit}
                   onValueChange={(value) => setFormData({ ...formData, storage_unit: value })}
@@ -296,7 +311,10 @@ export function CreateProductDialog() {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="application_unit">Unidad de Aplicación *</Label>
+                <Label htmlFor="application_unit" className="flex items-center gap-1.5">
+                  <Beaker className="h-3.5 w-3.5 text-muted-foreground" />
+                  Unidad de Aplicación *
+                </Label>
                 <Select
                   value={formData.application_unit}
                   onValueChange={(value) => setFormData({ ...formData, application_unit: value })}

@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Package, Search, User, MapPin, Calendar, AlertTriangle } from "lucide-react"
+import { Package, Search, User, MapPin, Calendar, AlertTriangle, TrendingUp } from "lucide-react"
 
 interface ConsumptionRecord {
   id: string
@@ -64,6 +64,18 @@ export function ServiceConsumptionPanel({ records }: ServiceConsumptionPanelProp
   const totalUsed = filtered.reduce((sum, r) => sum + r.quantity_used, 0)
   const deficitCount = filtered.filter((r) => r.stock_deficit).length
 
+  // Top products analysis
+  const topProducts = Object.entries(
+    filtered.reduce((acc, r) => {
+      if (!acc[r.product_id]) acc[r.product_id] = { name: r.product_name, total: 0, count: 0 }
+      acc[r.product_id].total += r.quantity_used
+      acc[r.product_id].count += 1
+      return acc
+    }, {} as Record<string, { name: string; total: number; count: number }>)
+  )
+    .sort((a, b) => b[1].total - a[1].total)
+    .slice(0, 5)
+
   if (records.length === 0) {
     return (
       <Card>
@@ -105,6 +117,44 @@ export function ServiceConsumptionPanel({ records }: ServiceConsumptionPanelProp
           </CardContent>
         </Card>
       </div>
+
+      {/* Top Products */}
+      {topProducts.length > 0 && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <TrendingUp className="h-4 w-4 text-muted-foreground" />
+              Top Productos Más Consumidos
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              {topProducts.map(([id, data], idx) => {
+                const maxTotal = topProducts[0]?.[1].total || 1
+                const percentage = (data.total / maxTotal) * 100
+                return (
+                  <div key={id} className="flex items-center gap-3">
+                    <span className="text-xs font-bold text-muted-foreground w-4 text-right">{idx + 1}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-sm font-medium truncate">{data.name}</span>
+                        <span className="text-xs font-bold tabular-nums">{data.total.toFixed(1)}</span>
+                      </div>
+                      <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-[#1a1a2e] rounded-full transition-all"
+                          style={{ width: `${percentage}%` }}
+                        />
+                      </div>
+                    </div>
+                    <span className="text-[10px] text-muted-foreground whitespace-nowrap">{data.count} usos</span>
+                  </div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-2">
