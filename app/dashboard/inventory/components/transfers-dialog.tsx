@@ -18,13 +18,11 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
-import { ArrowLeftRight, Loader2 } from "lucide-react"
+import { ArrowLeftRight, Loader2, ArrowRight, ArrowLeft, ArrowLeftRight as ArrowBoth, Package } from "lucide-react"
 import { getTechnicianWarehouses, getWarehouseTransfers, createWarehouseTransfer } from "@/actions/inventory"
 import { toast } from "sonner"
 import type { InventoryProduct, TechnicianWarehouse, WarehouseTransfer, TransferType } from "@/types/operational"
-import { format } from "date-fns"
+import { format, formatDistanceToNow, isToday, isYesterday, parseISO } from "date-fns"
 import { es } from "date-fns/locale"
 
 interface TransfersDialogProps {
@@ -117,6 +115,29 @@ export function TransfersDialog({ products }: TransfersDialogProps) {
     return labels[type] || type
   }
 
+  const getTransferDirectionInfo = (type: string) => {
+    const config: Record<string, { icon: any; color: string; bg: string }> = {
+      main_to_technician: { icon: ArrowRight, color: "text-emerald-700", bg: "bg-emerald-50 border-emerald-200" },
+      technician_to_main: { icon: ArrowLeft, color: "text-blue-700", bg: "bg-blue-50 border-blue-200" },
+      technician_to_technician: { icon: ArrowBoth, color: "text-purple-700", bg: "bg-purple-50 border-purple-200" },
+    }
+    return config[type] || config.main_to_technician
+  }
+
+  const groupedTransfers = (() => {
+    const groups: Record<string, WarehouseTransfer[]> = {}
+    for (const t of transfers) {
+      const date = parseISO(t.created_at)
+      let label = ""
+      if (isToday(date)) label = "Hoy"
+      else if (isYesterday(date)) label = "Ayer"
+      else label = format(date, "EEEE d 'de' MMMM", { locale: es })
+      if (!groups[label]) groups[label] = []
+      groups[label].push(t)
+    }
+    return groups
+  })()
+
   const selectedProduct = products.find((p) => p.id === formData.product_id)
 
   return (
@@ -141,20 +162,49 @@ export function TransfersDialog({ products }: TransfersDialogProps) {
 
           <TabsContent value="new" className="space-y-4">
             <form onSubmit={handleCreate} className="space-y-4">
-              <div>
-                <Label>Tipo de Transferencia *</Label>
-                <Select
-                  value={formData.transfer_type}
-                  onValueChange={(value: TransferType) => setFormData({ ...formData, transfer_type: value })}
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, transfer_type: "main_to_technician" })}
+                  className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all ${
+                    formData.transfer_type === "main_to_technician"
+                      ? "border-[#1a1a2e] bg-[#1a1a2e]/5 shadow-sm"
+                      : "border-border/60 hover:border-border hover:bg-muted/30"
+                  }`}
                 >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="main_to_technician">Bodega Principal → Técnico</SelectItem>
-                    <SelectItem value="technician_to_main">Técnico → Bodega Principal (Devolución)</SelectItem>
-                  </SelectContent>
-                </Select>
+                  <div className={`rounded-full p-2 ${
+                    formData.transfer_type === "main_to_technician" ? "bg-[#1a1a2e]/10" : "bg-muted"
+                  }`}>
+                    <ArrowRight className={`h-5 w-5 ${
+                      formData.transfer_type === "main_to_technician" ? "text-[#1a1a2e]" : "text-muted-foreground"
+                    }`} />
+                  </div>
+                  <span className={`text-sm font-medium ${
+                    formData.transfer_type === "main_to_technician" ? "text-[#1a1a2e]" : "text-muted-foreground"
+                  }`}>Bodega → Técnico</span>
+                  <span className="text-[10px] text-muted-foreground">Enviar producto</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, transfer_type: "technician_to_main" })}
+                  className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all ${
+                    formData.transfer_type === "technician_to_main"
+                      ? "border-[#1a1a2e] bg-[#1a1a2e]/5 shadow-sm"
+                      : "border-border/60 hover:border-border hover:bg-muted/30"
+                  }`}
+                >
+                  <div className={`rounded-full p-2 ${
+                    formData.transfer_type === "technician_to_main" ? "bg-[#1a1a2e]/10" : "bg-muted"
+                  }`}>
+                    <ArrowLeft className={`h-5 w-5 ${
+                      formData.transfer_type === "technician_to_main" ? "text-[#1a1a2e]" : "text-muted-foreground"
+                    }`} />
+                  </div>
+                  <span className={`text-sm font-medium ${
+                    formData.transfer_type === "technician_to_main" ? "text-[#1a1a2e]" : "text-muted-foreground"
+                  }`}>Técnico → Bodega</span>
+                  <span className="text-[10px] text-muted-foreground">Devolución</span>
+                </button>
               </div>
 
               <div>
@@ -263,31 +313,43 @@ export function TransfersDialog({ products }: TransfersDialogProps) {
                 <p className="text-muted-foreground">No hay transferencias registradas</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead className="min-w-[120px]">Fecha</TableHead>
-                      <TableHead className="min-w-[150px]">Producto</TableHead>
-                      <TableHead className="min-w-[150px]">Tipo</TableHead>
-                      <TableHead className="min-w-[80px] text-right">Cantidad</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {transfers.map((transfer) => (
-                      <TableRow key={transfer.id}>
-                        <TableCell>{format(new Date(transfer.created_at), "dd MMM yyyy", { locale: es })}</TableCell>
-                        <TableCell className="font-medium">{transfer.product?.name || "-"}</TableCell>
-                        <TableCell>
-                          <Badge variant="outline">{getTransferTypeLabel(transfer.transfer_type)}</Badge>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {transfer.quantity} {transfer.product?.storage_unit}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+              <div className="space-y-4">
+                {Object.entries(groupedTransfers).map(([dayLabel, dayTransfers]) => (
+                  <div key={dayLabel}>
+                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">
+                      {dayLabel}
+                    </p>
+                    <div className="space-y-1.5">
+                      {dayTransfers.map((transfer) => {
+                        const dir = getTransferDirectionInfo(transfer.transfer_type)
+                        const DirIcon = dir.icon
+                        return (
+                          <div key={transfer.id} className="flex items-center gap-3 rounded-lg border border-border/50 px-3 py-2.5 hover:bg-muted/30 transition-colors">
+                            <div className={`rounded-full p-1.5 border ${dir.bg}`}>
+                              <DirIcon className={`h-3.5 w-3.5 ${dir.color}`} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="text-sm font-medium truncate">{transfer.product?.name || "-"}</p>
+                              <p className="text-[11px] text-muted-foreground">
+                                {getTransferTypeLabel(transfer.transfer_type)}
+                                {transfer.to_warehouse?.technician?.full_name && ` → ${transfer.to_warehouse.technician.full_name}`}
+                                {transfer.from_warehouse?.technician?.full_name && ` ← ${transfer.from_warehouse.technician.full_name}`}
+                              </p>
+                            </div>
+                            <div className="text-right flex-shrink-0">
+                              <p className="text-sm font-semibold tabular-nums">
+                                {transfer.quantity} {transfer.product?.storage_unit}
+                              </p>
+                              <p className="text-[10px] text-muted-foreground">
+                                {formatDistanceToNow(new Date(transfer.created_at), { addSuffix: true, locale: es })}
+                              </p>
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </TabsContent>

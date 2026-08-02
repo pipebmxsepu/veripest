@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Plus, Loader2 } from "lucide-react"
+import { Plus, Loader2, Beaker, Shield, Package, FileText } from "lucide-react"
 import { createInventoryProduct } from "@/actions/inventory"
 import { toast } from "sonner"
 
@@ -113,10 +113,15 @@ export function CreateProductDialog() {
           <DialogTitle>Agregar Producto al Inventario</DialogTitle>
           <DialogDescription>Registra un nuevo producto químico en el inventario.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Información básica */}
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {/* ── Información Básica ── */}
           <div className="space-y-4">
-            <h3 className="font-semibold text-sm text-muted-foreground">Información Básica</h3>
+            <div className="flex items-center gap-2">
+              <div className="rounded-lg bg-[#1a1a2e]/10 p-1.5">
+                <Package className="h-4 w-4 text-[#1a1a2e]" />
+              </div>
+              <h3 className="text-sm font-semibold text-foreground">Información Básica</h3>
+            </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
                 <Label htmlFor="name">Nombre del Producto *</Label>
@@ -164,15 +169,22 @@ export function CreateProductDialog() {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Dejar vacío si el producto aplica a todas las categorías
+                  Dejar vacío si aplica a todas las categorías
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Registros sanitarios */}
+          <div className="h-px bg-border/50" />
+
+          {/* ── Registros Sanitarios ── */}
           <div className="space-y-4">
-            <h3 className="font-semibold text-sm text-muted-foreground">Registros Sanitarios</h3>
+            <div className="flex items-center gap-2">
+              <div className="rounded-lg bg-amber-50 p-1.5">
+                <Shield className="h-4 w-4 text-amber-600" />
+              </div>
+              <h3 className="text-sm font-semibold text-foreground">Registros Sanitarios</h3>
+            </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="isp_registry">Registro ISP</Label>
@@ -195,9 +207,16 @@ export function CreateProductDialog() {
             </div>
           </div>
 
-          {/* Composición */}
+          <div className="h-px bg-border/50" />
+
+          {/* ── Composición ── */}
           <div className="space-y-4">
-            <h3 className="font-semibold text-sm text-muted-foreground">Composición</h3>
+            <div className="flex items-center gap-2">
+              <div className="rounded-lg bg-blue-50 p-1.5">
+                <Beaker className="h-4 w-4 text-blue-600" />
+              </div>
+              <h3 className="text-sm font-semibold text-foreground">Composición</h3>
+            </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="active_ingredient">Ingrediente Activo</Label>
@@ -247,9 +266,16 @@ export function CreateProductDialog() {
             </div>
           </div>
 
-          {/* Unidades y conversión */}
+          <div className="h-px bg-border/50" />
+
+          {/* ── Unidades y Stock ── */}
           <div className="space-y-4">
-            <h3 className="font-semibold text-sm text-muted-foreground">Unidades y Stock</h3>
+            <div className="flex items-center gap-2">
+              <div className="rounded-lg bg-emerald-50 p-1.5">
+                <Package className="h-4 w-4 text-emerald-600" />
+              </div>
+              <h3 className="text-sm font-semibold text-foreground">Unidades y Stock</h3>
+            </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="storage_unit">Unidad de Almacenamiento *</Label>
@@ -311,9 +337,16 @@ export function CreateProductDialog() {
             </div>
           </div>
 
-          {/* Información adicional */}
+          <div className="h-px bg-border/50" />
+
+          {/* ── Información Adicional ── */}
           <div className="space-y-4">
-            <h3 className="font-semibold text-sm text-muted-foreground">Información Adicional</h3>
+            <div className="flex items-center gap-2">
+              <div className="rounded-lg bg-purple-50 p-1.5">
+                <FileText className="h-4 w-4 text-purple-600" />
+              </div>
+              <h3 className="text-sm font-semibold text-foreground">Información Adicional</h3>
+            </div>
             <div>
               <Label htmlFor="description">Descripción</Label>
               <Textarea
@@ -346,11 +379,11 @@ export function CreateProductDialog() {
             </div>
           </div>
 
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+          <div className="sticky bottom-0 bg-background pt-3 pb-1 -mb-1 border-t border-border/50 flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)} className="text-muted-foreground">
               Cancelar
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button type="submit" disabled={loading} className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white">
               {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               Crear Producto
             </Button>
