@@ -16,14 +16,22 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Plus, Loader2, Beaker, Shield, Package, FileText, Tag, FlaskConical, Hash, Boxes, LayoutTemplate } from "lucide-react"
+import { Plus, Loader2, Beaker, Shield, Package, FileText, Tag, FlaskConical, Hash, Boxes, Layers } from "lucide-react"
 import { createInventoryProduct } from "@/actions/inventory"
 import { toast } from "sonner"
+
+const SERVICE_CATEGORIES = [
+  { value: "desratizacion", label: "Desratizacion", icon: "🐀", color: "bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400" },
+  { value: "desinsectacion", label: "Desinsectacion", icon: "🪳", color: "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400" },
+  { value: "control_aves", label: "Control de Aves", icon: "🐦", color: "bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400" },
+  { value: "higienizado", label: "Higienizado", icon: "🧹", color: "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400" },
+  { value: "sanitizacion", label: "Sanitizacion", icon: "🧴", color: "bg-cyan-50 dark:bg-cyan-900/30 text-cyan-600 dark:text-cyan-400" },
+  { value: "exclusion_plagas", label: "Exclusion de Plagas", icon: "🛡️", color: "bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400" },
+]
 
 export function CreateProductDialog() {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [selectedTemplate, setSelectedTemplate] = useState<string | null>(null)
   const [formData, setFormData] = useState({
     name: "",
     internal_code: "",
@@ -43,27 +51,6 @@ export function CreateProductDialog() {
     storage_conditions: "",
     expiration_months: "",
   })
-
-  const PRODUCT_TEMPLATES = [
-    { name: "Rodenticida bloques", category: "desratizacion", unit: "kg", appUnit: "gr", conversion: "1000", toxicity: "3", desc: "Cebo rodenticida en forma de bloque para control de roedores" },
-    { name: "Insecticida líquido", category: "desinsectacion", unit: "lt", appUnit: "ml", conversion: "1000", toxicity: "2", desc: "Insecticida líquido de uso general para control de insectos" },
-    { name: "Gel USB / Insecticida gel", category: "desinsectacion", unit: "unit", appUnit: "unit", conversion: "1", toxicity: "2", desc: "Gel insecticida en jeringa para aplicación precisa" },
-    { name: "Desinfectante", category: "sanitizacion", unit: "lt", appUnit: "ml", conversion: "1000", toxicity: "1", desc: "Desinfectante de amplio espectro para superficies" },
-  ]
-
-  const applyTemplate = (template: typeof PRODUCT_TEMPLATES[0]) => {
-    setSelectedTemplate(template.name)
-    setFormData({
-      ...formData,
-      name: template.name,
-      service_category: template.category,
-      storage_unit: template.unit,
-      application_unit: template.appUnit,
-      conversion_factor: template.conversion,
-      toxicity_level: template.toxicity,
-      description: template.desc,
-    })
-  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -122,6 +109,10 @@ export function CreateProductDialog() {
     }
   }
 
+  const updateField = (field: string, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }))
+  }
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -133,39 +124,50 @@ export function CreateProductDialog() {
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Agregar Producto al Inventario</DialogTitle>
-          <DialogDescription>Registra un nuevo producto químico en el inventario.</DialogDescription>
+          <DialogDescription>Registra un nuevo producto quimico en el inventario.</DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Template Selector */}
-          <div className="space-y-2">
+          {/* ── Tipo de Servicio ── */}
+          <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <div className="rounded-lg bg-indigo-50 dark:bg-indigo-900/30 p-1.5">
-                <LayoutTemplate className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+              <div className="rounded-lg bg-primary/10 p-1.5">
+                <Layers className="h-4 w-4 text-primary" />
               </div>
-              <h3 className="text-sm font-semibold text-foreground">Usar Template</h3>
+              <h3 className="text-sm font-semibold text-foreground">Tipo de Servicio *</h3>
             </div>
-            <div className="flex flex-wrap gap-2">
-              {PRODUCT_TEMPLATES.map((t) => (
-                <button key={t.name} type="button" onClick={() => applyTemplate(t)} className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-                  selectedTemplate === t.name
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border/60 hover:bg-muted/50"
-                }`}>
-                  {t.name}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {SERVICE_CATEGORIES.map((cat) => (
+                <button
+                  key={cat.value}
+                  type="button"
+                  onClick={() => updateField("service_category", cat.value)}
+                  className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition-all ${
+                    formData.service_category === cat.value
+                      ? "border-primary bg-primary/5 shadow-sm ring-1 ring-primary/20"
+                      : "border-border hover:border-border/80 hover:bg-muted/30"
+                  }`}
+                >
+                  <span className="text-base">{cat.icon}</span>
+                  <span className={`text-xs font-medium ${formData.service_category === cat.value ? "text-primary" : "text-foreground"}`}>
+                    {cat.label}
+                  </span>
                 </button>
               ))}
             </div>
+            <p className="text-[11px] text-muted-foreground">
+              Selecciona el tipo de servicio al que aplica este producto
+            </p>
           </div>
 
           <div className="h-px bg-border" />
 
-          {/* ── Información Básica ── */}
+          {/* ── Informacion Basica ── */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <div className="rounded-lg bg-primary/10 p-1.5">
-                <Package className="h-4 w-4 text-primary" />
+              <div className="rounded-lg bg-blue-50 dark:bg-blue-900/30 p-1.5">
+                <Package className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               </div>
-              <h3 className="text-sm font-semibold text-foreground">Información Básica</h3>
+              <h3 className="text-sm font-semibold text-foreground">Informacion Basica</h3>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="col-span-2">
@@ -176,7 +178,7 @@ export function CreateProductDialog() {
                 <Input
                   id="name"
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) => updateField("name", e.target.value)}
                   placeholder="Ej: Rodenticida Brodifacoum"
                   required
                 />
@@ -184,12 +186,12 @@ export function CreateProductDialog() {
               <div>
                 <Label htmlFor="internal_code" className="flex items-center gap-1.5">
                   <Hash className="h-3.5 w-3.5 text-muted-foreground" />
-                  Código Interno
+                  Codigo Interno
                 </Label>
                 <Input
                   id="internal_code"
                   value={formData.internal_code}
-                  onChange={(e) => setFormData({ ...formData, internal_code: e.target.value })}
+                  onChange={(e) => updateField("internal_code", e.target.value)}
                   placeholder="Ej: ROD-001"
                 />
               </div>
@@ -201,33 +203,9 @@ export function CreateProductDialog() {
                 <Input
                   id="brand"
                   value={formData.brand}
-                  onChange={(e) => setFormData({ ...formData, brand: e.target.value })}
+                  onChange={(e) => updateField("brand", e.target.value)}
                   placeholder="Ej: BASF"
                 />
-              </div>
-              <div>
-                <Label htmlFor="service_category" className="flex items-center gap-1.5">
-                  <FlaskConical className="h-3.5 w-3.5 text-muted-foreground" />
-                  Categoría de Servicio
-                </Label>
-                <Select
-                  value={formData.service_category}
-                  onValueChange={(value) => setFormData({ ...formData, service_category: value })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Todas las categorías" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="">Todas (general)</SelectItem>
-                    <SelectItem value="desratizacion">Desratización</SelectItem>
-                    <SelectItem value="desinsectacion">Desinsectación</SelectItem>
-                    <SelectItem value="higienizado">Higienizado</SelectItem>
-                    <SelectItem value="sanitizacion">Sanitización</SelectItem>
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Dejar vacío si aplica a todas las categorías
-                </p>
               </div>
             </div>
           </div>
@@ -248,8 +226,8 @@ export function CreateProductDialog() {
                 <Input
                   id="isp_registry"
                   value={formData.isp_registry}
-                  onChange={(e) => setFormData({ ...formData, isp_registry: e.target.value })}
-                  placeholder="Número de registro ISP"
+                  onChange={(e) => updateField("isp_registry", e.target.value)}
+                  placeholder="Numero de registro ISP"
                 />
               </div>
               <div>
@@ -257,8 +235,8 @@ export function CreateProductDialog() {
                 <Input
                   id="sag_registry"
                   value={formData.sag_registry}
-                  onChange={(e) => setFormData({ ...formData, sag_registry: e.target.value })}
-                  placeholder="Número de registro SAG"
+                  onChange={(e) => updateField("sag_registry", e.target.value)}
+                  placeholder="Numero de registro SAG"
                 />
               </div>
             </div>
@@ -266,13 +244,13 @@ export function CreateProductDialog() {
 
           <div className="h-px bg-border" />
 
-          {/* ── Composición ── */}
+          {/* ── Composicion ── */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <div className="rounded-lg bg-blue-50 dark:bg-blue-900/30 p-1.5">
-                <Beaker className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+              <div className="rounded-lg bg-indigo-50 dark:bg-indigo-900/30 p-1.5">
+                <Beaker className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
               </div>
-              <h3 className="text-sm font-semibold text-foreground">Composición</h3>
+              <h3 className="text-sm font-semibold text-foreground">Composicion</h3>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -280,16 +258,16 @@ export function CreateProductDialog() {
                 <Input
                   id="active_ingredient"
                   value={formData.active_ingredient}
-                  onChange={(e) => setFormData({ ...formData, active_ingredient: e.target.value })}
+                  onChange={(e) => updateField("active_ingredient", e.target.value)}
                   placeholder="Ej: Brodifacoum"
                 />
               </div>
               <div>
-                <Label htmlFor="concentration">Concentración</Label>
+                <Label htmlFor="concentration">Concentracion</Label>
                 <Input
                   id="concentration"
                   value={formData.concentration}
-                  onChange={(e) => setFormData({ ...formData, concentration: e.target.value })}
+                  onChange={(e) => updateField("concentration", e.target.value)}
                   placeholder="Ej: 0.005%"
                 />
               </div>
@@ -297,7 +275,7 @@ export function CreateProductDialog() {
                 <Label htmlFor="toxicity_level">Nivel de Toxicidad</Label>
                 <Select
                   value={formData.toxicity_level}
-                  onValueChange={(value) => setFormData({ ...formData, toxicity_level: value })}
+                  onValueChange={(value) => updateField("toxicity_level", value)}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Seleccionar nivel" />
@@ -316,7 +294,7 @@ export function CreateProductDialog() {
                   id="expiration_months"
                   type="number"
                   value={formData.expiration_months}
-                  onChange={(e) => setFormData({ ...formData, expiration_months: e.target.value })}
+                  onChange={(e) => updateField("expiration_months", e.target.value)}
                   placeholder="Ej: 24"
                 />
               </div>
@@ -341,7 +319,7 @@ export function CreateProductDialog() {
                 </Label>
                 <Select
                   value={formData.storage_unit}
-                  onValueChange={(value) => setFormData({ ...formData, storage_unit: value })}
+                  onValueChange={(value) => updateField("storage_unit", value)}
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -358,11 +336,11 @@ export function CreateProductDialog() {
               <div>
                 <Label htmlFor="application_unit" className="flex items-center gap-1.5">
                   <Beaker className="h-3.5 w-3.5 text-muted-foreground" />
-                  Unidad de Aplicación *
+                  Unidad de Aplicacion *
                 </Label>
                 <Select
                   value={formData.application_unit}
-                  onValueChange={(value) => setFormData({ ...formData, application_unit: value })}
+                  onValueChange={(value) => updateField("application_unit", value)}
                 >
                   <SelectTrigger>
                     <SelectValue />
@@ -375,25 +353,25 @@ export function CreateProductDialog() {
                 </Select>
               </div>
               <div>
-                <Label htmlFor="conversion_factor">Factor de Conversión</Label>
+                <Label htmlFor="conversion_factor">Factor de Conversion</Label>
                 <Input
                   id="conversion_factor"
                   type="number"
                   value={formData.conversion_factor}
-                  onChange={(e) => setFormData({ ...formData, conversion_factor: e.target.value })}
+                  onChange={(e) => updateField("conversion_factor", e.target.value)}
                   placeholder="Ej: 1000 (1 lt = 1000 ml)"
                 />
-                <p className="text-xs text-muted-foreground mt-1">
-                  Cuántas unidades de aplicación hay en 1 unidad de almacenamiento
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Cuantas unidades de aplicacion hay en 1 unidad de almacenamiento
                 </p>
               </div>
               <div>
-                <Label htmlFor="minimum_stock">Stock Mínimo</Label>
+                <Label htmlFor="minimum_stock">Stock Minimo</Label>
                 <Input
                   id="minimum_stock"
                   type="number"
                   value={formData.minimum_stock}
-                  onChange={(e) => setFormData({ ...formData, minimum_stock: e.target.value })}
+                  onChange={(e) => updateField("minimum_stock", e.target.value)}
                   placeholder="Ej: 5"
                 />
               </div>
@@ -402,21 +380,21 @@ export function CreateProductDialog() {
 
           <div className="h-px bg-border" />
 
-          {/* ── Información Adicional ── */}
+          {/* ── Informacion Adicional ── */}
           <div className="space-y-4">
             <div className="flex items-center gap-2">
               <div className="rounded-lg bg-purple-50 dark:bg-purple-900/30 p-1.5">
                 <FileText className="h-4 w-4 text-purple-600 dark:text-purple-400" />
               </div>
-              <h3 className="text-sm font-semibold text-foreground">Información Adicional</h3>
+              <h3 className="text-sm font-semibold text-foreground">Informacion Adicional</h3>
             </div>
             <div>
-              <Label htmlFor="description">Descripción</Label>
+              <Label htmlFor="description">Descripcion</Label>
               <Textarea
                 id="description"
                 value={formData.description}
-                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                placeholder="Descripción del producto..."
+                onChange={(e) => updateField("description", e.target.value)}
+                placeholder="Descripcion del producto..."
                 rows={2}
               />
             </div>
@@ -425,7 +403,7 @@ export function CreateProductDialog() {
               <Textarea
                 id="safety_instructions"
                 value={formData.safety_instructions}
-                onChange={(e) => setFormData({ ...formData, safety_instructions: e.target.value })}
+                onChange={(e) => updateField("safety_instructions", e.target.value)}
                 placeholder="EPP requerido, precauciones..."
                 rows={2}
               />
@@ -435,7 +413,7 @@ export function CreateProductDialog() {
               <Textarea
                 id="storage_conditions"
                 value={formData.storage_conditions}
-                onChange={(e) => setFormData({ ...formData, storage_conditions: e.target.value })}
+                onChange={(e) => updateField("storage_conditions", e.target.value)}
                 placeholder="Temperatura, humedad, etc."
                 rows={2}
               />

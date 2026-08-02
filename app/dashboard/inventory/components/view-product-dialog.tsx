@@ -3,11 +3,11 @@
 import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
-import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Package, Loader2, ArrowRight, ArrowLeft, ArrowLeftRight as ArrowBoth, Warehouse } from "lucide-react"
-import { getTechnicianWarehouseStock, getInventoryMovements } from "@/actions/inventory"
+import { Package, Loader2, ArrowRight, ArrowLeft, ArrowLeftRight as ArrowBoth, Warehouse, Layers, Shield, Beaker, FileText, Tag, Hash, Boxes, FlaskConical } from "lucide-react"
+import { getInventoryMovements } from "@/actions/inventory"
 import type { InventoryProduct } from "@/types/operational"
+import { formatCurrency } from "@/lib/utils/format"
 import { formatDistanceToNow } from "date-fns"
 import { es } from "date-fns/locale"
 
@@ -17,64 +17,67 @@ interface ViewProductDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
-interface WarehouseStock {
-  product_id: string
-  product_name: string
-  product_code: string | null
-  current_stock: number
-  application_unit: string
-  minimum_stock: number
+interface Movement {
+  id: string
+  movement_type: string
+  quantity: number
+  notes?: string
+  created_at: string
+}
+
+const SERVICE_CATEGORY_MAP: Record<string, { label: string; icon: string }> = {
+  desratizacion: { label: "Desratizacion", icon: "🐀" },
+  desinsectacion: { label: "Desinsectacion", icon: "🪳" },
+  control_aves: { label: "Control de Aves", icon: "🐦" },
+  higienizado: { label: "Higienizado", icon: "🧹" },
+  sanitizacion: { label: "Sanitizacion", icon: "🧴" },
+  exclusion_plagas: { label: "Exclusion de Plagas", icon: "🛡️" },
+}
+
+const TOXICITY_MAP: Record<number, { label: string; color: string }> = {
+  1: { label: "Nivel 1 - Baja", color: "bg-green-500/10 text-green-600 border-green-500/20" },
+  2: { label: "Nivel 2 - Media", color: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20" },
+  3: { label: "Nivel 3 - Alta", color: "bg-orange-500/10 text-orange-600 border-orange-500/20" },
+  4: { label: "Nivel 4 - Extrema", color: "bg-red-500/10 text-red-600 border-red-500/20" },
 }
 
 export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDialogProps) {
-  const [warehouseStock, setWarehouseStock] = useState<WarehouseStock[]>([])
-  const [movements, setMovements] = useState<any[]>([])
+  const [movements, setMovements] = useState<Movement[]>([])
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    if (open) loadExtraData()
+    if (open) loadMovements()
   }, [open, product.id])
 
-  const loadExtraData = async () => {
+  const loadMovements = async () => {
     setLoading(true)
     try {
-      const [stockData, movementsData] = await Promise.all([
-        getInventoryMovements(product.id),
-      ])
-      setMovements(movementsData.slice(0, 10))
+      const data = await getInventoryMovements(product.id)
+      setMovements(data.slice(0, 10))
     } catch (error) {
-      console.error("Error loading extra data:", error)
+      console.error("Error loading movements:", error)
     } finally {
       setLoading(false)
     }
   }
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", minimumFractionDigits: 0 }).format(amount)
-  }
-
   const getToxicityBadge = (level?: number) => {
-    if (!level) return <Badge variant="outline">No especificado</Badge>
-    const colors: Record<number, string> = {
-      1: "bg-green-500/10 text-green-600 border-green-500/20",
-      2: "bg-yellow-500/10 text-yellow-600 border-yellow-500/20",
-      3: "bg-orange-500/10 text-orange-600 border-orange-500/20",
-      4: "bg-red-500/10 text-red-600 border-red-500/20",
-    }
-    const labels: Record<number, string> = { 1: "Nivel 1 - Bajo", 2: "Nivel 2 - Moderado", 3: "Nivel 3 - Alto", 4: "Nivel 4 - Muy Alto" }
-    return <Badge className={colors[level]}>{labels[level]}</Badge>
+    if (!level) return <span className="text-muted-foreground text-xs">No especificado</span>
+    const config = TOXICITY_MAP[level]
+    if (!config) return null
+    return <Badge className={`${config.color} text-[11px] px-1.5 py-0.5 border`}>{config.label}</Badge>
   }
 
   const getMovementIcon = (type: string) => {
-    if (["purchase", "transfer_in", "return_to_supplier"].includes(type)) return <ArrowRight className="h-3 w-3 text-emerald-600" />
+    if (["purchase", "transfer_in", "return_to_supplier"].includes(type)) return <ArrowRight className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
     if (["transfer_out", "waste"].includes(type)) return <ArrowLeft className="h-3 w-3 text-destructive" />
-    return <ArrowBoth className="h-3 w-3 text-blue-600" />
+    return <ArrowBoth className="h-3 w-3 text-blue-600 dark:text-blue-400" />
   }
 
   const getMovementLabel = (type: string) => {
     const labels: Record<string, string> = {
       purchase: "Compra", transfer_out: "Transferencia salida", transfer_in: "Transferencia entrada",
-      adjustment: "Ajuste", waste: "Merma/Desecho", return_to_supplier: "Devolución proveedor",
+      adjustment: "Ajuste", waste: "Merma/Desecho", return_to_supplier: "Devolucion proveedor",
     }
     return labels[type] || type
   }
@@ -82,6 +85,7 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
   const stock = product.main_warehouse_stock || 0
   const min = product.minimum_stock || 0
   const stockPercent = min > 0 ? Math.min((stock / min) * 100, 100) : 100
+  const cat = product.service_category ? SERVICE_CATEGORY_MAP[product.service_category] : null
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -91,31 +95,147 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
             <Package className="h-5 w-5 text-muted-foreground" />
             {product.name}
           </DialogTitle>
+          {cat && (
+            <div className="flex items-center gap-1.5 mt-1">
+              <span className="text-sm">{cat.icon}</span>
+              <span className="text-xs text-muted-foreground">{cat.label}</span>
+            </div>
+          )}
         </DialogHeader>
 
         <Tabs defaultValue="info" className="w-full">
           <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="info">Información</TabsTrigger>
+            <TabsTrigger value="info">Informacion</TabsTrigger>
             <TabsTrigger value="stock">Stock</TabsTrigger>
             <TabsTrigger value="movements">Movimientos</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="info" className="space-y-4">
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div><p className="text-muted-foreground">Código Interno</p><p className="font-medium">{product.internal_code || "-"}</p></div>
-              <div><p className="text-muted-foreground">Marca</p><p className="font-medium">{product.brand || "-"}</p></div>
-              <div><p className="text-muted-foreground">Categoría</p><p className="font-medium capitalize">{product.service_category || "General"}</p></div>
-              <div><p className="text-muted-foreground">Registro ISP</p><p className="font-medium">{product.isp_registry || "-"}</p></div>
-              <div><p className="text-muted-foreground">Registro SAG</p><p className="font-medium">{product.sag_registry || "-"}</p></div>
-              <div><p className="text-muted-foreground">Ingrediente Activo</p><p className="font-medium">{product.active_ingredient || "-"}</p></div>
-              <div><p className="text-muted-foreground">Concentración</p><p className="font-medium">{product.concentration || "-"}</p></div>
-              <div><p className="text-muted-foreground">Toxicidad</p>{getToxicityBadge(product.toxicity_level)}</div>
+          <TabsContent value="info" className="space-y-5">
+            {/* ── Identificacion ── */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <div className="rounded-lg bg-blue-50 dark:bg-blue-900/30 p-1.5">
+                  <Package className="h-4 w-4 text-blue-600 dark:text-blue-400" />
+                </div>
+                <h3 className="text-sm font-semibold text-foreground">Identificacion</h3>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div className="flex items-center gap-2">
+                  <Tag className="h-3.5 w-3.5 text-muted-foreground" />
+                  <div>
+                    <p className="text-muted-foreground text-[11px]">Nombre</p>
+                    <p className="font-medium">{product.name}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Hash className="h-3.5 w-3.5 text-muted-foreground" />
+                  <div>
+                    <p className="text-muted-foreground text-[11px]">Codigo Interno</p>
+                    <p className="font-medium">{product.internal_code || "-"}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Boxes className="h-3.5 w-3.5 text-muted-foreground" />
+                  <div>
+                    <p className="text-muted-foreground text-[11px]">Marca</p>
+                    <p className="font-medium">{product.brand || "-"}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <FlaskConical className="h-3.5 w-3.5 text-muted-foreground" />
+                  <div>
+                    <p className="text-muted-foreground text-[11px]">Categoria</p>
+                    <p className="font-medium capitalize">{product.service_category ? SERVICE_CATEGORY_MAP[product.service_category]?.label || product.service_category : "General"}</p>
+                  </div>
+                </div>
+              </div>
             </div>
-            {product.description && (
-              <div><p className="text-muted-foreground text-xs mb-1">Descripción</p><p className="text-sm">{product.description}</p></div>
-            )}
-            {product.safety_instructions && (
-              <div><p className="text-muted-foreground text-xs mb-1">Instrucciones de Seguridad</p><p className="text-sm">{product.safety_instructions}</p></div>
+
+            <div className="h-px bg-border" />
+
+            {/* ── Registros Sanitarios ── */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <div className="rounded-lg bg-amber-50 dark:bg-amber-900/30 p-1.5">
+                  <Shield className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                </div>
+                <h3 className="text-sm font-semibold text-foreground">Registros Sanitarios</h3>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <p className="text-muted-foreground text-[11px]">Registro ISP</p>
+                  <p className="font-medium">{product.isp_registry || "-"}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground text-[11px]">Registro SAG</p>
+                  <p className="font-medium">{product.sag_registry || "-"}</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="h-px bg-border" />
+
+            {/* ── Composicion ── */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <div className="rounded-lg bg-indigo-50 dark:bg-indigo-900/30 p-1.5">
+                  <Beaker className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                </div>
+                <h3 className="text-sm font-semibold text-foreground">Composicion</h3>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <p className="text-muted-foreground text-[11px]">Ingrediente Activo</p>
+                  <p className="font-medium">{product.active_ingredient || "-"}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground text-[11px]">Concentracion</p>
+                  <p className="font-medium">{product.concentration || "-"}</p>
+                </div>
+                <div>
+                  <p className="text-muted-foreground text-[11px]">Toxicidad</p>
+                  {getToxicityBadge(product.toxicity_level)}
+                </div>
+                <div>
+                  <p className="text-muted-foreground text-[11px]">Vencimiento</p>
+                  <p className="font-medium">{product.expiration_months ? `${product.expiration_months} meses` : "-"}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* ── Descripcion ── */}
+            {(product.description || product.safety_instructions || product.storage_conditions) && (
+              <>
+                <div className="h-px bg-border" />
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <div className="rounded-lg bg-purple-50 dark:bg-purple-900/30 p-1.5">
+                      <FileText className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                    </div>
+                    <h3 className="text-sm font-semibold text-foreground">Detalles</h3>
+                  </div>
+                  <div className="space-y-2 text-sm">
+                    {product.description && (
+                      <div>
+                        <p className="text-muted-foreground text-[11px] mb-0.5">Descripcion</p>
+                        <p>{product.description}</p>
+                      </div>
+                    )}
+                    {product.safety_instructions && (
+                      <div>
+                        <p className="text-muted-foreground text-[11px] mb-0.5">Instrucciones de Seguridad</p>
+                        <p>{product.safety_instructions}</p>
+                      </div>
+                    )}
+                    {product.storage_conditions && (
+                      <div>
+                        <p className="text-muted-foreground text-[11px] mb-0.5">Condiciones de Almacenamiento</p>
+                        <p>{product.storage_conditions}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </>
             )}
           </TabsContent>
 
@@ -137,7 +257,7 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
                   <p className="text-xs text-muted-foreground">{product.storage_unit} disponibles</p>
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-medium">Mínimo: {min} {product.storage_unit}</p>
+                  <p className="text-sm font-medium">Minimo: {min} {product.storage_unit}</p>
                   <p className="text-xs text-muted-foreground">Valor: {formatCurrency(stock * (product.average_cost_per_unit || 0))}</p>
                 </div>
               </div>
@@ -149,12 +269,12 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
               </div>
             </div>
 
-            {/* Movements */}
+            {/* Recent movements */}
             {loading ? (
               <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
             ) : movements.length > 0 && (
               <div>
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Últimos movimientos</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Ultimos movimientos</p>
                 <div className="space-y-1.5">
                   {movements.slice(0, 5).map((m) => (
                     <div key={m.id} className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs">
@@ -163,7 +283,7 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
                         <span>{getMovementLabel(m.movement_type)}</span>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className={`font-bold ${["purchase", "transfer_in"].includes(m.movement_type) ? "text-emerald-600" : "text-destructive"}`}>
+                        <span className={`font-bold ${["purchase", "transfer_in"].includes(m.movement_type) ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}>
                           {["purchase", "transfer_in"].includes(m.movement_type) ? "+" : "-"}{m.quantity} {product.storage_unit}
                         </span>
                         <span className="text-muted-foreground">{formatDistanceToNow(new Date(m.created_at), { addSuffix: true, locale: es })}</span>
@@ -188,7 +308,7 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
                 {movements.map((m) => (
                   <div key={m.id} className="flex items-center justify-between rounded-lg border px-3 py-2.5 hover:bg-muted/30 transition-colors">
                     <div className="flex items-center gap-3">
-                      <div className={`rounded-full p-1.5 border ${["purchase", "transfer_in"].includes(m.movement_type) ? "bg-emerald-50 border-emerald-200" : "bg-red-50 border-red-200"}`}>
+                      <div className={`rounded-full p-1.5 border ${["purchase", "transfer_in"].includes(m.movement_type) ? "bg-emerald-50 dark:bg-emerald-900/30 border-emerald-200 dark:border-emerald-700" : "bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-700"}`}>
                         {getMovementIcon(m.movement_type)}
                       </div>
                       <div>
@@ -197,7 +317,7 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className={`text-sm font-bold ${["purchase", "transfer_in"].includes(m.movement_type) ? "text-emerald-600" : "text-destructive"}`}>
+                      <p className={`text-sm font-bold ${["purchase", "transfer_in"].includes(m.movement_type) ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}>
                         {["purchase", "transfer_in"].includes(m.movement_type) ? "+" : "-"}{m.quantity} {product.storage_unit}
                       </p>
                       <p className="text-[10px] text-muted-foreground">{formatDistanceToNow(new Date(m.created_at), { addSuffix: true, locale: es })}</p>

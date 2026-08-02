@@ -55,6 +55,7 @@ export type InventoryProduct = {
   name: string
   internal_code?: string
   brand?: string
+  service_category?: ServiceCategory
   isp_registry?: string
   sag_registry?: string
   active_ingredient?: string
@@ -75,7 +76,6 @@ export type InventoryProduct = {
   expiration_months?: number
   created_at: string
   updated_at: string
-  // Stock total (principal + todos los técnicos)
   total_stock?: number
   technician_stocks?: TechnicianWarehouseStock[]
 }
