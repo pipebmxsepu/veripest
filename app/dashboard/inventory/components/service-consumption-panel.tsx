@@ -153,7 +153,7 @@ export function ServiceConsumptionPanel({ records }: ServiceConsumptionPanelProp
                       </div>
                       <div className="h-1.5 bg-muted rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-[#1a1a2e] rounded-full transition-all"
+                          className="h-full bg-primary rounded-full transition-all"
                           style={{ width: `${percentage}%` }}
                         />
                       </div>

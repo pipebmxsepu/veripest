@@ -39,9 +39,9 @@ const STATUS_CONFIG: Record<
   string,
   { label: string; color: string }
 > = {
-  pending: { label: "Pendiente", color: "bg-amber-100 text-amber-800 border-amber-200" },
-  approved: { label: "Aprobada", color: "bg-green-100 text-green-800 border-green-200" },
-  rejected: { label: "Rechazada", color: "bg-red-100 text-red-800 border-red-200" },
+  pending: { label: "Pendiente", color: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20" },
+  approved: { label: "Aprobada", color: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20" },
+  rejected: { label: "Rechazada", color: "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20" },
 }
 
 interface ReviewDialogState {
@@ -105,8 +105,8 @@ export function StockRequestsPanel({ requests }: StockRequestsPanelProps) {
         <CardContent className="p-4">
           <div className="flex items-start justify-between gap-3 mb-3">
             <div className="flex items-start gap-3 min-w-0">
-              <div className="p-2 rounded-lg bg-blue-50 flex-shrink-0 mt-0.5">
-                <Package className="h-4 w-4 text-blue-600" />
+              <div className="p-2 rounded-lg bg-blue-50 dark:bg-blue-900/30 flex-shrink-0 mt-0.5">
+                <Package className="h-4 w-4 text-blue-600 dark:text-blue-400" />
               </div>
               <div className="min-w-0">
                 <p className="font-semibold text-sm truncate">{product?.name || "Producto"}</p>
@@ -147,7 +147,7 @@ export function StockRequestsPanel({ requests }: StockRequestsPanelProps) {
           {/* Timeline */}
           <div className="flex items-center gap-1.5 mt-2 mb-1">
             <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
-              <CircleDot className="h-2.5 w-2.5 text-blue-500" />
+              <CircleDot className="h-2.5 w-2.5 text-blue-500 dark:text-blue-400" />
               <span>Solicitado {format(new Date(req.created_at), "dd MMM, HH:mm", { locale: es })}</span>
             </div>
             {req.status !== "pending" && req.reviewed_at && (
@@ -155,9 +155,9 @@ export function StockRequestsPanel({ requests }: StockRequestsPanelProps) {
                 <div className="h-px flex-1 bg-border" />
                 <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
                   {req.status === "approved" ? (
-                    <CheckCircle2 className="h-2.5 w-2.5 text-green-500" />
-                  ) : (
-                    <XCircle className="h-2.5 w-2.5 text-red-500" />
+                    <CheckCircle2 className="h-2.5 w-2.5 text-emerald-500 dark:text-emerald-400" />
+                   ) : (
+                     <XCircle className="h-2.5 w-2.5 text-red-500 dark:text-red-400" />
                   )}
                   <span>{req.status === "approved" ? "Aprobado" : "Rechazado"} {format(new Date(req.reviewed_at), "dd MMM, HH:mm", { locale: es })}</span>
                 </div>
@@ -184,7 +184,7 @@ export function StockRequestsPanel({ requests }: StockRequestsPanelProps) {
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-8 border-red-200 text-red-700 hover:bg-red-50 hover:text-red-700"
+                  className="h-8 border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/10 hover:text-red-600"
                   onClick={() => openReview(req, "rejected")}
                 >
                   <XCircle className="h-3.5 w-3.5 mr-1" />
@@ -192,7 +192,7 @@ export function StockRequestsPanel({ requests }: StockRequestsPanelProps) {
                 </Button>
                 <Button
                   size="sm"
-                  className="h-8 bg-green-600 hover:bg-green-700"
+                  className="h-8 bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700"
                   onClick={() => openReview(req, "approved")}
                 >
                   <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
@@ -212,19 +212,19 @@ export function StockRequestsPanel({ requests }: StockRequestsPanelProps) {
       <div className="grid grid-cols-3 gap-3 mb-4">
         <Card>
           <CardContent className="p-3 text-center">
-            <p className="text-xl font-bold text-amber-600">{pending.length}</p>
+            <p className="text-xl font-bold text-amber-600 dark:text-amber-400">{pending.length}</p>
             <p className="text-[10px] text-muted-foreground">Pendientes</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-3 text-center">
-            <p className="text-xl font-bold text-green-600">{approved.length}</p>
+            <p className="text-xl font-bold text-emerald-600 dark:text-emerald-400">{approved.length}</p>
             <p className="text-[10px] text-muted-foreground">Aprobadas</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-3 text-center">
-            <p className="text-xl font-bold text-red-600">{rejected.length}</p>
+            <p className="text-xl font-bold text-red-600 dark:text-red-400">{rejected.length}</p>
             <p className="text-[10px] text-muted-foreground">Rechazadas</p>
           </CardContent>
         </Card>
@@ -353,8 +353,8 @@ export function StockRequestsPanel({ requests }: StockRequestsPanelProps) {
                 <Button
                   className={`flex-1 ${
                     reviewDialog.action === "approved"
-                      ? "bg-green-600 hover:bg-green-700"
-                      : "bg-red-600 hover:bg-red-700"
+                      ? "bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-700"
+                      : "bg-red-600 hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-700"
                   }`}
                   onClick={handleReview}
                   disabled={

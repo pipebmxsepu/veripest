@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { DollarSign, Package, Wrench, TrendingUp, BarChart3, AlertTriangle } from "lucide-react"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
+import { formatCurrency } from "@/lib/utils/format"
 
 interface SpendingRecord {
   technician_id: string
@@ -16,14 +17,6 @@ interface SpendingRecord {
 
 interface TechnicianSpendingPanelProps {
   records: SpendingRecord[]
-}
-
-const formatCurrency = (amount: number) => {
-  return new Intl.NumberFormat("es-CL", {
-    style: "currency",
-    currency: "CLP",
-    minimumFractionDigits: 0,
-  }).format(amount)
 }
 
 export function TechnicianSpendingPanel({ records }: TechnicianSpendingPanelProps) {
@@ -102,7 +95,7 @@ export function TechnicianSpendingPanel({ records }: TechnicianSpendingPanelProp
                   formatter={(value: number) => [formatCurrency(value), "Gasto"]}
                   labelStyle={{ fontWeight: 600 }}
                 />
-                <Bar dataKey="gasto" fill="#1a1a2e" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="gasto" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -116,7 +109,7 @@ export function TechnicianSpendingPanel({ records }: TechnicianSpendingPanelProp
             <CardContent className="p-4">
               <div className="flex items-start justify-between gap-3 mb-3">
                 <div className="flex items-center gap-3">
-                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-[#1b263b]/10 text-[#1b263b] font-bold text-sm">
+                  <div className="flex items-center justify-center w-8 h-8 rounded-full bg-primary/10 text-primary font-bold text-sm">
                     {idx + 1}
                   </div>
                   <div>

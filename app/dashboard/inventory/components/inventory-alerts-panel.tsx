@@ -49,9 +49,9 @@ export function InventoryAlertsPanel({ onTransferRequest }: { onTransferRequest?
       case "critical":
         return <AlertTriangle className="h-5 w-5 text-destructive" />
       case "warning":
-        return <AlertCircle className="h-5 w-5 text-yellow-600" />
+        return <AlertCircle className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
       default:
-        return <Info className="h-5 w-5 text-blue-600" />
+        return <Info className="h-5 w-5 text-blue-600 dark:text-blue-400" />
     }
   }
 
@@ -60,7 +60,7 @@ export function InventoryAlertsPanel({ onTransferRequest }: { onTransferRequest?
       case "critical":
         return "destructive"
       case "warning":
-        return "warning"
+        return "secondary"
       default:
         return "default"
     }
@@ -71,7 +71,7 @@ export function InventoryAlertsPanel({ onTransferRequest }: { onTransferRequest?
       case "high":
         return "destructive"
       case "medium":
-        return "warning"
+        return "secondary"
       default:
         return "secondary"
     }
@@ -108,7 +108,7 @@ export function InventoryAlertsPanel({ onTransferRequest }: { onTransferRequest?
           </CardHeader>
           <CardContent>
             <div className="flex items-center gap-2">
-              <AlertCircle className="h-8 w-8 text-yellow-600" />
+              <AlertCircle className="h-8 w-8 text-yellow-600 dark:text-yellow-400" />
               <span className="text-3xl font-bold">{warningAlerts.length}</span>
             </div>
           </CardContent>
@@ -119,7 +119,7 @@ export function InventoryAlertsPanel({ onTransferRequest }: { onTransferRequest?
           </CardHeader>
           <CardContent>
             <div className="flex items-center gap-2">
-              <TrendingUp className="h-8 w-8 text-blue-600" />
+              <TrendingUp className="h-8 w-8 text-blue-600 dark:text-blue-400" />
               <span className="text-3xl font-bold">{recommendations.length}</span>
             </div>
           </CardContent>
@@ -156,7 +156,7 @@ export function InventoryAlertsPanel({ onTransferRequest }: { onTransferRequest?
             <ScrollArea className="h-[500px] pr-4">
               {alerts.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12">
-                  <CheckCircle className="h-12 w-12 text-green-600" />
+                  <CheckCircle className="h-12 w-12 text-emerald-600 dark:text-emerald-400" />
                   <p className="mt-4 text-sm text-muted-foreground">No hay alertas de inventario</p>
                 </div>
               ) : (
@@ -193,7 +193,7 @@ export function InventoryAlertsPanel({ onTransferRequest }: { onTransferRequest?
             <ScrollArea className="h-[500px] pr-4">
               {recommendations.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12">
-                  <CheckCircle className="h-12 w-12 text-green-600" />
+                  <CheckCircle className="h-12 w-12 text-emerald-600 dark:text-emerald-400" />
                   <p className="mt-4 text-sm text-muted-foreground">Todos los técnicos tienen stock suficiente</p>
                 </div>
               ) : (
@@ -224,7 +224,7 @@ export function InventoryAlertsPanel({ onTransferRequest }: { onTransferRequest?
                                     {item.unit}
                                   </span>
                                 </span>
-                                <span className="text-green-600">
+                                <span className="text-emerald-600 dark:text-emerald-400">
                                   Recargar:{" "}
                                   <span className="font-semibold">
                                     +{item.recommendedQuantity}
@@ -237,8 +237,8 @@ export function InventoryAlertsPanel({ onTransferRequest }: { onTransferRequest?
                         ))}
                       </div>
                       <Separator className="my-3" />
-                      <Button variant="outline" size="sm" className="w-full bg-transparent" onClick={() => onTransferRequest?.(item.productId)}>
-                        Transferir {item.productName} a {rec.technician}
+                      <Button variant="outline" size="sm" className="w-full bg-transparent" onClick={() => onTransferRequest?.(rec.recommendations[0]?.productId)}>
+                        Transferir productos a {rec.technician}
                       </Button>
                     </div>
                   ))}

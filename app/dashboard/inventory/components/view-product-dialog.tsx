@@ -1,10 +1,10 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Package, Loader2, ArrowRight, ArrowLeft, ArrowLeftRight as ArrowBoth, Warehouse, Layers, Shield, Beaker, FileText, Tag, Hash, Boxes, FlaskConical } from "lucide-react"
+import { Package, Loader2, ArrowRight, ArrowLeft, ArrowLeftRight as ArrowBoth, Warehouse, Layers, Shield, Beaker, FileText, Tag, Hash, Boxes } from "lucide-react"
 import { getInventoryMovements } from "@/actions/inventory"
 import type { InventoryProduct } from "@/types/operational"
 import { formatCurrency } from "@/lib/utils/format"
@@ -101,6 +101,7 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
               <span className="text-xs text-muted-foreground">{cat.label}</span>
             </div>
           )}
+          <DialogDescription>Detalles completos del producto en inventario.</DialogDescription>
         </DialogHeader>
 
         <Tabs defaultValue="info" className="w-full">

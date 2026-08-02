@@ -228,7 +228,7 @@ export function ManageWarehousesDialog() {
                     <button
                       type="button"
                       onClick={() => toggleWarehouse(warehouse.id)}
-                      className="w-full flex items-center gap-3 p-3 hover:bg-muted/30 transition-colors text-left"
+                      className="w-full flex items-center gap-3 p-3 hover:bg-muted/30 transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-xl"
                     >
                       <div className={`flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold shrink-0 ${getAvatarColor(warehouse.technician?.full_name)}`}>
                         {getInitials(warehouse.technician?.full_name)}

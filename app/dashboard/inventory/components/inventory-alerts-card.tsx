@@ -94,6 +94,7 @@ export function InventoryAlertsCard({ alerts }: InventoryAlertsCardProps) {
                 size="icon"
                 onClick={() => handleResolve(alert.id)}
                 title="Marcar como resuelta"
+                aria-label="Marcar alerta como resuelta"
                 className="h-7 w-7 shrink-0"
               >
                 <CheckCircle className="h-3.5 w-3.5 text-emerald-500" />
@@ -101,7 +102,7 @@ export function InventoryAlertsCard({ alerts }: InventoryAlertsCardProps) {
             </div>
           ))}
           {!expanded && alerts.length > 2 && (
-            <button onClick={() => setExpanded(true)} className="text-[11px] text-muted-foreground text-center hover:text-foreground transition-colors w-full">
+            <button onClick={() => setExpanded(true)} className="text-[11px] text-muted-foreground text-center hover:text-foreground transition-colors w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded">
               +{alerts.length - 2} alerta{alerts.length - 2 !== 1 ? "s" : ""} más
             </button>
           )}

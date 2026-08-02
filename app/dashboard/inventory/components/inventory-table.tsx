@@ -32,10 +32,12 @@ const TOXICITY_LABELS: Record<number, { label: string; color: string; tooltip: s
 
 const CATEGORIES = [
   { value: "all", label: "Todas" },
-  { value: "desratizacion", label: "Desratización" },
-  { value: "desinsectacion", label: "Desinsectación" },
+  { value: "desratizacion", label: "Desratizacion" },
+  { value: "desinsectacion", label: "Desinsectacion" },
+  { value: "control_aves", label: "Control de Aves" },
   { value: "higienizado", label: "Higienizado" },
-  { value: "sanitizacion", label: "Sanitización" },
+  { value: "sanitizacion", label: "Sanitizacion" },
+  { value: "exclusion_plagas", label: "Exclusion de Plagas" },
 ]
 
 const STOCK_STATUSES = [
@@ -149,7 +151,7 @@ export function InventoryTable({ products }: InventoryTableProps) {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input placeholder="Buscar por nombre, código o marca..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-9 h-9" />
             {searchTerm && (
-              <button onClick={() => setSearchTerm("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+              <button onClick={() => setSearchTerm("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label="Limpiar busqueda">
                 <X className="h-3.5 w-3.5" />
               </button>
             )}
@@ -245,7 +247,7 @@ export function InventoryTable({ products }: InventoryTableProps) {
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+                          <Button variant="ghost" size="icon" className="h-7 w-7 md:opacity-0 md:group-hover:opacity-100 transition-opacity" aria-label="Acciones del producto">
                             <MoreHorizontal className="h-3.5 w-3.5" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -286,7 +288,7 @@ export function InventoryTable({ products }: InventoryTableProps) {
                     </div>
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0"><MoreHorizontal className="h-3.5 w-3.5" /></Button>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="Acciones del producto"><MoreHorizontal className="h-3.5 w-3.5" /></Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" className="w-44">
                         <DropdownMenuItem onClick={() => { setSelectedProduct(product); setViewDialogOpen(true) }}>

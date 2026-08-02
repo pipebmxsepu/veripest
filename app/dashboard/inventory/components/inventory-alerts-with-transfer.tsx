@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useRef } from "react"
+import { useState } from "react"
 import { InventoryAlertsPanel } from "./inventory-alerts-panel"
 import { TransfersDialog } from "./transfers-dialog"
 import type { InventoryProduct } from "@/types/operational"

@@ -16,7 +16,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Plus, Loader2, Beaker, Shield, Package, FileText, Tag, FlaskConical, Hash, Boxes, Layers } from "lucide-react"
+import { Plus, Loader2, Beaker, Shield, Package, FileText, Tag, Hash, Boxes, Layers } from "lucide-react"
 import { createInventoryProduct } from "@/actions/inventory"
 import { toast } from "sonner"
 
@@ -141,7 +141,7 @@ export function CreateProductDialog() {
                   key={cat.value}
                   type="button"
                   onClick={() => updateField("service_category", cat.value)}
-                  className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition-all ${
+                  className={`flex items-center gap-2 rounded-lg border px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                     formData.service_category === cat.value
                       ? "border-primary bg-primary/5 shadow-sm ring-1 ring-primary/20"
                       : "border-border hover:border-border/80 hover:bg-muted/30"

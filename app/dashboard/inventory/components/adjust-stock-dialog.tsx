@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Loader2, Settings, ArrowUp, ArrowDown, Minus } from "lucide-react"
+import { Loader2, Settings, ArrowUp, ArrowDown, Minus, MessageSquare } from "lucide-react"
 import { adjustInventoryStock } from "@/actions/inventory"
 import { toast } from "sonner"
 import type { InventoryProduct } from "@/types/operational"
@@ -86,7 +86,7 @@ export function AdjustStockDialog({ product, open, onOpenChange }: AdjustStockDi
 
             <div className="flex items-center justify-center">
               {isIncrease ? (
-                <ArrowUp className="h-5 w-5 text-emerald-600" />
+                <ArrowUp className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
               ) : isDecrease ? (
                 <ArrowDown className="h-5 w-5 text-destructive" />
               ) : (
@@ -97,7 +97,7 @@ export function AdjustStockDialog({ product, open, onOpenChange }: AdjustStockDi
             <div className="flex items-center justify-between mt-3">
               <span className="text-xs text-muted-foreground uppercase tracking-wider">Nuevo stock</span>
               <span className={`text-lg font-bold tabular-nums ${
-                isIncrease ? "text-emerald-600" : isDecrease ? "text-destructive" : ""
+                isIncrease ? "text-emerald-600 dark:text-emerald-400" : isDecrease ? "text-destructive" : ""
               }`}>
                 {parsedNewStock} {product.storage_unit}
               </span>
@@ -105,7 +105,7 @@ export function AdjustStockDialog({ product, open, onOpenChange }: AdjustStockDi
 
             {difference !== 0 && (
               <div className="mt-2 text-center">
-                <span className={`text-xs font-medium ${isIncrease ? "text-emerald-600" : "text-destructive"}`}>
+                <span className={`text-xs font-medium ${isIncrease ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}>
                   {isIncrease ? "+" : ""}{difference} {product.storage_unit}
                 </span>
               </div>
@@ -133,7 +133,7 @@ export function AdjustStockDialog({ product, open, onOpenChange }: AdjustStockDi
           {/* Reason */}
           <div>
             <Label htmlFor="reason" className="flex items-center gap-1.5">
-              <span className="text-muted-foreground text-xs">💬</span>
+              <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
               Motivo del ajuste *
             </Label>
             <Textarea

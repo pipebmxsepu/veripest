@@ -1,12 +1,13 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Loader2, ArrowUpRight, ArrowDownRight, RefreshCw } from "lucide-react"
 import { getInventoryMovements } from "@/actions/inventory"
 import type { InventoryProduct, InventoryMovement } from "@/types/operational"
+import { formatCurrency } from "@/lib/utils/format"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
 
@@ -38,22 +39,14 @@ export function ProductMovementsDialog({ product, open, onOpenChange }: ProductM
     }
   }
 
-  const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("es-CL", {
-      style: "currency",
-      currency: "CLP",
-      minimumFractionDigits: 0,
-    }).format(amount)
-  }
-
   const getMovementTypeInfo = (type: string) => {
     const types: Record<string, { label: string; color: string; icon: typeof ArrowUpRight }> = {
-      purchase: { label: "Compra", color: "bg-green-500/10 text-green-600", icon: ArrowUpRight },
-      transfer_out: { label: "Salida", color: "bg-red-500/10 text-red-600", icon: ArrowDownRight },
-      transfer_in: { label: "Entrada", color: "bg-green-500/10 text-green-600", icon: ArrowUpRight },
-      adjustment: { label: "Ajuste", color: "bg-blue-500/10 text-blue-600", icon: RefreshCw },
-      waste: { label: "Merma", color: "bg-orange-500/10 text-orange-600", icon: ArrowDownRight },
-      return_to_supplier: { label: "Devolución", color: "bg-purple-500/10 text-purple-600", icon: ArrowDownRight },
+      purchase: { label: "Compra", color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400", icon: ArrowUpRight },
+      transfer_out: { label: "Salida", color: "bg-red-500/10 text-red-600 dark:text-red-400", icon: ArrowDownRight },
+      transfer_in: { label: "Entrada", color: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400", icon: ArrowUpRight },
+      adjustment: { label: "Ajuste", color: "bg-blue-500/10 text-blue-600 dark:text-blue-400", icon: RefreshCw },
+      waste: { label: "Merma", color: "bg-orange-500/10 text-orange-600 dark:text-orange-400", icon: ArrowDownRight },
+      return_to_supplier: { label: "Devolucion", color: "bg-purple-500/10 text-purple-600 dark:text-purple-400", icon: ArrowDownRight },
     }
     return types[type] || { label: type, color: "bg-gray-500/10 text-gray-600", icon: RefreshCw }
   }
@@ -63,6 +56,7 @@ export function ProductMovementsDialog({ product, open, onOpenChange }: ProductM
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Movimientos de {product.name}</DialogTitle>
+          <DialogDescription>Historial de movimientos de stock del producto.</DialogDescription>
         </DialogHeader>
 
         {loading ? (
@@ -106,7 +100,7 @@ export function ProductMovementsDialog({ product, open, onOpenChange }: ProductM
                         </Badge>
                       </TableCell>
                       <TableCell className="text-right">
-                        <span className={isPositive ? "text-green-600" : "text-red-600"}>
+                        <span className={isPositive ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400"}>
                           {isPositive ? "+" : "-"}
                           {movement.quantity} {product.storage_unit}
                         </span>

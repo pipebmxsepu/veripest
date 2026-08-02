@@ -259,7 +259,7 @@ export function TransfersDialog({ products, trigger = true, openExternally, onOp
                 <button
                   type="button"
                   onClick={() => setFormData({ ...formData, transfer_type: "main_to_technician", to_warehouse_id: "", from_warehouse_id: "" })}
-                  className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all ${
+                  className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                     formData.transfer_type === "main_to_technician"
                       ? "border-primary bg-primary/5 shadow-sm"
                       : "border-border/60 hover:border-border hover:bg-muted/30"
@@ -274,7 +274,7 @@ export function TransfersDialog({ products, trigger = true, openExternally, onOp
                 <button
                   type="button"
                   onClick={() => setFormData({ ...formData, transfer_type: "technician_to_main", to_warehouse_id: "", from_warehouse_id: "" })}
-                  className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all ${
+                  className={`flex flex-col items-center gap-2 rounded-xl border-2 p-4 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                     formData.transfer_type === "technician_to_main"
                       ? "border-primary bg-primary/5 shadow-sm"
                       : "border-border/60 hover:border-border hover:bg-muted/30"
@@ -371,7 +371,7 @@ export function TransfersDialog({ products, trigger = true, openExternally, onOp
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input placeholder="Buscar por producto o técnico..." value={historySearch} onChange={(e) => setHistorySearch(e.target.value)} className="pl-9 h-9" />
                 {historySearch && (
-                  <button onClick={() => setHistorySearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  <button onClick={() => setHistorySearch("")} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label="Limpiar busqueda">
                     <X className="h-3.5 w-3.5" />
                   </button>
                 )}
@@ -432,7 +432,7 @@ export function TransfersDialog({ products, trigger = true, openExternally, onOp
                               <p className="text-[10px] text-muted-foreground">{formatDistanceToNow(new Date(transfer.created_at), { addSuffix: true, locale: es })}</p>
                             </div>
                             {isRevertible && (
-                              <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive" title="Revertir transferencia" onClick={() => setRevertDialog({ open: true, transfer })}>
+                              <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive" title="Revertir transferencia" aria-label="Revertir transferencia" onClick={() => setRevertDialog({ open: true, transfer })}>
                                 <RotateCcw className="h-3.5 w-3.5" />
                               </Button>
                             )}
