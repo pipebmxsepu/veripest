@@ -3,6 +3,7 @@
 import type React from "react"
 
 import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import {
   Dialog,
   DialogContent,
@@ -31,6 +32,7 @@ interface TransfersDialogProps {
 }
 
 export function TransfersDialog({ products }: TransfersDialogProps) {
+  const router = useRouter()
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const [creating, setCreating] = useState(false)
@@ -44,6 +46,8 @@ export function TransfersDialog({ products }: TransfersDialogProps) {
     quantity: "",
     reason: "",
   })
+
+  const [activeTab, setActiveTab] = useState("new")
 
   useEffect(() => {
     if (open) {
@@ -79,7 +83,10 @@ export function TransfersDialog({ products }: TransfersDialogProps) {
       })
 
       if (result.success) {
-        toast.success("Transferencia registrada correctamente")
+        toast.success("Transferencia registrada correctamente", {
+          description: `${formData.quantity} ${selectedProduct?.storage_unit || "unidades"} de ${selectedProduct?.name || "producto"}`,
+          duration: 4000,
+        })
         setFormData({
           product_id: "",
           transfer_type: "main_to_technician",
@@ -88,7 +95,9 @@ export function TransfersDialog({ products }: TransfersDialogProps) {
           quantity: "",
           reason: "",
         })
-        loadData()
+        await loadData()
+        router.refresh()
+        setActiveTab("history")
       } else {
         toast.error(result.error || "Error al registrar la transferencia")
       }
@@ -124,7 +133,7 @@ export function TransfersDialog({ products }: TransfersDialogProps) {
           <DialogDescription>Registra y visualiza transferencias entre bodega principal y técnicos.</DialogDescription>
         </DialogHeader>
 
-        <Tabs defaultValue="new" className="w-full">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="new">Nueva Transferencia</TabsTrigger>
             <TabsTrigger value="history">Historial</TabsTrigger>
