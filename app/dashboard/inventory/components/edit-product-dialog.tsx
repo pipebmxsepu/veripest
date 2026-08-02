@@ -160,7 +160,7 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
           <DialogTitle>Editar Producto</DialogTitle>
           <DialogDescription>Actualiza la informacion del producto.</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-5 pb-16">
           {/* ── Identificacion ── */}
           <div className="space-y-3">
             <div className="flex items-center gap-2">
