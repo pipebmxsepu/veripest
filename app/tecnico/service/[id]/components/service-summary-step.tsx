@@ -218,32 +218,35 @@ export function ServiceSummaryStep({
           const laminaEstado = saved["estado_lamina_adhesiva"] || saved["porcentaje_saturacion"]
           if (laminaEstado) equipoDetailsSet.add(`Lámina: ${laminaEstado}`)
           if (estadoEquipo) equipoDetailsSet.add(`Equipo: ${estadoEquipo}`)
-          // Individual insect counts (hardcoded form)
-          for (const [field, label] of Object.entries(insectNames)) {
-            const qty = Number(saved[field] || 0)
-            if (qty > 0) {
-              const text = qty === 1 ? `1 ${label}` : `${qty} ${label}`
-              if (!insectsFound.some((s) => s.endsWith(label))) insectsFound.push(text)
-            }
-          }
-          // DB form: tipo_insectos multiselect + percentage fields
-          const tipoInsectos = saved["tipo_insectos"]
-          if (Array.isArray(tipoInsectos) && tipoInsectos.length > 0) {
-            for (const insect of tipoInsectos) {
-              const insectLower = String(insect).toLowerCase()
-              if (!insectsFound.some((s) => s.toLowerCase().includes(insectLower))) {
-                insectsFound.push(String(insect))
+          // Skip insect collection for TUV — they indicate plate saturation, not field findings
+          if (!isUVLampName(typeName)) {
+            // Individual insect counts (hardcoded form)
+            for (const [field, label] of Object.entries(insectNames)) {
+              const qty = Number(saved[field] || 0)
+              if (qty > 0) {
+                const text = qty === 1 ? `1 ${label}` : `${qty} ${label}`
+                if (!insectsFound.some((s) => s.endsWith(label))) insectsFound.push(text)
               }
             }
-          }
-          // Adhesive traps: tipo_insecto + cantidad_aproximada
-          if (saved["insectos_capturados"] === true && saved["tipo_insecto"]) {
-            const tipoLabel = String(saved["tipo_insecto"])
-            const tipoFinal = saved["tipo_insecto_otro"] && tipoLabel === "Otro" ? String(saved["tipo_insecto_otro"]) : tipoLabel
-            const plural = tipoFinal.endsWith("a") ? `${tipoFinal}s` : `${tipoFinal}s`
-            const rango = saved["cantidad_aproximada"] ? String(saved["cantidad_aproximada"]) : ""
-            const text = rango ? `${rango} ${plural.toLowerCase()}` : plural.toLowerCase()
-            if (!insectsFound.some((s) => s.toLowerCase().includes(plural.toLowerCase()))) insectsFound.push(text)
+            // DB form: tipo_insectos multiselect + percentage fields
+            const tipoInsectos = saved["tipo_insectos"]
+            if (Array.isArray(tipoInsectos) && tipoInsectos.length > 0) {
+              for (const insect of tipoInsectos) {
+                const insectLower = String(insect).toLowerCase()
+                if (!insectsFound.some((s) => s.toLowerCase().includes(insectLower))) {
+                  insectsFound.push(String(insect))
+                }
+              }
+            }
+            // Adhesive traps: tipo_insecto + cantidad_aproximada
+            if (saved["insectos_capturados"] === true && saved["tipo_insecto"]) {
+              const tipoLabel = String(saved["tipo_insecto"])
+              const tipoFinal = saved["tipo_insecto_otro"] && tipoLabel === "Otro" ? String(saved["tipo_insecto_otro"]) : tipoLabel
+              const plural = tipoFinal.endsWith("a") ? `${tipoFinal}s` : `${tipoFinal}s`
+              const rango = saved["cantidad_aproximada"] ? String(saved["cantidad_aproximada"]) : ""
+              const text = rango ? `${rango} ${plural.toLowerCase()}` : plural.toLowerCase()
+              if (!insectsFound.some((s) => s.toLowerCase().includes(plural.toLowerCase()))) insectsFound.push(text)
+            }
           }
         }
         const ubicText = ubicacion ? ` en ${ubicacion}` : zoneText

@@ -109,7 +109,7 @@ export default function TechnicianLayoutContent({
   return (
     <>
       <div className="flex min-h-screen flex-col">
-        <header className="sticky top-0 w-full border-b bg-background">
+        <header className="sticky top-0 w-full border-b bg-background z-10">
           <div className="container flex h-16 items-center px-4 md:px-6">
             <Link className="flex items-center gap-2 font-semibold" href="/tecnico">
               <img src="/logo-icon.svg" alt="VeriPest" className="h-14 w-14" />

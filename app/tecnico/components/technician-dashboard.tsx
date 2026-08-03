@@ -284,7 +284,7 @@ export function TechnicianDashboard({
           ) : (
             <div className="space-y-2">
               {selectedDayServices
-                .filter((s) => !(selectedDate === todayStr && s.status === "in_progress"))
+                .filter((s) => s.status !== "in_progress")
                 .map((service) => (
                   <ServiceCard key={service.id} service={service} />
                 ))}
