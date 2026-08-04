@@ -66,6 +66,13 @@ export function ServiceSummaryStep({
   areaServiceZones = {},
   categorySteps = [],
 }: ServiceSummaryStepProps) {
+  // ── Device lookup Map for O(1) access ──
+  const devicesMap = useMemo(() => {
+    const map = new Map<string, any>()
+    for (const d of devices) map.set(d.id, d)
+    return map
+  }, [devices])
+
   // ── Auto-generate work description ──
   const autoWorkDescription = useMemo(() => {
     const parts: string[] = []
@@ -74,7 +81,7 @@ export function ServiceSummaryStep({
     // Group devices by service category AND zone
     const byCatZone: Record<string, { devices: any[]; zoneCounts: Record<string, number> }> = {}
     for (const deviceId of Array.from(inspectedDevices)) {
-      const device = devices.find((d) => d.id === deviceId)
+      const device = devicesMap.get(deviceId)
       if (!device) continue
       const cat = device.device_type?.service_category || "general"
       const zone = device.location_zones?.name || device.location_detail || device.zone_name || ""
@@ -337,7 +344,7 @@ export function ServiceSummaryStep({
     for (const deviceId of Array.from(inspectedDevices)) {
       const saved = inspectionSavedData[deviceId]
       if (!saved) continue
-      const device = devices.find((d) => d.id === deviceId)
+      const device = devicesMap.get(deviceId)
       const zone = device?.location_zones?.name || device?.location_detail || device?.zone_name || ""
 
       // Insect counts from TUV / desinsectacion devices
@@ -466,7 +473,7 @@ export function ServiceSummaryStep({
     for (const deviceId of Array.from(inspectedDevices)) {
       const saved = inspectionSavedData[deviceId]
       if (!saved) continue
-      const device = devices.find((d) => d.id === deviceId)
+      const device = devicesMap.get(deviceId)
       if (!device) continue
       const typeName = device.device_type?.name || device.device_types?.name || "Dispositivo"
       const zone = device.location_zones?.name || device.location_detail || device.zone_name || ""
@@ -525,7 +532,7 @@ export function ServiceSummaryStep({
     const zones: Record<string, ZoneSummary> = {}
 
     for (const deviceId of Array.from(inspectedDevices)) {
-      const device = devices.find((d) => d.id === deviceId)
+      const device = devicesMap.get(deviceId)
       if (!device) continue
       const zone = device.location_zones?.name || device.location_detail || device.zone_name || "Sin zona"
       const cat = device.device_type?.service_category || "general"
@@ -598,6 +605,7 @@ export function ServiceSummaryStep({
   const [draftSaved, setDraftSaved] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [openCategory, setOpenCategory] = useState<string | null>(null)
+  const [showAllConditions, setShowAllConditions] = useState(false)
 
   // Client data — auto-filled
   const [clientName, setClientName] = useState(
@@ -1190,11 +1198,15 @@ export function ServiceSummaryStep({
                 <Shield className="h-4 w-4 text-blue-600" />
                 Condiciones de Equipos
               </CardTitle>
-              <p className="text-xs text-muted-foreground mt-0.5">Estado de cada unidad inspeccionada</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {equipmentConditions.filter((e) => e.condition !== "Ok").length > 0
+                  ? `${equipmentConditions.filter((e) => e.condition !== "Ok").length} con problemas · ${equipmentConditions.length} total`
+                  : `${equipmentConditions.length} unidades — todas OK`}
+              </p>
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                {equipmentConditions.map((eq) => {
+                {(showAllConditions ? equipmentConditions : equipmentConditions.filter((eq) => eq.condition !== "Ok")).map((eq) => {
                   const condColor = eq.condition === "Ok" || eq.condition.includes("Buen")
                     ? "bg-emerald-100 text-emerald-700 border-emerald-200"
                     : eq.condition === "Ausente" || eq.condition === "Extraviada"
@@ -1217,7 +1229,24 @@ export function ServiceSummaryStep({
                     </div>
                   )
                 })}
+                {equipmentConditions.filter((e) => e.condition !== "Ok").length === 0 && !showAllConditions && (
+                  <div className="text-center py-4">
+                    <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto mb-1" />
+                    <p className="text-sm text-muted-foreground">Todos los equipos en buen estado</p>
+                  </div>
+                )}
               </div>
+              {equipmentConditions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllConditions(!showAllConditions)}
+                  className="mt-3 w-full text-xs text-blue-600 hover:text-blue-800 font-medium py-1.5 rounded-lg hover:bg-blue-50 transition-colors"
+                >
+                  {showAllConditions
+                    ? "Mostrar solo problemas"
+                    : `Ver todos (${equipmentConditions.length})`}
+                </button>
+              )}
             </CardContent>
           </Card>
         )}
