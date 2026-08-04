@@ -241,7 +241,9 @@ export function TechnicianDashboard({
       {/* ── Content ──────────────────────────────────────────────────────── */}
       <div className="max-w-lg mx-auto px-4 pt-4 space-y-4">
         {/* In-progress banner */}
-        {inProgressServices.map((service) => (
+        {inProgressServices
+          .filter((s) => s.scheduled_date?.slice(0, 10) === selectedDate)
+          .map((service) => (
           <Link key={service.id} href={`/tecnico/service/${service.id}`}>
             <div className="flex items-center gap-3 bg-amber-500 rounded-2xl px-4 py-4 shadow-md active:scale-[0.98] transition-transform">
               <div className="bg-white/20 rounded-full p-2 flex-shrink-0">
