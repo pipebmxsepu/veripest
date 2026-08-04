@@ -1473,7 +1473,10 @@ export function ServiceSummaryStep({
                                 min={0}
                                 max={assignment.total_quantity}
                                 value={assignment.quantity_2}
-                                onChange={(e) => updateAssignment(idx, { quantity_2: Number(e.target.value) })}
+                                onChange={(e) => {
+                                  const val = Math.max(0, Math.min(assignment.total_quantity, Number(e.target.value) || 0))
+                                  updateAssignment(idx, { quantity_2: val })
+                                }}
                                 className="text-sm"
                               />
                             </div>

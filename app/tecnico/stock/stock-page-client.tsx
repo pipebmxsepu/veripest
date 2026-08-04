@@ -145,6 +145,10 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
       return
     }
 
+    const product = allProducts.find((p) => p.id === formData.product_id)
+    const confirmed = window.confirm(`¿Enviar solicitud de ${qty} ${product?.storage_unit || "u"} de ${product?.name || ""}?`)
+    if (!confirmed) return
+
     startTransition(async () => {
       const result = await createStockRequest({
         product_id: formData.product_id,
@@ -320,9 +324,14 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
             <TabsTrigger value="stock">Mi inventario</TabsTrigger>
             <TabsTrigger value="requests" className="relative">
               Mis solicitudes
-              {(pendingCount + rejectedCount) > 0 && (
-                <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white px-1">
-                  {pendingCount + rejectedCount}
+              {pendingCount > 0 && (
+                <span className="ml-1.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white px-1">
+                  {pendingCount}
+                </span>
+              )}
+              {rejectedCount > 0 && (
+                <span className="ml-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white px-1">
+                  {rejectedCount}
                 </span>
               )}
             </TabsTrigger>

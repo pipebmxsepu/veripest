@@ -91,6 +91,7 @@ export default async function TechnicianHomePage() {
       .gt("scheduled_date", today)
       .lte("scheduled_date", nextWeekDate)
       .neq("status", "in_progress")
+      .neq("status", "cancelled")
       .order("scheduled_date", { ascending: true })
       .order("scheduled_time", { ascending: true }),
     supabase

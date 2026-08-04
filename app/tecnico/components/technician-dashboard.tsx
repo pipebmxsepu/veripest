@@ -50,7 +50,18 @@ export function TechnicianDashboard({
     return dateKey(t.getFullYear(), t.getMonth(), t.getDate())
   }, [])
 
-  const [selectedDate, setSelectedDate] = useState<string>(todayStr)
+  const [selectedDate, setSelectedDate] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      const saved = sessionStorage.getItem("tech_selectedDate")
+      if (saved) return saved
+    }
+    return todayStr
+  })
+
+  const handleSelectDate = (d: string) => {
+    setSelectedDate(d)
+    sessionStorage.setItem("tech_selectedDate", d)
+  }
 
   const todayDate = new Date()
   const [calMonth, setCalMonth] = useState(todayDate.getMonth())
@@ -217,7 +228,7 @@ export function TechnicianDashboard({
                   key={i}
                   ref={isToday ? todayCellRef : undefined}
                   type="button"
-                  onClick={() => setSelectedDate(cell.key)}
+                  onClick={() => handleSelectDate(cell.key)}
                   className="flex flex-col items-center py-0.5 focus:outline-none"
                 >
                   <div
@@ -277,7 +288,7 @@ export function TechnicianDashboard({
               {selectedDate === todayStr ? "Servicios de hoy" : `Servicios del ${selectedDayLabel}`}
             </h2>
             <span className="text-xs text-[#1b263b]/40">
-              {selectedDayServices.length} servicio(s)
+              {selectedDayServices.filter((s) => s.status !== "in_progress").length} servicio(s)
             </span>
           </div>
 

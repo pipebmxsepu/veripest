@@ -52,6 +52,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   const [isLoadingGPS, setIsLoadingGPS] = useState(false)
   const [gpsMessage, setGpsMessage] = useState("")
   const [gpsWarning, setGpsWarning] = useState<string | null>(null)
+  const [gpsCoords, setGpsCoords] = useState<{ latitude: number; longitude: number } | null>(null)
   const [startError, setStartError] = useState<string | null>(null)
   const [executionId, setExecutionId] = useState<string | null>(service.execution?.id || null)
   const [inspectedDevices, setInspectedDevices] = useState<Set<string>>(new Set())
@@ -212,6 +213,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       lat = pos.latitude
       lng = pos.longitude
       acc = pos.accuracy ?? null
+      setGpsCoords({ latitude: pos.latitude, longitude: pos.longitude })
 
       // Validate proximity to location
       const locationCoords = service.location
@@ -339,37 +341,40 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     return false
   }
 
-  const categorySteps: CategoryStep[] = []
-  const seenCategories = new Set<string>()
-  const catTypes = allCategoryTypes && allCategoryTypes.length > 0
-    ? allCategoryTypes
-    : service.service_type?.category
-      ? [{ id: "primary", name: service.service_type.name, category: service.service_type.category }]
-      : []
+  const categorySteps: CategoryStep[] = useMemo(() => {
+    const steps: CategoryStep[] = []
+    const seenCategories = new Set<string>()
+    const catTypes = allCategoryTypes && allCategoryTypes.length > 0
+      ? allCategoryTypes
+      : service.service_type?.category
+        ? [{ id: "primary", name: service.service_type.name, category: service.service_type.category }]
+        : []
 
-  for (const st of catTypes) {
-    const catKey = (st.category || "").toLowerCase()
-    if (!catKey || seenCategories.has(catKey)) continue
-    seenCategories.add(catKey)
+    for (const st of catTypes) {
+      const catKey = (st.category || "").toLowerCase()
+      if (!catKey || seenCategories.has(catKey)) continue
+      seenCategories.add(catKey)
 
-    const isArea = isAreaCategory(catKey, st.name)
-    const deviceCount = isArea
-      ? 0
-      : devices.filter((d) => {
-          if (d.is_virtual) return false
-          const dc = (d.device_type?.service_category || "").toLowerCase()
-          return dc === catKey || (catKey.includes("desrat") && dc.includes("desrat")) || (catKey.includes("desinsect") && dc.includes("desinsect"))
-        }).length
+      const isArea = isAreaCategory(catKey, st.name)
+      const deviceCount = isArea
+        ? 0
+        : devices.filter((d) => {
+            if (d.is_virtual) return false
+            const dc = (d.device_type?.service_category || "").toLowerCase()
+            return dc === catKey || (catKey.includes("desrat") && dc.includes("desrat")) || (catKey.includes("desinsect") && dc.includes("desinsect"))
+          }).length
 
-    categorySteps.push({
-      id: st.id,
-      name: st.name,
-      category: st.category,
-      type: isArea ? "area" : "device",
-      deviceCount,
-      completed: completedCategories.has(st.id),
-    })
-  }
+      steps.push({
+        id: st.id,
+        name: st.name,
+        category: st.category,
+        type: isArea ? "area" : "device",
+        deviceCount,
+        completed: completedCategories.has(st.id),
+      })
+    }
+    return steps
+  }, [allCategoryTypes, service.service_type, devices, completedCategories])
 
   function getDevicesForCategory(catKey: string) {
     return devices.filter((d) => {
@@ -562,7 +567,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           setCurrentStep("service_picker")
         }}
         onBack={() => setCurrentStep("service_picker")}
-        locationCoords={null}
+        locationCoords={gpsCoords}
         initialSavedData={inspectionSavedData}
         initialInspectedIds={inspectedDevices}
         initialAccumulated={accumulatedMaterials}
