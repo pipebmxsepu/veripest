@@ -59,30 +59,69 @@ function isFieldVisible(
   formData: Record<string, unknown>,
 ): boolean {
   if (!field.conditional_on) return true
-  const depValue = formData[field.conditional_on]
 
-  // "any" means: show once the dependency has been answered (true, false, or a string)
-  if (field.conditional_value === "any") return depValue !== undefined && depValue !== null
+  // Support compound conditions: "field1&&field2" (AND) or "field1||field2" (OR)
+  if (field.conditional_on.includes("&&")) {
+    const parts = field.conditional_on.split("&&")
+    const values = field.conditional_value?.split("&&") || []
+    return parts.every((part, i) => {
+      const val = values[i] || "any"
+      return evaluateCondition(part.trim(), val.trim(), formData)
+    })
+  }
+  if (field.conditional_on.includes("||")) {
+    const parts = field.conditional_on.split("||")
+    const values = field.conditional_value?.split("||") || []
+    return parts.some((part, i) => {
+      const val = values[i] || "any"
+      return evaluateCondition(part.trim(), val.trim(), formData)
+    })
+  }
+
+  return evaluateCondition(field.conditional_on, field.conditional_value || "any", formData)
+}
+
+function evaluateCondition(
+  depField: string,
+  condValue: string,
+  formData: Record<string, unknown>,
+): boolean {
+  const depValue = formData[depField]
+
+  // "any" means: show once the dependency has been answered
+  if (condValue === "any") return depValue !== undefined && depValue !== null
 
   // "gt:0" means: show when numeric dependency is greater than zero
-  if (field.conditional_value?.startsWith("gt:")) {
-    const threshold = Number(field.conditional_value.slice(3))
+  if (condValue.startsWith("gt:")) {
+    const threshold = Number(condValue.slice(3))
     return Number(depValue ?? 0) > threshold
   }
 
+  // "not:VALUE" means: show when value is NOT equal
+  if (condValue.startsWith("not:")) {
+    const notValue = condValue.slice(4)
+    return String(depValue ?? "") !== notValue
+  }
+
   // "includes:VALUE" means: show when multiselect array contains the value
-  if (field.conditional_value?.startsWith("includes:")) {
-    const needle = field.conditional_value.slice(9)
+  if (condValue.startsWith("includes:")) {
+    const needle = condValue.slice(9)
     if (Array.isArray(depValue)) return depValue.includes(needle)
     return String(depValue ?? "") === needle
   }
 
-  // boolean field: the condition_value is 'true' or 'false'
-  if (field.conditional_value === "true") return depValue === true
-  if (field.conditional_value === "false") return depValue === false
+  // "not_in:V1,V2" means: show when value is NOT in the list
+  if (condValue.startsWith("not_in:")) {
+    const excluded = condValue.slice(7).split(",")
+    return !excluded.includes(String(depValue ?? ""))
+  }
+
+  // boolean field
+  if (condValue === "true") return depValue === true
+  if (condValue === "false") return depValue === false
 
   // string/select field: exact match
-  return String(depValue ?? "") === field.conditional_value
+  return String(depValue ?? "") === condValue
 }
 
 function applyAutoTriggers(
