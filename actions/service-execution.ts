@@ -384,18 +384,23 @@ export async function getDeviceFormFields(
         conditional_value: "true&&not_in:Extraviada,Bloqueada",
       },
       reemplazo_lamina: {
-        conditional_on: "unidad_presente&&estado_conservacion",
-        conditional_value: "true&&not_in:Extraviada,Bloqueada",
+        conditional_on: "unidad_presente",
+        conditional_value: "true",
       },
       unidad_operativa: {
         conditional_on: "unidad_presente&&estado_conservacion",
         conditional_value: "true&&not_in:Extraviada,Bloqueada",
+      },
+      repone_unidad: {
+        conditional_on: "unidad_presente&&estado_conservacion",
+        conditional_value: "true&&in:Extraviada,Bloqueada",
       },
     }
     for (const f of fields) {
       if (overrideConditions[f.field_name]) {
         f.conditional_on = overrideConditions[f.field_name].conditional_on
         f.conditional_value = overrideConditions[f.field_name].conditional_value
+        if (f.field_name === "repone_unidad") f.field_label = "Reemplaza Unidad (plástico)"
       }
     }
 
@@ -406,13 +411,13 @@ export async function getDeviceFormFields(
         id: `default-repone-unidad-${dt?.name || ""}`,
         device_type_id: deviceTypeId,
         field_name: "repone_unidad",
-        field_label: "Reponer Unidad",
+        field_label: "Reemplaza Unidad (plástico)",
         field_type: "boolean",
         field_options: null,
         is_required: false,
         display_order: 13,
-        conditional_on: "unidad_presente",
-        conditional_value: "false",
+        conditional_on: "unidad_presente&&estado_conservacion",
+        conditional_value: "true&&in:Extraviada,Bloqueada",
         display_group: "cierre",
         auto_trigger: null,
       })
@@ -650,12 +655,12 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
         mk("especie_capturada",         "Especie",                   "select",  4,  ["Rata café", "Rata negra", "Ratón", "Laucha", "Otro"],                       false, "estado_conservacion", "Captura", "captura"),
         mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro", "captura"),
         mk("estado_lamina",             "Estado de la Lámina",       "select",  6,  ["Buena", "Con polvo", "Con suciedad", "Con insectos", "Mojada", "Saturada"], true,  "unidad_presente&&estado_conservacion", "true&&not_in:Extraviada,Bloqueada", "lamina"),
-        mk("reemplazo_lamina",          "Reemplazó Lámina Adhesiva", "boolean", 7,  null,                                                                       false, "unidad_presente&&estado_conservacion", "true&&not_in:Extraviada,Bloqueada", "lamina", "auto_true_unless:estado_lamina=Buena"),
+        mk("reemplazo_lamina",          "Reemplazó Lámina Adhesiva", "boolean", 7,  null,                                                                       false, "unidad_presente", "true", "lamina", "auto_true_unless:estado_lamina=Buena"),
         mk("cantidad_laminas_usadas",   "Cantidad de Láminas Usadas","number",  8,  null,                                                                       false, "reemplazo_lamina", "true", "lamina"),
         mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 10, null,                                                                       true,  "unidad_presente&&estado_conservacion", "true&&not_in:Extraviada,Bloqueada", "cierre"),
         mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  11, ["Dañada", "Bloqueada", "Mojada", "En reparación", "Otro"],                 false, "unidad_operativa", "false", "cierre"),
         mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    12, null,                                                                       false, "motivo_no_operativa", "Otro", "cierre"),
-        mk("repone_unidad",             "Reponer Unidad",            "boolean", 13, null,                                                                       false, "unidad_presente", "false", "cierre"),
+        mk("repone_unidad",             "Reemplaza Unidad (plástico)","boolean",13, null,                                                                       false, "unidad_presente&&estado_conservacion", "true&&in:Extraviada,Bloqueada", "cierre"),
         mk("observaciones",             "Observaciones",             "text",    20, null,                                                                       false, null, null, "cierre"),
       ]
     }

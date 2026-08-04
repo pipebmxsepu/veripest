@@ -63,24 +63,27 @@ function isFieldVisible(
   const esc = formData["estado_conservacion"]
   const up = formData["unidad_presente"]
 
-  // Hide lamina/operativa fields when Extraviada or Bloqueada
+  // Hide estado_lamina and unidad_operativa when Extraviada or Bloqueada
   if (
     (field.field_name === "estado_lamina" ||
-     field.field_name === "reemplazo_lamina" ||
-     field.field_name === "cantidad_laminas_usadas" ||
      field.field_name === "unidad_operativa") &&
     (esc === "Extraviada" || esc === "Bloqueada")
   ) {
     return false
   }
 
-  // Show reemplazo_lamina when unit is present and capture state is valid
-  if (field.field_name === "reemplazo_lamina" && up === true && esc && esc !== "Extraviada" && esc !== "Bloqueada") {
+  // Show reemplazo_lamina when unit is present (all estados: Sin captura, Captura, Extraviada, Bloqueada)
+  if (field.field_name === "reemplazo_lamina" && up === true) {
     return true
   }
 
   // Show cantidad_laminas_usadas when reemplazo_lamina is true
   if (field.field_name === "cantidad_laminas_usadas" && formData["reemplazo_lamina"] === true) {
+    return true
+  }
+
+  // Show repone_unidad when unit is present AND Extraviada or Bloqueada
+  if (field.field_name === "repone_unidad" && up === true && (esc === "Extraviada" || esc === "Bloqueada")) {
     return true
   }
 
@@ -140,6 +143,12 @@ function evaluateCondition(
   if (condValue.startsWith("not_in:")) {
     const excluded = condValue.slice(7).split(",")
     return !excluded.includes(String(depValue ?? ""))
+  }
+
+  // "in:V1,V2" means: show when value IS in the list
+  if (condValue.startsWith("in:")) {
+    const allowed = condValue.slice(3).split(",")
+    return allowed.includes(String(depValue ?? ""))
   }
 
   // boolean field
@@ -493,7 +502,7 @@ export function DeviceInspectionStep({
     const typeName    = getDeviceTypeName(currentDevice)
     const requiresBait: boolean | undefined = currentDevice?.device_type?.requires_bait
     const serviceCategory: string = currentDevice?.device_type?.service_category || currentDevice?.device_types?.service_category || ""
-    const cacheKey = `v5_${typeId || typeName}_${serviceCategory}_${requiresBait ? "bait" : "no-bait"}`
+    const cacheKey = `v6_${typeId || typeName}_${serviceCategory}_${requiresBait ? "bait" : "no-bait"}`
 
     // Try cache first, then fetch from server
     getCachedFormFields(cacheKey).catch(() => null).then((cachedFields) => {
@@ -648,12 +657,16 @@ export function DeviceInspectionStep({
           next = {
             ...next,
             estado_lamina: undefined,
-            reemplazo_lamina: undefined,
             cantidad_laminas_usadas: undefined,
             unidad_operativa: undefined,
             motivo_no_operativa: undefined,
             motivo_no_operativa_otro: undefined,
           }
+        }
+
+        // When estado_conservacion changes AWAY from Extraviada/Bloqueada, clear repone_unidad
+        if (fieldName === "estado_conservacion" && value !== "Extraviada" && value !== "Bloqueada") {
+          next = { ...next, repone_unidad: undefined }
         }
 
         // Live trap: clear capture details when no animal
