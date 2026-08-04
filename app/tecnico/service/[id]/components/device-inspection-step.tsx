@@ -60,7 +60,8 @@ function isFieldVisible(
 ): boolean {
   // ── Client-side safety net for Captura Viva con Lámina ──
   // Ensures correct field visibility even when DB custom fields have outdated conditions
-  const esc = formData["estado_conservacion"]
+  // DB may use "estado" instead of "estado_conservacion" — check both
+  const esc = formData["estado_conservacion"] ?? formData["estado"]
   const up = formData["unidad_presente"]
 
   // Hide estado_lamina and unidad_operativa when Extraviada or Bloqueada
@@ -502,7 +503,7 @@ export function DeviceInspectionStep({
     const typeName    = getDeviceTypeName(currentDevice)
     const requiresBait: boolean | undefined = currentDevice?.device_type?.requires_bait
     const serviceCategory: string = currentDevice?.device_type?.service_category || currentDevice?.device_types?.service_category || ""
-    const cacheKey = `v6_${typeId || typeName}_${serviceCategory}_${requiresBait ? "bait" : "no-bait"}`
+    const cacheKey = `v7_${typeId || typeName}_${serviceCategory}_${requiresBait ? "bait" : "no-bait"}`
 
     // Try cache first, then fetch from server
     getCachedFormFields(cacheKey).catch(() => null).then((cachedFields) => {
@@ -652,8 +653,8 @@ export function DeviceInspectionStep({
           next = { ...next, cantidad_cebo_gr_2: undefined }
         }
 
-        // When estado_conservacion changes to Extraviada/Bloqueada, clear lamina and operativa fields
-        if (fieldName === "estado_conservacion" && (value === "Extraviada" || value === "Bloqueada")) {
+        // When estado/estado_conservacion changes to Extraviada/Bloqueada, clear lamina and operativa fields
+        if ((fieldName === "estado_conservacion" || fieldName === "estado") && (value === "Extraviada" || value === "Bloqueada")) {
           next = {
             ...next,
             estado_lamina: undefined,
@@ -664,8 +665,8 @@ export function DeviceInspectionStep({
           }
         }
 
-        // When estado_conservacion changes AWAY from Extraviada/Bloqueada, clear repone_unidad
-        if (fieldName === "estado_conservacion" && value !== "Extraviada" && value !== "Bloqueada") {
+        // When estado/estado_conservacion changes AWAY from Extraviada/Bloqueada, clear repone_unidad
+        if ((fieldName === "estado_conservacion" || fieldName === "estado") && value !== "Extraviada" && value !== "Bloqueada") {
           next = { ...next, repone_unidad: undefined }
         }
 

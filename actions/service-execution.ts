@@ -381,74 +381,69 @@ export async function getDeviceFormFields(
   const isLaminaDevice = isLiveTrapWithLamina || fields.some((f) => f.field_name === "estado_lamina")
 
   if (isLaminaDevice) {
-    const overrideConditions: Record<string, { conditional_on: string; conditional_value: string; field_label?: string }> = {
-      estado_lamina: {
-        conditional_on: "unidad_presente&&estado_conservacion",
-        conditional_value: "true&&not_in:Extraviada,Bloqueada",
-      },
-      reemplazo_lamina: {
-        conditional_on: "unidad_presente",
-        conditional_value: "true",
-      },
-      unidad_operativa: {
-        conditional_on: "unidad_presente&&estado_conservacion",
-        conditional_value: "true&&not_in:Extraviada,Bloqueada",
-      },
-      repone_unidad: {
-        conditional_on: "unidad_presente&&estado_conservacion",
-        conditional_value: "true&&in:Extraviada,Bloqueada",
-        field_label: "Reemplaza Unidad (plástico)",
-      },
-    }
+    // Detect actual field names used in DB (DB may use "estado" instead of "estado_conservacion")
+    const stateField = fields.some((f) => f.field_name === "estado_conservacion") ? "estado_conservacion"
+      : fields.some((f) => f.field_name === "estado") ? "estado"
+      : "estado_conservacion"
+    const hasUnidadPresente = fields.some((f) => f.field_name === "unidad_presente")
+
+    // Override conditions using the ACTUAL field names from the DB
     for (const f of fields) {
-      if (overrideConditions[f.field_name]) {
-        f.conditional_on = overrideConditions[f.field_name].conditional_on
-        f.conditional_value = overrideConditions[f.field_name].conditional_value
-        if (overrideConditions[f.field_name].field_label) f.field_label = overrideConditions[f.field_name].field_label!
+      if (f.field_name === "estado_lamina") {
+        f.conditional_on = hasUnidadPresente ? `unidad_presente&&${stateField}` : stateField
+        f.conditional_value = hasUnidadPresente ? "true&&not_in:Extraviada,Bloqueada" : "not_in:Extraviada,Bloqueada"
+      }
+      if (f.field_name === "reemplazo_lamina") {
+        f.conditional_on = hasUnidadPresente ? "unidad_presente" : "any"
+        f.conditional_value = hasUnidadPresente ? "true" : "any"
+      }
+      if (f.field_name === "unidad_operativa") {
+        f.conditional_on = hasUnidadPresente ? `unidad_presente&&${stateField}` : stateField
+        f.conditional_value = hasUnidadPresente ? "true&&not_in:Extraviada,Bloqueada" : "not_in:Extraviada,Bloqueada"
       }
     }
 
-    // Ensure critical lamina fields exist (may be missing from DB custom fields)
-    const ensureFields: Array<{ field_name: string; field_label: string; field_type: string; display_order: number; conditional_on: string; conditional_value: string; display_group: string; is_required: boolean; auto_trigger?: string | null }> = [
-      {
-        field_name: "reemplazo_lamina",
-        field_label: "Reemplazó Lámina Adhesiva",
+    // Add missing fields that the code expects
+    const ensureFields: Array<{ field_name: string; field_label: string; field_type: string; display_order: number; conditional_on: string | null; conditional_value: string | null; display_group: string; is_required: boolean; field_options?: string[] | null; auto_trigger?: string | null }> = [
+      // unidad_presente — must exist for all conditional logic
+      ...(!hasUnidadPresente ? [{
+        field_name: "unidad_presente",
+        field_label: "Unidad Presente",
         field_type: "boolean",
-        display_order: 7,
-        conditional_on: "unidad_presente",
-        conditional_value: "true",
-        display_group: "lamina",
-        auto_trigger: "auto_true_unless:estado_lamina=Buena",
-      },
-      {
-        field_name: "cantidad_laminas_usadas",
-        field_label: "Cantidad de Láminas Usadas",
-        field_type: "number",
-        display_order: 8,
-        conditional_on: "reemplazo_lamina",
-        conditional_value: "true",
-        display_group: "lamina",
+        display_order: 0,
+        conditional_on: null as string | null,
+        conditional_value: null as string | null,
+        display_group: "presencia",
         is_required: true,
-      },
-      {
+        field_options: null as string[] | null,
+        auto_trigger: null as string | null,
+      }] : []),
+      // repone_unidad — shows only for Extraviada/Bloqueada
+      ...(!fields.some((f) => f.field_name === "repone_unidad") ? [{
         field_name: "repone_unidad",
         field_label: "Reemplaza Unidad (plástico)",
         field_type: "boolean",
         display_order: 13,
-        conditional_on: "unidad_presente&&estado_conservacion",
-        conditional_value: "true&&in:Extraviada,Bloqueada",
+        conditional_on: hasUnidadPresente ? `unidad_presente&&${stateField}` : stateField,
+        conditional_value: hasUnidadPresente ? "true&&in:Extraviada,Bloqueada" : "in:Extraviada,Bloqueada",
         display_group: "cierre",
-      },
+        is_required: false,
+        field_options: null as string[] | null,
+        auto_trigger: null as string | null,
+      }] : []),
     ]
     for (const ef of ensureFields) {
-      const exists = fields.some((f) => f.field_name === ef.field_name)
-      if (!exists) {
-        fields.push({
-          id: `default-${ef.field_name}-${dt?.name || deviceTypeId}`,
-          device_type_id: deviceTypeId,
-          ...ef,
-        } as DeviceFormField)
-      }
+      fields.push({
+        id: `default-${ef.field_name}-${deviceTypeId}`,
+        device_type_id: deviceTypeId,
+        ...ef,
+      } as DeviceFormField)
+    }
+
+    // Set unidad_presente options if it was just added
+    if (!hasUnidadPresente) {
+      const upField = fields.find((f) => f.field_name === "unidad_presente")
+      if (upField) upField.field_options = ["Si", "No"]
     }
   }
 
