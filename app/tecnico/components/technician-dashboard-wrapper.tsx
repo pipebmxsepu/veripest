@@ -37,9 +37,20 @@ export function TechnicianDashboardWrapper({ initialData, technicianId, attendan
           filter: `technician_id=eq.${technicianId}`,
         },
         async () => {
-          // Re-fetch only the data that changes (today + in-progress)
+          // Re-fetch all service lists on any change
           const now = new Date()
           const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
+
+          const dayOfWeek = now.getDay()
+          const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek
+          const monday = new Date(now); monday.setDate(now.getDate() + mondayOffset)
+          const sunday = new Date(monday); sunday.setDate(monday.getDate() + 6)
+          const mondayStr = `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, "0")}-${String(monday.getDate()).padStart(2, "0")}`
+          const sundayStr = `${sunday.getFullYear()}-${String(sunday.getMonth() + 1).padStart(2, "0")}-${String(sunday.getDate()).padStart(2, "0")}`
+
+          const nextWeek = new Date()
+          nextWeek.setDate(nextWeek.getDate() + 7)
+          const nextWeekDate = nextWeek.toISOString().split("T")[0]
 
           const serviceFields = `
             id,
@@ -51,7 +62,7 @@ export function TechnicianDashboardWrapper({ initialData, technicianId, attendan
             service_type:service_types(name, category)
           `
 
-          const [todayResult, inProgressResult] = await Promise.all([
+          const [todayResult, inProgressResult, weekResult, upcomingResult] = await Promise.all([
             supabase
               .from("scheduled_services")
               .select(serviceFields)
@@ -63,6 +74,22 @@ export function TechnicianDashboardWrapper({ initialData, technicianId, attendan
               .select(serviceFields)
               .eq("technician_id", technicianId)
               .eq("status", "in_progress"),
+            supabase
+              .from("scheduled_services")
+              .select(serviceFields)
+              .eq("technician_id", technicianId)
+              .gte("scheduled_date", mondayStr)
+              .lte("scheduled_date", sundayStr)
+              .order("scheduled_date", { ascending: true }),
+            supabase
+              .from("scheduled_services")
+              .select(serviceFields)
+              .eq("technician_id", technicianId)
+              .gt("scheduled_date", today)
+              .lte("scheduled_date", nextWeekDate)
+              .neq("status", "in_progress")
+              .order("scheduled_date", { ascending: true })
+              .order("scheduled_time", { ascending: true }),
           ])
 
           const seen = new Set<string>()
@@ -74,7 +101,12 @@ export function TechnicianDashboardWrapper({ initialData, technicianId, attendan
             }
           }
 
-          setData((prev) => ({ ...prev, todayServices: mergedServices }))
+          setData((prev) => ({
+            ...prev,
+            todayServices: mergedServices,
+            weekServices: weekResult.data || [],
+            upcomingServices: upcomingResult.data || [],
+          }))
         },
       )
       .subscribe()

@@ -62,7 +62,7 @@ export async function getMyStockRequests(): Promise<StockRequest[]> {
     .from("stock_requests")
     .select(`
       *,
-      product:inventory_products(id, name, storage_unit, brand),
+      product:inventory_products(id, name, storage_unit, laboratory),
       reviewed_by_user:user_profiles!reviewed_by(id, full_name)
     `)
     .eq("technician_id", user.id)
@@ -85,7 +85,7 @@ export async function getMyWarehouseStock(): Promise<{
   stock: Array<{
     id: string
     current_stock: number
-    product: { id: string; name: string; storage_unit: string; brand?: string; minimum_stock: number }
+    product: { id: string; name: string; storage_unit: string; laboratory?: string; minimum_stock: number }
   }>
 }> {
   const supabase = await createClient()
@@ -111,7 +111,7 @@ export async function getMyWarehouseStock(): Promise<{
     .select(`
       id,
       current_stock,
-      product:inventory_products(id, name, storage_unit, brand, minimum_stock)
+      product:inventory_products(id, name, storage_unit, laboratory, minimum_stock)
     `)
     .eq("warehouse_id", warehouse.id)
     .gt("current_stock", 0)
@@ -184,7 +184,7 @@ export async function getCompanyStockRequests(
     .from("stock_requests")
     .select(`
       *,
-      product:inventory_products(id, name, storage_unit, brand, main_warehouse_stock),
+      product:inventory_products(id, name, storage_unit, laboratory, main_warehouse_stock),
       technician:user_profiles!technician_id(id, full_name),
       reviewed_by_user:user_profiles!reviewed_by(id, full_name)
     `)

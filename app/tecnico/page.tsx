@@ -97,6 +97,8 @@ export default async function TechnicianHomePage() {
       .from("technician_performance")
       .select("total_services_completed, services_on_time, services_delayed, client_satisfaction_score")
       .eq("technician_id", user.id)
+      .lte("period_start", today)
+      .gte("period_end", today)
       .maybeSingle(),
   ])
 

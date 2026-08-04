@@ -101,8 +101,9 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
 
         for (const draft of drafts) {
           if (draft.deviceId.startsWith("area_") || draft.deviceId.startsWith("virtual_")) {
-            // Area form draft — track it for completed categories
+            // Area form draft — include in saved data for summary, track for completed categories
             areaDeviceIds.add(draft.deviceId)
+            newSaved[draft.deviceId] = draft.formData
             continue
           }
 
