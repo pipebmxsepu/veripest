@@ -281,6 +281,7 @@ export function TechnicianDashboard({
           </div>
         )}
         {/* In-progress banner */}
+        <div className="pb-1">
         {inProgressServices
           .filter((s) => s.scheduled_date?.slice(0, 10) === selectedDate)
           .map((service) => (
@@ -302,6 +303,7 @@ export function TechnicianDashboard({
             </div>
           </Link>
         ))}
+        </div>
 
         {/* Permission request button */}
         {attendanceEnabled && (
@@ -311,7 +313,7 @@ export function TechnicianDashboard({
         )}
 
         {/* Selected day services */}
-        <section>
+        <section className="mt-2">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-[#1b263b] font-semibold text-base">
               {selectedDate === todayStr ? "Servicios de hoy" : `Servicios del ${selectedDayLabel}`}
