@@ -73,8 +73,8 @@ function isFieldVisible(
     return false
   }
 
-  // Show reemplazo_lamina when estado is not Extraviada/Bloqueada (unit is present)
-  if (field.field_name === "reemplazo_lamina" && esc && esc !== "Extraviada" && esc !== "Bloqueada") {
+  // Show reemplazo_lamina when estado has been answered (any state including Extraviada/Bloqueada)
+  if (field.field_name === "reemplazo_lamina" && esc) {
     return true
   }
 

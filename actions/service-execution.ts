@@ -395,7 +395,7 @@ export async function getDeviceFormFields(
       }
       if (f.field_name === "reemplazo_lamina") {
         f.conditional_on = stateField
-        f.conditional_value = "not_in:Extraviada,Bloqueada"
+        f.conditional_value = "any"
       }
       if (f.field_name === "unidad_operativa") {
         f.conditional_on = stateField
