@@ -542,12 +542,13 @@ export function DeviceInspectionStep({
       setFormData((prev) => {
         let next = { ...prev, [fieldName]: value }
 
-        // Apply auto_triggers from all fields watching this fieldName
-        fields.forEach((f) => {
-          if (f.auto_trigger) {
-            next = applyAutoTriggers(f, prev, next)
-          }
-        })
+  // Apply auto_triggers from all fields watching this fieldName
+  // But skip auto-triggers for fields whose parent condition is no longer visible
+  fields.forEach((f) => {
+    if (f.auto_trigger && f.conditional_on && isFieldVisible(f, next)) {
+      next = applyAutoTriggers(f, prev, next)
+    }
+  })
 
         // When unidad_presente changes, clear all fields that belong to the opposite branch
         // so ghost data doesn't get saved.
