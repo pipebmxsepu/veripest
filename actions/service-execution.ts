@@ -398,6 +398,25 @@ export async function getDeviceFormFields(
         f.conditional_value = overrideConditions[f.field_name].conditional_value
       }
     }
+
+    // Ensure repone_unidad exists for Captura Viva con Lámina (may be missing from DB custom fields)
+    const hasReponeUnidad = fields.some((f) => f.field_name === "repone_unidad")
+    if (!hasReponeUnidad) {
+      fields.push({
+        id: `default-repone-unidad-${dt?.name || ""}`,
+        device_type_id: deviceTypeId,
+        field_name: "repone_unidad",
+        field_label: "Reponer Unidad",
+        field_type: "boolean",
+        field_options: null,
+        is_required: false,
+        display_order: 13,
+        conditional_on: "unidad_presente",
+        conditional_value: "false",
+        display_group: "cierre",
+        auto_trigger: null,
+      })
+    }
   }
 
   return { success: true, data: fields }
@@ -636,6 +655,7 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
         mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 10, null,                                                                       true,  "unidad_presente&&estado_conservacion", "true&&not_in:Extraviada,Bloqueada", "cierre"),
         mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  11, ["Dañada", "Bloqueada", "Mojada", "En reparación", "Otro"],                 false, "unidad_operativa", "false", "cierre"),
         mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    12, null,                                                                       false, "motivo_no_operativa", "Otro", "cierre"),
+        mk("repone_unidad",             "Reponer Unidad",            "boolean", 13, null,                                                                       false, "unidad_presente", "false", "cierre"),
         mk("observaciones",             "Observaciones",             "text",    20, null,                                                                       false, null, null, "cierre"),
       ]
     }
