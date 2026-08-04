@@ -313,28 +313,45 @@ export function TechnicianDashboard({
         )}
 
         {/* Selected day services */}
-        <section className="mt-2">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-[#1b263b] font-semibold text-base">
-              {selectedDate === todayStr ? "Servicios de hoy" : `Servicios del ${selectedDayLabel}`}
-            </h2>
-            <span className="text-xs text-[#1b263b]/40">
-              {selectedDayServices.length} servicio{selectedDayServices.length !== 1 ? "s" : ""}
-            </span>
-          </div>
+        {(() => {
+          const isViewingOtherDay = selectedDate !== todayStr
+          const inProgressToday = inProgressServices.filter(
+            (s) => s.scheduled_date?.slice(0, 10) === selectedDate
+          )
+          const otherServices = selectedDayServices.filter((s) => s.status !== "in_progress")
+          const showTitle = isViewingOtherDay || otherServices.length > 0 || selectedDayServices.length === 0
 
-          {selectedDayServices.length === 0 ? (
-            <EmptyServiceCard isToday={selectedDate === todayStr} />
-          ) : (
-            <div className="space-y-2">
-              {selectedDayServices
-                .filter((s) => s.status !== "in_progress")
-                .map((service) => (
-                  <ServiceCard key={service.id} service={service} />
-                ))}
-            </div>
-          )}
-        </section>
+          if (!showTitle) return null
+
+          return (
+            <section className="mt-2">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-[#1b263b] font-semibold text-base">
+                  {isViewingOtherDay
+                    ? `Servicios del ${selectedDayLabel}`
+                    : "Otros servicios del día"}
+                </h2>
+                {otherServices.length > 0 && (
+                  <span className="text-xs text-[#1b263b]/40">
+                    {otherServices.length} otro{otherServices.length !== 1 ? "s" : ""}
+                  </span>
+                )}
+              </div>
+
+              {selectedDayServices.length === 0 ? (
+                <EmptyServiceCard isToday={selectedDate === todayStr} />
+              ) : otherServices.length === 0 ? (
+                <EmptyServiceCard isToday={selectedDate === todayStr} variant="all-in-progress" />
+              ) : (
+                <div className="space-y-2">
+                  {otherServices.map((service) => (
+                    <ServiceCard key={service.id} service={service} />
+                  ))}
+                </div>
+              )}
+            </section>
+          )
+        })()}
 
         {/* Performance */}
         <section>
@@ -470,7 +487,21 @@ function ServiceCard({ service }: { service: any }) {
   )
 }
 
-function EmptyServiceCard({ isToday = true }: { isToday?: boolean }) {
+function EmptyServiceCard({ isToday = true, variant }: { isToday?: boolean; variant?: "default" | "all-in-progress" }) {
+  if (variant === "all-in-progress") {
+    return (
+      <div className="bg-white rounded-2xl px-4 py-6 text-center shadow-sm">
+        <CheckCircle2 className="h-8 w-8 text-amber-500/40 mx-auto mb-2" />
+        <p className="text-sm font-medium text-[#1b263b]/60">
+          Todos los servicios están en curso
+        </p>
+        <p className="text-xs text-[#1b263b]/30 mt-1">
+          Completa los servicios activos para ver más detalles
+        </p>
+      </div>
+    )
+  }
+
   return (
     <div className="bg-white rounded-2xl px-4 py-10 text-center shadow-sm">
       <div className="w-14 h-14 rounded-full bg-[#3a3a5c]/5 flex items-center justify-center mx-auto mb-3">
