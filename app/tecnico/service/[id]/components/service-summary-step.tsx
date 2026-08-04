@@ -15,7 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { CheckCircle2, AlertCircle, FileText, Package, ArrowLeft, Pen, Trash2, User, WifiOff, Camera, X, MapPin, ChevronDown, ChevronRight, Sparkles, Bug, Activity, Shield, Clock } from "lucide-react"
+import { CheckCircle2, AlertCircle, FileText, Package, ArrowLeft, Pen, Trash2, User, WifiOff, Camera, X, MapPin, ChevronDown, ChevronRight, Sparkles, Bug, Activity, Shield, Clock, Loader2 } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { AccumulatedMaterials, DetectedPest, EquipmentCondition, ZoneSummary } from "@/types/service-execution"
 import { queueOperation, saveDraftCompletion, saveDraftProductUsage } from "@/lib/offline-db"
@@ -616,7 +616,7 @@ export function ServiceSummaryStep({
   const lastPos = useRef<{ x: number; y: number } | null>(null)
 
   // Photos
-  const [photos, setPhotos] = useState<{ url: string; name: string }[]>([])
+  const [photos, setPhotos] = useState<{ url: string; name: string; uploading?: boolean }[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // ── Restore draft completion from IndexedDB on mount ─────────────────────
@@ -892,18 +892,36 @@ export function ServiceSummaryStep({
     fileInputRef.current?.click()
   }
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
     if (!files) return
     for (const file of Array.from(files)) {
-      const reader = new FileReader()
-      reader.onload = (ev) => {
-        setPhotos((prev) => [...prev, {
-          url: ev.target?.result as string,
-          name: file.name,
-        }])
+      setPhotos((prev) => [...prev, { url: "", name: file.name, uploading: true }])
+      try {
+        const { uploadServicePhoto } = await import("@/lib/upload-service-photo")
+        const url = await uploadServicePhoto(executionId, file)
+        if (url) {
+          setPhotos((prev) => prev.map((p, i) =>
+            i === prev.length - 1 ? { url, name: file.name, uploading: false } : p
+          ))
+        } else {
+          const reader = new FileReader()
+          reader.onload = (ev) => {
+            setPhotos((prev) => prev.map((p, i) =>
+              i === prev.length - 1 ? { url: ev.target?.result as string, name: file.name, uploading: false } : p
+            ))
+          }
+          reader.readAsDataURL(file)
+        }
+      } catch {
+        const reader = new FileReader()
+        reader.onload = (ev) => {
+          setPhotos((prev) => prev.map((p, i) =>
+            i === prev.length - 1 ? { url: ev.target?.result as string, name: file.name, uploading: false } : p
+          ))
+        }
+        reader.readAsDataURL(file)
       }
-      reader.readAsDataURL(file)
     }
     e.target.value = ""
   }
@@ -1638,18 +1656,26 @@ export function ServiceSummaryStep({
                 <div className="grid grid-cols-3 gap-2">
                   {photos.map((photo, idx) => (
                     <div key={idx} className="relative group">
-                      <img
-                        src={photo.url}
-                        alt={photo.name}
-                        className="w-full h-24 object-cover rounded-lg border"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => removePhoto(idx)}
-                        className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 opacity-90 hover:opacity-100 transition-opacity"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
+                      {photo.uploading ? (
+                        <div className="w-full h-24 flex items-center justify-center rounded-lg border bg-muted">
+                          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                        </div>
+                      ) : (
+                        <>
+                          <img
+                            src={photo.url}
+                            alt={photo.name}
+                            className="w-full h-24 object-cover rounded-lg border"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removePhoto(idx)}
+                            className="absolute top-1 right-1 bg-red-500 text-white rounded-full p-1 opacity-90 hover:opacity-100 transition-opacity"
+                          >
+                            <X className="h-3 w-3" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   ))}
                 </div>

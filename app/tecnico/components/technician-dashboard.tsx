@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   TrendingUp,
   Star,
+  Loader2,
 } from "lucide-react"
 import { PermissionRequestDialog } from "./permission-request-dialog"
 
@@ -23,6 +24,7 @@ interface TechnicianDashboardProps {
   metrics: any
   weekServices?: any[]
   attendanceEnabled?: boolean
+  refreshing?: boolean
 }
 
 const DAY_LABELS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
@@ -42,6 +44,7 @@ export function TechnicianDashboard({
   metrics,
   weekServices = [],
   attendanceEnabled = false,
+  refreshing = false,
 }: TechnicianDashboardProps) {
   const firstName = technician?.full_name?.split(" ")[0] || "Técnico"
 
@@ -251,6 +254,13 @@ export function TechnicianDashboard({
 
       {/* ── Content ──────────────────────────────────────────────────────── */}
       <div className="max-w-lg mx-auto px-4 pt-4 space-y-4">
+        {/* Refresh indicator */}
+        {refreshing && (
+          <div className="flex items-center justify-center gap-2 py-1.5 text-xs text-amber-600">
+            <Loader2 className="h-3 w-3 animate-spin" />
+            Actualizando...
+          </div>
+        )}
         {/* In-progress banner */}
         {inProgressServices
           .filter((s) => s.scheduled_date?.slice(0, 10) === selectedDate)

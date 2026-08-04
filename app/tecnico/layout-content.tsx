@@ -128,7 +128,7 @@ export default function TechnicianLayoutContent({
       )}
 
       {/* ── Bottom Navigation ────────────────────────────────────────────── */}
-      <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#1b263b]/10 px-6 py-2 flex justify-around items-center z-50">
+      <nav data-nav-bottom className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#1b263b]/10 px-6 py-2 flex justify-around items-center z-50">
         {tabs.map(({ href, icon: Icon, label }) => {
           const active = isActive(href)
           const badgeCount = href === "/tecnico/stock" ? stockBadge.pending + stockBadge.rejected : 0

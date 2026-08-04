@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { TechnicianDashboard } from "./technician-dashboard"
+import { cacheServiceData, getCachedServiceData } from "@/lib/offline-db"
 
 interface Props {
   initialData: {
@@ -16,8 +17,24 @@ interface Props {
   attendanceEnabled?: boolean
 }
 
+const CACHE_KEY = "dashboard-data"
+
 export function TechnicianDashboardWrapper({ initialData, technicianId, attendanceEnabled = false }: Props) {
   const [data, setData] = useState(initialData)
+  const [refreshing, setRefreshing] = useState(false)
+
+  // Cache initial data for offline fallback
+  useEffect(() => {
+    cacheServiceData(CACHE_KEY, initialData).catch(() => {})
+  }, [initialData])
+
+  // Try loading cached data if offline on mount
+  useEffect(() => {
+    if (navigator.onLine) return
+    getCachedServiceData(CACHE_KEY).then((cached) => {
+      if (cached) setData(cached as typeof initialData)
+    }).catch(() => {})
+  }, [])
 
   useEffect(() => {
     const supabase = createBrowserClient(
@@ -37,6 +54,7 @@ export function TechnicianDashboardWrapper({ initialData, technicianId, attendan
           filter: `technician_id=eq.${technicianId}`,
         },
         async () => {
+          setRefreshing(true)
           // Re-fetch all service lists on any change
           const now = new Date()
           const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
@@ -101,12 +119,17 @@ export function TechnicianDashboardWrapper({ initialData, technicianId, attendan
             }
           }
 
-          setData((prev) => ({
-            ...prev,
-            todayServices: mergedServices,
-            weekServices: weekResult.data || [],
-            upcomingServices: upcomingResult.data || [],
-          }))
+          setData((prev) => {
+            const next = {
+              ...prev,
+              todayServices: mergedServices,
+              weekServices: weekResult.data || [],
+              upcomingServices: upcomingResult.data || [],
+            }
+            cacheServiceData(CACHE_KEY, next).catch(() => {})
+            return next
+          })
+          setRefreshing(false)
         },
       )
       .subscribe()
@@ -122,6 +145,7 @@ export function TechnicianDashboardWrapper({ initialData, technicianId, attendan
       weekServices={data.weekServices}
       metrics={data.metrics}
       attendanceEnabled={attendanceEnabled}
+      refreshing={refreshing}
     />
   )
 }

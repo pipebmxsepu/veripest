@@ -93,7 +93,7 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
 
   // Hide bottom nav when dialog is open
   useEffect(() => {
-    const nav = document.querySelector("nav.fixed") as HTMLElement | null
+    const nav = document.querySelector("[data-nav-bottom]") as HTMLElement | null
     if (nav) nav.style.display = dialogOpen ? "none" : ""
     return () => { if (nav) nav.style.display = "" }
   }, [dialogOpen])
