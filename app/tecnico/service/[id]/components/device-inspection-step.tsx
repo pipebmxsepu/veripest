@@ -58,6 +58,32 @@ function isFieldVisible(
   field: DeviceFormField,
   formData: Record<string, unknown>,
 ): boolean {
+  // ── Client-side safety net for Captura Viva con Lámina ──
+  // Ensures correct field visibility even when DB custom fields have outdated conditions
+  const esc = formData["estado_conservacion"]
+  const up = formData["unidad_presente"]
+
+  // Hide lamina/operativa fields when Extraviada or Bloqueada
+  if (
+    (field.field_name === "estado_lamina" ||
+     field.field_name === "reemplazo_lamina" ||
+     field.field_name === "cantidad_laminas_usadas" ||
+     field.field_name === "unidad_operativa") &&
+    (esc === "Extraviada" || esc === "Bloqueada")
+  ) {
+    return false
+  }
+
+  // Show reemplazo_lamina when unit is present and capture state is valid
+  if (field.field_name === "reemplazo_lamina" && up === true && esc && esc !== "Extraviada" && esc !== "Bloqueada") {
+    return true
+  }
+
+  // Show cantidad_laminas_usadas when reemplazo_lamina is true
+  if (field.field_name === "cantidad_laminas_usadas" && formData["reemplazo_lamina"] === true) {
+    return true
+  }
+
   if (!field.conditional_on) return true
 
   // Support compound conditions: "field1&&field2" (AND) or "field1||field2" (OR)
