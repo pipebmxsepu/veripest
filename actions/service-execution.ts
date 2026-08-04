@@ -377,8 +377,11 @@ export async function getDeviceFormFields(
   const isLiveTrapWithLamina = (n.includes("captura viva") || n.includes("trampa viva")) &&
     (n.includes("lámina") || n.includes("lamina") || n.includes("adhesiv"))
 
-  if (isLiveTrapWithLamina) {
-    const overrideConditions: Record<string, { conditional_on: string; conditional_value: string }> = {
+  // Detect lamina device by name OR by presence of estado_lamina field in DB
+  const isLaminaDevice = isLiveTrapWithLamina || fields.some((f) => f.field_name === "estado_lamina")
+
+  if (isLaminaDevice) {
+    const overrideConditions: Record<string, { conditional_on: string; conditional_value: string; field_label?: string }> = {
       estado_lamina: {
         conditional_on: "unidad_presente&&estado_conservacion",
         conditional_value: "true&&not_in:Extraviada,Bloqueada",
@@ -394,33 +397,58 @@ export async function getDeviceFormFields(
       repone_unidad: {
         conditional_on: "unidad_presente&&estado_conservacion",
         conditional_value: "true&&in:Extraviada,Bloqueada",
+        field_label: "Reemplaza Unidad (plástico)",
       },
     }
     for (const f of fields) {
       if (overrideConditions[f.field_name]) {
         f.conditional_on = overrideConditions[f.field_name].conditional_on
         f.conditional_value = overrideConditions[f.field_name].conditional_value
-        if (f.field_name === "repone_unidad") f.field_label = "Reemplaza Unidad (plástico)"
+        if (overrideConditions[f.field_name].field_label) f.field_label = overrideConditions[f.field_name].field_label!
       }
     }
 
-    // Ensure repone_unidad exists for Captura Viva con Lámina (may be missing from DB custom fields)
-    const hasReponeUnidad = fields.some((f) => f.field_name === "repone_unidad")
-    if (!hasReponeUnidad) {
-      fields.push({
-        id: `default-repone-unidad-${dt?.name || ""}`,
-        device_type_id: deviceTypeId,
+    // Ensure critical lamina fields exist (may be missing from DB custom fields)
+    const ensureFields: Array<{ field_name: string; field_label: string; field_type: string; display_order: number; conditional_on: string; conditional_value: string; display_group: string; is_required: boolean; auto_trigger?: string | null }> = [
+      {
+        field_name: "reemplazo_lamina",
+        field_label: "Reemplazó Lámina Adhesiva",
+        field_type: "boolean",
+        display_order: 7,
+        conditional_on: "unidad_presente",
+        conditional_value: "true",
+        display_group: "lamina",
+        auto_trigger: "auto_true_unless:estado_lamina=Buena",
+      },
+      {
+        field_name: "cantidad_laminas_usadas",
+        field_label: "Cantidad de Láminas Usadas",
+        field_type: "number",
+        display_order: 8,
+        conditional_on: "reemplazo_lamina",
+        conditional_value: "true",
+        display_group: "lamina",
+        is_required: true,
+      },
+      {
         field_name: "repone_unidad",
         field_label: "Reemplaza Unidad (plástico)",
         field_type: "boolean",
-        field_options: null,
-        is_required: false,
         display_order: 13,
         conditional_on: "unidad_presente&&estado_conservacion",
         conditional_value: "true&&in:Extraviada,Bloqueada",
         display_group: "cierre",
-        auto_trigger: null,
-      })
+      },
+    ]
+    for (const ef of ensureFields) {
+      const exists = fields.some((f) => f.field_name === ef.field_name)
+      if (!exists) {
+        fields.push({
+          id: `default-${ef.field_name}-${dt?.name || deviceTypeId}`,
+          device_type_id: deviceTypeId,
+          ...ef,
+        } as DeviceFormField)
+      }
     }
   }
 
