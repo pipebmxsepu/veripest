@@ -12,6 +12,11 @@ interface Props {
     upcomingServices: any[]
     weekServices: any[]
     metrics: any
+    stockSummary?: {
+      lowStockProducts: number
+      outOfStockProducts: number
+      totalProducts: number
+    } | null
   }
   technicianId: string
   attendanceEnabled?: boolean
@@ -110,6 +115,17 @@ export function TechnicianDashboardWrapper({ initialData, technicianId, attendan
               .order("scheduled_time", { ascending: true }),
           ])
 
+          // Also re-fetch metrics on realtime events
+          const now2 = new Date()
+          const today2 = `${now2.getFullYear()}-${String(now2.getMonth() + 1).padStart(2, "0")}-${String(now2.getDate()).padStart(2, "0")}`
+          const { data: metricsData } = await supabase
+            .from("technician_performance")
+            .select("total_services_completed, services_on_time, services_delayed, client_satisfaction_score")
+            .eq("technician_id", technicianId)
+            .lte("period_start", today2)
+            .gte("period_end", today2)
+            .maybeSingle()
+
           const seen = new Set<string>()
           const mergedServices: any[] = []
           for (const s of [...(inProgressResult.data || []), ...(todayResult.data || [])]) {
@@ -125,6 +141,7 @@ export function TechnicianDashboardWrapper({ initialData, technicianId, attendan
               todayServices: mergedServices,
               weekServices: weekResult.data || [],
               upcomingServices: upcomingResult.data || [],
+              metrics: metricsData || prev.metrics,
             }
             cacheServiceData(CACHE_KEY, next).catch(() => {})
             return next
@@ -144,6 +161,7 @@ export function TechnicianDashboardWrapper({ initialData, technicianId, attendan
       upcomingServices={data.upcomingServices}
       weekServices={data.weekServices}
       metrics={data.metrics}
+      stockSummary={data.stockSummary}
       attendanceEnabled={attendanceEnabled}
       refreshing={refreshing}
     />

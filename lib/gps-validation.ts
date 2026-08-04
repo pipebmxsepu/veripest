@@ -200,6 +200,9 @@ export async function getCurrentPosition(
       { enableHighAccuracy: false, timeout: 7000, maximumAge: 60000 },
       8000,
     )
+    if (!isInChile(coords)) {
+      throw new Error("La ubicación detectada está fuera de Chile. Verifica tu GPS.")
+    }
     return coords
   } catch {
     // continua al intento 2
@@ -212,6 +215,9 @@ export async function getCurrentPosition(
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
       14000,
     )
+    if (!isInChile(coords)) {
+      throw new Error("La ubicación detectada está fuera de Chile. Verifica tu GPS.")
+    }
     return coords
   } catch (err) {
     const geoErr = err as GeolocationPositionError | Error
@@ -235,4 +241,21 @@ export async function getCurrentPosition(
 
     throw new Error(errorMessage)
   }
+}
+
+// Chile approximate bounds (lat -56 to -17, lng -76 to -66)
+const CHILE_BOUNDS = {
+  minLat: -56,
+  maxLat: -17,
+  minLng: -76,
+  maxLng: -66,
+}
+
+export function isInChile(coords: GPSCoordinates): boolean {
+  return (
+    coords.latitude >= CHILE_BOUNDS.minLat &&
+    coords.latitude <= CHILE_BOUNDS.maxLat &&
+    coords.longitude >= CHILE_BOUNDS.minLng &&
+    coords.longitude <= CHILE_BOUNDS.maxLng
+  )
 }

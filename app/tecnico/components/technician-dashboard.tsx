@@ -23,6 +23,11 @@ interface TechnicianDashboardProps {
   upcomingServices: any[]
   metrics: any
   weekServices?: any[]
+  stockSummary?: {
+    lowStockProducts: number
+    outOfStockProducts: number
+    totalProducts: number
+  } | null
   attendanceEnabled?: boolean
   refreshing?: boolean
 }
@@ -43,6 +48,7 @@ export function TechnicianDashboard({
   upcomingServices,
   metrics,
   weekServices = [],
+  stockSummary,
   attendanceEnabled = false,
   refreshing = false,
 }: TechnicianDashboardProps) {
@@ -111,7 +117,7 @@ export function TechnicianDashboard({
     }
   }, [])
 
-  const { allServices, countByDate, totalThisWeek, completedThisWeek } = useMemo(() => {
+  const { allServices, countByDate, statusByDate, totalThisWeek, completedThisWeek } = useMemo(() => {
     const raw = [...weekServices, ...todayServices, ...upcomingServices]
     const seen = new Set<string>()
     const all: typeof raw = []
@@ -122,13 +128,22 @@ export function TechnicianDashboard({
       }
     }
     const counts: Record<string, number> = {}
+    const statuses: Record<string, "completed" | "in_progress" | "pending" | "cancelled"> = {}
+    // Priority: cancelled > pending/in_progress > completed
+    const priority: Record<string, number> = { cancelled: 3, pending: 2, in_progress: 2, completed: 1 }
     for (const s of all) {
       const d = s.scheduled_date?.slice(0, 10)
-      if (d) counts[d] = (counts[d] || 0) + 1
+      if (!d) continue
+      counts[d] = (counts[d] || 0) + 1
+      const st = s.status || "pending"
+      if (!statuses[d] || (priority[st] || 0) > (priority[statuses[d]] || 0)) {
+        statuses[d] = st as any
+      }
     }
     return {
       allServices: all,
       countByDate: counts,
+      statusByDate: statuses,
       totalThisWeek: Object.values(counts).reduce((a, b) => a + b, 0),
       completedThisWeek: all.filter((s) => s.status === "completed").length,
     }
@@ -224,8 +239,12 @@ export function TechnicianDashboard({
           <div className="grid grid-cols-7 gap-1">
             {calendarDays.map((cell, i) => {
               const count = countByDate[cell.key] || 0
+              const status = statusByDate[cell.key]
               const isToday = cell.key === todayStr
               const isSelected = cell.key === selectedDate && !isToday
+              const dotColor = status === "completed" ? "bg-green-500"
+                : status === "cancelled" ? "bg-red-500"
+                : "bg-amber-500"
               return (
                 <button
                   key={i}
@@ -241,7 +260,7 @@ export function TechnicianDashboard({
                     {cell.day}
                   </div>
                   {count > 0 && cell.isCurrentMonth && (
-                    <span className="mt-0.5 min-w-[14px] h-[14px] rounded-full bg-amber-500 text-white text-[8px] font-bold flex items-center justify-center px-0.5 leading-none">
+                    <span className={`mt-0.5 min-w-[14px] h-[14px] rounded-full ${dotColor} text-white text-[8px] font-bold flex items-center justify-center px-0.5 leading-none`}>
                       {count}
                     </span>
                   )}
@@ -298,7 +317,7 @@ export function TechnicianDashboard({
               {selectedDate === todayStr ? "Servicios de hoy" : `Servicios del ${selectedDayLabel}`}
             </h2>
             <span className="text-xs text-[#1b263b]/40">
-              {selectedDayServices.filter((s) => s.status !== "in_progress").length} servicio(s)
+              {selectedDayServices.length} servicio{selectedDayServices.length !== 1 ? "s" : ""}
             </span>
           </div>
 
@@ -323,25 +342,25 @@ export function TechnicianDashboard({
               icon={<CalendarDays className="h-4 w-4 text-[#1b263b]/30" />}
               value={totalThisWeek}
               label="Esta semana"
-              sub={`${completedThisWeek} completados`}
+              sub={`${completedThisWeek} de ${totalThisWeek} completados`}
             />
             <MetricTile
               icon={<TrendingUp className="h-4 w-4 text-[#1b263b]/30" />}
               value={metrics?.total_services_completed ?? 0}
               label="Total histórico"
-              sub="completados"
+              sub="servicios completados"
             />
             <MetricTile
               icon={<CheckCircle2 className="h-4 w-4 text-[#3a3a5c]/60" />}
-              value={onTimeRate !== null ? `${onTimeRate}%` : "—"}
+              value={onTimeRate !== null ? `${onTimeRate}%` : "--"}
               label="A tiempo"
-              sub="puntualidad"
+              sub="puntualidad del mes"
             />
             <MetricTile
               icon={<Star className="h-4 w-4 text-amber-400/60" />}
-              value={metrics?.client_satisfaction_score > 0 ? metrics.client_satisfaction_score.toFixed(1) : "—"}
+              value={metrics?.client_satisfaction_score > 0 ? metrics.client_satisfaction_score.toFixed(1) : "--"}
               label="Calificación"
-              sub="satisfacción"
+              sub="satisfacción del cliente"
             />
           </div>
         </section>
@@ -354,8 +373,21 @@ export function TechnicianDashboard({
             </div>
             <div className="flex-1">
               <p className="text-white font-semibold text-base">Mi Bodega</p>
-              <p className="text-white/50 text-xs">Stock disponible</p>
+              <p className="text-white/50 text-xs">
+                {stockSummary
+                  ? stockSummary.outOfStockProducts > 0
+                    ? `${stockSummary.outOfStockProducts} sin stock, ${stockSummary.lowStockProducts} bajo`
+                    : stockSummary.lowStockProducts > 0
+                      ? `${stockSummary.lowStockProducts} productos con stock bajo`
+                      : `${stockSummary.totalProducts} productos disponibles`
+                  : "Stock disponible"}
+              </p>
             </div>
+            {stockSummary && stockSummary.lowStockProducts > 0 && (
+              <span className="bg-red-500 text-white text-[10px] font-bold rounded-full min-w-[18px] h-[18px] flex items-center justify-center px-1">
+                {stockSummary.lowStockProducts}
+              </span>
+            )}
             <ChevronRight className="h-5 w-5 text-white/40" />
           </div>
         </Link>
@@ -438,10 +470,15 @@ function ServiceCard({ service }: { service: any }) {
 
 function EmptyServiceCard({ isToday = true }: { isToday?: boolean }) {
   return (
-    <div className="bg-white rounded-2xl px-4 py-8 text-center shadow-sm">
-      <CheckCircle2 className="h-10 w-10 text-[#3a3a5c]/50 mx-auto mb-2" />
-      <p className="text-sm font-medium text-[#1b263b]/50">
+    <div className="bg-white rounded-2xl px-4 py-10 text-center shadow-sm">
+      <div className="w-14 h-14 rounded-full bg-[#3a3a5c]/5 flex items-center justify-center mx-auto mb-3">
+        <CalendarDays className="h-7 w-7 text-[#3a3a5c]/30" />
+      </div>
+      <p className="text-sm font-medium text-[#1b263b]/60">
         {isToday ? "Sin servicios programados para hoy" : "Sin servicios para este día"}
+      </p>
+      <p className="text-xs text-[#1b263b]/30 mt-1">
+        {isToday ? "Disfruta tu día libre" : "Selecciona otro día en el calendario"}
       </p>
     </div>
   )
