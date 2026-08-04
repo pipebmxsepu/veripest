@@ -371,6 +371,35 @@ export async function getDeviceFormFields(
     return { success: true, data: defaults }
   }
 
+  // Apply conditional overrides for logical field visibility
+  // This ensures correct behavior even when DB custom fields have outdated conditions
+  const n = `${dt?.name || ""} ${deviceName}`.toLowerCase()
+  const isLiveTrapWithLamina = (n.includes("captura viva") || n.includes("trampa viva")) &&
+    (n.includes("lámina") || n.includes("lamina") || n.includes("adhesiv"))
+
+  if (isLiveTrapWithLamina) {
+    const overrideConditions: Record<string, { conditional_on: string; conditional_value: string }> = {
+      estado_lamina: {
+        conditional_on: "unidad_presente&&estado_conservacion",
+        conditional_value: "true&&not_in:Extraviada,Bloqueada",
+      },
+      reemplazo_lamina: {
+        conditional_on: "unidad_presente&&estado_conservacion",
+        conditional_value: "true&&not_in:Extraviada,Bloqueada",
+      },
+      unidad_operativa: {
+        conditional_on: "unidad_presente&&estado_conservacion",
+        conditional_value: "true&&not_in:Extraviada,Bloqueada",
+      },
+    }
+    for (const f of fields) {
+      if (overrideConditions[f.field_name]) {
+        f.conditional_on = overrideConditions[f.field_name].conditional_on
+        f.conditional_value = overrideConditions[f.field_name].conditional_value
+      }
+    }
+  }
+
   return { success: true, data: fields }
 }
 

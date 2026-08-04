@@ -467,7 +467,7 @@ export function DeviceInspectionStep({
     const typeName    = getDeviceTypeName(currentDevice)
     const requiresBait: boolean | undefined = currentDevice?.device_type?.requires_bait
     const serviceCategory: string = currentDevice?.device_type?.service_category || currentDevice?.device_types?.service_category || ""
-    const cacheKey = `v3_${typeId || typeName}_${serviceCategory}_${requiresBait ? "bait" : "no-bait"}`
+    const cacheKey = `v4_${typeId || typeName}_${serviceCategory}_${requiresBait ? "bait" : "no-bait"}`
 
     // Try cache first, then fetch from server
     getCachedFormFields(cacheKey).catch(() => null).then((cachedFields) => {
