@@ -61,8 +61,8 @@ function isFieldVisible(
   // ── Client-side safety net for Captura Viva con Lámina ──
   // Ensures correct field visibility even when DB custom fields have outdated conditions
   // DB may use "estado" instead of "estado_conservacion" — check both
+  // Presence is derived from estado: Sin captura/Captura = present, Extraviada/Bloqueada = not present
   const esc = formData["estado_conservacion"] ?? formData["estado"]
-  const up = formData["unidad_presente"]
 
   // Hide estado_lamina and unidad_operativa when Extraviada or Bloqueada
   if (
@@ -73,8 +73,8 @@ function isFieldVisible(
     return false
   }
 
-  // Show reemplazo_lamina when unit is present (all estados: Sin captura, Captura, Extraviada, Bloqueada)
-  if (field.field_name === "reemplazo_lamina" && up === true) {
+  // Show reemplazo_lamina when estado is not Extraviada/Bloqueada (unit is present)
+  if (field.field_name === "reemplazo_lamina" && esc && esc !== "Extraviada" && esc !== "Bloqueada") {
     return true
   }
 
@@ -83,8 +83,8 @@ function isFieldVisible(
     return true
   }
 
-  // Show repone_unidad when unit is present AND Extraviada or Bloqueada
-  if (field.field_name === "repone_unidad" && up === true && (esc === "Extraviada" || esc === "Bloqueada")) {
+  // Show repone_unidad when Extraviada or Bloqueada
+  if (field.field_name === "repone_unidad" && (esc === "Extraviada" || esc === "Bloqueada")) {
     return true
   }
 
@@ -503,7 +503,7 @@ export function DeviceInspectionStep({
     const typeName    = getDeviceTypeName(currentDevice)
     const requiresBait: boolean | undefined = currentDevice?.device_type?.requires_bait
     const serviceCategory: string = currentDevice?.device_type?.service_category || currentDevice?.device_types?.service_category || ""
-    const cacheKey = `v7_${typeId || typeName}_${serviceCategory}_${requiresBait ? "bait" : "no-bait"}`
+    const cacheKey = `v8_${typeId || typeName}_${serviceCategory}_${requiresBait ? "bait" : "no-bait"}`
 
     // Try cache first, then fetch from server
     getCachedFormFields(cacheKey).catch(() => null).then((cachedFields) => {
