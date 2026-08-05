@@ -413,7 +413,7 @@ export async function getDeviceFormFields(
         field_type: "boolean",
         field_options: null,
         is_required: false,
-        display_order: 13,
+        display_order: 10,
         conditional_on: stateField,
         conditional_value: "in:Extraviada,Bloqueada",
         display_group: "cierre",
