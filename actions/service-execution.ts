@@ -375,7 +375,7 @@ export async function getDeviceFormFields(
   // This ensures correct behavior even when DB custom fields have outdated conditions
   const n = `${dt?.name || ""} ${deviceName}`.toLowerCase()
   const isLiveTrapWithLamina = (n.includes("captura viva") || n.includes("trampa viva")) &&
-    (n.includes("lámina") || n.includes("lamina") || n.includes("adhesiv"))
+    (n.includes("lámina") || n.includes("lamina") || n.includes("adhesiv") || n.includes("tubo"))
 
   // Detect lamina device by name OR by presence of estado_lamina field in DB
   const isLaminaDevice = isLiveTrapWithLamina || fields.some((f) => f.field_name === "estado_lamina")
@@ -489,10 +489,10 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
   const isLiveTrap = (s: string) =>
     s.includes("captura viva") || s.includes("trampa viva") || s.includes("live trap")
 
-  // ── Helper: live trap with adhesive lamina ─────────────────────────
+  // ── Helper: live trap with adhesive lamina (also matches tube with lamina inside) ──
   const isLiveTrapWithLamina = (s: string) =>
     (s.includes("captura viva") || s.includes("trampa viva")) &&
-    (s.includes("lámina") || s.includes("lamina") || s.includes("adhesiv"))
+    (s.includes("lámina") || s.includes("lamina") || s.includes("adhesiv") || s.includes("tubo"))
 
   // ── Helper: does the device name look like a snap trap? ────────────
   const isSnapTrap = (s: string) =>
@@ -644,7 +644,7 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       ]
     }
 
-    // 3B. Captura Viva con Lámina — check BEFORE generic isAdhesive
+    // 3B. Captura Viva con Lámina (also covers tube with lamina) — check BEFORE generic isAdhesive
     if (isLiveTrapWithLamina(n)) {
       return [
         mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true,  null, null, "presencia"),
@@ -652,13 +652,17 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
         mk("cantidad_capturada",        "Cantidad de Roedores",      "number",  3,  null,                                                                       false, "estado_conservacion", "Captura", "captura"),
         mk("especie_capturada",         "Especie",                   "select",  4,  ["Rata café", "Rata negra", "Ratón", "Laucha", "Otro"],                       false, "estado_conservacion", "Captura", "captura"),
         mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro", "captura"),
-        mk("estado_lamina",             "Estado de la Lámina",       "select",  6,  ["Buena", "Con polvo", "Con suciedad", "Con insectos", "Mojada", "Saturada"], true,  "unidad_presente&&estado_conservacion", "true&&not_in:Extraviada,Bloqueada", "lamina"),
-        mk("reemplazo_lamina",          "Reemplazó Lámina Adhesiva", "boolean", 7,  null,                                                                       false, "unidad_presente", "true", "lamina", "auto_true_unless:estado_lamina=Buena"),
-        mk("cantidad_laminas_usadas",   "Cantidad de Láminas Usadas","number",  8,  null,                                                                       true,  "reemplazo_lamina", "true", "lamina"),
-        mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 10, null,                                                                       true,  "unidad_presente&&estado_conservacion", "true&&not_in:Extraviada,Bloqueada", "cierre"),
-        mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  11, ["Dañada", "Bloqueada", "Mojada", "En reparación", "Otro"],                 false, "unidad_operativa", "false", "cierre"),
-        mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    12, null,                                                                       false, "motivo_no_operativa", "Otro", "cierre"),
-        mk("repone_unidad",             "Reemplaza Unidad (plástico)","boolean",13, null,                                                                       false, "unidad_presente&&estado_conservacion", "true&&in:Extraviada,Bloqueada", "cierre"),
+        mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 6,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
+        mk("estado_lamina",             "Estado de la Lámina",       "select",  7,  ["Buena", "Con polvo", "Con suciedad", "Con insectos", "Mojada", "Saturada"], true,  "unidad_presente&&estado_conservacion", "true&&not_in:Extraviada,Bloqueada", "lamina"),
+        mk("reemplazo_lamina",          "Reemplazó Lámina Adhesiva", "boolean", 8,  null,                                                                       false, "unidad_presente", "true", "lamina", "auto_true_unless:estado_lamina=Buena"),
+        mk("cantidad_laminas_usadas",   "Cantidad de Láminas Usadas","number",  9,  null,                                                                       true,  "reemplazo_lamina", "true", "lamina"),
+        mk("cebo_en_trampa",            "Repone Cebo de Atracción",  "boolean", 10, null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
+        mk("tipo_cebo_atraccion",       "Tipo de Cebo de Atracción", "select",  11, ["Alimento sólido", "Pasta", "Gel", "Otro"],                               false, "cebo_en_trampa", "true", "mantenimiento"),
+        mk("tipo_cebo_otro",            "Especificar cebo",          "text",    12, null,                                                                       false, "tipo_cebo_atraccion", "Otro", "mantenimiento"),
+        mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 14, null,                                                                       true,  "unidad_presente&&estado_conservacion", "true&&not_in:Extraviada,Bloqueada", "cierre"),
+        mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  15, ["Dañada", "Bloqueada", "Mojada", "En reparación", "Otro"],                 false, "unidad_operativa", "false", "cierre"),
+        mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    16, null,                                                                       false, "motivo_no_operativa", "Otro", "cierre"),
+        mk("repone_unidad",             "Reemplaza Unidad (plástico)","boolean",17, null,                                                                       false, "unidad_presente&&estado_conservacion", "true&&in:Extraviada,Bloqueada", "cierre"),
         mk("observaciones",             "Observaciones",             "text",    20, null,                                                                       false, null, null, "cierre"),
       ]
     }
@@ -680,7 +684,23 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       ]
     }
 
-    // 3D. Trampa de captura viva (generic — not lamina)
+    // 3D. Trampa de golpe — check BEFORE generic isLiveTrap to avoid dead code
+    if (isSnapTrap(n)) {
+      return [
+        mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true, null, null, "presencia"),
+        mk("estado_trampa",             "Estado de la Trampa",       "select",  2,  ["Intacta", "Disparada", "Dañada", "Bloqueada", "Extraviada"],               true,  "unidad_presente", "true", "inspeccion"),
+        mk("roedor_capturado",          "Roedor Capturado",          "boolean", 3,  null,                                                                       false, "unidad_presente", "true", "captura"),
+        mk("especie_capturada",         "Especie Capturada",         "select",  4,  ["Rata café (Rattus norvegicus)", "Rata negra (Rattus rattus)", "Ratón doméstico (Mus musculus)", "Laucha", "Otro roedor"], false, "roedor_capturado", "true", "captura"),
+        mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro roedor", "captura"),
+        mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 6,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
+        mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 7,  null,                                                                       false, "unidad_presente", "true", "cierre"),
+        mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  8,  ["Dañada irreparable", "Sin acceso", "Extraviada", "Otro"],                  false, "unidad_operativa", "false", "cierre"),
+        mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    9,  null,                                                                       false, "motivo_no_operativa", "Otro", "cierre"),
+        mk("observaciones",             "Observaciones",             "text",    10, null,                                                                       false, "unidad_presente", "any", "cierre"),
+      ]
+    }
+
+    // 3E. Trampa de captura viva genérica (not lamina, not tube, not snap)
     if (isLiveTrap(n)) {
       return [
         mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true, null, null, "presencia"),
@@ -697,22 +717,6 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
         mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    12, null,                                                                       false, "motivo_no_operativa", "Otro", "cierre"),
         mk("repone_unidad",             "Reponer Unidad",            "boolean", 13, null,                                                                       false, "unidad_presente", "false", "cierre"),
         mk("observaciones",             "Observaciones",             "text",    20, null,                                                                       false, "unidad_presente", "any", "cierre"),
-      ]
-    }
-
-    // 3E. Trampa de golpe
-    if (isSnapTrap(n)) {
-      return [
-        mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true, null, null, "presencia"),
-        mk("estado_trampa",             "Estado de la Trampa",       "select",  2,  ["Intacta", "Disparada", "Dañada", "Bloqueada", "Extraviada"],               true,  "unidad_presente", "true", "inspeccion"),
-        mk("roedor_capturado",          "Roedor Capturado",          "boolean", 3,  null,                                                                       false, "unidad_presente", "true", "captura"),
-        mk("especie_capturada",         "Especie Capturada",         "select",  4,  ["Rata café (Rattus norvegicus)", "Rata negra (Rattus rattus)", "Ratón doméstico (Mus musculus)", "Laucha", "Otro roedor"], false, "roedor_capturado", "true", "captura"),
-        mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro roedor", "captura"),
-        mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 6,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
-        mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 7,  null,                                                                       false, "unidad_presente", "true", "cierre"),
-        mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  8,  ["Dañada irreparable", "Sin acceso", "Extraviada", "Otro"],                  false, "unidad_operativa", "false", "cierre"),
-        mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    9,  null,                                                                       false, "motivo_no_operativa", "Otro", "cierre"),
-        mk("observaciones",             "Observaciones",             "text",    10, null,                                                                       false, "unidad_presente", "any", "cierre"),
       ]
     }
 
