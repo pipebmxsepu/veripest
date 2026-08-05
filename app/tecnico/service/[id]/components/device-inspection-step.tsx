@@ -88,6 +88,28 @@ function isFieldVisible(
     return true
   }
 
+  // ── Client-side safety net for Bait Station (Tubo Cebadero / Caja Cebadora) ──
+  // Hide bait-related fields when device is Extraviada or Bloqueada
+  const estadoDisp = formData["estado_dispositivo"]
+  if (
+    (field.field_name === "condicion_cebo" ||
+     field.field_name === "porcentaje_consumo" ||
+     field.field_name === "repone_cebo" ||
+     field.field_name === "cantidad_cebo_gr") &&
+    (estadoDisp === "Extraviada" || estadoDisp === "Bloqueada")
+  ) {
+    return false
+  }
+
+  // Show repone_unidad for bait stations when device is Dañada/Extraviada/Bloqueada OR unidad not present
+  if (field.field_name === "repone_unidad") {
+    const unidadPresente = formData["unidad_presente"]
+    if (unidadPresente === false || ["Dañada", "Extraviada", "Bloqueada"].includes(String(estadoDisp ?? ""))) {
+      return true
+    }
+    return false
+  }
+
   if (!field.conditional_on) return true
 
   // Support compound conditions: "field1&&field2" (AND) or "field1||field2" (OR)
@@ -166,36 +188,56 @@ function applyAutoTriggers(
   newData: Record<string, unknown>,
 ): Record<string, unknown> {
   if (!field.auto_trigger) return newData
-  // Support: force_true_if:field=value | force_true_if:field_in_val1,val2 | auto_true_unless:field=value | force_value_if:field=value:newValue
-  const matchForceValue = field.auto_trigger.match(/^force_value_if:(\w+)=(.+):(.+)$/)
-  const matchExact = field.auto_trigger.match(/^force_true_if:(\w+)=(.+)$/)
-  const matchIn = field.auto_trigger.match(/^force_true_if:(\w+)_(?:in|includes)_(.+)$/)
-  const matchUnless = field.auto_trigger.match(/^auto_true_unless:(\w+)=(.+)$/)
-  if (matchForceValue) {
-    const [, watchField, watchValue, setValue] = matchForceValue
-    if (String(newData[watchField] ?? formData[watchField] ?? "") === watchValue) {
-      return { ...newData, [field.field_name]: setValue }
-    }
-  } else if (matchExact) {
-    const [, watchField, watchValue] = matchExact
-    if (String(newData[watchField] ?? formData[watchField] ?? "") === watchValue) {
-      return { ...newData, [field.field_name]: true }
-    }
-  } else if (matchIn) {
-    const [, watchField, valuesStr] = matchIn
-    const allowedValues = valuesStr.split(",")
-    const currentVal = String(newData[watchField] ?? formData[watchField] ?? "")
-    if (allowedValues.includes(currentVal)) {
-      return { ...newData, [field.field_name]: true }
-    }
-  } else if (matchUnless) {
-    const [, watchField, unlessValue] = matchUnless
-    const currentVal = String(newData[watchField] ?? formData[watchField] ?? "")
-    if (currentVal !== unlessValue && currentVal !== "") {
-      return { ...newData, [field.field_name]: true }
+  // Support compound patterns separated by "|": pattern1|pattern2
+  // Each pattern is evaluated in order; last match wins
+  const patterns = field.auto_trigger.split("|")
+  let result = { ...newData }
+  for (const pattern of patterns) {
+    const trimmed = pattern.trim()
+    // force_value_if:field=value:newValue
+    const matchForceValue = trimmed.match(/^force_value_if:(\w+)=(.+):(.+)$/)
+    // force_true_if:field=value
+    const matchExact = trimmed.match(/^force_true_if:(\w+)=(.+)$/)
+    // force_true_if:field_in_val1,val2
+    const matchIn = trimmed.match(/^force_true_if:(\w+)_(?:in|includes)_(.+)$/)
+    // force_false_if:field_in_val1,val2
+    const matchForceFalseIn = trimmed.match(/^force_false_if:(\w+)_(?:in|includes)_(.+)$/)
+    // auto_true_unless:field=value
+    const matchUnless = trimmed.match(/^auto_true_unless:(\w+)=(.+)$/)
+
+    if (matchForceValue) {
+      const [, watchField, watchValue, setValue] = matchForceValue
+      if (String(result[watchField] ?? formData[watchField] ?? "") === watchValue) {
+        result = { ...result, [field.field_name]: setValue }
+      }
+    } else if (matchExact) {
+      const [, watchField, watchValue] = matchExact
+      if (String(result[watchField] ?? formData[watchField] ?? "") === watchValue) {
+        result = { ...result, [field.field_name]: true }
+      }
+    } else if (matchIn) {
+      const [, watchField, valuesStr] = matchIn
+      const allowedValues = valuesStr.split(",")
+      const currentVal = String(result[watchField] ?? formData[watchField] ?? "")
+      if (allowedValues.includes(currentVal)) {
+        result = { ...result, [field.field_name]: true }
+      }
+    } else if (matchForceFalseIn) {
+      const [, watchField, valuesStr] = matchForceFalseIn
+      const allowedValues = valuesStr.split(",")
+      const currentVal = String(result[watchField] ?? formData[watchField] ?? "")
+      if (allowedValues.includes(currentVal)) {
+        result = { ...result, [field.field_name]: false }
+      }
+    } else if (matchUnless) {
+      const [, watchField, unlessValue] = matchUnless
+      const currentVal = String(result[watchField] ?? formData[watchField] ?? "")
+      if (currentVal !== unlessValue && currentVal !== "") {
+        result = { ...result, [field.field_name]: true }
+      }
     }
   }
-  return newData
+  return result
 }
 
 // ─── boolean big button ───────────────────────────────────────────────────────
