@@ -110,6 +110,17 @@ function isFieldVisible(
     return false
   }
 
+  // Show cantidad_cebo_gr when: repone_cebo = true OR (unidad not present AND repone_unidad = true)
+  if (field.field_name === "cantidad_cebo_gr") {
+    const unidadPresente = formData["unidad_presente"]
+    const reponeCebo = formData["repone_cebo"]
+    const reponeUnidad = formData["repone_unidad"]
+    if (reponeCebo === true || (unidadPresente === false && reponeUnidad === true)) {
+      return true
+    }
+    return false
+  }
+
   if (!field.conditional_on) return true
 
   // Support compound conditions: "field1&&field2" (AND) or "field1||field2" (OR)
