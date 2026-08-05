@@ -114,6 +114,18 @@ function isFieldVisible(
     return false
   }
 
+  // Force-show bait-related fields when unit IS present and device is NOT Dañada
+  // (overrides DB conditional_on which may incorrectly require repone_unidad=false)
+  if (
+    (field.field_name === "condicion_cebo" ||
+     field.field_name === "porcentaje_consumo" ||
+     field.field_name === "repone_cebo") &&
+    formData["unidad_presente"] === true &&
+    estadoDisp !== "Dañada"
+  ) {
+    return true
+  }
+
   // Show repone_unidad when: unidad not present OR device is Deteriorada/Dañada
   if (field.field_name === "repone_unidad") {
     const unidadPresente = formData["unidad_presente"]
