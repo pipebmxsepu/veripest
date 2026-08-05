@@ -125,14 +125,14 @@ function isFieldVisible(
 
   // Show cantidad_cebo_gr when:
   // - repone_cebo = true (normal flow), OR
-  // - unidad not present AND repone_unidad = true, OR
-  // - device is Dañada AND repone_unidad = true
+  // - (unidad not present OR Dañada) AND repone_unidad = true AND repone_cebo is NOT visible
   if (field.field_name === "cantidad_cebo_gr") {
     const unidadPresente = formData["unidad_presente"]
     const reponeCebo = formData["repone_cebo"]
+    // Check if repone_cebo field would be visible
+    const reponeCeboVisible = unidadPresente === true && estadoDisp !== "Dañada"
     if (reponeCebo === true ||
-        (unidadPresente === false && reponeUnidad === true) ||
-        (estadoDisp === "Dañada" && reponeUnidad === true)) {
+        ((unidadPresente === false || estadoDisp === "Dañada") && reponeUnidad === true && !reponeCeboVisible)) {
       return true
     }
     return false
@@ -651,12 +651,15 @@ export function DeviceInspectionStep({
   // Apply auto_triggers ONLY when the watched field changes
   // This prevents auto-triggers from overriding manual user changes
   fields.forEach((f) => {
-    if (f.auto_trigger && f.conditional_on && isFieldVisible(f, next)) {
-      // Extract the watched field name from conditional_on (e.g., "porcentaje_consumo" or "unidad_presente&&estado_dispositivo")
-      const watchFields = f.conditional_on.split("&&").map(s => s.trim())
-      // Only run auto-trigger if the changed field is one of the watched fields
-      if (watchFields.includes(fieldName)) {
-        next = applyAutoTriggers(f, prev, next)
+    if (f.auto_trigger && isFieldVisible(f, next)) {
+      // Extract the watched field from auto_trigger pattern (e.g., "force_true_if:porcentaje_consumo_in_50%,80%,100%")
+      const autoMatch = f.auto_trigger.match(/force_(?:true|false)_if:(\w+)_/)
+      if (autoMatch) {
+        const watchField = autoMatch[1]
+        // Only run auto-trigger if the changed field is the watched field
+        if (watchField === fieldName) {
+          next = applyAutoTriggers(f, prev, next)
+        }
       }
     }
   })
