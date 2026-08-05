@@ -521,8 +521,8 @@ export function DeviceInspectionStep({
 
   // ── Progressive disclosure: section advancement logic ──────────────────────
   // Only for bait stations (Tubo Cebadero / Caja Cebadora)
-  const isBaitStationDevice = deviceTypeName.toLowerCase().includes("ceba") ||
-    deviceTypeName.toLowerCase().includes("tubo")
+  const isBaitStationDevice = (getDeviceTypeName(currentDevice).toLowerCase().includes("ceba") ||
+    getDeviceTypeName(currentDevice).toLowerCase().includes("tubo")) && fields.some(f => f.display_group === "presencia")
 
   // Determine which section should be visible based on form data
   const getVisibleSection = (): number => {
