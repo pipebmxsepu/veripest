@@ -443,6 +443,10 @@ export function DeviceInspectionStep({
   const [offlineSaved, setOfflineSaved] = useState(false)
   const [showSecondBait, setShowSecondBait] = useState(false)
 
+  // Progressive disclosure: track current section (1-4)
+  // Section 1: PRESENCIA, Section 2: INSPECCIÓN, Section 3: CEBO, Section 4: CIERRE
+  const [currentSection, setCurrentSection] = useState(1)
+
   // Restore saved state when navigating back from summary
   const [savedData, setSavedData] = useState<Record<string, Record<string, unknown>>>(initialSavedData ?? {})
   const [inspectedIds, setInspectedIds] = useState<Set<string>>(initialInspectedIds ?? new Set())
@@ -514,6 +518,77 @@ export function DeviceInspectionStep({
     d?.device_type?.name ?? d?.device_types?.name ?? d?.device_type_name ?? "Unidad"
   const getZoneName = (d: any) =>
     d?.location_zones?.name ?? d?.location_detail ?? d?.zone_name ?? ""
+
+  // ── Progressive disclosure: section advancement logic ──────────────────────
+  // Only for bait stations (Tubo Cebadero / Caja Cebadora)
+  const isBaitStationDevice = deviceTypeName.toLowerCase().includes("ceba") ||
+    deviceTypeName.toLowerCase().includes("tubo")
+
+  // Determine which section should be visible based on form data
+  const getVisibleSection = (): number => {
+    if (!isBaitStationDevice) return 4 // Show all for non-bait-station devices
+
+    const unidadPresente = formData["unidad_presente"]
+    const motivoAusencia = formData["motivo_ausencia"]
+    const estadoDisp = formData["estado_dispositivo"]
+    const reponeUnidad = formData["repone_unidad"]
+    const cantidadCeboGr = formData["cantidad_cebo_gr"]
+    const condicionCebo = formData["condicion_cebo"]
+    const porcentajeConsumo = formData["porcentaje_consumo"]
+    const reponeCebo = formData["repone_cebo"]
+    const unidadOperativa = formData["unidad_operativa"]
+
+    // Section 1: PRESENCIA - always visible
+    // Advance to Section 2 when unidad_presente is answered
+    if (unidadPresente === undefined || unidadPresente === null) return 1
+
+    // Section 2: INSPECCIÓN
+    if (unidadPresente === false) {
+      // Unit NOT present: motivo_ausencia → repone_unidad → cantidad_cebo_gr
+      if (!motivoAusencia) return 2
+      if (reponeUnidad === undefined || reponeUnidad === null) return 2
+      if (reponeUnidad === true && (cantidadCeboGr === undefined || cantidadCeboGr === null || cantidadCeboGr === 0)) return 2
+      // All Section 2 fields filled, advance to Section 4 (no Section 3 for unit not present)
+      return 4
+    } else {
+      // Unit IS present: estado_dispositivo → repone_unidad (if Deteriorada/Dañada)
+      if (!estadoDisp) return 2
+      if (["Deteriorada", "Dañada"].includes(String(estadoDisp))) {
+        if (reponeUnidad === undefined || reponeUnidad === null) return 2
+        if (reponeUnidad === true && (cantidadCeboGr === undefined || cantidadCeboGr === null || cantidadCeboGr === 0)) return 2
+        // All Section 2 fields filled, advance to Section 4 (no Section 3 for damaged)
+        return 4
+      }
+      // Estado is Buena - advance to Section 3 (CEBO)
+    }
+
+    // Section 3: CEBO (only when unit present AND not Dañada)
+    if (condicionCebo === undefined || condicionCebo === null) return 3
+    if (condicionCebo === "Consumo normal") {
+      if (!porcentajeConsumo) return 3
+    }
+    if (reponeCebo === undefined || reponeCebo === null) return 3
+    if (reponeCebo === true && (cantidadCeboGr === undefined || cantidadCeboGr === null || cantidadCeboGr === 0)) return 3
+    // All Section 3 fields filled, advance to Section 4
+
+    // Section 4: CIERRE
+    if (unidadOperativa === undefined || unidadOperativa === null) return 4
+    return 4
+  }
+
+  // Update currentSection when formData changes
+  useEffect(() => {
+    const newSection = getVisibleSection()
+    if (newSection !== currentSection) {
+      setCurrentSection(newSection)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formData, isBaitStationDevice])
+
+  // Reset section when device changes
+  useEffect(() => {
+    setCurrentSection(1)
+  }, [currentIndex])
 
   // ── Debounced auto-save to IndexedDB ──────────────────────────────────────
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -1213,6 +1288,33 @@ export function DeviceInspectionStep({
 
   // ── group fields by display_group ──��──────────────────────────────────────
 
+  // Determine which section a field belongs to (for bait stations)
+  const getFieldSection = (f: DeviceFormField): number => {
+    if (!isBaitStationDevice) return 4 // Show all for non-bait-station
+
+    const group = f.display_group?.toLowerCase() ?? ""
+    const name = f.field_name
+
+    // Section 1: PRESENCIA
+    if (group === "presencia") return 1
+
+    // Section 2: INSPECCIÓN
+    if (group === "inspeccion" || name === "motivo_ausencia" || name === "repone_unidad") return 2
+
+    // Section 3: CEBO (but cantidad_cebo_gr can be in Section 2 when unit not present/damaged)
+    if (group === "cebo") {
+      if (name === "cantidad_cebo_gr") {
+        const unidadPresente = formData["unidad_presente"]
+        const estadoDisp = formData["estado_dispositivo"]
+        if (unidadPresente === false || estadoDisp === "Dañada") return 2
+      }
+      return 3
+    }
+
+    // Section 4: CIERRE
+    return 4
+  }
+
   function renderGroupedFields() {
     const groups: Record<string, DeviceFormField[]> = {}
     fields.forEach((f) => {
@@ -1232,7 +1334,11 @@ export function DeviceInspectionStep({
     }
 
     return Object.entries(groups).map(([group, groupFields]) => {
-      const visibleFields = groupFields.filter((f) => isFieldVisible(f, formData))
+      const visibleFields = groupFields.filter((f) => {
+        if (!isFieldVisible(f, formData)) return false
+        const fieldSection = getFieldSection(f)
+        return fieldSection <= currentSection
+      })
       if (visibleFields.length === 0) return null
 
       const showGroupLabel = group !== "otros" && group !== "OTROS"
