@@ -567,9 +567,9 @@ export function DeviceInspectionStep({
       if (!estadoDisp) return 2
       if (["Deteriorada", "Dañada"].includes(String(estadoDisp))) {
         if (reponeUnidad === undefined || reponeUnidad === null) return 2
-        if (reponeUnidad === true && (cantidadCeboGr === undefined || cantidadCeboGr === null || cantidadCeboGr === 0)) return 2
-        // All Section 2 fields filled, advance to Section 4 (no Section 3 for damaged)
-        return 4
+        // After repone_unidad is answered, advance to Section 3 (CEBO)
+        // For Deteriorada: user checks bait condition of current device
+        // For Dañada: safety net hides cebo fields, but Section 3 still needed for cantidad_cebo_gr
       }
       // Estado is Buena - advance to Section 3 (CEBO)
     }
