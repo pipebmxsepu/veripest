@@ -102,33 +102,37 @@ function isFieldVisible(
     if (unidadPresente === false) return false
   }
 
-  // Hide bait-related fields when device is Dañada
+  // Hide bait-related fields when device is Dañada (but NOT if repone_unidad = true)
   const estadoDisp = formData["estado_dispositivo"]
+  const reponeUnidad = formData["repone_unidad"]
   if (
     (field.field_name === "condicion_cebo" ||
      field.field_name === "porcentaje_consumo" ||
-     field.field_name === "repone_cebo" ||
-     field.field_name === "cantidad_cebo_gr") &&
+     field.field_name === "repone_cebo") &&
     estadoDisp === "Dañada"
   ) {
     return false
   }
 
-  // Show repone_unidad when: unidad not present OR device is Dañada
+  // Show repone_unidad when: unidad not present OR device is Deteriorada/Dañada
   if (field.field_name === "repone_unidad") {
     const unidadPresente = formData["unidad_presente"]
-    if (unidadPresente === false || estadoDisp === "Dañada") {
+    if (unidadPresente === false || ["Deteriorada", "Dañada"].includes(String(estadoDisp ?? ""))) {
       return true
     }
     return false
   }
 
-  // Show cantidad_cebo_gr when: repone_cebo = true OR (unidad not present AND repone_unidad = true)
+  // Show cantidad_cebo_gr when:
+  // - repone_cebo = true (normal flow), OR
+  // - unidad not present AND repone_unidad = true, OR
+  // - device is Dañada AND repone_unidad = true
   if (field.field_name === "cantidad_cebo_gr") {
     const unidadPresente = formData["unidad_presente"]
     const reponeCebo = formData["repone_cebo"]
-    const reponeUnidad = formData["repone_unidad"]
-    if (reponeCebo === true || (unidadPresente === false && reponeUnidad === true)) {
+    if (reponeCebo === true ||
+        (unidadPresente === false && reponeUnidad === true) ||
+        (estadoDisp === "Dañada" && reponeUnidad === true)) {
       return true
     }
     return false
@@ -644,11 +648,16 @@ export function DeviceInspectionStep({
       setFormData((prev) => {
         let next = { ...prev, [fieldName]: value }
 
-  // Apply auto_triggers from all fields watching this fieldName
-  // But skip auto-triggers for fields whose parent condition is no longer visible
+  // Apply auto_triggers ONLY when the watched field changes
+  // This prevents auto-triggers from overriding manual user changes
   fields.forEach((f) => {
     if (f.auto_trigger && f.conditional_on && isFieldVisible(f, next)) {
-      next = applyAutoTriggers(f, prev, next)
+      // Extract the watched field name from conditional_on (e.g., "porcentaje_consumo" or "unidad_presente&&estado_dispositivo")
+      const watchFields = f.conditional_on.split("&&").map(s => s.trim())
+      // Only run auto-trigger if the changed field is one of the watched fields
+      if (watchFields.includes(fieldName)) {
+        next = applyAutoTriggers(f, prev, next)
+      }
     }
   })
 
@@ -1240,7 +1249,8 @@ export function DeviceInspectionStep({
 
           {(group === "CEBO" || group === "cebo") &&
             formData["repone_cebo"] === true &&
-            !showSecondBait && (
+            !showSecondBait &&
+            !deviceTypeName.toLowerCase().includes("ceba") && (
               <button
                 type="button"
                 onClick={() => setShowSecondBait(true)}
