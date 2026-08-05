@@ -89,22 +89,35 @@ function isFieldVisible(
   }
 
   // ── Client-side safety net for Bait Station (Tubo Cebadero / Caja Cebadora) ──
-  // Hide bait-related fields when device is Extraviada or Bloqueada
+  // Show motivo_ausencia when unidad NOT present
+  if (field.field_name === "motivo_ausencia") {
+    const unidadPresente = formData["unidad_presente"]
+    if (unidadPresente === false) return true
+    return false
+  }
+
+  // Hide estado_dispositivo when unidad NOT present
+  if (field.field_name === "estado_dispositivo") {
+    const unidadPresente = formData["unidad_presente"]
+    if (unidadPresente === false) return false
+  }
+
+  // Hide bait-related fields when device is Dañada
   const estadoDisp = formData["estado_dispositivo"]
   if (
     (field.field_name === "condicion_cebo" ||
      field.field_name === "porcentaje_consumo" ||
      field.field_name === "repone_cebo" ||
      field.field_name === "cantidad_cebo_gr") &&
-    (estadoDisp === "Extraviada" || estadoDisp === "Bloqueada")
+    estadoDisp === "Dañada"
   ) {
     return false
   }
 
-  // Show repone_unidad for bait stations when device is Dañada/Extraviada/Bloqueada OR unidad not present
+  // Show repone_unidad when: unidad not present OR device is Dañada
   if (field.field_name === "repone_unidad") {
     const unidadPresente = formData["unidad_presente"]
-    if (unidadPresente === false || ["Dañada", "Extraviada", "Bloqueada"].includes(String(estadoDisp ?? ""))) {
+    if (unidadPresente === false || estadoDisp === "Dañada") {
       return true
     }
     return false

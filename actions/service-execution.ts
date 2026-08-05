@@ -629,15 +629,16 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
     if (isBaitStation(n)) {
       return [
         mk("unidad_presente",      "Unidad (plástico) Presente",       "boolean", 1,  null,                                                                       true,  null,                    null,                    "presencia"),
-        mk("estado_dispositivo",   "Estado del Dispositivo",           "select",  2,  ["Buena", "Deteriorada", "Dañada", "Extraviada", "Bloqueada"],                            true,  "unidad_presente",        "true",                   "inspeccion"),
-        mk("condicion_cebo",       "Condición del Cebo (rodenticida)", "select",  3,  ["Consumo normal", "Cebo húmedo", "Cebo temperatura elevada", "Cebo en mal estado"],      false, "unidad_presente&&estado_dispositivo", "true&&not_in:Extraviada,Bloqueada", "cebo"),
-        mk("porcentaje_consumo",   "% Consumo de Cebo",                "select",  4,  ["0%", "25%", "50%", "75%", "100%"],                                                    false, "condicion_cebo",         "Consumo normal",         "cebo"),
-        mk("repone_cebo",          "Reponer Cebo (rodenticida)",       "boolean", 5,  null,                                                                       false, "unidad_presente&&estado_dispositivo", "true&&not_in:Extraviada,Bloqueada", "cebo", "force_true_if:porcentaje_consumo_in_50%,80%,100%|force_false_if:porcentaje_consumo_in_0%,25%"),
-        mk("cantidad_cebo_gr",     "Cantidad de Cebo (gramos)",        "number",  6,  null,                                                                       false, "repone_cebo",            "true",                   "cebo"),
-        mk("repone_unidad",        "Reponer Dispositivo (plástico)",   "boolean", 7,  null,                                                                       false, null,                    null,                     "cierre"),
-        mk("unidad_operativa",     "Dispositivo Queda Operativo",      "boolean", 8,  null,                                                                       true,  null,                    null,                     "cierre"),
-        mk("motivo_no_operativa",  "Motivo No Operativo",              "select",  9,  ["Dañada irreparable", "Extraviada", "Bloqueada sin acceso", "Mojada", "En reparación"], false, "unidad_operativa",       "false",                  "cierre"),
-        mk("observaciones",        "Observaciones",                    "text",    10, null,                                                                       false, null,                    null,                     "cierre"),
+        mk("motivo_ausencia",      "Motivo de Ausencia",               "select",  2,  ["Extraviada", "Bloqueada"],                                                 true,  "unidad_presente",        "false",                  "inspeccion"),
+        mk("estado_dispositivo",   "Estado del Dispositivo",           "select",  3,  ["Buena", "Deteriorada", "Dañada"],                                          true,  "unidad_presente",        "true",                   "inspeccion"),
+        mk("condicion_cebo",       "Condición del Cebo (rodenticida)", "select",  4,  ["Consumo normal", "Cebo húmedo", "Cebo temperatura elevada", "Cebo en mal estado"], false, "unidad_presente&&estado_dispositivo", "true&&not_in:Dañada", "cebo"),
+        mk("porcentaje_consumo",   "% Consumo de Cebo",                "select",  5,  ["0%", "25%", "50%", "75%", "100%"],                                         false, "condicion_cebo",         "Consumo normal",         "cebo"),
+        mk("repone_cebo",          "Reponer Cebo (rodenticida)",       "boolean", 6,  null,                                                                       false, "unidad_presente&&estado_dispositivo", "true&&not_in:Dañada", "cebo", "force_true_if:porcentaje_consumo_in_50%,80%,100%|force_false_if:porcentaje_consumo_in_0%,25%"),
+        mk("cantidad_cebo_gr",     "Cantidad de Cebo (gramos)",        "number",  7,  null,                                                                       false, "repone_cebo",            "true",                   "cebo"),
+        mk("repone_unidad",        "Reponer Dispositivo (plástico)",   "boolean", 8,  null,                                                                       false, null,                    null,                     "cierre"),
+        mk("unidad_operativa",     "Dispositivo Queda Operativo",      "boolean", 9,  null,                                                                       true,  null,                    null,                     "cierre"),
+        mk("motivo_no_operativa",  "Motivo No Operativo",              "select",  10, ["Dañada irreparable", "Extraviada", "Bloqueada sin acceso", "Mojada", "En reparación"], false, "unidad_operativa",       "false",                  "cierre"),
+        mk("observaciones",        "Observaciones",                    "text",    11, null,                                                                       false, null,                    null,                     "cierre"),
       ]
     }
 
