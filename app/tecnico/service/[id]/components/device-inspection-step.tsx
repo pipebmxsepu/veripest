@@ -118,12 +118,19 @@ function isFieldVisible(
   // (overrides DB conditional_on which may incorrectly require repone_unidad=false)
   if (
     (field.field_name === "condicion_cebo" ||
-     field.field_name === "porcentaje_consumo" ||
      field.field_name === "repone_cebo") &&
     formData["unidad_presente"] === true &&
     estadoDisp !== "Dañada"
   ) {
     return true
+  }
+
+  // porcentaje_consumo only shows when condicion_cebo = "Consumo normal"
+  if (field.field_name === "porcentaje_consumo") {
+    if (formData["unidad_presente"] === true && estadoDisp !== "Dañada" && formData["condicion_cebo"] === "Consumo normal") {
+      return true
+    }
+    return false
   }
 
   // Show repone_unidad when: unidad not present OR device is Deteriorada/Dañada
