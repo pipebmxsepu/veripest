@@ -1137,7 +1137,7 @@ export function DeviceInspectionStep({
             value={value === true ? true : value === false ? false : null}
             onChange={(v) => setField(field.field_name, v)}
             disabled={
-              field.auto_trigger !== undefined &&
+              !!field.auto_trigger &&
               field.auto_trigger.startsWith("force_true_if") &&
               !field.auto_trigger.includes("force_false_if") &&
               value === true
