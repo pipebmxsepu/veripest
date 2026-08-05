@@ -838,11 +838,6 @@ export function DeviceInspectionStep({
           next = { ...next, tipo_insecto: undefined, cantidad_insectos: undefined }
         }
 
-        // If 80% or 100% consumo, force repone_cebo
-        if (fieldName === "porcentaje_consumo" && (value === "100%" || value === "80%")) {
-          next = { ...next, repone_cebo: true }
-        }
-
         return next
       })
     },
@@ -1142,8 +1137,9 @@ export function DeviceInspectionStep({
             value={value === true ? true : value === false ? false : null}
             onChange={(v) => setField(field.field_name, v)}
             disabled={
-              field.auto_trigger?.startsWith("force_true_if") &&
               field.auto_trigger !== undefined &&
+              field.auto_trigger.startsWith("force_true_if") &&
+              !field.auto_trigger.includes("force_false_if") &&
               value === true
             }
           />
