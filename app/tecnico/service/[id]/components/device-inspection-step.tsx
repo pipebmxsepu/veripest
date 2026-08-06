@@ -594,33 +594,10 @@ export function DeviceInspectionStep({
       return 99
     }
 
-    // ── Captura Viva flow (progressive disclosure for all states) ──
+    // ── Captura Viva: NO section filtering — DB conditional_on handles visibility ──
+    // The DB field names differ from hardcoded assumptions (e.g. "estado" vs "estado_conservacion",
+    // no "unidad_presente" field). Let the DB conditions drive everything.
     if (isCapturaVivaDevice) {
-      // Section 1: PRESENCIA
-      if (unidadPresente === undefined || unidadPresente === null) return 1
-
-      // When NOT present: skip to section 5 (repone_unidad → observaciones)
-      if (unidadPresente === false) {
-        const reponeUnidad = formData["repone_unidad"]
-        if (reponeUnidad === undefined || reponeUnidad === null) return 5
-        return 99
-      }
-
-      // Unit IS present: Section 2 INSPECCIÓN
-      if (!esc) return 2
-
-      // Extraviada/Bloqueada: skip to section 5 (repone → operativa → obs)
-      if (esc === "Extraviada" || esc === "Bloqueada") {
-        const reponeUnidad = formData["repone_unidad"]
-        if (reponeUnidad === undefined || reponeUnidad === null) return 5
-        if (esc === "Bloqueada") {
-          const unidadOperativa = formData["unidad_operativa"]
-          if (unidadOperativa === undefined || unidadOperativa === null) return 5
-        }
-        return 99
-      }
-
-      // Sin captura / Captura: show ALL remaining fields (no progressive disclosure for normal states)
       return 99
     }
 
@@ -725,13 +702,12 @@ export function DeviceInspectionStep({
           res.data.forEach((f) => {
             if (f.field_type === "number") defaults[f.field_name] = 0
           })
-          console.log("[DEBUG] Fields loaded:", res.data.length, "typeName:", typeName, "fields:", res.data.map(f => f.field_name))
           setFields(res.data)
           cacheFormFields(cacheKey, res.data).catch(() => {})
           const prefill = savedData[currentDevice?.id]
           setFormData(prefill ? { ...defaults, ...prefill } : defaults)
         } else {
-          console.log("[DEBUG] No fields returned:", res)
+          console.warn("[device-inspection] No fields returned for", typeName, res)
         }
         setLoadingFields(false)
       })
@@ -1343,28 +1319,8 @@ export function DeviceInspectionStep({
   const getFieldSection = (f: DeviceFormField): number => {
     const esc = formData["estado_conservacion"] ?? formData["estado"]
 
-    // ── Captura Viva: section logic ONLY for Extraviada/Bloqueada/No-present ──
+    // ── Captura Viva: NO section filtering — DB conditional_on handles everything ──
     if (isCapturaVivaDevice) {
-      const name = f.field_name
-
-      // When Extraviada/Bloqueada: enforce section order
-      if (esc === "Extraviada" || esc === "Bloqueada") {
-        if (name === "unidad_presente") return 1
-        if (name === "estado_conservacion" || name === "estado") return 2
-        if (name === "repone_unidad") return 5
-        if (name === "unidad_operativa" && esc === "Bloqueada") return 5
-        if (name === "observaciones") return 99
-        return 99
-      }
-
-      // When NOT present: enforce section order
-      if (formData["unidad_presente"] === false) {
-        if (name === "repone_unidad") return 5
-        if (name === "observaciones") return 99
-        return 99
-      }
-
-      // Sin captura / Captura: NO section filtering — DB conditional_on handles visibility
       return 99
     }
 
@@ -1415,18 +1371,11 @@ export function DeviceInspectionStep({
     // Compute section directly to avoid stale state race condition on load
     const activeSection = getVisibleSection()
 
-    console.log("[DEBUG] renderGroupedFields: fields.length:", fields.length, "isCapturaViva:", isCapturaVivaDevice, "isBaitStation:", isBaitStationDevice, "activeSection:", activeSection, "esc:", formData["estado_conservacion"] ?? formData["estado"], "unidadPresente:", formData["unidad_presente"])
-
     return Object.entries(groups).map(([group, groupFields]) => {
       const visibleFields = groupFields.filter((f) => {
-        if (!isFieldVisible(f, formData)) {
-          console.log("[DEBUG] HIDDEN by isFieldVisible:", f.field_name)
-          return false
-        }
+        if (!isFieldVisible(f, formData)) return false
         const fieldSection = getFieldSection(f)
-        const visible = fieldSection <= activeSection
-        if (!visible) console.log("[DEBUG] HIDDEN by section:", f.field_name, "fieldSection:", fieldSection, "> activeSection:", activeSection)
-        return visible
+        return fieldSection <= activeSection
       })
       if (visibleFields.length === 0) return null
 
