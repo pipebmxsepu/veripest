@@ -725,10 +725,13 @@ export function DeviceInspectionStep({
           res.data.forEach((f) => {
             if (f.field_type === "number") defaults[f.field_name] = 0
           })
+          console.log("[DEBUG] Fields loaded:", res.data.length, "typeName:", typeName, "fields:", res.data.map(f => f.field_name))
           setFields(res.data)
           cacheFormFields(cacheKey, res.data).catch(() => {})
           const prefill = savedData[currentDevice?.id]
           setFormData(prefill ? { ...defaults, ...prefill } : defaults)
+        } else {
+          console.log("[DEBUG] No fields returned:", res)
         }
         setLoadingFields(false)
       })
@@ -1412,11 +1415,18 @@ export function DeviceInspectionStep({
     // Compute section directly to avoid stale state race condition on load
     const activeSection = getVisibleSection()
 
+    console.log("[DEBUG] renderGroupedFields: fields.length:", fields.length, "isCapturaViva:", isCapturaVivaDevice, "isBaitStation:", isBaitStationDevice, "activeSection:", activeSection, "esc:", formData["estado_conservacion"] ?? formData["estado"], "unidadPresente:", formData["unidad_presente"])
+
     return Object.entries(groups).map(([group, groupFields]) => {
       const visibleFields = groupFields.filter((f) => {
-        if (!isFieldVisible(f, formData)) return false
+        if (!isFieldVisible(f, formData)) {
+          console.log("[DEBUG] HIDDEN by isFieldVisible:", f.field_name)
+          return false
+        }
         const fieldSection = getFieldSection(f)
-        return fieldSection <= activeSection
+        const visible = fieldSection <= activeSection
+        if (!visible) console.log("[DEBUG] HIDDEN by section:", f.field_name, "fieldSection:", fieldSection, "> activeSection:", activeSection)
+        return visible
       })
       if (visibleFields.length === 0) return null
 
