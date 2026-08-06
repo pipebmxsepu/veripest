@@ -442,8 +442,8 @@ export async function ejecutarReporte(reporteId: string): Promise<{ success: boo
     if (reportType === "financial") {
       // Reporte financiero: ingresos, gastos, margen
       const [{ data: incomes }, { data: expenses }] = await Promise.all([
-        supabase.from("financial_incomes").select("amount, status, created_at").eq("status", "paid"),
-        supabase.from("expenses").select("amount, status, created_at").eq("status", "paid"),
+        supabase.from("financial_incomes").select("amount, payment_status, created_at").eq("payment_status", "paid"),
+        supabase.from("expenses").select("amount, payment_status, created_at").eq("payment_status", "paid"),
       ])
 
       const totalIngresos = incomes?.reduce((sum, i) => sum + (i.amount || 0), 0) || 0
