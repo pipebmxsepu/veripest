@@ -64,12 +64,15 @@ function isFieldVisible(
   // Presence is derived from estado: Sin captura/Captura = present, Extraviada/Bloqueada = not present
   const esc = formData["estado_conservacion"] ?? formData["estado"]
 
-  // Hide estado_lamina and unidad_operativa when Extraviada or Bloqueada
-  if (
-    (field.field_name === "estado_lamina" ||
-     field.field_name === "unidad_operativa") &&
-    (esc === "Extraviada" || esc === "Bloqueada")
-  ) {
+  // Hide estado_lamina when Extraviada or Bloqueada
+  if (field.field_name === "estado_lamina" &&
+      (esc === "Extraviada" || esc === "Bloqueada")) {
+    return false
+  }
+
+  // Hide unidad_operativa when Extraviada (unit is lost, no operativity check)
+  // But SHOW when Bloqueada (unit exists but blocked — need to check operativity)
+  if (field.field_name === "unidad_operativa" && esc === "Extraviada") {
     return false
   }
 
@@ -543,56 +546,80 @@ export function DeviceInspectionStep({
   const isBaitStationDevice = (getDeviceTypeName(currentDevice).toLowerCase().includes("ceba") ||
     getDeviceTypeName(currentDevice).toLowerCase().includes("tubo")) && fields.some(f => f.display_group === "presencia")
 
+  // Captura Viva devices need progressive disclosure when state is Extraviada/Bloqueada
+  const deviceNameLower = getDeviceTypeName(currentDevice).toLowerCase()
+  const isCapturaVivaDevice = (deviceNameLower.includes("captura viva") || deviceNameLower.includes("trampa viva")) &&
+    !deviceNameLower.includes("peg") && !deviceNameLower.includes("golpe")
+
   // Determine which section should be visible based on form data
   const getVisibleSection = (): number => {
-    if (!isBaitStationDevice) return 4 // Show all for non-bait-station devices
+    if (!isBaitStationDevice && !isCapturaVivaDevice) return 99 // Show all for non-section devices
 
     const unidadPresente = formData["unidad_presente"]
-    const motivoAusencia = formData["motivo_ausencia"]
-    const estadoDisp = formData["estado_dispositivo"]
-    const reponeUnidad = formData["repone_unidad"]
-    const cantidadCeboGr = formData["cantidad_cebo_gr"]
-    const condicionCebo = formData["condicion_cebo"]
-    const porcentajeConsumo = formData["porcentaje_consumo"]
-    const reponeCebo = formData["repone_cebo"]
-    const unidadOperativa = formData["unidad_operativa"]
+    const esc = formData["estado_conservacion"] ?? formData["estado"]
 
-    // Section 1: PRESENCIA - always visible
-    // Advance to Section 2 when unidad_presente is answered
-    if (unidadPresente === undefined || unidadPresente === null) return 1
+    // ── Bait station flow ──
+    if (isBaitStationDevice) {
+      const motivoAusencia = formData["motivo_ausencia"]
+      const estadoDisp = formData["estado_dispositivo"]
+      const reponeUnidad = formData["repone_unidad"]
+      const cantidadCeboGr = formData["cantidad_cebo_gr"]
+      const condicionCebo = formData["condicion_cebo"]
+      const porcentajeConsumo = formData["porcentaje_consumo"]
+      const reponeCebo = formData["repone_cebo"]
+      const unidadOperativa = formData["unidad_operativa"]
 
-    // Section 2: INSPECCIÓN
-    if (unidadPresente === false) {
-      // Unit NOT present: motivo_ausencia → repone_unidad → cantidad_cebo_gr
-      if (!motivoAusencia) return 2
-      if (reponeUnidad === undefined || reponeUnidad === null) return 2
-      if (reponeUnidad === true && (cantidadCeboGr === undefined || cantidadCeboGr === null || cantidadCeboGr === 0)) return 2
-      // All Section 2 fields filled, advance to Section 4 (no Section 3 for unit not present)
-      return 4
-    } else {
-      // Unit IS present: estado_dispositivo → repone_unidad (if Deteriorada/Dañada)
-      if (!estadoDisp) return 2
-      if (["Deteriorada", "Dañada"].includes(String(estadoDisp))) {
+      if (unidadPresente === undefined || unidadPresente === null) return 1
+
+      if (unidadPresente === false) {
+        if (!motivoAusencia) return 2
         if (reponeUnidad === undefined || reponeUnidad === null) return 2
-        // After repone_unidad is answered, advance to Section 3 (CEBO)
-        // For Deteriorada: user checks bait condition of current device
-        // For Dañada: safety net hides cebo fields, but Section 3 still needed for cantidad_cebo_gr
+        if (reponeUnidad === true && (cantidadCeboGr === undefined || cantidadCeboGr === null || cantidadCeboGr === 0)) return 2
+        return 4
+      } else {
+        if (!estadoDisp) return 2
+        if (["Deteriorada", "Dañada"].includes(String(estadoDisp))) {
+          if (reponeUnidad === undefined || reponeUnidad === null) return 2
+        }
       }
-      // Estado is Buena - advance to Section 3 (CEBO)
+
+      if (condicionCebo === undefined || condicionCebo === null) return 3
+      if (condicionCebo === "Consumo normal") {
+        if (!porcentajeConsumo) return 3
+      }
+      if (reponeCebo === undefined || reponeCebo === null) return 3
+      if (reponeCebo === true && (cantidadCeboGr === undefined || cantidadCeboGr === null || cantidadCeboGr === 0)) return 3
+
+      if (unidadOperativa === undefined || unidadOperativa === null) return 4
+      return 99
     }
 
-    // Section 3: CEBO (only when unit present AND not Dañada)
-    if (condicionCebo === undefined || condicionCebo === null) return 3
-    if (condicionCebo === "Consumo normal") {
-      if (!porcentajeConsumo) return 3
-    }
-    if (reponeCebo === undefined || reponeCebo === null) return 3
-    if (reponeCebo === true && (cantidadCeboGr === undefined || cantidadCeboGr === null || cantidadCeboGr === 0)) return 3
-    // All Section 3 fields filled, advance to Section 4
+    // ── Captura Viva flow (only for Extraviada/Bloqueada) ──
+    if (isCapturaVivaDevice) {
+      // For Sin captura/Captura, show all fields at once (no progressive disclosure)
+      if (esc === "Sin captura" || esc === "Captura") return 99
 
-    // Section 4: CIERRE
-    if (unidadOperativa === undefined || unidadOperativa === null) return 4
-    return 4
+      // Section 1: PRESENCIA
+      if (unidadPresente === undefined || unidadPresente === null) return 1
+
+      // Section 2: INSPECCIÓN (estado_conservacion)
+      if (!esc) return 2
+
+      // Section 3: REPOSICIÓN (repone_unidad)
+      const reponeUnidad = formData["repone_unidad"]
+      if (reponeUnidad === undefined || reponeUnidad === null) return 3
+
+      // Bloqueada: Section 4 OPERATIVIDAD (unidad_operativa)
+      if (esc === "Bloqueada") {
+        const unidadOperativa = formData["unidad_operativa"]
+        if (unidadOperativa === undefined || unidadOperativa === null) return 4
+      }
+
+      // Section 5: CIERRE (observaciones)
+      return 99
+    }
+
+    return 99
   }
 
   // Update currentSection when formData changes
@@ -602,7 +629,7 @@ export function DeviceInspectionStep({
       setCurrentSection(newSection)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [formData, isBaitStationDevice])
+  }, [formData, isBaitStationDevice, isCapturaVivaDevice])
 
   // Reset section when device changes
   useEffect(() => {
@@ -667,7 +694,7 @@ export function DeviceInspectionStep({
     const typeName    = getDeviceTypeName(currentDevice)
     const requiresBait: boolean | undefined = currentDevice?.device_type?.requires_bait
     const serviceCategory: string = currentDevice?.device_type?.service_category || currentDevice?.device_types?.service_category || ""
-    const cacheKey = `v8_${typeId || typeName}_${serviceCategory}_${requiresBait ? "bait" : "no-bait"}`
+    const cacheKey = `v9_${typeId || typeName}_${serviceCategory}_${requiresBait ? "bait" : "no-bait"}`
 
     // Try cache first, then fetch from server
     getCachedFormFields(cacheKey).catch(() => null).then((cachedFields) => {
@@ -834,6 +861,7 @@ export function DeviceInspectionStep({
             unidad_operativa: undefined,
             motivo_no_operativa: undefined,
             motivo_no_operativa_otro: undefined,
+            repone_unidad: undefined,
           }
         }
 
@@ -1303,9 +1331,29 @@ export function DeviceInspectionStep({
 
   // ── group fields by display_group ──��──────────────────────────────────────
 
-  // Determine which section a field belongs to (for bait stations)
+  // Determine which section a field belongs to (for bait stations and Captura Viva)
   const getFieldSection = (f: DeviceFormField): number => {
-    if (!isBaitStationDevice) return 4 // Show all for non-bait-station
+    const esc = formData["estado_conservacion"] ?? formData["estado"]
+
+    // ── Captura Viva: only section fields when Extraviada/Bloqueada ──
+    if (isCapturaVivaDevice) {
+      const name = f.field_name
+      // When estado is Extraviada/Bloqueada, enforce section order
+      if (esc === "Extraviada" || esc === "Bloqueada") {
+        if (name === "unidad_presente") return 1
+        if (name === "estado_conservacion" || name === "estado") return 2
+        if (name === "repone_unidad") return 3
+        if (esc === "Bloqueada" && name === "unidad_operativa") return 4
+        if (name === "observaciones") return 99
+        return 99
+      }
+      // For Sin captura/Captura or no estado yet: hide repone_unidad in early sections
+      if (name === "repone_unidad" && !esc) return 2
+      return 99
+    }
+
+    // ── Bait station sections ──
+    if (!isBaitStationDevice) return 99 // Show all for non-bait-station
 
     const group = f.display_group?.toLowerCase() ?? ""
     const name = f.field_name
