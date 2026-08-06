@@ -594,10 +594,10 @@ export function DeviceInspectionStep({
       return 99
     }
 
-    // ── Captura Viva flow (only for Extraviada/Bloqueada) ──
+    // ── Captura Viva flow (only progressive disclosure for Extraviada/Bloqueada) ──
     if (isCapturaVivaDevice) {
-      // For Sin captura/Captura, show all fields at once (no progressive disclosure)
-      if (esc === "Sin captura" || esc === "Captura") return 99
+      // For Sin captura/Captura or no estado yet: show all fields at once
+      if (esc !== "Extraviada" && esc !== "Bloqueada") return 99
 
       // Section 1: PRESENCIA
       if (unidadPresente === undefined || unidadPresente === null) return 1
@@ -615,7 +615,7 @@ export function DeviceInspectionStep({
         if (unidadOperativa === undefined || unidadOperativa === null) return 4
       }
 
-      // Section 5: CIERRE (observaciones)
+      // All done: show everything
       return 99
     }
 
@@ -1337,18 +1337,16 @@ export function DeviceInspectionStep({
 
     // ── Captura Viva: only section fields when Extraviada/Bloqueada ──
     if (isCapturaVivaDevice) {
+      // For Sin captura/Captura or no estado: show all fields (no section filtering)
+      if (esc !== "Extraviada" && esc !== "Bloqueada") return 99
+
       const name = f.field_name
-      // When estado is Extraviada/Bloqueada, enforce section order
-      if (esc === "Extraviada" || esc === "Bloqueada") {
-        if (name === "unidad_presente") return 1
-        if (name === "estado_conservacion" || name === "estado") return 2
-        if (name === "repone_unidad") return 3
-        if (esc === "Bloqueada" && name === "unidad_operativa") return 4
-        if (name === "observaciones") return 99
-        return 99
-      }
-      // For Sin captura/Captura or no estado yet: hide repone_unidad in early sections
-      if (name === "repone_unidad" && !esc) return 2
+      if (name === "unidad_presente") return 1
+      if (name === "estado_conservacion" || name === "estado") return 2
+      if (name === "repone_unidad") return 3
+      if (esc === "Bloqueada" && name === "unidad_operativa") return 4
+      if (name === "observaciones") return 99
+      // All other fields (lamina, cebo, captura, etc.) → hidden via safety net, put in high section
       return 99
     }
 
