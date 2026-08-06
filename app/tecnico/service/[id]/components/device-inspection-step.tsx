@@ -1396,11 +1396,14 @@ export function DeviceInspectionStep({
       )
     }
 
+    // Compute section directly to avoid stale state race condition on load
+    const activeSection = getVisibleSection()
+
     return Object.entries(groups).map(([group, groupFields]) => {
       const visibleFields = groupFields.filter((f) => {
         if (!isFieldVisible(f, formData)) return false
         const fieldSection = getFieldSection(f)
-        return fieldSection <= currentSection
+        return fieldSection <= activeSection
       })
       if (visibleFields.length === 0) return null
 
