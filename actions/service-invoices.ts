@@ -57,7 +57,18 @@ export async function getServiceInvoice(invoiceId: string) {
 export async function createServiceInvoice(formData: FormData) {
   const supabase = await createClient()
 
-  const service_execution_id = formData.get("service_execution_id") as string
+  // Una factura puede cubrir varios servicios: es el caso del cliente con
+  // varias sedes que pide un solo documento. Se acepta la forma plural y se
+  // mantiene la singular para no romper los formularios existentes.
+  const idsRaw = formData.get("service_execution_ids") as string | null
+  const service_execution_ids: string[] = idsRaw
+    ? JSON.parse(idsRaw)
+    : [formData.get("service_execution_id") as string].filter(Boolean)
+
+  if (service_execution_ids.length === 0) {
+    return { success: false, error: "Debes seleccionar al menos un servicio" }
+  }
+
   const invoice_number = formData.get("invoice_number") as string
   const invoice_date = formData.get("invoice_date") as string
   const due_date = formData.get("due_date") as string
@@ -68,27 +79,52 @@ export async function createServiceInvoice(formData: FormData) {
   const notes = formData.get("notes") as string
   const internal_notes = formData.get("internal_notes") as string
 
-  // Obtener datos del servicio
-  const { data: execution, error: execError } = await supabase
-    .from("service_executions")
-    .select("scheduled_service_id, scheduled_services(client_id, location_id)")
-    .eq("id", service_execution_id)
+  // Monto por linea, opcional. Sin el, una factura de un solo servicio toma
+  // el total y una de varios queda en 0 para que el usuario los complete.
+  const amountsRaw = formData.get("item_amounts") as string | null
+  const itemAmounts: Record<string, number> = amountsRaw ? JSON.parse(amountsRaw) : {}
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    return { success: false, error: "Sesión no válida" }
+  }
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", user.id)
     .single()
 
-  if (execError || !execution) {
+  if (!profile?.company_id) {
+    return { success: false, error: "Tu cuenta no está asociada a una empresa" }
+  }
+
+  const { data: executions, error: execError } = await supabase
+    .from("service_executions")
+    .select("id, scheduled_service_id, scheduled_services(client_id, location_id)")
+    .in("id", service_execution_ids)
+
+  if (execError || !executions || executions.length === 0) {
     return { success: false, error: "Servicio no encontrado" }
   }
 
-  const scheduledService = execution.scheduled_services as any
+  if (executions.length !== service_execution_ids.length) {
+    return { success: false, error: "Alguno de los servicios seleccionados no existe" }
+  }
 
-  // Crear la factura
+  // Una factura es siempre a un solo cliente, aunque cubra varias sedes.
+  const clientIds = new Set(executions.map((e) => (e.scheduled_services as any)?.client_id))
+  if (clientIds.size > 1) {
+    return { success: false, error: "Todos los servicios deben ser del mismo cliente" }
+  }
+
   const { data: invoice, error } = await supabase
     .from("service_invoices")
     .insert({
-      service_execution_id,
-      scheduled_service_id: execution.scheduled_service_id,
-      client_id: scheduledService.client_id,
-      location_id: scheduledService.location_id,
+      company_id: profile.company_id,
+      client_id: (executions[0].scheduled_services as any).client_id,
       invoice_number,
       invoice_date,
       due_date,
@@ -96,6 +132,8 @@ export async function createServiceInvoice(formData: FormData) {
       tax_amount,
       total_amount,
       currency,
+      uf_value: currency === "UF" ? Number.parseFloat(formData.get("uf_value") as string) || null : null,
+      uf_date: currency === "UF" ? invoice_date : null,
       notes: notes || null,
       internal_notes: internal_notes || null,
       status: "pending",
@@ -106,6 +144,25 @@ export async function createServiceInvoice(formData: FormData) {
   if (error) {
     console.error("Error creating service invoice:", error)
     return { success: false, error: error.message }
+  }
+
+  const { error: itemsError } = await supabase.from("service_invoice_items").insert(
+    executions.map((exec) => ({
+      company_id: profile.company_id,
+      invoice_id: invoice.id,
+      service_execution_id: exec.id,
+      scheduled_service_id: exec.scheduled_service_id,
+      location_id: (exec.scheduled_services as any)?.location_id ?? null,
+      amount: itemAmounts[exec.id] ?? (executions.length === 1 ? total_amount : 0),
+    })),
+  )
+
+  if (itemsError) {
+    // Sin lineas la factura no sirve para nada: se revierte para no dejar
+    // una cabecera huerfana ocupando el folio, que es unico por empresa.
+    await supabase.from("service_invoices").delete().eq("id", invoice.id)
+    console.error("Error creating invoice items:", itemsError)
+    return { success: false, error: itemsError.message }
   }
 
   revalidatePath("/dashboard/income")
@@ -123,9 +180,22 @@ export async function recordInvoicePayment(formData: FormData) {
   const payment_reference = formData.get("payment_reference") as string
   const notes = formData.get("notes") as string
 
+  // company_id es NOT NULL y ademas lo exige el WITH CHECK de la politica RLS.
+  // Se toma de la factura para que el pago no pueda quedar en otra empresa.
+  const { data: invoice, error: invoiceError } = await supabase
+    .from("service_invoices")
+    .select("company_id")
+    .eq("id", invoice_id)
+    .single()
+
+  if (invoiceError || !invoice) {
+    return { success: false, error: "Factura no encontrada" }
+  }
+
   const { data: payment, error } = await supabase
     .from("service_invoice_payments")
     .insert({
+      company_id: invoice.company_id,
       invoice_id,
       payment_date,
       amount,
@@ -214,9 +284,20 @@ export async function sendPaymentReminder(formData: FormData) {
   const sent_to = formData.get("sent_to") as string
   const message_content = formData.get("message_content") as string
 
+  const { data: reminderInvoice, error: reminderInvoiceError } = await supabase
+    .from("service_invoices")
+    .select("company_id")
+    .eq("id", invoice_id)
+    .single()
+
+  if (reminderInvoiceError || !reminderInvoice) {
+    return { success: false, error: "Factura no encontrada" }
+  }
+
   const { data: reminder, error } = await supabase
     .from("service_invoice_reminders")
     .insert({
+      company_id: reminderInvoice.company_id,
       invoice_id,
       reminder_type,
       channel,

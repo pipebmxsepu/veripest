@@ -430,7 +430,7 @@ export async function ejecutarReporte(reporteId: string): Promise<{ success: boo
     const startTime = Date.now()
 
     let reportData: any = {
-      reportId,
+      reportId: reporteId,
       reportName: reporte.name,
       reportType,
       executedAt: new Date().toISOString(),
