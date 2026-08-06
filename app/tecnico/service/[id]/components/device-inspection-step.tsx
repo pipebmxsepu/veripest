@@ -1340,32 +1340,28 @@ export function DeviceInspectionStep({
   const getFieldSection = (f: DeviceFormField): number => {
     const esc = formData["estado_conservacion"] ?? formData["estado"]
 
-    // ── Captura Viva: progressive disclosure for Extraviada/Bloqueada ──
+    // ── Captura Viva: section logic ONLY for Extraviada/Bloqueada/No-present ──
     if (isCapturaVivaDevice) {
       const name = f.field_name
 
-      // Section 1: PRESENCIA
-      if (name === "unidad_presente") return 1
-
-      // Section 2: INSPECCIÓN (only when unit present)
-      if (name === "estado_conservacion" || name === "estado") return 2
-
-      // When Extraviada/Bloqueada: skip to section5
+      // When Extraviada/Bloqueada: enforce section order
       if (esc === "Extraviada" || esc === "Bloqueada") {
+        if (name === "unidad_presente") return 1
+        if (name === "estado_conservacion" || name === "estado") return 2
         if (name === "repone_unidad") return 5
         if (name === "unidad_operativa" && esc === "Bloqueada") return 5
         if (name === "observaciones") return 99
         return 99
       }
 
-      // When NOT present: skip to section 5
+      // When NOT present: enforce section order
       if (formData["unidad_presente"] === false) {
         if (name === "repone_unidad") return 5
         if (name === "observaciones") return 99
         return 99
       }
 
-      // Sin captura / Captura: show all fields (no section filtering)
+      // Sin captura / Captura: NO section filtering — DB conditional_on handles visibility
       return 99
     }
 
