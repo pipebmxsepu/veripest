@@ -18,6 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { AlertTriangle, Search, Filter, ChevronRight, X, QrCode, MapPin, Lock, Shield, ShieldCheck, Camera, Trash2, Plus, Package, Loader2 } from "lucide-react"
 import { getDevicesForInspection, updateDeviceInspection, skipDeviceInspection, getDeviceFormFields, saveDeviceInspectionV4 } from "@/actions/service-execution"
 import { createDevice } from "@/actions/devices"
+import { isFieldVisible } from "@/lib/device-form-conditions"
 import { validateQRScan } from "@/actions/device-qr"
 import { QRScanner } from "@/components/device-qr/qr-scanner"
 import type { DeviceInspection, DeviceFormField } from "@/types/service-execution"
@@ -581,27 +582,10 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
                 ) : (
                   formFields.map((field) => {
                     const value = formData[field.field_name] ?? ""
-                    let conditional = true
-                    if (field.conditional_on && field.conditional_value) {
-                      const depValue = formData[field.conditional_on]
-                      if (field.conditional_value === "any") {
-                        conditional = depValue !== undefined && depValue !== null
-                      } else if (field.conditional_value.startsWith("gt:")) {
-                        const threshold = Number(field.conditional_value.slice(3))
-                        conditional = Number(depValue ?? 0) > threshold
-                      } else if (field.conditional_value.startsWith("includes:")) {
-                        const needle = field.conditional_value.slice(9)
-                        if (Array.isArray(depValue)) conditional = depValue.includes(needle)
-                        else conditional = String(depValue ?? "") === needle
-                      } else if (field.conditional_value === "true") {
-                        conditional = depValue === true
-                      } else if (field.conditional_value === "false") {
-                        conditional = depValue === false
-                      } else {
-                        conditional = depValue === field.conditional_value
-                      }
-                    }
-                    if (field.conditional_on && !conditional) return null
+                    // Misma evaluacion que usa el portal del tecnico. Antes habia
+                    // una copia aparte que no reconocia not:, not_in: ni in:, y
+                    // dejaba campos invisibles en esta pantalla de revision.
+                    if (!isFieldVisible(field, formData)) return null
 
                     return (
                       <div key={field.id || field.field_name} className="space-y-2">

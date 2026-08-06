@@ -37,6 +37,7 @@ import type { DeviceFormField, AccumulatedMaterials } from "@/types/service-exec
 import type { GPSCoordinates } from "@/lib/gps-validation"
 import { saveDraftInspection, cacheFormFields, getCachedFormFields, queueOperation } from "@/lib/offline-db"
 import type { DraftInspection } from "@/lib/offline-db"
+import { isFieldVisible as isFieldVisibleGeneric } from "@/lib/device-form-conditions"
 
 interface DeviceInspectionStepProps {
   executionId: string
@@ -160,76 +161,10 @@ function isFieldVisible(
     return false
   }
 
-  if (!field.conditional_on) return true
-
-  // Support compound conditions: "field1&&field2" (AND) or "field1||field2" (OR)
-  if (field.conditional_on.includes("&&")) {
-    const parts = field.conditional_on.split("&&")
-    const values = field.conditional_value?.split("&&") || []
-    return parts.every((part, i) => {
-      const val = values[i] || "any"
-      return evaluateCondition(part.trim(), val.trim(), formData)
-    })
-  }
-  if (field.conditional_on.includes("||")) {
-    const parts = field.conditional_on.split("||")
-    const values = field.conditional_value?.split("||") || []
-    return parts.some((part, i) => {
-      const val = values[i] || "any"
-      return evaluateCondition(part.trim(), val.trim(), formData)
-    })
-  }
-
-  return evaluateCondition(field.conditional_on, field.conditional_value || "any", formData)
-}
-
-function evaluateCondition(
-  depField: string,
-  condValue: string,
-  formData: Record<string, unknown>,
-): boolean {
-  const depValue = formData[depField]
-
-  // "any" means: show once the dependency has been answered
-  if (condValue === "any") return depValue !== undefined && depValue !== null
-
-  // "gt:0" means: show when numeric dependency is greater than zero
-  if (condValue.startsWith("gt:")) {
-    const threshold = Number(condValue.slice(3))
-    return Number(depValue ?? 0) > threshold
-  }
-
-  // "not:VALUE" means: show when value is NOT equal
-  if (condValue.startsWith("not:")) {
-    const notValue = condValue.slice(4)
-    return String(depValue ?? "") !== notValue
-  }
-
-  // "includes:VALUE" means: show when multiselect array contains the value
-  if (condValue.startsWith("includes:")) {
-    const needle = condValue.slice(9)
-    if (Array.isArray(depValue)) return depValue.includes(needle)
-    return String(depValue ?? "") === needle
-  }
-
-  // "not_in:V1,V2" means: show when value is NOT in the list
-  if (condValue.startsWith("not_in:")) {
-    const excluded = condValue.slice(7).split(",")
-    return !excluded.includes(String(depValue ?? ""))
-  }
-
-  // "in:V1,V2" means: show when value IS in the list
-  if (condValue.startsWith("in:")) {
-    const allowed = condValue.slice(3).split(",")
-    return allowed.includes(String(depValue ?? ""))
-  }
-
-  // boolean field
-  if (condValue === "true") return depValue === true
-  if (condValue === "false") return depValue === false
-
-  // string/select field: exact match
-  return String(depValue ?? "") === condValue
+  // Evaluacion generica (operadores y condiciones compuestas) en lib, compartida
+  // con el formulario de revision del portal administrativo. Estaba duplicada y
+  // las dos copias se desincronizaron.
+  return isFieldVisibleGeneric(field, formData)
 }
 
 function applyAutoTriggers(
