@@ -594,28 +594,67 @@ export function DeviceInspectionStep({
       return 99
     }
 
-    // ── Captura Viva flow (only progressive disclosure for Extraviada/Bloqueada) ──
+    // ── Captura Viva flow (progressive disclosure for all states) ──
     if (isCapturaVivaDevice) {
-      // For Sin captura/Captura or no estado yet: show all fields at once
-      if (esc !== "Extraviada" && esc !== "Bloqueada") return 99
-
       // Section 1: PRESENCIA
       if (unidadPresente === undefined || unidadPresente === null) return 1
 
-      // Section 2: INSPECCIÓN (estado_conservacion)
-      if (!esc) return 2
-
-      // Section 3: REPOSICIÓN (repone_unidad)
-      const reponeUnidad = formData["repone_unidad"]
-      if (reponeUnidad === undefined || reponeUnidad === null) return 3
-
-      // Bloqueada: Section 4 OPERATIVIDAD (unidad_operativa)
-      if (esc === "Bloqueada") {
-        const unidadOperativa = formData["unidad_operativa"]
-        if (unidadOperativa === undefined || unidadOperativa === null) return 4
+      // When NOT present: skip to section 5 (repone_unidad → observaciones)
+      if (unidadPresente === false) {
+        const reponeUnidad = formData["repone_unidad"]
+        if (reponeUnidad === undefined || reponeUnidad === null) return 5
+        return 99
       }
 
-      // All done: show everything
+      // Unit IS present: Section 2 INSPECCIÓN
+      if (!esc) return 2
+
+      // Extraviada/Bloqueada: skip to section 5 (repone → operativa → obs)
+      if (esc === "Extraviada" || esc === "Bloqueada") {
+        const reponeUnidad = formData["repone_unidad"]
+        if (reponeUnidad === undefined || reponeUnidad === null) return 5
+        if (esc === "Bloqueada") {
+          const unidadOperativa = formData["unidad_operativa"]
+          if (unidadOperativa === undefined || unidadOperativa === null) return 5
+        }
+        return 99
+      }
+
+      // Sin captura: skip capture section, go to mantenimiento
+      if (esc === "Sin captura") {
+        return 4
+      }
+
+      // Captura: Section 3 CAPTURA
+      if (esc === "Captura") {
+        const cantidad = formData["cantidad_capturada"]
+        const especie = formData["especie_capturada"]
+        if (cantidad === undefined || cantidad === null || cantidad === 0) return 3
+        if (!especie) return 3
+        if (especie === "Otro") {
+          const especieOtra = formData["especie_otra"]
+          if (!especieOtra) return 3
+        }
+      }
+
+      // Section 4: MANTENIMIENTO (trampa_reseteada, cebo, lamina)
+      const reseteadaVal = formData["trampa_reseteada"]
+      const ceboEnTrampa = formData["cebo_en_trampa"]
+      if (reseiteadaVal === undefined || reseiteadaVal === null) return 4
+      if (ceboEnTrampa === undefined || ceboEnTrampa === null) return 4
+      if (ceboEnTrampa === true) {
+        const tipoCebo = formData["tipo_cebo_atraccion"]
+        if (!tipoCebo) return 4
+        if (tipoCebo === "Otro") {
+          const tipoOtro = formData["tipo_cebo_otro"]
+          if (!tipoOtro) return 4
+        }
+      }
+
+      // Section 5: CIERRE (operativa, observaciones)
+      const unidadOperativa = formData["unidad_operativa"]
+      if (unidadOperativa === undefined || unidadOperativa === null) return 5
+
       return 99
     }
 
@@ -1335,18 +1374,47 @@ export function DeviceInspectionStep({
   const getFieldSection = (f: DeviceFormField): number => {
     const esc = formData["estado_conservacion"] ?? formData["estado"]
 
-    // ── Captura Viva: only section fields when Extraviada/Bloqueada ──
+    // ── Captura Viva: progressive disclosure for all states ──
     if (isCapturaVivaDevice) {
-      // For Sin captura/Captura or no estado: show all fields (no section filtering)
-      if (esc !== "Extraviada" && esc !== "Bloqueada") return 99
-
       const name = f.field_name
+
+      // Section 1: PRESENCIA
       if (name === "unidad_presente") return 1
+
+      // Section 2: INSPECCIÓN (only when unit present)
       if (name === "estado_conservacion" || name === "estado") return 2
-      if (name === "repone_unidad") return 3
-      if (esc === "Bloqueada" && name === "unidad_operativa") return 4
-      if (name === "observaciones") return 99
-      // All other fields (lamina, cebo, captura, etc.) → hidden via safety net, put in high section
+
+      // When Extraviada/Bloqueada: skip to section5
+      if (esc === "Extraviada" || esc === "Bloqueada") {
+        if (name === "repone_unidad") return 5
+        if (name === "unidad_operativa" && esc === "Bloqueada") return 5
+        if (name === "observaciones") return 99
+        // Hide captura, lamina, mantenimiento fields for these states
+        return 99
+      }
+
+      // When NOT present: skip to section 5
+      if (formData["unidad_presente"] === false) {
+        if (name === "motivo_ausencia") return 5
+        if (name === "repone_unidad") return 5
+        if (name === "observaciones") return 99
+        return 99
+      }
+
+      // Section 3: CAPTURA (only when estado = Captura)
+      if (name === "cantidad_capturada" || name === "especie_capturada" || name === "especie_otra") return 3
+
+      // Section 4: MANTENIMIENTO (trampa_reseteada, cebo, lamina fields)
+      if (name === "trampa_reseteada" || name === "cebo_en_trampa" ||
+          name === "tipo_cebo_atraccion" || name === "tipo_cebo_otro" ||
+          name === "estado_lamina" || name === "reemplazo_lamina" ||
+          name === "cantidad_laminas_usadas") return 4
+
+      // Section 5: CIERRE (operativa, motivo, observaciones)
+      if (name === "unidad_operativa" || name === "motivo_no_operativa" ||
+          name === "motivo_no_operativa_otro" || name === "repone_unidad" ||
+          name === "observaciones") return 5
+
       return 99
     }
 
