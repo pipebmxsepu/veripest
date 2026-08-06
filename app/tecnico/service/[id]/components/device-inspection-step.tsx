@@ -59,91 +59,25 @@ function isFieldVisible(
   field: DeviceFormField,
   formData: Record<string, unknown>,
 ): boolean {
-  // ── Client-side safety net for Captura Viva con Lámina ──
-  // Ensures correct field visibility even when DB custom fields have outdated conditions
-  // DB may use "estado" instead of "estado_conservacion" — check both
-  // Presence is derived from estado: Sin captura/Captura = present, Extraviada/Bloqueada = not present
-  const esc = formData["estado_conservacion"] ?? formData["estado"]
-
-  // Hide estado_lamina when Extraviada or Bloqueada
-  if (field.field_name === "estado_lamina" &&
-      (esc === "Extraviada" || esc === "Bloqueada")) {
-    return false
-  }
-
-  // Hide unidad_operativa when Extraviada (unit is lost, no operativity check)
-  // But SHOW when Bloqueada (unit exists but blocked — need to check operativity)
-  if (field.field_name === "unidad_operativa" && esc === "Extraviada") {
-    return false
-  }
-
-  // Show reemplazo_lamina when estado has been answered (any state including Extraviada/Bloqueada)
-  if (field.field_name === "reemplazo_lamina" && esc) {
-    return true
-  }
-
-  // Show cantidad_laminas_usadas when reemplazo_lamina is true
-  if (field.field_name === "cantidad_laminas_usadas" && formData["reemplazo_lamina"] === true) {
-    return true
-  }
-
-  // Show repone_unidad when Extraviada or Bloqueada
-  if (field.field_name === "repone_unidad" && (esc === "Extraviada" || esc === "Bloqueada")) {
-    return true
-  }
-
-  // ── Client-side safety net for Bait Station (Tubo Cebadero / Caja Cebadora) ──
-  // Show motivo_ausencia when unidad NOT present
-  if (field.field_name === "motivo_ausencia") {
-    const unidadPresente = formData["unidad_presente"]
-    if (unidadPresente === false) return true
-    return false
-  }
-
-  // Hide estado_dispositivo when unidad NOT present
-  if (field.field_name === "estado_dispositivo") {
-    const unidadPresente = formData["unidad_presente"]
-    if (unidadPresente === false) return false
-  }
-
-  // Hide bait-related fields when device is Dañada (but NOT if repone_unidad = true)
+  // Las reglas de visibilidad viven en la base (conditional_on / conditional_value),
+  // no aca. Antes habia ~10 excepciones por nombre de campo que tapaban
+  // condiciones mal cargadas; al corregir los datos dejaron de hacer falta, y
+  // ademas provocaban que el formulario de revision del portal administrativo
+  // mostrara campos distintos a los que vio el tecnico.
+  //
+  // Solo quedan abajo las que dependen del estado del formulario en memoria y no
+  // se pueden expresar de forma declarativa.
   const estadoDisp = formData["estado_dispositivo"]
   const reponeUnidad = formData["repone_unidad"]
-  if (
-    (field.field_name === "condicion_cebo" ||
-     field.field_name === "porcentaje_consumo" ||
-     field.field_name === "repone_cebo") &&
-    estadoDisp === "Dañada"
-  ) {
-    return false
-  }
 
-  // Force-show bait-related fields when unit IS present and device is NOT Dañada
-  // (overrides DB conditional_on which may incorrectly require repone_unidad=false)
-  if (
-    (field.field_name === "condicion_cebo" ||
-     field.field_name === "repone_cebo") &&
-    formData["unidad_presente"] === true &&
-    estadoDisp !== "Dañada"
-  ) {
-    return true
-  }
-
-  // porcentaje_consumo only shows when condicion_cebo = "Consumo normal"
+  // Un valor previo puede quedar en formData despues de cambiar una respuesta
+  // anterior: si el tecnico marca la unidad presente, responde condicion_cebo y
+  // luego la marca ausente, la condicion de la base seguiria viendo el valor
+  // viejo. Estos dos campos se recalculan contra el estado actual.
   if (field.field_name === "porcentaje_consumo") {
-    if (formData["unidad_presente"] === true && estadoDisp !== "Dañada" && formData["condicion_cebo"] === "Consumo normal") {
-      return true
-    }
-    return false
-  }
-
-  // Show repone_unidad when: unidad not present OR device is Deteriorada/Dañada
-  if (field.field_name === "repone_unidad") {
-    const unidadPresente = formData["unidad_presente"]
-    if (unidadPresente === false || ["Deteriorada", "Dañada"].includes(String(estadoDisp ?? ""))) {
-      return true
-    }
-    return false
+    return formData["unidad_presente"] === true &&
+           estadoDisp !== "Dañada" &&
+           formData["condicion_cebo"] === "Consumo normal"
   }
 
   // Show cantidad_cebo_gr when:
@@ -624,9 +558,18 @@ export function DeviceInspectionStep({
         const prefill = savedData[currentDevice?.id]
         setFormData(prefill ? { ...defaults, ...prefill } : defaults)
         setLoadingFields(false)
-        // Refresh cache in background
+        // Refresco en segundo plano. Antes solo se guardaba en cache para la
+        // proxima vez, asi que un cambio en la configuracion del tipo de
+        // dispositivo recien se veia en el servicio siguiente: habia que subir
+        // la version de la clave de cache a mano para forzarlo.
+        // Ahora, si el servidor devuelve algo distinto, se repinta el formulario.
+        // Las respuestas ya escritas viven en formData y no se tocan.
         getDeviceFormFields(typeId, typeName, requiresBait).then((res) => {
-          if (res.success && res.data) cacheFormFields(cacheKey, res.data).catch(() => {})
+          if (!res.success || !res.data) return
+          cacheFormFields(cacheKey, res.data).catch(() => {})
+          if (JSON.stringify(res.data) !== JSON.stringify(cachedFields)) {
+            setFields(res.data as DeviceFormField[])
+          }
         })
         return
       }
