@@ -375,56 +375,15 @@ export async function getDeviceFormFields(
     return { success: true, data: defaults }
   }
 
-  // Apply conditional overrides for logical field visibility
-  // This ensures correct behavior even when DB custom fields have outdated conditions
-  const n = `${dt?.name || ""} ${deviceName}`.toLowerCase()
-  const isLiveTrapWithLamina = (n.includes("captura viva") || n.includes("trampa viva")) &&
-    (n.includes("lámina") || n.includes("lamina") || n.includes("adhesiv") || n.includes("tubo"))
-
-  // Detect lamina device by name OR by presence of estado_lamina field in DB
-  const isLaminaDevice = isLiveTrapWithLamina || fields.some((f) => f.field_name === "estado_lamina")
-
-  if (isLaminaDevice) {
-    // Detect actual field names used in DB (DB may use "estado" instead of "estado_conservacion")
-    const stateField = fields.some((f) => f.field_name === "estado_conservacion") ? "estado_conservacion"
-      : fields.some((f) => f.field_name === "estado") ? "estado"
-      : "estado_conservacion"
-
-    // Override conditions using the ACTUAL field names from the DB
-    // Presence is derived from estado: Sin captura/Captura = present, Extraviada/Bloqueada = not present
-    for (const f of fields) {
-      if (f.field_name === "estado_lamina") {
-        f.conditional_on = stateField
-        f.conditional_value = "not_in:Extraviada,Bloqueada"
-      }
-      if (f.field_name === "reemplazo_lamina") {
-        f.conditional_on = stateField
-        f.conditional_value = "any"
-      }
-      if (f.field_name === "unidad_operativa") {
-        f.conditional_on = stateField
-        f.conditional_value = "not_in:Extraviada,Bloqueada"
-      }
-    }
-
-    // Add repone_unidad if missing — shows only for Extraviada/Bloqueada
-    if (!fields.some((f) => f.field_name === "repone_unidad")) {
-      fields.push({
-        id: `default-repone_unidad-${deviceTypeId}`,
-        device_type_id: deviceTypeId,
-        field_name: "repone_unidad",
-        field_label: "Reemplaza Unidad (plástico)",
-        field_type: "boolean",
-        field_options: null,
-        is_required: false,
-        display_order: 10,
-        conditional_on: stateField,
-        conditional_value: "in:Extraviada,Bloqueada",
-        display_group: "cierre",
-        auto_trigger: null,
-      } as DeviceFormField)
-    }
-  }
+  // Las condiciones de visibilidad viven en device_type_custom_fields, no aca.
+  // Antes habia un bloque que detectaba dispositivos de lamina por nombre
+  // ("captura viva" + "lamina"/"tubo"/"adhesiv" en el texto) y les sobrescribia
+  // estado_lamina, reemplazo_lamina y unidad_operativa despues de leerlos de la
+  // base. Era fragil (dependia de que el nombre calzara con el patron) y
+  // quedaba desactualizado respecto de la base: llego a pisar un valor
+  // corregido en migraciones posteriores. Con las condiciones ya correctas en
+  // device_type_custom_fields (ver 20260806000006 y 20260806000008), este
+  // bloque es puro riesgo sin beneficio.
 
   return { success: true, data: fields }
 }
