@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { calcularIVA, getUFValue } from "@/lib/uf"
 import type { ServiceInvoice, CollectionSummary } from "@/types/service-invoices"
 
 // Obtener todas las facturas de servicios
@@ -72,12 +73,20 @@ export async function createServiceInvoice(formData: FormData) {
   const invoice_number = formData.get("invoice_number") as string
   const invoice_date = formData.get("invoice_date") as string
   const due_date = formData.get("due_date") as string
-  const subtotal = Number.parseFloat(formData.get("subtotal") as string)
-  const tax_amount = Number.parseFloat(formData.get("tax_amount") as string)
-  const total_amount = Number.parseFloat(formData.get("total_amount") as string)
   const currency = (formData.get("currency") as string) || "CLP"
   const notes = formData.get("notes") as string
   const internal_notes = formData.get("internal_notes") as string
+
+  const subtotal = Number.parseFloat(formData.get("subtotal") as string)
+  if (!Number.isFinite(subtotal) || subtotal < 0) {
+    return { success: false, error: "El subtotal no es válido" }
+  }
+
+  // El IVA se recalcula en el servidor. Lo que llega del formulario es una
+  // sugerencia: el navegador puede mandar cualquier monto.
+  const tasaRaw = Number.parseFloat(formData.get("tax_rate") as string)
+  const tasa = Number.isFinite(tasaRaw) ? tasaRaw / 100 : undefined
+  const { tax_amount, total_amount } = calcularIVA(subtotal, tasa)
 
   // Monto por linea, opcional. Sin el, una factura de un solo servicio toma
   // el total y una de varios queda en 0 para que el usuario los complete.
@@ -120,6 +129,23 @@ export async function createServiceInvoice(formData: FormData) {
     return { success: false, error: "Todos los servicios deben ser del mismo cliente" }
   }
 
+  // En UF hay que congelar el valor del dia: si se recalculara despues, los
+  // montos historicos cambiarian solos. Se acepta el que venga del formulario
+  // y, si no viene, se consulta. Nunca se inventa uno.
+  let uf_value: number | null = null
+  if (currency === "UF") {
+    const manual = Number.parseFloat(formData.get("uf_value") as string)
+    if (Number.isFinite(manual) && manual > 0) {
+      uf_value = manual
+    } else {
+      const uf = await getUFValue()
+      if (!uf.ok) {
+        return { success: false, error: `${uf.error}. Ingresa el valor de la UF manualmente.` }
+      }
+      uf_value = uf.value
+    }
+  }
+
   const { data: invoice, error } = await supabase
     .from("service_invoices")
     .insert({
@@ -132,7 +158,7 @@ export async function createServiceInvoice(formData: FormData) {
       tax_amount,
       total_amount,
       currency,
-      uf_value: currency === "UF" ? Number.parseFloat(formData.get("uf_value") as string) || null : null,
+      uf_value,
       uf_date: currency === "UF" ? invoice_date : null,
       notes: notes || null,
       internal_notes: internal_notes || null,
