@@ -124,44 +124,41 @@ export async function getNextDeviceNumber(
 ) {
   const supabase = await createClient()
 
+  // device_number es varchar, asi que ordenarlo en SQL es alfabetico: con 10
+  // unidades el mayor sale "9" y no "10", y la funcion sugiere un numero ya
+  // usado. Se traen los numeros y se calcula el maximo numericamente.
+  const maxNumero = (filas: { device_number: string | null }[] | null) =>
+    (filas ?? []).reduce((max, f) => {
+      const n = Number.parseInt(f.device_number ?? "", 10)
+      return Number.isFinite(n) && n > max ? n : max
+    }, 0)
+
   if (isCorrelative && clientId) {
-    // Buscar el número más alto entre todas las sedes del cliente
+    // Numeracion corrida entre las sedes del cliente: la sede A va del 1 al 10,
+    // la B sigue en 11. Es lo que exigen los clientes certificados BRC, donde no
+    // se puede repetir un numero de unidad.
     const { data, error } = await supabase
       .from("client_location_devices")
-      .select("device_number")
+      .select("device_number, client_locations!inner(client_id)")
       .eq("is_active", true)
-      .order("device_number", { ascending: false })
-      .limit(1)
+      .eq("client_locations.client_id", clientId)
 
     if (error) throw error
-
-    if (data && data.length > 0) {
-      const lastNumber = Number.parseInt(data[0].device_number) || 0
-      return lastNumber + 1
-    }
-    return 1
-  } else {
-    // Buscar el número más alto en esta sede + zona (unique constraint: location_id + zone_id + device_number)
-    let query = supabase
-      .from("client_location_devices")
-      .select("device_number")
-      .eq("location_id", locationId)
-      .eq("is_active", true)
-
-    if (zoneId) {
-      query = query.eq("zone_id", zoneId)
-    }
-
-    const { data, error } = await query.order("device_number", { ascending: false }).limit(1)
-
-    if (error) throw error
-
-    if (data && data.length > 0) {
-      const lastNumber = Number.parseInt(data[0].device_number) || 0
-      return lastNumber + 1
-    }
-    return 1
+    return maxNumero(data as { device_number: string | null }[]) + 1
   }
+
+  // Numeracion por zona: Exterior puede tener el #1 y Cocina tambien.
+  let query = supabase
+    .from("client_location_devices")
+    .select("device_number")
+    .eq("location_id", locationId)
+    .eq("is_active", true)
+
+  query = zoneId ? query.eq("zone_id", zoneId) : query.is("zone_id", null)
+
+  const { data, error } = await query
+  if (error) throw error
+  return maxNumero(data) + 1
 }
 
 export async function createDevice(deviceData: {
