@@ -105,7 +105,11 @@ export async function startServiceExecution(serviceId: string): Promise<{
     .insert({
       scheduled_service_id: serviceId,
       started_at: new Date().toISOString(),
-      executed_by: user.id,
+      // La columna se llama technician_id; executed_by no existe en la tabla,
+      // asi que este insert fallaba siempre. El flujo del tecnico usa
+      // /api/services/start-execution, que si captura la hora del dispositivo.
+      technician_id: user.id,
+      execution_status: "in_progress",
       payment_status: "pending",
     })
     .select()

@@ -987,9 +987,13 @@ export function ServiceSummaryStep({
 
       // 2. Save completion
       const signatureDataUrl = getSignatureDataUrl()
+      // Hora real de finalizacion, tomada aca y no en el servidor: si no hay
+      // señal esta peticion se encola y puede llegar horas despues.
+      const completedAtDevice = new Date().toISOString()
       const completionPayload = {
         execution_id: executionId,
         service_id: serviceId,
+        completed_at_device: completedAtDevice,
         work_description: workDescription || null,
         recommendations: combinedRecs || null,
         observations: observations || null,

@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
+import { resolveDeviceTime, durationMinutes } from "@/lib/device-time"
 
 export async function POST(request: Request) {
   try {
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
       certificate_sent_to,
       client_signature_url,
       photo_urls,
+      completed_at_device,
     } = body
 
     // Verify authenticated user
@@ -31,13 +33,18 @@ export async function POST(request: Request) {
     // Verify execution belongs to this user
     const { data: exec } = await supabase
       .from("service_executions")
-      .select("technician_id")
+      .select("technician_id, started_at")
       .eq("id", execution_id)
       .single()
 
     if (exec && exec.technician_id !== user.id) {
       return NextResponse.json({ success: false, error: "No autorizado" }, { status: 403 })
     }
+
+    // La hora que vale es la del dispositivo, capturada cuando el tecnico toco
+    // el boton. Si el servicio se hizo sin señal, esta peticion puede llegar
+    // horas despues: usar la hora del servidor daria duracion cero.
+    const t = resolveDeviceTime(completed_at_device, exec?.started_at ?? null)
 
     // Preserve virtual device data (JSON in work_description from area service forms)
     let finalWorkDescription = work_description ?? null
@@ -59,7 +66,10 @@ export async function POST(request: Request) {
     const { error: executionError } = await supabase
       .from("service_executions")
       .update({
-        completed_at: new Date().toISOString(),
+        completed_at: t.effective,
+        completed_at_synced_at: t.syncedAt,
+        clock_drift_seconds: t.driftSeconds,
+        actual_duration_minutes: durationMinutes(exec?.started_at ?? null, t.effective),
         execution_status: "completed",
         work_description: finalWorkDescription,
         recommendations,
@@ -77,6 +87,28 @@ export async function POST(request: Request) {
 
     if (executionError) {
       return NextResponse.json({ success: false, error: executionError.message }, { status: 400 })
+    }
+
+    // Si la hora del dispositivo no cuadra, queda registrada para revision. No
+    // se bloquea al tecnico: un reloj mal configurado no puede dejarlo sin poder
+    // cerrar un servicio en terreno.
+    if (t.anomaly) {
+      try {
+        await supabase.from("service_anomalies").insert({
+          service_execution_id: execution_id,
+          technician_id: user.id,
+          anomaly_type: t.anomaly.type,
+          severity: t.anomaly.severity,
+          description: t.anomaly.description,
+          anomaly_data: {
+            completed_at_device,
+            completed_at_synced_at: t.syncedAt,
+            clock_drift_seconds: t.driftSeconds,
+            started_at: exec?.started_at ?? null,
+          },
+          status: "pending",
+        })
+      } catch (_) { /* no critico: no vale la pena perder el cierre del servicio */ }
     }
 
     // Technician submits → pending_validation (admin must review and finalize)

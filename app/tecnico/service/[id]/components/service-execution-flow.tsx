@@ -250,6 +250,8 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         start_latitude: lat,
         start_longitude: lng,
         gps_accuracy: acc,
+        // Hora real de inicio: esta operacion queda en cola hasta que vuelva la señal.
+        started_at_device: new Date().toISOString(),
       })
       await queueOperation("update-status", "/api/services/update-status", {
         service_id: service.id,
@@ -275,6 +277,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           start_latitude: lat,
           start_longitude: lng,
           gps_accuracy: acc,
+          started_at_device: new Date().toISOString(),
         }),
       })
 
