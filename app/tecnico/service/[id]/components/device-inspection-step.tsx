@@ -708,14 +708,11 @@ export function DeviceInspectionStep({
               tipo_insecto: undefined,
               cantidad_insectos: undefined,
               cambia_tablero: undefined,
-              // auto-fill Extraviada
-              estado_ausente: "Extraviada",
             }
           } else if (value === true) {
             // Clear "absent" branch fields
             next = {
               ...next,
-              estado_ausente: undefined,
               repone_unidad: undefined,
               repone_cebo_ausente: undefined,
               cantidad_cebo_gr_2: undefined,
@@ -786,8 +783,7 @@ export function DeviceInspectionStep({
         // Esta pasada final cierra ese hueco para siempre: no depende de
         // conocer los nombres de los campos, solo de si siguen siendo
         // visibles con los datos actuales. Corre al final para no pisar los
-        // valores por defecto que las reglas de arriba si asignan a proposito
-        // (como "estado_ausente: 'Extraviada'").
+        // valores por defecto que las reglas de arriba si asignan a proposito.
         fields.forEach((f) => {
           if (f.field_name !== fieldName && next[f.field_name] !== undefined && !isFieldVisible(f, next)) {
             next = { ...next, [f.field_name]: undefined }
