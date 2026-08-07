@@ -416,6 +416,11 @@ export function DeviceInspectionStep({
   const [showAllDevices, setShowAllDevices] = useState(false)
   const carouselRef = useRef<HTMLDivElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
+  // Valores puramente por defecto del dispositivo actual (antes de cualquier
+  // respuesta), para que el autoguardado pueda distinguir "el tecnico entro a
+  // esta pantalla" de "el tecnico respondio algo". Ver uso en el efecto de
+  // autoguardado mas abajo.
+  const defaultsRef = useRef<Record<string, unknown>>({})
 
   const currentDevice = devices[currentIndex]
   // Count only inspected devices that belong to the current category
@@ -521,6 +526,14 @@ export function DeviceInspectionStep({
   useEffect(() => {
     if (!executionId || !currentDevice?.id) return
     if (Object.keys(formData).length === 0) return
+    // No guardar (ni contar como "inspeccionado") un dispositivo que solo
+    // tiene los valores por defecto con los que arranca el formulario (p.ej.
+    // los campos numericos en 0). Antes, con solo ABRIR la pantalla de un
+    // dispositivo sin responder nada, a los 1.5s quedaba un borrador
+    // guardado que el resumen final contaba como "inspeccionado" — se vio
+    // "Tubo Cebadero #1 — Ok" en Condiciones de Equipos sin que el tecnico
+    // hubiera tocado un solo campo.
+    if (JSON.stringify(formData) === JSON.stringify(defaultsRef.current)) return
 
     if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
     autoSaveTimerRef.current = setTimeout(async () => {
@@ -582,6 +595,7 @@ export function DeviceInspectionStep({
         ;(cachedFields as DeviceFormField[]).forEach((f) => {
           if (f.field_type === "number") defaults[f.field_name] = 0
         })
+        defaultsRef.current = defaults
         setFields(cachedFields as DeviceFormField[])
         const prefill = savedData[currentDevice?.id]
         setFormData(prefill ? { ...defaults, ...prefill } : defaults)
@@ -608,6 +622,7 @@ export function DeviceInspectionStep({
           res.data.forEach((f) => {
             if (f.field_type === "number") defaults[f.field_name] = 0
           })
+          defaultsRef.current = defaults
           setFields(res.data)
           cacheFormFields(cacheKey, res.data).catch(() => {})
           const prefill = savedData[currentDevice?.id]
@@ -625,6 +640,7 @@ export function DeviceInspectionStep({
           res.data.forEach((f) => {
             if (f.field_type === "number") defaults[f.field_name] = 0
           })
+          defaultsRef.current = defaults
           setFields(res.data)
           const prefill = savedData[currentDevice?.id]
           setFormData(prefill ? { ...defaults, ...prefill } : defaults)
