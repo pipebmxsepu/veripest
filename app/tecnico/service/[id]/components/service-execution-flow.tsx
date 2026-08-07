@@ -642,7 +642,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           <h1 className="text-2xl font-bold mb-2">{service.client.client_name}</h1>
           <p className="text-blue-100">{service.location.location_name}</p>
           <div className="flex items-center gap-2 mt-3 flex-wrap">
-            {catTypes.map((st) => (
+            {categorySteps.map((st) => (
               <Badge key={st.id} className="bg-white/15 text-white border-white/20">
                 {SERVICE_CATEGORY_LABELS[st.category?.toLowerCase()] || st.name}
               </Badge>

@@ -101,6 +101,28 @@ function isFieldVisible(
   return isFieldVisibleGeneric(field, formData)
 }
 
+// Extrae, de un patron de auto_trigger, el nombre del campo que hay que vigilar
+// para saber cuando disparar el efecto. Debe reconocer exactamente los mismos
+// 5 formatos que applyAutoTriggers ejecuta mas abajo; de lo contrario, un
+// patron que applyAutoTriggers si soporta nunca llega a dispararse porque
+// nadie detecta el cambio en su campo vigilado. Eso fue lo que paso antes:
+// la puerta de entrada solo reconocia force_true_if/force_false_if con
+// formato "_in_", asi que force_value_if y auto_true_unless (los que usa
+// Captura Viva con Lamina para el estado de la lamina) nunca se ejecutaban.
+function getAutoTriggerWatchedField(autoTrigger: string): string | null {
+  for (const pattern of autoTrigger.split("|")) {
+    const trimmed = pattern.trim()
+    const m =
+      trimmed.match(/^force_value_if:(\w+)=/) ||
+      trimmed.match(/^force_true_if:(\w+)_(?:in|includes)_/) ||
+      trimmed.match(/^force_false_if:(\w+)_(?:in|includes)_/) ||
+      trimmed.match(/^force_true_if:(\w+)=/) ||
+      trimmed.match(/^auto_true_unless:(\w+)=/)
+    if (m) return m[1]
+  }
+  return null
+}
+
 function applyAutoTriggers(
   field: DeviceFormField,
   formData: Record<string, unknown>,
@@ -411,9 +433,15 @@ export function DeviceInspectionStep({
     d?.location_zones?.name ?? d?.location_detail ?? d?.zone_name ?? ""
 
   // ── Progressive disclosure: section advancement logic ──────────────────────
-  // Only for bait stations (Tubo Cebadero / Caja Cebadora)
-  const isBaitStationDevice = (getDeviceTypeName(currentDevice).toLowerCase().includes("ceba") ||
-    getDeviceTypeName(currentDevice).toLowerCase().includes("tubo")) && fields.some(f => f.display_group === "presencia")
+  // Solo para estaciones de cebo (Tubo Cebadero / Caja Cebadora). Antes se
+  // detectaban por nombre ("ceba"/"tubo"), lo que capturaba por accidente a
+  // "Tubo con Lámina": esta rama espera campos como condicion_cebo/repone_cebo
+  // que ese tipo no tiene (usa estado_lamina/reemplazo_lamina en su lugar), asi
+  // que la seccion quedaba congelada para siempre esperando un campo que nunca
+  // se iba a responder. Se detecta por los grupos de campos que la base
+  // realmente devuelve, no por el nombre del tipo.
+  const isBaitStationDevice = fields.some(f => f.display_group === "cebo") &&
+    fields.some(f => f.display_group === "presencia")
 
   // Captura Viva devices need progressive disclosure when state is Extraviada/Bloqueada
   const deviceNameLower = getDeviceTypeName(currentDevice).toLowerCase()
@@ -635,14 +663,10 @@ export function DeviceInspectionStep({
   // This prevents auto-triggers from overriding manual user changes
   fields.forEach((f) => {
     if (f.auto_trigger && isFieldVisible(f, next)) {
-      // Extract the watched field from auto_trigger pattern (e.g., "force_true_if:porcentaje_consumo_in_50%,80%,100%")
-      const autoMatch = f.auto_trigger.match(/force_(?:true|false)_if:(\w+)_/)
-      if (autoMatch) {
-        const watchField = autoMatch[1]
-        // Only run auto-trigger if the changed field is the watched field
-        if (watchField === fieldName) {
-          next = applyAutoTriggers(f, prev, next)
-        }
+      const watchField = getAutoTriggerWatchedField(f.auto_trigger)
+      // Only run auto-trigger if the changed field is the watched field
+      if (watchField === fieldName) {
+        next = applyAutoTriggers(f, prev, next)
       }
     }
   })
@@ -746,6 +770,29 @@ export function DeviceInspectionStep({
         if (fieldName === "insectos_capturados" && value === false) {
           next = { ...next, tipo_insecto: undefined, cantidad_insectos: undefined }
         }
+
+        // Red generica: cualquier campo que haya quedado invisible bajo el
+        // estado actual se limpia, sin importar el tipo de dispositivo.
+        //
+        // Las reglas de arriba son listas de nombres escritas a mano por cada
+        // caso ("cuando unidad_presente pasa a false, limpiar estos campos
+        // especificos"). Cada vez que se agrega un tipo de dispositivo con
+        // nombres de campo nuevos, hay que acordarse de sumarlos a esas
+        // listas; si no, queda un valor fantasma de la rama anterior (p.ej.
+        // Tubo con Lamina: al marcar la unidad ausente, "estado" seguia en
+        // "Captura" en memoria y cantidad_roedores/especie_capturada quedaban
+        // visibles aunque ya no correspondia).
+        //
+        // Esta pasada final cierra ese hueco para siempre: no depende de
+        // conocer los nombres de los campos, solo de si siguen siendo
+        // visibles con los datos actuales. Corre al final para no pisar los
+        // valores por defecto que las reglas de arriba si asignan a proposito
+        // (como "estado_ausente: 'Extraviada'").
+        fields.forEach((f) => {
+          if (f.field_name !== fieldName && next[f.field_name] !== undefined && !isFieldVisible(f, next)) {
+            next = { ...next, [f.field_name]: undefined }
+          }
+        })
 
         return next
       })
