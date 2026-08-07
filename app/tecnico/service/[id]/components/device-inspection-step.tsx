@@ -497,8 +497,8 @@ export function DeviceInspectionStep({
     }
 
     // ── Captura Viva: NO section filtering — DB conditional_on handles visibility ──
-    // The DB field names differ from hardcoded assumptions (e.g. "estado" vs "estado_conservacion",
-    // no "unidad_presente" field). Let the DB conditions drive everything.
+    // Ya usa unidad_presente igual que las estaciones de cebo; no necesita
+    // progressive disclosure propio, las condiciones de la base alcanzan.
     if (isCapturaVivaDevice) {
       return 99
     }
@@ -749,24 +749,6 @@ export function DeviceInspectionStep({
         // When repone_cebo_ausente changes to false, clear quantity
         if (fieldName === "repone_cebo_ausente" && value === false) {
           next = { ...next, cantidad_cebo_gr_2: undefined }
-        }
-
-        // When estado/estado_conservacion changes to Extraviada/Bloqueada, clear lamina and operativa fields
-        if ((fieldName === "estado_conservacion" || fieldName === "estado") && (value === "Extraviada" || value === "Bloqueada")) {
-          next = {
-            ...next,
-            estado_lamina: undefined,
-            cantidad_laminas_usadas: undefined,
-            unidad_operativa: undefined,
-            motivo_no_operativa: undefined,
-            motivo_no_operativa_otro: undefined,
-            repone_unidad: undefined,
-          }
-        }
-
-        // When estado/estado_conservacion changes AWAY from Extraviada/Bloqueada, clear repone_unidad
-        if ((fieldName === "estado_conservacion" || fieldName === "estado") && value !== "Extraviada" && value !== "Bloqueada") {
-          next = { ...next, repone_unidad: undefined }
         }
 
         // Live trap: clear capture details when no animal
