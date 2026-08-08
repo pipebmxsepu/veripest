@@ -72,6 +72,8 @@ interface EditServiceModalProps {
     requires_reminder?: boolean
     reminder_days_before?: number | null
     reminder_status?: string | null
+    pest_species?: string | null
+    infestation_grade?: string | null
   }
 }
 
@@ -92,6 +94,8 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
   const [specialInstructions, setSpecialInstructions] = useState(service.special_instructions ?? "")
   const [editRequiresReminder, setEditRequiresReminder] = useState(service.requires_reminder ?? false)
   const [editReminderDays, setEditReminderDays] = useState(service.reminder_days_before?.toString() ?? "3")
+  const [pestSpecies, setPestSpecies] = useState(service.pest_species ?? "")
+  const [infestationGrade, setInfestationGrade] = useState(service.infestation_grade ?? "")
 
   // Tab 2 — Ejecución
   const [observations, setObservations] = useState(() => {
@@ -174,6 +178,8 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
     setEstimatedDuration(service.estimated_duration_minutes?.toString() ?? "")
     setServicePrice(service.service_price?.toString() ?? "")
     setSpecialInstructions(service.special_instructions ?? "")
+    setPestSpecies(service.pest_species ?? "")
+    setInfestationGrade(service.infestation_grade ?? "")
     setObservations((service.observations ?? "").replace(/\n?Correo representante:\s*[^\n]*/gi, "").trim())
     setRecommendations(service.recommendations ?? "")
     setClientNameSigned(service.client_name_signed ?? "")
@@ -319,6 +325,8 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
         representative_email: representativeEmail,
         requires_reminder: editRequiresReminder,
         reminder_days_before: editRequiresReminder ? Number(editReminderDays) : null,
+        pest_species: pestSpecies,
+        infestation_grade: infestationGrade,
       })
 
       if (!res.success) {
@@ -512,6 +520,34 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                 placeholder="Instrucciones adicionales..."
                 className="text-sm resize-none h-20"
               />
+            </div>
+
+            {/* Diagnóstico previo — usado en el certificado */}
+            <div className="space-y-3 pt-3 border-t">
+              <Label className="text-xs font-medium text-muted-foreground">Diagnóstico previo (para el certificado)</Label>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Especies a controlar</Label>
+                <Input
+                  value={pestSpecies}
+                  onChange={(e) => setPestSpecies(e.target.value)}
+                  placeholder="Ej: Ratón común, Rata de tejado, Rata de Alcantarilla"
+                  className="text-sm"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs text-muted-foreground">Grado de infestación</Label>
+                <Select value={infestationGrade || "none"} onValueChange={(v) => setInfestationGrade(v === "none" ? "" : v)}>
+                  <SelectTrigger className="text-sm">
+                    <SelectValue placeholder="Sin especificar" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sin especificar</SelectItem>
+                    <SelectItem value="Bajo">Bajo</SelectItem>
+                    <SelectItem value="Medio">Medio</SelectItem>
+                    <SelectItem value="Alto">Alto</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
 
             {/* R5 — Recordatorio */}

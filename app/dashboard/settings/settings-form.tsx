@@ -9,7 +9,8 @@ import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/components/ui/use-toast"
 import { updateCompanySettings } from "@/actions/company-settings"
-import { SaveIcon, Loader2Icon, BuildingIcon, PhoneIcon, MailIcon, MapPinIcon, FileTextIcon, UserIcon } from "lucide-react"
+import { uploadCompanyLogo } from "@/lib/upload-company-logo"
+import { SaveIcon, Loader2Icon, BuildingIcon, PhoneIcon, MailIcon, MapPinIcon, FileTextIcon, UserIcon, ShieldCheckIcon, ImageIcon } from "lucide-react"
 
 interface CompanyData {
   id: string
@@ -25,12 +26,35 @@ interface CompanyData {
   legal_representative: string
   legal_representative_rut: string
   website: string | null
+  logo_url: string | null
+  sanitary_resolution_number: string | null
+  sanitary_resolution_authority: string | null
+  sanitary_resolution_date: string | null
+  technical_manager_name: string | null
+  technical_manager_rut: string | null
+  technical_manager_title: string | null
 }
 
 export function SettingsForm({ company }: { company: CompanyData }) {
   const [saving, setSaving] = useState(false)
+  const [uploadingLogo, setUploadingLogo] = useState(false)
+  const [logoUrl, setLogoUrl] = useState(company.logo_url || "")
   const { toast } = useToast()
   const router = useRouter()
+
+  async function handleLogoChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingLogo(true)
+    const url = await uploadCompanyLogo(company.id, file)
+    setUploadingLogo(false)
+    if (url) {
+      setLogoUrl(url)
+      toast({ title: "Logo cargado", description: "Se guardará al hacer clic en Guardar cambios" })
+    } else {
+      toast({ title: "Error", description: "No se pudo subir el logo", variant: "destructive" })
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -73,6 +97,26 @@ export function SettingsForm({ company }: { company: CompanyData }) {
           <div className="space-y-2 sm:col-span-2">
             <Label htmlFor="razon_social">Razón social</Label>
             <Input id="razon_social" name="razon_social" defaultValue={company.razon_social} />
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="logo_upload">Logo de la empresa</Label>
+            <input type="hidden" name="logo_url" value={logoUrl} />
+            <div className="flex items-center gap-3">
+              {logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logoUrl} alt="Logo actual" className="h-14 w-14 object-contain border rounded-md bg-white" />
+              ) : (
+                <div className="h-14 w-14 flex items-center justify-center border rounded-md bg-muted text-muted-foreground">
+                  <ImageIcon className="h-5 w-5" />
+                </div>
+              )}
+              <div>
+                <Input id="logo_upload" type="file" accept="image/*" onChange={handleLogoChange} disabled={uploadingLogo} className="max-w-xs" />
+                <p className="text-xs text-muted-foreground mt-1">
+                  {uploadingLogo ? "Subiendo..." : "Aparece en el encabezado de los certificados PDF"}
+                </p>
+              </div>
+            </div>
           </div>
         </CardContent>
       </Card>
@@ -144,6 +188,51 @@ export function SettingsForm({ company }: { company: CompanyData }) {
           <div className="space-y-2">
             <Label htmlFor="website">Sitio web</Label>
             <Input id="website" name="website" defaultValue={company.website || ""} placeholder="https://" />
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <ShieldCheckIcon className="h-5 w-5" />
+            Certificación sanitaria
+          </CardTitle>
+          <CardDescription>
+            Resolución sanitaria y responsable técnico que respaldan cada certificado emitido
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-2">
+            <Label htmlFor="sanitary_resolution_number">N° de resolución sanitaria</Label>
+            <Input id="sanitary_resolution_number" name="sanitary_resolution_number"
+              defaultValue={company.sanitary_resolution_number || ""} placeholder="Ej: 2506398256" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="sanitary_resolution_date">Fecha de la resolución</Label>
+            <Input id="sanitary_resolution_date" name="sanitary_resolution_date" type="date"
+              defaultValue={company.sanitary_resolution_date || ""} />
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="sanitary_resolution_authority">Autoridad emisora</Label>
+            <Input id="sanitary_resolution_authority" name="sanitary_resolution_authority"
+              defaultValue={company.sanitary_resolution_authority || ""}
+              placeholder="Ej: S. S. Región del Libertador Gral. Bernardo O'Higgins" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="technical_manager_name">Responsable técnico</Label>
+            <Input id="technical_manager_name" name="technical_manager_name"
+              defaultValue={company.technical_manager_name || ""} placeholder="Nombre completo" />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="technical_manager_rut">RUT responsable técnico</Label>
+            <Input id="technical_manager_rut" name="technical_manager_rut"
+              defaultValue={company.technical_manager_rut || ""} />
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="technical_manager_title">Título profesional</Label>
+            <Input id="technical_manager_title" name="technical_manager_title"
+              defaultValue={company.technical_manager_title || ""} placeholder="Ej: Ingeniero Agrónomo" />
           </div>
         </CardContent>
       </Card>

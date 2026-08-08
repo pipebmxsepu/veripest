@@ -26,7 +26,8 @@ export async function getCertificateData(executionId: string): Promise<{
           client_rut,
           contact_email,
           contact_phone,
-          address
+          address,
+          requester_name
         ),
         client_locations!inner (
           id,
@@ -63,10 +64,22 @@ export async function getCertificateData(executionId: string): Promise<{
     .eq("id", execution.scheduled_services.company_id)
     .single()
 
-  // Get product applications
+  // Get product applications. Antes esto hacia .select("*") sobre
+  // service_product_usage, una tabla que NO tiene columnas product_name/
+  // active_ingredient/concentration/unit propias -- esos datos viven en
+  // inventory_products (registro ISP, ingrediente activo, concentracion,
+  // marca), enlazada por product_id. Sin este join, la tabla de productos
+  // del certificado siempre salia con todos los campos en blanco/undefined.
   const { data: applications } = await supabase
     .from("service_product_usage")
-    .select("*")
+    .select(
+      `
+      *,
+      inventory_products (
+        name, brand, isp_registry, active_ingredient, concentration, description, service_category
+      )
+    `,
+    )
     .eq("service_execution_id", executionId)
 
   // Tiempo de reingreso por tratamiento de área (Desinsectación química /
@@ -99,6 +112,53 @@ export async function getCertificateData(executionId: string): Promise<{
   const expirationDate = new Date(serviceDate)
   expirationDate.setMonth(expirationDate.getMonth() + 3)
 
+  // Etiquetas de categoria para agrupar la tabla de productos por
+  // tratamiento (igual que el certificado de referencia: una tabla
+  // "Tratamiento de Desratización", otra "Tratamiento de Higienización").
+  // inventory_products.service_category es el unico dato que vincula un
+  // producto a un tratamiento -- cuando no esta cargado (dato opcional,
+  // no todos los productos existentes lo tienen), el producto cae en un
+  // grupo generico en vez de perderse.
+  const TREATMENT_LABELS: Record<string, string> = {
+    desratizacion: "Tratamiento de Desratización",
+    desinsectacion: "Tratamiento de Desinsectación",
+    desinsectacion_quimica: "Tratamiento de Desinsectación",
+    higienizacion: "Tratamiento de Higienización",
+    higienizado: "Tratamiento de Higienización",
+    sanitizacion: "Tratamiento de Sanitización",
+    aves: "Tratamiento de Control de Aves",
+    exclusion: "Tratamiento de Exclusión",
+  }
+
+  const productApplications: CertificateData["productApplications"] =
+    (applications || []).map((app: any) => {
+      const product = app.inventory_products
+      return {
+        productName: product?.name || "Producto",
+        brand: product?.brand || "Genérico",
+        ispRegistry: product?.isp_registry || "Genérico",
+        presentation: product?.description || "",
+        dose: app.dilution_rate || "",
+        activeIngredient: product?.active_ingredient || "Genérico",
+        concentration: product?.concentration || "Genérico",
+        quantity: `${app.quantity_used ?? 0} ${app.quantity_unit || ""}`.trim(),
+        applicationArea: app.application_area || "",
+        applicationMethod: app.application_method || "",
+        targetPest: app.target_pest || "",
+        _category: product?.service_category as string | null,
+      }
+    })
+
+  const groupedByTreatment = new Map<string, typeof productApplications>()
+  for (const p of productApplications) {
+    const label = (p as any)._category ? TREATMENT_LABELS[(p as any)._category] || "Tratamiento Aplicado" : "Tratamiento Aplicado"
+    if (!groupedByTreatment.has(label)) groupedByTreatment.set(label, [])
+    groupedByTreatment.get(label)!.push(p)
+  }
+  const productApplicationsByTreatment = Array.from(groupedByTreatment.entries()).map(
+    ([treatmentName, products]) => ({ treatmentName, products }),
+  )
+
   const certificateData: CertificateData = {
     // Company info
     // Nombres de columna reales en "companies": name (no company_name),
@@ -109,6 +169,27 @@ export async function getCertificateData(executionId: string): Promise<{
     companyAddress: company?.address || "",
     companyPhone: company?.contact_phone || "",
     companyEmail: company?.contact_email || "",
+    companyLogo: company?.logo_url || undefined,
+
+    sanitaryResolution: company?.sanitary_resolution_number
+      ? {
+          number: company.sanitary_resolution_number,
+          authority: company.sanitary_resolution_authority || "",
+          date: company.sanitary_resolution_date
+            ? new Date(company.sanitary_resolution_date).toLocaleDateString("es-CL")
+            : null,
+        }
+      : undefined,
+    technicalManager: company?.technical_manager_name
+      ? {
+          name: company.technical_manager_name,
+          rut: company.technical_manager_rut || "",
+          title: company.technical_manager_title || "Responsable Técnico",
+        }
+      : undefined,
+    legalRepresentative: company?.legal_representative
+      ? { name: company.legal_representative, rut: company.legal_representative_rut || "" }
+      : undefined,
 
     // Certificate info
     folioNumber,
@@ -117,27 +198,27 @@ export async function getCertificateData(executionId: string): Promise<{
 
     // Client/Property info
     clientName: client.fantasy_name || client.client_name,
+    clientRUT: client.client_rut || "",
+    requestedByName: client.requester_name || client.client_name,
     propertyAddress: location.address,
     propertyOwner: client.client_name,
     propertyOwnerAddress: client.address || location.address,
     propertyType: location.location_type || "Comercial",
 
+    // Diagnóstico previo -- se ingresa por servicio (EditServiceModal)
+    pestSpecies: service.pest_species || undefined,
+    infestationGrade: service.infestation_grade || undefined,
+
     // Service info
     serviceType: service.service_types?.name || "Servicio de Control de Plagas",
     treatmentType: service.service_types?.category || "Desinsectación",
+    serviceCategoryNames: productApplicationsByTreatment.map((g) => g.treatmentName.replace("Tratamiento de ", "")),
     areasTreated: execution.areas_treated || [],
     treatmentDate: serviceDate.toLocaleDateString("es-CL"),
 
     // Products
-    productApplications:
-      applications?.map((app) => ({
-        productName: app.product_name,
-        activeIngredient: app.active_ingredient || "N/A",
-        concentration: app.concentration || "N/A",
-        quantity: `${app.quantity_used} ${app.unit || "ml"}`,
-        applicationMethod: app.application_method || "",
-        targetPest: app.target_pest || "",
-      })) || [],
+    productApplications: productApplications.map(({ _category, ...p }: any) => p),
+    productApplicationsByTreatment,
 
     // Observations
     observations: execution.observations || "Sin observaciones adicionales.",
@@ -160,10 +241,24 @@ export async function getCertificateData(executionId: string): Promise<{
               : null,
           }
         : undefined,
+    gpsVerificationEnd:
+      execution.end_latitude != null && execution.end_longitude != null
+        ? {
+            latitude: execution.end_latitude,
+            longitude: execution.end_longitude,
+            timestamp: execution.completed_at
+              ? new Date(execution.completed_at).toLocaleString("es-CL")
+              : null,
+          }
+        : undefined,
 
-    // Signatures
+    // Signatures. "Técnico Aplicador" es quien ejecuta el servicio en
+    // terreno -- antes se le asignaba el titulo "Ingeniero Agrónomo" de
+    // forma fija sin importar quien fuera, lo cual no es correcto (ese
+    // titulo corresponde al Responsable Técnico, un rol de la empresa,
+    // ver technicalManager arriba).
     technicianName: service.technician?.full_name || "Técnico Responsable",
-    technicianTitle: "Ingeniero Agrónomo",
+    technicianTitle: "Técnico Aplicador",
     technicianSignature: execution.technician_signature_url,
     clientPosition: execution.client_position || "Representante",
     clientSignature: execution.client_signature_url,
@@ -359,6 +454,7 @@ export async function sendServiceEmail(opts: {
       certificate_url,
       scheduled_services!inner (
         scheduled_date,
+        company_id,
         service_types ( name ),
         clients ( client_name ),
         client_locations ( location_name )
@@ -371,14 +467,25 @@ export async function sendServiceEmail(opts: {
     const svc = execution.scheduled_services as any
     const { sendEmail, buildCertificateEmail } = await import("@/lib/email")
 
+    const { data: company } = await supabase
+      .from("companies")
+      .select("name")
+      .eq("id", svc.company_id)
+      .single()
+
+    // Antes esto usaba opts.invoiceUrl (la URL de la BOLETA/FACTURA) como
+    // link de "Descargar Certificado" cuando includeInvoice estaba
+    // marcado -- el boton del correo apuntaba al documento equivocado. El
+    // certificado y la boleta ahora son dos links separados en el correo.
     const html = buildCertificateEmail({
       clientName: svc.clients?.client_name || "Cliente",
       serviceName: svc.service_types?.name || "Servicio",
       serviceDate: new Date(svc.scheduled_date).toLocaleDateString("es-CL"),
       locationName: svc.client_locations?.location_name || "",
       certificateNumber: execution.certificate_number || "N/A",
-      certificateUrl: opts.invoiceUrl || execution.certificate_url || "#",
-      companyName: "VeriPest",
+      certificateUrl: execution.certificate_url || "#",
+      companyName: company?.name || "VeriPest",
+      invoiceUrl: opts.includeInvoice ? opts.invoiceUrl : undefined,
     })
 
     await sendEmail({

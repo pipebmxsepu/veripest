@@ -374,6 +374,8 @@ export default function ServiceDetailPage() {
               service_categories: service.service_categories ?? [],
               service_category_names: (service as any).service_category_names ?? [],
               all_service_types: allServiceTypes,
+              pest_species: (service as any).pest_species,
+              infestation_grade: (service as any).infestation_grade,
             }} />
         )}
 

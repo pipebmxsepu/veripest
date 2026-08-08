@@ -7,6 +7,24 @@ export interface CertificateData {
   companyEmail: string
   companyLogo?: string
 
+  // Resolucion sanitaria y responsable tecnico -- exigidos por la
+  // competencia en cada certificado, antes no existian en el modelo de
+  // datos en absoluto.
+  sanitaryResolution?: {
+    number: string
+    authority: string
+    date: string | null
+  }
+  technicalManager?: {
+    name: string
+    rut: string
+    title: string
+  }
+  legalRepresentative?: {
+    name: string
+    rut: string
+  }
+
   // Certificate info
   folioNumber: string
   serviceDate: string
@@ -14,19 +32,29 @@ export interface CertificateData {
 
   // Client/Property info
   clientName: string
+  clientRUT: string
+  requestedByName: string
   propertyAddress: string
   propertyOwner: string
   propertyOwnerAddress: string
   propertyType: string
 
+  // Diagnostico previo -- especies a controlar y grado de infestacion,
+  // se ingresan por servicio (EditServiceModal). Antes no se capturaban.
+  pestSpecies?: string
+  infestationGrade?: string
+
   // Service info
   serviceType: string
   treatmentType: string
+  serviceCategoryNames: string[]
   areasTreated: string[]
   treatmentDate: string
 
-  // Treatment details
+  // Treatment details, agrupados por tratamiento (Desratización,
+  // Higienización, etc.) cuando el producto tiene categoria conocida.
   productApplications: ProductApplication[]
+  productApplicationsByTreatment: { treatmentName: string; products: ProductApplication[] }[]
 
   // Observations
   observations: string
@@ -46,6 +74,11 @@ export interface CertificateData {
     accuracyMeters: number | null
     timestamp: string | null
   }
+  gpsVerificationEnd?: {
+    latitude: number
+    longitude: number
+    timestamp: string | null
+  }
 
   // Signatures
   technicianName: string
@@ -60,9 +93,14 @@ export interface CertificateData {
 
 interface ProductApplication {
   productName: string
+  brand: string
+  ispRegistry: string
+  presentation: string
+  dose: string
   activeIngredient: string
   concentration: string
   quantity: string
+  applicationArea: string
   applicationMethod: string
   targetPest: string
 }

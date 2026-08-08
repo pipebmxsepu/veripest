@@ -56,13 +56,22 @@ export async function updateCompanySettings(formData: FormData) {
 
   const fields = ["name", "rut", "razon_social", "contact_name", "contact_phone",
     "contact_email", "region", "city", "address", "legal_representative",
-    "legal_representative_rut", "website"]
+    "legal_representative_rut", "website", "logo_url",
+    "sanitary_resolution_number", "sanitary_resolution_authority",
+    "technical_manager_name", "technical_manager_rut", "technical_manager_title"]
 
   for (const field of fields) {
     const val = formData.get(field)
     if (val && typeof val === "string") {
       updates[field] = val.trim()
     }
+  }
+
+  // Campo de fecha: distinto de los de texto porque un string vacio no es
+  // una fecha valida para Postgres -- hay que mandar null explicito.
+  const resolutionDate = formData.get("sanitary_resolution_date")
+  if (typeof resolutionDate === "string") {
+    updates.sanitary_resolution_date = resolutionDate.trim() || null
   }
 
   const { error } = await supabase

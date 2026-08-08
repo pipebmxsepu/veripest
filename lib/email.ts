@@ -65,6 +65,7 @@ export function buildCertificateEmail(opts: {
   certificateNumber: string
   certificateUrl: string
   companyName: string
+  invoiceUrl?: string
 }): string {
   return `
     <!DOCTYPE html>
@@ -82,6 +83,7 @@ export function buildCertificateEmail(opts: {
           <tr><td style="padding: 8px; color: #666;">N° Certificado:</td><td style="padding: 8px; font-weight: bold;">${opts.certificateNumber}</td></tr>
         </table>
         <a href="${opts.certificateUrl}" style="display: inline-block; background: #1a1a2e; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Descargar Certificado</a>
+        ${opts.invoiceUrl ? `<a href="${opts.invoiceUrl}" style="display: inline-block; margin-left: 12px; background: #ffffff; color: #1a1a2e; border: 1px solid #1a1a2e; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold;">Descargar Boleta/Factura</a>` : ""}
         <hr style="border: none; border-top: 1px solid #e9ecef; margin: 24px 0;">
         <p style="color: #666; font-size: 12px;">Este es un correo automático de ${opts.companyName}. Si tienes dudas, responde a este correo.</p>
       </div>

@@ -973,6 +973,9 @@ export async function updateServiceAdmin(
     client_rut?: string
     client_position?: string
     representative_email?: string
+    // Diagnóstico previo (para el certificado)
+    pest_species?: string
+    infestation_grade?: string
   },
 ) {
   const supabase = await createClient()
@@ -990,6 +993,8 @@ export async function updateServiceAdmin(
   if (updates.requires_reminder !== undefined)    svcFields.requires_reminder = updates.requires_reminder
   if (updates.reminder_days_before !== undefined) svcFields.reminder_days_before = updates.reminder_days_before
   if (updates.is_recurring !== undefined)         svcFields.is_recurring = updates.is_recurring
+  if (updates.pest_species !== undefined)         svcFields.pest_species = updates.pest_species
+  if (updates.infestation_grade !== undefined)    svcFields.infestation_grade = updates.infestation_grade
 
   if (Object.keys(svcFields).length > 0) {
     const { error } = await supabase
