@@ -22,7 +22,7 @@ interface AreaServiceFormProps {
   executionId: string
   serviceTypeCategory: string
   serviceTypeName: string
-  onComplete: () => void
+  onComplete: (formData: Record<string, unknown>) => void
   onBack?: () => void
 }
 
@@ -373,12 +373,12 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
         custom_data: formData,
       })
       toast.success("Guardado localmente — se sincronizará cuando haya conexión")
-      onComplete()
+      onComplete(formData)
     } else {
       const result = await saveDeviceInspectionV4(executionId, virtualId, serviceTypeName || serviceTypeCategory, formData)
       if (result.success) {
         toast.success("Datos del servicio guardados")
-        onComplete()
+        onComplete(formData)
       } else {
         await saveDraftInspection(executionId, virtualId, serviceTypeName || serviceTypeCategory, formData)
         await queueOperation("area-inspection", "/api/services/record-inspection", {
@@ -388,7 +388,7 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
           custom_data: formData,
         })
         toast.success("Guardado localmente — se sincronizará cuando haya conexión")
-        onComplete()
+        onComplete(formData)
       }
     }
     setSaving(false)
@@ -451,6 +451,29 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
                       {field.input_hint && (
                         <p className="text-xs text-muted-foreground mt-0.5">{field.input_hint}</p>
                       )}
+                      {field.field_name === "tiempo_reingreso_min" && (() => {
+                        // El nombre del campo de metodo varia segun el tipo de
+                        // tratamiento: "metodo_aplicacion" (Higienizado/
+                        // Sanitizado, select de un solo valor) o "metodologia"
+                        // (Desinsectación química, multiselect). Se revisan
+                        // ambos por substring en vez de valores exactos, ya
+                        // que las opciones tambien varian segun el tipo
+                        // ("Nebulización (ULV)" vs "Nebulización ULV" vs
+                        // "Fogging térmico").
+                        const raw = formData["metodo_aplicacion"] ?? formData["metodologia"]
+                        const valores = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : []
+                        const usaNebulizacion = valores.some((m) => {
+                          const ml = String(m).toLowerCase()
+                          return ml.includes("nebuliz") || ml.includes("fogging") || ml.includes("humo")
+                        })
+                        if (!usaNebulizacion) return null
+                        return (
+                          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1.5 mt-1.5">
+                            Con nebulización/fogging, considera el tiempo cerrado más el tiempo de
+                            ventilación posterior antes de que el cliente pueda reingresar con normalidad.
+                          </p>
+                        )
+                      })()}
                     </div>
 
                     {field.field_type === "boolean" && (

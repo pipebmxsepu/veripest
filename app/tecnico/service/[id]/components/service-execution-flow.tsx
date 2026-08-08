@@ -64,6 +64,15 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     uv_tubes: 0,
   })
   const [inspectionSavedData, setInspectionSavedData] = useState<Record<string, Record<string, unknown>>>({})
+  // Respuestas de los 3 formularios de tratamiento de area (Desinsectacion
+  // quimica / Higienizado / Sanitizado), llenadas via AreaServiceForm.
+  // Separado de inspectionSavedData porque esos formularios no representan
+  // un dispositivo fisico: no tienen device_id real, zona, ni encajan en las
+  // tarjetas del resumen que esperan un "device" con device_type/location.
+  // Clave: service_type_id (misma clave que areaServiceZones y
+  // completedCategories, para que las tres queden consultables entre si sin
+  // convertir formatos).
+  const [completedAreaData, setCompletedAreaData] = useState<Record<string, Record<string, unknown>>>({})
   const [completedCategories, setCompletedCategories] = useState<Set<string>>(new Set())
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const hasAutoRedirectedRef = useRef(false)
@@ -147,8 +156,13 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
 
         // Determine completed categories from drafts
         const completed = new Set<string>()
+        const newAreaData: Record<string, Record<string, unknown>> = {}
 
-        // Area categories: if an area draft exists, the category is completed
+        // Area categories: if an area draft exists, the category is completed.
+        // Se resuelve el mismo areaId (area_{executionId}_{categoria}) al
+        // service_type_id para dejar completedAreaData con la misma clave que
+        // areaServiceZones/completedCategories, igual que en el callback
+        // onComplete de AreaServiceForm mas abajo.
         for (const areaId of areaDeviceIds) {
           // area_ format: area_{executionId}_{serviceTypeCategory}
           const catSuffix = areaId.replace(`area_${execId}_`, "")
@@ -157,9 +171,14 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
             for (const st of (allCategoryTypes || [])) {
               if (st.category?.toLowerCase() === catSuffix.toLowerCase()) {
                 completed.add(st.id)
+                if (newSaved[areaId]) newAreaData[st.id] = newSaved[areaId]
               }
             }
           }
+        }
+
+        if (Object.keys(newAreaData).length > 0) {
+          setCompletedAreaData((prev) => ({ ...prev, ...newAreaData }))
         }
 
         // Device categories: if ALL devices of a category have been inspected, mark complete
@@ -451,6 +470,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         accumulatedMaterials={accumulatedMaterials}
         availableProducts={availableProducts}
         completedCategoryIds={completedCategories}
+        completedAreaData={completedAreaData}
         areaServiceZones={areaServiceZones}
         categorySteps={categorySteps}
         onComplete={() => {
@@ -611,7 +631,10 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
               serviceTypeCategory={stepCat?.category || ""}
               serviceTypeName={stepCat?.name || ""}
               onBack={() => setCurrentStep("service_picker")}
-              onComplete={() => {
+              onComplete={(formData) => {
+                if (selectedCategoryId) {
+                  setCompletedAreaData((prev) => ({ ...prev, [selectedCategoryId]: formData }))
+                }
                 setCompletedCategories((prev) => {
                   const next = new Set(prev)
                   if (selectedCategoryId) next.add(selectedCategoryId)

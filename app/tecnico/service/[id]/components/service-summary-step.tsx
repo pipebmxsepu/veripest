@@ -18,8 +18,9 @@ import {
 import { CheckCircle2, AlertCircle, FileText, Package, ArrowLeft, Pen, Trash2, User, WifiOff, Camera, X, MapPin, ChevronDown, ChevronRight, Sparkles, Bug, Activity, Shield, Clock, Loader2 } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import type { AccumulatedMaterials, DetectedPest, EquipmentCondition, ZoneSummary } from "@/types/service-execution"
-import { queueOperation, saveDraftCompletion, saveDraftProductUsage } from "@/lib/offline-db"
+import { queueOperation, saveDraftCompletion, saveDraftProductUsage, getCachedFormFields, cacheFormFields } from "@/lib/offline-db"
 import { SERVICE_CATEGORY_LABELS } from "@/lib/service-categories"
+import { getDeviceFormFields } from "@/actions/service-execution"
 
 interface ServiceSummaryStepProps {
   serviceId: string
@@ -57,6 +58,57 @@ interface ProductAssignment {
 // perderse en silencio.
 const ESTADO_CONDITION_DANADO = new Set(["Deteriorada", "Dañada", "Dañado", "Mal estado"])
 const ESTADO_CONDITION_PROPIA = new Set(["Extraviada", "Bloqueada", "Extraviado", "Saturada"])
+// Campos que ya muestra alguna tarjeta curada (Trabajo Realizado, Plagas
+// Detectadas, Condiciones de Equipos, Tratamientos de Área). Todo lo demas
+// que el tecnico haya respondido con un valor real cae en la tarjeta
+// "Otros Datos Registrados" mas abajo, para que un campo nuevo (o uno que
+// las tarjetas curadas no cubren hoy, como "observaciones") no desaparezca
+// en silencio del resumen.
+const CAMPOS_YA_CUBIERTOS = new Set([
+  // Dispositivos fisicos (11 tipos, device_type_custom_fields)
+  "cambio_lamina", "cambio_placa", "cambio_placa_adhesiva", "cambio_tablero", "cambio_tubo",
+  "cantidad_aproximada", "cantidad_capturada", "cantidad_roedores",
+  "equipo_operativo", "equipo_presente", "especie_capturada", "especie_otra",
+  "estado", "estado_conservacion", "estado_equipo", "estado_dispositivo",
+  "estado_lamina_adhesiva", "estado_lamina", "estado_tubo_uv",
+  "insectos_capturados", "motivo_mal_estado", "motivo_reposicion_cebo",
+  "porcentaje_consumo", "porcentaje_saturacion", "reemplazo_lamina", "repone_cebo",
+  "repone_unidad", "tipo_insecto", "tipo_insecto_otro", "tipo_insectos", "tipo_tratamiento",
+  "tipos_control", "ubicacion_tratamiento", "unidad_presente", "uso_laminas", "zona_tratamiento",
+  // Tratamientos de area (getDefaultFormFields, nombres reales -- ver
+  // comentario en areaTreatments; distintos de device_type_custom_fields)
+  "metodologia", "metodo_aplicacion", "metodo_aplicacion_otro",
+  "tiempo_reingreso_min", "tiempo_ventilacion", "senalizacion",
+  "plaga_controlada", "plaga_voladores", "plaga_voladores_otro",
+  "plaga_rastreros", "plaga_rastreros_otro", "plaga_aracnidos", "plaga_aracnidos_otro",
+  "plaga_en_transito", "plaga_en_reproduccion",
+])
+
+// "observaciones" solo esta cubierto en la tarjeta de Tratamientos de Área
+// (se muestra ahi tal cual) -- para dispositivos fisicos ninguna tarjeta
+// curada la muestra, asi que debe seguir cayendo en el fallback.
+const CAMPOS_YA_CUBIERTOS_AREA = new Set([...CAMPOS_YA_CUBIERTOS, "observaciones"])
+
+// Etiquetas de los campos de tratamiento de area que "Otros Datos
+// Registrados" no cubre con una tarjeta curada -- sobre todo el formulario
+// de Sanitizado, que trae mucho mas detalle (concentracion, dosis, area
+// evacuada, nivel de riesgo, etc.) del que vale la pena armar una tarjeta a
+// mano. Nombres tomados de getDefaultFormFields() en actions/service-execution.ts.
+const AREA_FIELD_LABELS: Record<string, string> = {
+  tipo_sanitizacion: "Tipo de Sanitización",
+  tipo_sanitizacion_otro: "Especificar tipo",
+  concentracion: "Concentración (%)",
+  dosis_m2: "Dosis por m²",
+  area_total_m2: "Área Total Tratada (m²)",
+  area_evacuada: "¿El área fue evacuada?",
+  razon_no_evacuada: "Razón de no evacuar",
+  tiempo_exposicion: "Tiempo de Exposición (min)",
+  areas_especificas: "Áreas Específicas",
+  nivel_riesgo_biologico: "Nivel de Riesgo Biológico",
+  seguimiento_riesgo: "¿Se recomienda seguimiento?",
+  muestras_validacion: "¿Se tomaron muestras para validación?",
+}
+
 const ESTADO_DETALLE_OK: Record<string, string> = {
   "Buena": "Buen estado",
   "Bien": "Buen estado",
@@ -430,47 +482,24 @@ export function ServiceSummaryStep({
       }
     }
 
-    // Pests from area forms (desinsectacion quimica)
-    for (const [catId, areaData] of Object.entries(completedAreaData)) {
-      if (!catId.startsWith("area_")) continue
-      const zone = areaServiceZones[catId.replace("area_", "")] || ""
-
-      const voladores = areaData["plaga_voladores"]
-      if (Array.isArray(voladores)) {
-        for (const p of voladores) {
-          const key = `${p}::${zone}`
-          if (!seen.has(key)) {
-            seen.add(key)
-            pests.push({ name: String(p), count: null, source: "area_form", zone })
-          }
-        }
-      }
-
-      const rastreros = areaData["plaga_rastreros"]
-      if (Array.isArray(rastreros)) {
-        for (const p of rastreros) {
-          const key = `${p}::${zone}`
-          if (!seen.has(key)) {
-            seen.add(key)
-            pests.push({ name: String(p), count: null, source: "area_form", zone })
-          }
-        }
-      }
-
-      const aracnidos = areaData["plaga_aracnidos"]
-      if (Array.isArray(aracnidos)) {
-        for (const p of aracnidos) {
-          const key = `${p}::${zone}`
-          if (!seen.has(key)) {
-            seen.add(key)
-            pests.push({ name: String(p), count: null, source: "area_form", zone })
-          }
-        }
-      }
-
-      const enTransito = areaData["plaga_en_transito"]
-      if (Array.isArray(enTransito)) {
-        for (const p of enTransito) {
+    // Pests from area forms (Desinsectación química: plaga_voladores /
+    // plaga_rastreros / plaga_aracnidos, las especies especificas dentro de
+    // "Plaga Controlada"). Estos SI son los field_name reales -- estan
+    // definidos en getDefaultFormFields() en actions/service-execution.ts,
+    // no en device_type_custom_fields (que es lo que este formulario de
+    // area no usa; ver comentario en areaTreatments mas arriba).
+    // tipos_control (Higienizado/Sanitizado) no es una plaga encontrada
+    // sino el tipo de contaminacion tratada, se muestra en la tarjeta
+    // "Tratamientos de Área" en vez de aca.
+    for (const [serviceTypeId, areaData] of Object.entries(completedAreaData)) {
+      const zone = areaServiceZones[serviceTypeId] || ""
+      const especies = [
+        ...(Array.isArray(areaData["plaga_voladores"]) ? areaData["plaga_voladores"] as unknown[] : []),
+        ...(Array.isArray(areaData["plaga_rastreros"]) ? areaData["plaga_rastreros"] as unknown[] : []),
+        ...(Array.isArray(areaData["plaga_aracnidos"]) ? areaData["plaga_aracnidos"] as unknown[] : []),
+      ]
+      if (especies.length > 0) {
+        for (const p of especies) {
           const key = `${p}::${zone}`
           if (!seen.has(key)) {
             seen.add(key)
@@ -583,6 +612,169 @@ export function ServiceSummaryStep({
     return Object.values(zones)
   }, [inspectedDevices, devices])
 
+  // ── Tratamientos de área (Desinsectación química / Higienizado / Sanitizado) ──
+  // Estos 3 formularios no representan un dispositivo fisico (sin zona/tipo
+  // propios como los del carrusel), asi que se muestran en su propia
+  // tarjeta en vez de mezclarse con Condiciones de Equipos. completedAreaData
+  // esta indexado por service_type_id, igual que categorySteps/areaServiceZones.
+  //
+  // Importante: estos 3 formularios NO leen device_type_custom_fields (la
+  // tabla que define los campos de los otros 11 tipos) -- usan nombres de
+  // campo hardcodeados en getDefaultFormFields() (actions/service-execution.ts),
+  // distintos entre si:
+  //   Higienizado/Sanitizado: metodo_aplicacion (select), tiempo_reingreso_min
+  //   Desinsectación química: metodologia (multiselect), tiempo_reingreso_min,
+  //                           plaga_controlada + plaga_voladores/rastreros/aracnidos
+  // Por eso se leen ambos nombres de metodologia y se maneja cada forma por separado.
+  const areaTreatments = useMemo(() => {
+    return Object.entries(completedAreaData).map(([serviceTypeId, data]) => {
+      const step = categorySteps.find((s) => s.id === serviceTypeId)
+      const metodologiaRaw = data["metodo_aplicacion"] ?? data["metodologia"]
+      const metodologia = Array.isArray(metodologiaRaw) ? metodologiaRaw as string[]
+        : typeof metodologiaRaw === "string" && metodologiaRaw ? [metodologiaRaw] : []
+      const reingresoMin = Number(data["tiempo_reingreso_min"]) || 0
+      const ventilacionMin = Number(data["tiempo_ventilacion"]) || 0
+      return {
+        serviceTypeId,
+        name: step?.name || "Tratamiento de área",
+        zone: areaServiceZones[serviceTypeId] || "",
+        tiempoReingresoMin: reingresoMin,
+        tiempoVentilacionMin: ventilacionMin,
+        metodologia,
+        tipoTratamiento: data["tipo_tratamiento"] ? String(data["tipo_tratamiento"]) : "",
+        senalizacion: data["senalizacion"] === true,
+        tiposControl: Array.isArray(data["tipos_control"]) ? data["tipos_control"] as string[] : [],
+        plagaControlada: Array.isArray(data["plaga_controlada"]) ? data["plaga_controlada"] as string[] : [],
+        plagaVoladores: Array.isArray(data["plaga_voladores"]) ? data["plaga_voladores"] as string[] : [],
+        plagaRastreros: Array.isArray(data["plaga_rastreros"]) ? data["plaga_rastreros"] as string[] : [],
+        plagaAracnidos: Array.isArray(data["plaga_aracnidos"]) ? data["plaga_aracnidos"] as string[] : [],
+        plagaEnTransito: data["plaga_en_transito"] === true,
+        plagaEnReproduccion: data["plaga_en_reproduccion"] === true,
+        observaciones: data["observaciones"] ? String(data["observaciones"]) : "",
+      }
+    })
+  }, [completedAreaData, categorySteps, areaServiceZones])
+
+  // "125" minutos -> "2h 5min"; "120" -> "2 horas"; "45" -> "45 minutos"
+  function formatMinutos(min: number): string {
+    if (min <= 0) return ""
+    const h = Math.floor(min / 60)
+    const m = min % 60
+    if (h === 0) return `${m} minutos`
+    if (m === 0) return h === 1 ? "1 hora" : `${h} horas`
+    return `${h}h ${m}min`
+  }
+
+  const reentryTimes = useMemo(
+    () => areaTreatments.filter((t) => t.tiempoReingresoMin > 0),
+    [areaTreatments],
+  )
+
+  // ── Etiquetas de campo por tipo de dispositivo, para "Otros Datos
+  // Registrados". Se piden solo los tipos realmente presentes entre los
+  // dispositivos inspeccionados, con el mismo cache de IndexedDB que usa
+  // device-inspection-step.tsx (misma clave v9_...) para no duplicar la
+  // llamada a getDeviceFormFields si el tecnico ya lo cargo en esta visita.
+  const [fieldLabelsByType, setFieldLabelsByType] = useState<Record<string, Record<string, string>>>({})
+
+  useEffect(() => {
+    let cancelled = false
+    const typeIds = new Set<string>()
+    for (const deviceId of Array.from(inspectedDevices)) {
+      const device = devicesMap.get(deviceId)
+      const typeId = device?.device_type?.id || device?.device_types?.id
+      if (typeId && !fieldLabelsByType[typeId]) typeIds.add(typeId)
+    }
+    if (typeIds.size === 0) return
+
+    ;(async () => {
+      const next: Record<string, Record<string, string>> = {}
+      for (const typeId of Array.from(typeIds)) {
+        const device = Array.from(inspectedDevices)
+          .map((id) => devicesMap.get(id))
+          .find((d) => (d?.device_type?.id || d?.device_types?.id) === typeId)
+        const typeName = device?.device_type?.name || device?.device_types?.name || ""
+        const requiresBait = device?.device_type?.requires_bait
+        const serviceCategory = device?.device_type?.service_category || device?.device_types?.service_category || ""
+        const cacheKey = `v9_${typeId}_${serviceCategory}_${requiresBait ? "bait" : "no-bait"}`
+        let fields = await getCachedFormFields(cacheKey).catch(() => null)
+        if (!fields) {
+          const res = await getDeviceFormFields(typeId, typeName, requiresBait)
+          if (res.success && res.data) {
+            fields = res.data
+            cacheFormFields(cacheKey, res.data).catch(() => {})
+          }
+        }
+        if (fields) {
+          next[typeId] = Object.fromEntries((fields as { field_name: string; field_label: string }[]).map((f) => [f.field_name, f.field_label]))
+        }
+      }
+      if (!cancelled && Object.keys(next).length > 0) {
+        setFieldLabelsByType((prev) => ({ ...prev, ...next }))
+      }
+    })()
+
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inspectedDevices, devicesMap])
+
+  // ── "Otros Datos Registrados": cualquier campo respondido con un valor
+  // real que ninguna tarjeta curada ya muestre. Se omiten booleanos en
+  // "false" y valores vacios -- el objetivo es llamar la atencion sobre
+  // datos con contenido, no volverse ruido con negativas.
+  const otherDeviceData = useMemo(() => {
+    const rows: { deviceId: string; deviceName: string; zone: string; label: string; value: string }[] = []
+    for (const deviceId of Array.from(inspectedDevices)) {
+      const saved = inspectionSavedData[deviceId]
+      const device = devicesMap.get(deviceId)
+      if (!saved || !device) continue
+      const typeId = device.device_type?.id || device.device_types?.id || ""
+      const labels = fieldLabelsByType[typeId] || {}
+      const typeName = device.device_type?.name || device.device_types?.name || "Dispositivo"
+      const zone = device.location_zones?.name || device.location_detail || device.zone_name || ""
+
+      for (const [fieldName, value] of Object.entries(saved)) {
+        if (CAMPOS_YA_CUBIERTOS.has(fieldName)) continue
+        if (value === undefined || value === null || value === false || value === "") continue
+        if (Array.isArray(value) && value.length === 0) continue
+        if (typeof value === "number" && value === 0) continue
+
+        const label = labels[fieldName] || fieldName
+        const display = Array.isArray(value) ? value.join(", ") : value === true ? "Sí" : String(value)
+        rows.push({
+          deviceId,
+          deviceName: `${typeName} #${device.device_number || ""}`.trim(),
+          zone,
+          label,
+          value: display,
+        })
+      }
+    }
+
+    // Tratamientos de área: mismo criterio, con etiquetas de AREA_FIELD_LABELS
+    for (const [serviceTypeId, data] of Object.entries(completedAreaData)) {
+      const step = categorySteps.find((s) => s.id === serviceTypeId)
+      const zone = areaServiceZones[serviceTypeId] || ""
+      for (const [fieldName, value] of Object.entries(data)) {
+        if (CAMPOS_YA_CUBIERTOS_AREA.has(fieldName)) continue
+        if (value === undefined || value === null || value === false || value === "") continue
+        if (Array.isArray(value) && value.length === 0) continue
+        if (typeof value === "number" && value === 0) continue
+
+        const label = AREA_FIELD_LABELS[fieldName] || fieldName
+        const display = Array.isArray(value) ? value.join(", ") : value === true ? "Sí" : String(value)
+        rows.push({
+          deviceId: serviceTypeId,
+          deviceName: step?.name || "Tratamiento de área",
+          zone,
+          label,
+          value: display,
+        })
+      }
+    }
+    return rows
+  }, [inspectedDevices, inspectionSavedData, devices, fieldLabelsByType, completedAreaData, categorySteps, areaServiceZones])
+
   // ── Pending (skipped) categories ──
   const pendingCategories = useMemo(() => {
     return categorySteps.filter((s) => !s.completed)
@@ -638,7 +830,6 @@ export function ServiceSummaryStep({
   const [draftSaved, setDraftSaved] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [openCategory, setOpenCategory] = useState<string | null>(null)
-  const [showAllConditions, setShowAllConditions] = useState(false)
 
   // Client data — auto-filled
   const [clientName, setClientName] = useState(
@@ -1113,10 +1304,13 @@ export function ServiceSummaryStep({
         {/* ── Section Navigation ── */}
         <nav className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-hide" style={{ scrollbarWidth: "none" }}>
           {[
+            ...(reentryTimes.length > 0 ? [{ id: "sec-reentry", icon: Clock, label: "Reingreso" }] : []),
             { id: "sec-work", icon: FileText, label: "Trabajo" },
             ...(detectedPests.length > 0 ? [{ id: "sec-pests", icon: Bug, label: "Plagas" }] : []),
             ...(equipmentConditions.length > 0 ? [{ id: "sec-conditions", icon: Shield, label: "Equipos" }] : []),
+            ...(areaTreatments.length > 0 ? [{ id: "sec-area", icon: Sparkles, label: "Tratamientos" }] : []),
             ...(zoneSummaries.length > 0 ? [{ id: "sec-zones", icon: MapPin, label: "Zonas" }] : []),
+            ...(otherDeviceData.length > 0 ? [{ id: "sec-other", icon: FileText, label: "Otros" }] : []),
             ...(assignments.length > 0 ? [{ id: "sec-products", icon: Package, label: "Productos" }] : []),
             { id: "sec-client", icon: User, label: "Cliente" },
             { id: "sec-photos", icon: Camera, label: "Fotos" },
@@ -1162,6 +1356,43 @@ export function ServiceSummaryStep({
               </span>
             )}
           </div>
+        )}
+
+        {/* ── Tiempo de Reingreso ── */}
+        {/* Informacion de seguridad para el cliente: cuando puede volver a
+            entrar al area tratada. Tarjeta propia y destacada -- antes esta
+            respuesta se guardaba bien pero nunca llegaba a esta pantalla
+            (ver comentario en completedAreaData mas arriba), asi que un
+            supervisor podia aprobar un certificado sin saber cuanto tiempo
+            debia esperar el cliente. */}
+        {reentryTimes.length > 0 && (
+          <Card id="sec-reentry" className="border-amber-300 bg-amber-50 shadow-sm scroll-mt-4">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2 text-amber-900">
+                <Clock className="h-4 w-4" />
+                Tiempo de Reingreso
+              </CardTitle>
+              <p className="text-xs text-amber-700 mt-0.5">
+                El cliente no debe volver a entrar al área tratada antes de este tiempo
+              </p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {reentryTimes.map((t) => (
+                  <div key={t.serviceTypeId} className="flex items-center justify-between rounded-lg border border-amber-200 bg-white p-2.5">
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium truncate">{t.name}</p>
+                      {t.zone && <p className="text-[10px] text-muted-foreground">{t.zone}</p>}
+                      {t.tiempoVentilacionMin > 0 && (
+                        <p className="text-[10px] text-amber-700 mt-0.5">+ {formatMinutos(t.tiempoVentilacionMin)} de ventilación después</p>
+                      )}
+                    </div>
+                    <span className="text-sm font-bold text-amber-800 whitespace-nowrap">{formatMinutos(t.tiempoReingresoMin)}</span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
         )}
 
         {/* ── Trabajo Realizado ── */}
@@ -1242,9 +1473,13 @@ export function ServiceSummaryStep({
               </p>
             </CardHeader>
             <CardContent>
+              {/* Solo se listan los dispositivos con problema. Un cliente
+                  con 300 unidades no necesita ver las 297 que estan bien --
+                  si el tecnico quiere revisar el detalle de alguna en buen
+                  estado, vuelve a los formularios de inspeccion. */}
               <div className="space-y-2">
-                {(showAllConditions ? equipmentConditions : equipmentConditions.filter((eq) => eq.condition !== "Ok")).map((eq) => {
-                  const condColor = eq.condition === "Ok" || eq.condition.includes("Buen")
+                {equipmentConditions.filter((eq) => eq.condition !== "Ok").map((eq) => {
+                  const condColor = eq.condition.includes("Buen")
                     ? "bg-emerald-100 text-emerald-700 border-emerald-200"
                     : eq.condition === "Ausente" || eq.condition === "Extraviada"
                     ? "bg-red-100 text-red-700 border-red-200"
@@ -1266,24 +1501,66 @@ export function ServiceSummaryStep({
                     </div>
                   )
                 })}
-                {equipmentConditions.filter((e) => e.condition !== "Ok").length === 0 && !showAllConditions && (
+                {equipmentConditions.filter((e) => e.condition !== "Ok").length === 0 && (
                   <div className="text-center py-4">
                     <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto mb-1" />
                     <p className="text-sm text-muted-foreground">Todos los equipos en buen estado</p>
                   </div>
                 )}
               </div>
-              {equipmentConditions.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllConditions(!showAllConditions)}
-                  className="mt-3 w-full text-xs text-blue-600 hover:text-blue-800 font-medium py-1.5 rounded-lg hover:bg-blue-50 transition-colors"
-                >
-                  {showAllConditions
-                    ? "Mostrar solo problemas"
-                    : `Ver todos (${equipmentConditions.length})`}
-                </button>
-              )}
+            </CardContent>
+          </Card>
+        )}
+
+        {/* ── Tratamientos de Área ── */}
+        {areaTreatments.length > 0 && (
+          <Card id="sec-area" className="border shadow-sm scroll-mt-4">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[#1a1a2e]" />
+                Tratamientos de Área
+              </CardTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">Desinsectación química, higienizado o sanitizado</p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-3">
+                {areaTreatments.map((t) => {
+                  const plagas = [...t.plagaControlada, ...t.plagaVoladores, ...t.plagaRastreros, ...t.plagaAracnidos]
+                  return (
+                    <div key={t.serviceTypeId} className="rounded-lg border bg-muted/30 p-3 space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-semibold">{t.name}</p>
+                        {t.zone && <span className="text-[10px] text-muted-foreground">{t.zone}</span>}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5 text-xs">
+                        {t.metodologia.map((m) => (
+                          <span key={m} className="px-2 py-0.5 rounded-full bg-white border">{m}</span>
+                        ))}
+                        {t.tipoTratamiento && (
+                          <span className="px-2 py-0.5 rounded-full bg-white border">{t.tipoTratamiento}</span>
+                        )}
+                        {t.senalizacion && (
+                          <span className="px-2 py-0.5 rounded-full bg-white border">Señalizado</span>
+                        )}
+                        {(t.plagaEnTransito || t.plagaEnReproduccion) && (
+                          <span className="px-2 py-0.5 rounded-full bg-amber-50 border-amber-200 border text-amber-700">
+                            {[t.plagaEnTransito && "En tránsito", t.plagaEnReproduccion && "En reproducción"].filter(Boolean).join(" · ")}
+                          </span>
+                        )}
+                        {t.tiposControl.map((c) => (
+                          <span key={c} className="px-2 py-0.5 rounded-full bg-white border">{c}</span>
+                        ))}
+                        {plagas.map((p) => (
+                          <span key={p} className="px-2 py-0.5 rounded-full bg-white border">{p}</span>
+                        ))}
+                      </div>
+                      {t.observaciones && (
+                        <p className="text-xs text-muted-foreground">{t.observaciones}</p>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
             </CardContent>
           </Card>
         )}
@@ -1313,6 +1590,34 @@ export function ServiceSummaryStep({
                         </div>
                       ))}
                     </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* ── Otros Datos Registrados ── */}
+        {otherDeviceData.length > 0 && (
+          <Card id="sec-other" className="border shadow-sm scroll-mt-4">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-base flex items-center gap-2">
+                <FileText className="h-4 w-4 text-gray-500" />
+                Otros Datos Registrados
+              </CardTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Respuestas que no aparecen en las tarjetas de arriba
+              </p>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                {otherDeviceData.map((row, i) => (
+                  <div key={`${row.deviceId}-${row.label}-${i}`} className="flex items-center justify-between rounded-lg border p-2.5 gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium truncate">{row.label}</p>
+                      <p className="text-[10px] text-muted-foreground truncate">{row.deviceName}{row.zone ? ` · ${row.zone}` : ""}</p>
+                    </div>
+                    <span className="text-xs font-medium text-foreground whitespace-nowrap">{row.value}</span>
                   </div>
                 ))}
               </div>
