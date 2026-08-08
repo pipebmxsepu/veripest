@@ -119,16 +119,20 @@ export async function getCertificateData(executionId: string): Promise<{
   // producto a un tratamiento -- cuando no esta cargado (dato opcional,
   // no todos los productos existentes lo tienen), el producto cae en un
   // grupo generico en vez de perderse.
-  const TREATMENT_LABELS: Record<string, string> = {
-    desratizacion: "Tratamiento de Desratización",
-    desinsectacion: "Tratamiento de Desinsectación",
-    desinsectacion_quimica: "Tratamiento de Desinsectación",
-    higienizacion: "Tratamiento de Higienización",
-    higienizado: "Tratamiento de Higienización",
-    sanitizacion: "Tratamiento de Sanitización",
-    aves: "Tratamiento de Control de Aves",
-    exclusion: "Tratamiento de Exclusión",
+  const CATEGORY_LABELS: Record<string, string> = {
+    desratizacion: "Desratización",
+    desratizacion_escalera: "Desratización Escalera",
+    desinsectacion: "Desinsectación",
+    desinsectacion_quimica: "Desinsectación Química",
+    higienizacion: "Higienización",
+    higienizado: "Higienización",
+    sanitizacion: "Sanitización",
+    aves: "Control de Aves",
+    exclusion: "Exclusión",
   }
+  const TREATMENT_LABELS: Record<string, string> = Object.fromEntries(
+    Object.entries(CATEGORY_LABELS).map(([k, v]) => [k, `Tratamiento de ${v}`]),
+  )
 
   const productApplications: CertificateData["productApplications"] =
     (applications || []).map((app: any) => {
@@ -211,8 +215,13 @@ export async function getCertificateData(executionId: string): Promise<{
 
     // Service info
     serviceType: service.service_types?.name || "Servicio de Control de Plagas",
-    treatmentType: service.service_types?.category || "Desinsectación",
-    serviceCategoryNames: productApplicationsByTreatment.map((g) => g.treatmentName.replace("Tratamiento de ", "")),
+    // service_types.category es un slug interno ("desratizacion"), nunca
+    // se humanizaba para mostrarlo en el certificado -- salia tal cual en
+    // la seccion "Tratamientos Realizados".
+    treatmentType: CATEGORY_LABELS[service.service_types?.category] || service.service_types?.category || "Desinsectación",
+    serviceCategoryNames: productApplicationsByTreatment.length > 0
+      ? productApplicationsByTreatment.map((g) => g.treatmentName.replace("Tratamiento de ", ""))
+      : [CATEGORY_LABELS[service.service_types?.category] || service.service_types?.category || "Desinsectación"],
     areasTreated: execution.areas_treated || [],
     treatmentDate: serviceDate.toLocaleDateString("es-CL"),
 

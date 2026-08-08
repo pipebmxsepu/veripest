@@ -53,6 +53,18 @@ export class CertificateGenerator {
     this.PAGE_HEIGHT = 297
     this.currentY = this.MARGIN
 
+    this.renderCertificateBody(data)
+
+    return this.doc.output("blob")
+  }
+
+  // Contenido completo del certificado formal -- extraido a un metodo
+  // aparte para poder reutilizarlo como primera pagina del "Monitoreo
+  // Detallado" (generateDetailedCertificate), que ahora es: pagina 1 =
+  // certificado igual al simplificado, paginas siguientes = tabla de
+  // inspeccion por unidad en landscape, igual a como lo entrega la
+  // competencia (un solo PDF con ambas partes, no un documento aparte).
+  private renderCertificateBody(data: CertificateData) {
     this.addHeader(data, "Certificado por Aplicación de Servicios de Saneamiento Ambiental")
     this.addSpacer(6)
 
@@ -147,8 +159,6 @@ export class CertificateGenerator {
     this.addCertificateSignature(data)
     this.addLegalDisclaimer()
     this.addFooter(data)
-
-    return this.doc.output("blob")
   }
 
   // ─── Reporte de Servicio (documento operativo: GPS, insumos, 3 firmas) ──
@@ -243,21 +253,29 @@ export class CertificateGenerator {
     return this.doc.output("blob")
   }
 
-  // Generate detailed certificate with device inspections
+  // Certificado + monitoreo detallado por unidad, igual a como lo entrega
+  // la competencia: la primera hoja es el certificado formal completo
+  // (identica al que genera generateSimplifiedCertificate), y a
+  // continuación una o mas hojas en landscape con la tabla de inspeccion
+  // de cada unidad. Antes este documento SOLO tenia la tabla landscape,
+  // sin ningun contexto del servicio ni datos de la empresa/cliente.
   generateDetailedCertificate(data: DetailedCertificateData): Blob {
-    // Landscape orientation for detailed report -- A4 real es 297x210 en
-    // landscape, no 210x297. Sin este cambio el pie de pagina y la firma
-    // se dibujaban fuera de los limites reales de la hoja.
-    this.doc = new jsPDF({
-      orientation: "landscape",
-      unit: "mm",
-      format: "a4",
-    })
+    this.doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
+    this.PAGE_WIDTH = 210
+    this.PAGE_HEIGHT = 297
+    this.currentY = this.MARGIN
+
+    this.renderCertificateBody(data)
+
+    // Pagina(s) siguientes: monitoreo por unidad, en landscape (297x210
+    // reales -- ver commit anterior sobre por que hay que reasignar
+    // PAGE_WIDTH/PAGE_HEIGHT al cambiar de orientacion).
+    this.doc.addPage("a4", "landscape")
     this.PAGE_WIDTH = 297
     this.PAGE_HEIGHT = 210
     this.currentY = this.MARGIN
 
-    this.addHeader(data, `Monitoreos - ${data.serviceType}`)
+    this.addHeader(data, "Monitoreo Detallado de Unidades")
     this.addSpacer(3)
     this.addBodyText(`Estación ${data.clientName}`)
     this.addSpacer(6)
@@ -445,7 +463,7 @@ export class CertificateGenerator {
         p.quantity,
       ]),
       theme: "grid",
-      headStyles: { fillColor: BRAND_COLOR, fontSize: 7.5, fontStyle: "bold", halign: "center" },
+      headStyles: { fillColor: BRAND_COLOR, textColor: [255, 255, 255], fontSize: 7.5, fontStyle: "bold", halign: "center" },
       bodyStyles: { fontSize: 7.5 },
       margin: { left: this.MARGIN, right: this.MARGIN },
     })
@@ -567,39 +585,61 @@ export class CertificateGenerator {
       ],
       body: tableData,
       theme: "grid",
+      // tableWidth: "auto" reparte el ancho sobrante entre columnas para
+      // llenar la hoja de margen a margen -- antes cada columna tenia un
+      // cellWidth fijo que sumaba menos que el ancho disponible, asi que
+      // la tabla quedaba pegada a la izquierda con una franja en blanco a
+      // la derecha.
+      tableWidth: "auto",
       headStyles: {
         fillColor: BRAND_COLOR,
+        // textColor explicito: sin esto, la segunda fila del encabezado
+        // (los nombres de columna individuales, a diferencia de la
+        // primera fila que son los titulos agrupados con colSpan) salia
+        // con texto oscuro sobre un relleno gris por defecto, casi
+        // ilegible -- exactamente lo que se reporto al revisar el PDF.
+        textColor: [255, 255, 255],
         fontSize: 7,
         fontStyle: "bold",
         halign: "center",
         valign: "middle",
       },
-      bodyStyles: { fontSize: 6, cellPadding: 1 },
+      bodyStyles: { fontSize: 6.5, cellPadding: 1.2 },
       columnStyles: {
-        0: { cellWidth: 18 },
-        1: { cellWidth: 15 },
-        2: { cellWidth: 18 },
-        3: { cellWidth: 20 },
-        4: { cellWidth: 18 },
-        5: { cellWidth: 18 },
-        6: { cellWidth: 12, halign: "center" },
-        7: { cellWidth: 12, halign: "center" },
-        8: { cellWidth: 10, halign: "center" },
-        9: { cellWidth: 18 },
-        10: { cellWidth: 12, halign: "center" },
-        11: { cellWidth: 10, halign: "center" },
-        12: { cellWidth: 12, halign: "center" },
-        13: { cellWidth: 10, halign: "center" },
-        14: { cellWidth: 18 },
-        15: { cellWidth: 12, halign: "center" },
-        16: { cellWidth: 20 },
+        0: {},
+        1: {},
+        2: {},
+        3: {},
+        4: {},
+        5: {},
+        6: { halign: "center" },
+        7: { halign: "center" },
+        8: { halign: "center" },
+        9: {},
+        10: { halign: "center" },
+        11: { halign: "center" },
+        12: { halign: "center" },
+        13: { halign: "center" },
+        14: {},
+        15: { halign: "center" },
+        16: {},
       },
       margin: { left: 5, right: 5 },
-      didParseCell: (data: any) => {
+      didParseCell: (hookData: any) => {
+        // Refuerzo del estilo de encabezado: sin esto, la segunda fila
+        // del head (los nombres de columna individuales, a diferencia de
+        // la primera fila que son titulos agrupados con colSpan) salia
+        // con texto oscuro sobre un relleno gris por defecto, casi
+        // ilegible -- exactamente lo que se reporto al revisar el PDF.
+        if (hookData.section === "head") {
+          hookData.cell.styles.fillColor = BRAND_COLOR
+          hookData.cell.styles.textColor = [255, 255, 255]
+          return
+        }
         // Highlight totals row
-        if (data.row.index === tableData.length - 1) {
-          data.cell.styles.fontStyle = "bold"
-          data.cell.styles.fillColor = [240, 240, 240]
+        if (hookData.row.index === tableData.length - 1) {
+          hookData.cell.styles.fontStyle = "bold"
+          hookData.cell.styles.fillColor = [240, 240, 240]
         }
       },
     })
