@@ -51,7 +51,6 @@ export interface CertificateData {
   technicianName: string
   technicianTitle: string
   technicianSignature?: string
-  clientName: string
   clientPosition: string
   clientSignature?: string
 
