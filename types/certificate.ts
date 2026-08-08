@@ -32,6 +32,21 @@ export interface CertificateData {
   observations: string
   recommendations: string
 
+  // Tiempo de reingreso por tratamiento de área (Desinsectación química /
+  // Higienizado / Sanitizado). Informacion de seguridad para el cliente --
+  // antes se guardaba pero nunca llegaba al certificado.
+  reentryTimes: { treatmentName: string; minutes: number }[]
+
+  // Verificacion GPS de que el tecnico estuvo fisicamente en el lugar.
+  // Se captura en scheduled_services.start_latitude/longitude pero antes
+  // nunca se mostraba en el documento que recibe el cliente.
+  gpsVerification?: {
+    latitude: number
+    longitude: number
+    accuracyMeters: number | null
+    timestamp: string | null
+  }
+
   // Signatures
   technicianName: string
   technicianTitle: string

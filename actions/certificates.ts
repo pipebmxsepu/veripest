@@ -66,6 +66,24 @@ export async function getCertificateData(executionId: string): Promise<{
     .select("*")
     .eq("service_execution_id", executionId)
 
+  // Tiempo de reingreso por tratamiento de área (Desinsectación química /
+  // Higienizado / Sanitizado). Guardado con area_service_type_id en vez de
+  // device_id -- estos formularios no tienen un dispositivo fisico real
+  // (ver migracion 20260807000007_area_inspections_storage.sql).
+  const { data: areaInspections } = await supabase
+    .from("device_inspections")
+    .select("custom_data, service_types!device_inspections_area_service_type_id_fkey ( name )")
+    .eq("service_execution_id", executionId)
+    .not("area_service_type_id", "is", null)
+
+  const reentryTimes: CertificateData["reentryTimes"] =
+    (areaInspections || [])
+      .map((row: any) => {
+        const minutes = Number(row.custom_data?.["tiempo_reingreso_min"]) || 0
+        return { treatmentName: row.service_types?.name || "Tratamiento de área", minutes }
+      })
+      .filter((r) => r.minutes > 0)
+
   const service = execution.scheduled_services
   const client = service.clients
   const location = service.client_locations
@@ -119,6 +137,24 @@ export async function getCertificateData(executionId: string): Promise<{
     observations: execution.observations || "Sin observaciones adicionales.",
     recommendations: execution.recommendations || "Mantener las medidas de higiene y prevención recomendadas.",
 
+    // Tiempo de reingreso (información de seguridad para el cliente)
+    reentryTimes,
+
+    // Verificación GPS de presencia física del técnico. Se captura al
+    // iniciar el servicio (start_latitude/start_longitude en
+    // service_executions) pero antes nunca se mostraba en el certificado.
+    gpsVerification:
+      execution.start_latitude != null && execution.start_longitude != null
+        ? {
+            latitude: execution.start_latitude,
+            longitude: execution.start_longitude,
+            accuracyMeters: null,
+            timestamp: execution.started_at
+              ? new Date(execution.started_at).toLocaleString("es-CL")
+              : null,
+          }
+        : undefined,
+
     // Signatures
     technicianName: service.technician?.full_name || "Técnico Responsable",
     technicianTitle: "Ingeniero Agrónomo",
@@ -147,7 +183,15 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
     return { success: false, error }
   }
 
-  // Get device inspections
+  // Get device inspections. Los datos reales de cada inspeccion viven en
+  // custom_data (JSONB, un objeto por tipo de dispositivo -- ver
+  // device_type_custom_fields), no en columnas planas: device_inspections no
+  // tiene activity_level/bait_consumed_percentage/condition/bait_replaced/
+  // device_type/findings/device_number como columnas propias. Antes esta
+  // consulta las leia igual (siempre undefined) y "status" se comparaba
+  // contra "inspected", un valor que la columna real nunca tiene (siempre es
+  // "ok") -- el certificado detallado mostraba "Sin Actividad" y 0% para
+  // cada dispositivo sin importar lo que reporto el tecnico.
   const { data: inspections } = await supabase
     .from("device_inspections")
     .select(
@@ -155,38 +199,63 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
       *,
       client_location_devices (
         device_number,
-        location_detail
+        location_detail,
+        device_types ( name ),
+        location_zones ( name )
       )
     `,
     )
     .eq("service_execution_id", executionId)
-    .order("device_number")
+    .order("created_at")
 
+  // Tabla pensada para estaciones de cebo de roedores (columnas como "N°
+  // Cebo Repuesto", "Reposicion de Cabo"). Para los tipos que no encajan en
+  // ese molde (Trampa de Golpe, Captura Viva, Equipo TUV, tratamientos de
+  // area) se mapea lo que aplica y se deja en blanco lo que no -- un
+  // rediseño de la tabla para reflejar cada tipo es un trabajo aparte, mas
+  // grande que esta correccion de datos.
   const deviceRows: DeviceInspectionRow[] =
-    inspections?.map((inspection) => ({
-      date: new Date(inspection.inspected_at || inspection.created_at).toLocaleDateString("es-CL"),
-      area: inspection.zone_name || "Exterior",
-      perimeter: inspection.client_location_devices?.location_detail || "",
-      deviceCode: inspection.device_number,
-      technician: baseData.technicianName,
-      stationType: inspection.device_type,
-      stationPresent: inspection.status === "inspected",
-      activityPresent: (inspection.activity_level || 0) > 0,
-      consumptionPercentage: inspection.bait_consumed_percentage || 0,
-      conservationState:
-        inspection.condition === "good"
-          ? "Buen estado"
-          : inspection.condition === "damaged"
-            ? "Mal estado"
-            : "Sin Actividad",
-      baitRepositioned: inspection.bait_replaced || false,
-      baitRepositionedCount: inspection.bait_replaced ? 1 : 0,
-      cableReplaced: false,
-      cableReplacedCount: 0,
-      maintenanceType: "Mantención General",
-      stationOperational: inspection.status === "inspected",
-      notes: inspection.findings || "",
-    })) || []
+    inspections?.map((inspection) => {
+      const cd = (inspection.custom_data || {}) as Record<string, unknown>
+      const device = inspection.client_location_devices as any
+
+      const unidadPresente = cd["unidad_presente"]
+      const estado = String(cd["estado"] ?? cd["estado_dispositivo"] ?? "")
+      const consumo = cd["porcentaje_consumo"]
+      const consumoNum = typeof consumo === "string" ? Number.parseInt(consumo) || 0 : Number(consumo) || 0
+
+      // "Actividad" = algo encontrado: captura de roedor, trampa disparada,
+      // insectos capturados, lamina saturada -- segun el tipo de dispositivo.
+      const activityPresent =
+        estado === "Captura" || estado === "Disparada" || estado === "Saturada" ||
+        cd["roedor_capturado"] === true || cd["insectos_capturados"] === true
+
+      const conservationState =
+        estado === "Buena" || estado === "Bien" || estado === "Intacta" ? "Buen estado"
+        : estado === "Dañada" || estado === "Deteriorada" || estado === "Mal estado" ? "Mal estado"
+        : estado === "Extraviada" || estado === "Bloqueada" ? estado
+        : estado || "Sin dato"
+
+      return {
+        date: new Date(inspection.inspection_date || inspection.created_at).toLocaleDateString("es-CL"),
+        area: device?.location_zones?.name || device?.location_detail || "Exterior",
+        perimeter: device?.location_detail || "",
+        deviceCode: device?.device_number || "",
+        technician: baseData.technicianName,
+        stationType: device?.device_types?.name || "",
+        stationPresent: unidadPresente !== false,
+        activityPresent,
+        consumptionPercentage: consumoNum,
+        conservationState,
+        baitRepositioned: cd["repone_cebo"] === true,
+        baitRepositionedCount: cd["repone_cebo"] === true ? 1 : 0,
+        cableReplaced: cd["cambio_tubo"] === true,
+        cableReplacedCount: cd["cambio_tubo"] === true ? 1 : 0,
+        maintenanceType: cd["repone_unidad"] === true ? "Reposición de unidad" : "Mantención General",
+        stationOperational: cd["unidad_operativa"] !== false,
+        notes: String(cd["observaciones"] ?? inspection.observations ?? ""),
+      }
+    }) || []
 
   const detailedData: DetailedCertificateData = {
     ...baseData,

@@ -159,21 +159,14 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         const newAreaData: Record<string, Record<string, unknown>> = {}
 
         // Area categories: if an area draft exists, the category is completed.
-        // Se resuelve el mismo areaId (area_{executionId}_{categoria}) al
-        // service_type_id para dejar completedAreaData con la misma clave que
-        // areaServiceZones/completedCategories, igual que en el callback
-        // onComplete de AreaServiceForm mas abajo.
+        // areaId = "area_<service_type_id>", asi que el service_type_id se
+        // extrae directo -- ya es la misma clave que usan
+        // areaServiceZones/completedCategories/completedAreaData.
         for (const areaId of areaDeviceIds) {
-          // area_ format: area_{executionId}_{serviceTypeCategory}
-          const catSuffix = areaId.replace(`area_${execId}_`, "")
-          if (catSuffix && catSuffix !== areaId) {
-            // Find the matching category step by category key
-            for (const st of (allCategoryTypes || [])) {
-              if (st.category?.toLowerCase() === catSuffix.toLowerCase()) {
-                completed.add(st.id)
-                if (newSaved[areaId]) newAreaData[st.id] = newSaved[areaId]
-              }
-            }
+          const serviceTypeId = areaId.replace("area_", "")
+          if (serviceTypeId && serviceTypeId !== areaId) {
+            completed.add(serviceTypeId)
+            if (newSaved[areaId]) newAreaData[serviceTypeId] = newSaved[areaId]
           }
         }
 
@@ -628,6 +621,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
             <AreaServiceForm
               key={stepCat?.id || "area"}
               executionId={executionId!}
+              serviceTypeId={stepCat?.id || ""}
               serviceTypeCategory={stepCat?.category || ""}
               serviceTypeName={stepCat?.name || ""}
               onBack={() => setCurrentStep("service_picker")}

@@ -25,17 +25,28 @@ export async function POST(request: Request) {
     const rawGrams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
     const baitGramsUsed = rawGrams1 + rawGrams2
 
-    // Check if a row already exists for this execution + device pair (idempotent upsert)
-    const { data: existing } = await supabase
+    // Tratamientos de area: mismo caso que en saveDeviceInspectionV4 (ver
+    // comentario alli) -- device_id es uuid con FK a client_location_devices,
+    // asi que el id virtual "area_<service_type_id>" se guarda en
+    // area_service_type_id en vez de device_id.
+    const areaServiceTypeId = typeof device_id === "string" && device_id.startsWith("area_")
+      ? device_id.slice("area_".length)
+      : null
+
+    // Check if a row already exists for this execution + device (or area) pair (idempotent upsert)
+    const existingQuery = supabase
       .from("device_inspections")
       .select("id")
       .eq("service_execution_id", execution_id)
-      .eq("device_id", device_id)
-      .maybeSingle()
+    const { data: existing } = await (areaServiceTypeId
+      ? existingQuery.eq("area_service_type_id", areaServiceTypeId)
+      : existingQuery.eq("device_id", device_id)
+    ).maybeSingle()
 
     const payload = {
       service_execution_id: execution_id,
-      device_id,
+      device_id: areaServiceTypeId ? null : device_id,
+      area_service_type_id: areaServiceTypeId,
       custom_data: formData,
       units_consumed: unitsConsumed,
       bait_grams_used: baitGramsUsed,

@@ -100,6 +100,12 @@ export class CertificateGenerator {
     this.addSectionTitle("Recomendaciones")
     this.addBodyText(data.recommendations, true)
 
+    this.addSpacer(8)
+
+    // Tiempo de reingreso — informacion de seguridad, se muestra siempre
+    // que exista al menos un tratamiento de area con este dato.
+    this.addReentryTimes(data.reentryTimes)
+
     this.addSpacer(15)
 
     // Signatures section
@@ -126,6 +132,8 @@ export class CertificateGenerator {
     this.addSpacer(5)
     this.addBodyText(`Estación ${data.clientName}`)
     this.addSpacer(8)
+
+    this.addReentryTimes(data.reentryTimes)
 
     // Device inspections table
     this.addDeviceInspectionsTable(data.deviceInspections)
@@ -259,6 +267,40 @@ export class CertificateGenerator {
     })
 
     this.currentY = (this.doc as any).lastAutoTable.finalY + 5
+  }
+
+  // Tiempo de reingreso: informacion de seguridad para el cliente (cuando
+  // puede volver a entrar al area tratada). Se resalta con fondo amarillo,
+  // igual que la tarjeta de seguridad del resumen del tecnico, para que no
+  // se pueda confundir con una observacion mas.
+  private addReentryTimes(reentryTimes: CertificateData["reentryTimes"]) {
+    if (!reentryTimes || reentryTimes.length === 0) return
+
+    this.addSectionTitle("Tiempo de Reingreso")
+    const boxY = this.currentY
+    const boxHeight = 4 + reentryTimes.length * 5
+    this.doc.setFillColor(255, 247, 224)
+    this.doc.rect(this.MARGIN, boxY, this.PAGE_WIDTH - 2 * this.MARGIN, boxHeight, "F")
+
+    let y = boxY + 4
+    this.doc.setFontSize(8)
+    for (const t of reentryTimes) {
+      const h = Math.floor(t.minutes / 60)
+      const m = t.minutes % 60
+      const formatted = h === 0 ? `${m} minutos` : m === 0 ? `${h} hora${h > 1 ? "s" : ""}` : `${h}h ${m}min`
+      this.doc.setFont("helvetica", "bold")
+      this.doc.text(t.treatmentName, this.MARGIN + 3, y)
+      this.doc.setFont("helvetica", "normal")
+      this.doc.text(
+        `No reingresar antes de: ${formatted}`,
+        this.PAGE_WIDTH - this.MARGIN - 3,
+        y,
+        { align: "right" },
+      )
+      y += 5
+    }
+
+    this.currentY = boxY + boxHeight + 5
   }
 
   private addDeviceInspectionsTable(inspections: DeviceInspectionRow[]) {
@@ -416,6 +458,26 @@ export class CertificateGenerator {
     this.doc.text(data.clientPosition, rightX + 20, signatureY + 24, { align: "center" })
 
     this.currentY = signatureY + 35
+
+    // Verificación GPS: prueba de que el técnico estuvo físicamente en el
+    // lugar al iniciar el servicio. Se captura desde el celular del técnico
+    // pero antes nunca llegaba al documento que recibe el cliente.
+    if (data.gpsVerification) {
+      const g = data.gpsVerification
+      this.doc.setFontSize(6)
+      this.doc.setFont("helvetica", "normal")
+      this.doc.setTextColor(100, 100, 100)
+      const coords = `${g.latitude.toFixed(5)}, ${g.longitude.toFixed(5)}`
+      const when = g.timestamp ? ` · ${g.timestamp}` : ""
+      this.doc.text(
+        `Visita verificada por GPS: ${coords}${when}`,
+        this.PAGE_WIDTH / 2,
+        this.currentY,
+        { align: "center" },
+      )
+      this.doc.setTextColor(0, 0, 0)
+      this.currentY += 4
+    }
   }
 
   private addFooter(data: CertificateData) {

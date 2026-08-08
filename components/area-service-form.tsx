@@ -20,6 +20,7 @@ const SECTION_LABELS: Record<string, string> = {
 
 interface AreaServiceFormProps {
   executionId: string
+  serviceTypeId: string
   serviceTypeCategory: string
   serviceTypeName: string
   onComplete: (formData: Record<string, unknown>) => void
@@ -196,7 +197,7 @@ function MultiselectChips({
 
 // ─── main component ───────────────────────────────────────────────────────────
 
-export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeName, onComplete, onBack }: AreaServiceFormProps) {
+export function AreaServiceForm({ executionId, serviceTypeId, serviceTypeCategory, serviceTypeName, onComplete, onBack }: AreaServiceFormProps) {
   const [formFields, setFormFields] = useState<DeviceFormField[]>([])
   const [formData, setFormData] = useState<Record<string, any>>({})
   const [loading, setLoading] = useState(true)
@@ -211,7 +212,7 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
     ;(async () => {
       try {
         const { getDraftInspections } = await import("@/lib/offline-db")
-        const virtualId = `area_${executionId}_${serviceTypeCategory}`
+        const virtualId = `area_${serviceTypeId}`
         const drafts = await getDraftInspections(executionId)
         if (cancelled || !drafts || drafts.length === 0) return
         const match = drafts.find((d) => d.deviceId === virtualId)
@@ -222,7 +223,7 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
       } catch { /* ignore */ }
     })()
     return () => { cancelled = true }
-  }, [executionId, serviceTypeCategory])
+  }, [executionId, serviceTypeId, serviceTypeCategory])
 
   // ── Debounced auto-save to IndexedDB ──────────────────────────────────────
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -236,7 +237,7 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
     autoSaveTimerRef.current = setTimeout(async () => {
       try {
         const { saveDraftInspection } = await import("@/lib/offline-db")
-        const virtualId = `area_${executionId}_${serviceTypeCategory}`
+        const virtualId = `area_${serviceTypeId}`
         await saveDraftInspection(executionId, virtualId, serviceTypeName || serviceTypeCategory, formData)
         setDraftSaved(true)
         setTimeout(() => setDraftSaved(false), 2000)
@@ -246,7 +247,7 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
     return () => {
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
     }
-  }, [formData, executionId, serviceTypeCategory, loading])
+  }, [formData, executionId, serviceTypeId, serviceTypeCategory, loading])
 
   // ── Warn before leaving with unsaved changes ──────────────────────────────
   const hasUnsavedRef = useRef(false)
@@ -362,7 +363,7 @@ export function AreaServiceForm({ executionId, serviceTypeCategory, serviceTypeN
       return
     }
 
-    const virtualId = `area_${executionId}_${serviceTypeCategory}`
+    const virtualId = `area_${serviceTypeId}`
 
     if (!navigator.onLine) {
       await saveDraftInspection(executionId, virtualId, serviceTypeName || serviceTypeCategory, formData)

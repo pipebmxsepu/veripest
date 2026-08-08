@@ -917,17 +917,30 @@ export async function saveDeviceInspectionV4(
   const rawGrams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
   const baitGramsUsed = rawGrams1 + rawGrams2
 
-  // Check if a row already exists for this execution + device pair
-  const { data: existing } = await supabase
+  // Tratamientos de area (Desinsectación química / Higienizado /
+  // Sanitizado): no tienen un client_location_devices real, asi que
+  // device_id (uuid con FK a esa tabla) no puede guardar su identificador.
+  // AreaServiceForm arma este deviceId como "area_<service_type_id>" -- se
+  // guarda en area_service_type_id en vez de device_id. Antes se intentaba
+  // meter el string completo en device_id, la insercion fallaba siempre
+  // (invalid input syntax for type uuid) y el formulario de area nunca
+  // llegaba a la base de datos.
+  const areaServiceTypeId = deviceId.startsWith("area_") ? deviceId.slice("area_".length) : null
+
+  // Check if a row already exists for this execution + device (or area) pair
+  const existingQuery = supabase
     .from("device_inspections")
     .select("id")
     .eq("service_execution_id", serviceExecutionId)
-    .eq("device_id", deviceId)
-    .maybeSingle()
+  const { data: existing } = await (areaServiceTypeId
+    ? existingQuery.eq("area_service_type_id", areaServiceTypeId)
+    : existingQuery.eq("device_id", deviceId)
+  ).maybeSingle()
 
   const payload = {
     service_execution_id: serviceExecutionId,
-    device_id: deviceId,
+    device_id: areaServiceTypeId ? null : deviceId,
+    area_service_type_id: areaServiceTypeId,
     custom_data: formData,
     units_consumed: unitsConsumed,
     bait_grams_used: baitGramsUsed,
