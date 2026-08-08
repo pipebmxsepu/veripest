@@ -16,12 +16,16 @@ applyPlugin(jsPDF)
 declare module "jspdf" {
   interface jsPDF {
     autoTable: (options: any) => jsPDF
+    lastAutoTable: { finalY: number }
   }
 }
 
+const BRAND_COLOR: [number, number, number] = [0, 100, 150]
+const FOOTER_COLOR: [number, number, number] = [0, 120, 100]
+
 export class CertificateGenerator {
   private doc: jsPDF
-  private readonly MARGIN = 20
+  private readonly MARGIN = 18
   private readonly PAGE_WIDTH = 210 // A4 width in mm
   private readonly PAGE_HEIGHT = 297 // A4 height in mm
   private currentY = this.MARGIN
@@ -34,20 +38,17 @@ export class CertificateGenerator {
     })
   }
 
-  // Generate simplified certificate for client
+  // ─── Certificado formal (documento legal, respaldado por el Responsable
+  // Técnico de la empresa) ──────────────────────────────────────────────
   generateSimplifiedCertificate(data: CertificateData): Blob {
-    this.addHeader(data)
-    this.addTitle("Certificado por Aplicación de Servicios de Saneamiento Ambiental")
-    this.addFolioNumber(data.folioNumber)
-    this.addSpacer(10)
+    this.addHeader(data, "Certificado por Aplicación de Servicios de Saneamiento Ambiental")
+    this.addSpacer(6)
 
-    // Introduction text
     this.addBodyText(
-      `Se entrega el presente certificado por prestación de servicios de saneamiento ambiental en el siguiente inmueble:`,
+      `Se otorga el presente certificado por prestación de servicios de saneamiento ambiental en el siguiente inmueble:`,
     )
     this.addSpacer(5)
 
-    // Two columns: Property and Owner
     this.addTwoColumnSection(
       {
         title: "Identificación del Inmueble Tratado",
@@ -61,25 +62,36 @@ export class CertificateGenerator {
         title: "Identificación del Propietario",
         items: [
           { label: "Nombre/Razón Social", value: data.propertyOwner },
+          { label: "RUT", value: data.clientRUT || "—" },
           { label: "Dirección", value: data.propertyOwnerAddress },
         ],
       },
     )
 
-    this.addSpacer(8)
+    this.addSpacer(6)
 
-    // Service details
-    this.addSectionTitle("Entidad que Solicita el Trabajo")
-    this.addBodyText(`Nombre: ${data.clientName}`)
-    this.addSpacer(5)
+    this.addTwoColumnSection(
+      {
+        title: "Entidad o Persona que Solicitó el Trabajo",
+        items: [{ label: "Nombre", value: data.requestedByName }],
+      },
+      {
+        title: "Diagnóstico Previo",
+        items: [
+          { label: "Especies a controlar", value: data.pestSpecies || "Sin diagnóstico registrado" },
+          { label: "Grado de infestación", value: data.infestationGrade || "—" },
+        ],
+      },
+    )
 
-    // Treatment info
+    this.addSpacer(6)
+
     this.addTwoColumnSection(
       {
         title: "Tratamientos Realizados",
         items: [
-          { label: "", value: data.treatmentType },
-          { label: "Lugares Tratados", value: data.areasTreated.join(", ") },
+          { label: "", value: data.serviceCategoryNames.length ? data.serviceCategoryNames.join(", ") : data.treatmentType },
+          { label: "Lugares Tratados", value: data.areasTreated.length ? data.areasTreated.join(", ") : "Interior, Exterior" },
         ],
       },
       {
@@ -94,34 +106,121 @@ export class CertificateGenerator {
 
     this.addSpacer(8)
 
-    // Products table
-    this.addSectionTitle("Tratamiento de Desinsectación")
-    this.addProductsTable(data.productApplications)
+    // Una tabla por tratamiento (Desratización, Higienización, etc.) en
+    // vez de una unica lista generica -- igual que el certificado de
+    // referencia. Cuando no hay categoria conocida, todo cae bajo un solo
+    // grupo "Tratamiento Aplicado".
+    if (data.productApplicationsByTreatment.length > 0) {
+      for (const group of data.productApplicationsByTreatment) {
+        this.ensureSpace(30)
+        this.addSectionTitle(group.treatmentName)
+        this.addProductsTable(group.products)
+        this.addSpacer(4)
+      }
+    }
 
-    this.addSpacer(8)
-
-    // Observations
+    this.ensureSpace(20)
     this.addSectionTitle("Observaciones")
     this.addBodyText(data.observations, true)
+    this.addSpacer(6)
 
-    this.addSpacer(8)
-
-    // Recommendations
     this.addSectionTitle("Recomendaciones")
     this.addBodyText(data.recommendations, true)
+    this.addSpacer(6)
 
-    this.addSpacer(8)
-
-    // Tiempo de reingreso — informacion de seguridad, se muestra siempre
-    // que exista al menos un tratamiento de area con este dato.
     this.addReentryTimes(data.reentryTimes)
 
-    this.addSpacer(15)
+    this.ensureSpace(45)
+    this.addSpacer(10)
+    this.addCertificateSignature(data)
+    this.addLegalDisclaimer()
+    this.addFooter(data)
 
-    // Signatures section
-    this.addSignatures(data)
+    return this.doc.output("blob")
+  }
 
-    // Footer
+  // ─── Reporte de Servicio (documento operativo: GPS, insumos, 3 firmas) ──
+  generateServiceReport(data: CertificateData): Blob {
+    this.addHeader(data, "Reporte de Servicio")
+    this.addSpacer(6)
+
+    this.addTwoColumnSection(
+      {
+        title: "Cliente",
+        items: [
+          { label: "", value: data.clientName },
+          { label: "Razón Social", value: data.propertyOwner },
+          { label: "RUT", value: data.clientRUT || "—" },
+          { label: "Dirección", value: data.propertyAddress },
+        ],
+      },
+      {
+        title: "Servicio",
+        items: [
+          { label: "Fecha", value: data.serviceDate },
+          { label: "Tipo", value: data.serviceCategoryNames.length ? data.serviceCategoryNames.join(", ") : data.treatmentType },
+          { label: "Metodología", value: "M.I.P (Manejo Integrado de Plagas)" },
+        ],
+      },
+    )
+
+    this.addSpacer(6)
+
+    // GPS de inicio y termino -- prueba de presencia fisica del tecnico en
+    // terreno, capturado por su celular pero antes nunca se mostraba en
+    // ningun documento.
+    const gpsItems: { label: string; value: string }[] = []
+    if (data.gpsVerification) {
+      const g = data.gpsVerification
+      gpsItems.push({ label: "Inicio", value: `${g.timestamp || "—"}  (${g.latitude.toFixed(6)}, ${g.longitude.toFixed(6)})` })
+    }
+    if (data.gpsVerificationEnd) {
+      const g = data.gpsVerificationEnd
+      gpsItems.push({ label: "Término", value: `${g.timestamp || "—"}  (${g.latitude.toFixed(6)}, ${g.longitude.toFixed(6)})` })
+    }
+    if (gpsItems.length > 0) {
+      this.addSectionTitle("Verificación GPS de la Visita")
+      for (const item of gpsItems) {
+        this.doc.setFontSize(8)
+        this.doc.setFont("helvetica", "bold")
+        this.doc.text(`${item.label}:`, this.MARGIN, this.currentY)
+        this.doc.setFont("helvetica", "normal")
+        this.doc.text(item.value, this.MARGIN + 20, this.currentY)
+        this.currentY += 4.5
+      }
+      this.addSpacer(4)
+    }
+
+    if (data.pestSpecies || data.infestationGrade) {
+      this.addSectionTitle("Diagnóstico Técnico")
+      this.addBodyText(`Especies a controlar: ${data.pestSpecies || "—"}`, true)
+      this.addBodyText(`Grado de infestación: ${data.infestationGrade || "—"}`, true)
+      this.addSpacer(4)
+    }
+
+    if (data.productApplicationsByTreatment.length > 0) {
+      for (const group of data.productApplicationsByTreatment) {
+        this.ensureSpace(30)
+        this.addSectionTitle(group.treatmentName)
+        this.addProductsTable(group.products)
+        this.addSpacer(4)
+      }
+    }
+
+    this.ensureSpace(20)
+    this.addSectionTitle("Actividades Realizadas")
+    this.addBodyText(data.observations, true)
+    this.addSpacer(4)
+
+    this.addSectionTitle("Recomendaciones y/o Observaciones")
+    this.addBodyText(data.recommendations, true)
+    this.addSpacer(6)
+
+    this.addReentryTimes(data.reentryTimes)
+
+    this.ensureSpace(55)
+    this.addSpacer(10)
+    this.addThreeSignatures(data)
     this.addFooter(data)
 
     return this.doc.output("blob")
@@ -136,12 +235,10 @@ export class CertificateGenerator {
       format: "a4",
     })
 
-    this.addHeader(data)
-    this.addTitle(`Monitoreos - ${data.serviceType}`)
-    this.addFolioNumber(data.folioNumber)
-    this.addSpacer(5)
+    this.addHeader(data, `Monitoreos - ${data.serviceType}`)
+    this.addSpacer(3)
     this.addBodyText(`Estación ${data.clientName}`)
-    this.addSpacer(8)
+    this.addSpacer(6)
 
     this.addReentryTimes(data.reentryTimes)
 
@@ -154,43 +251,77 @@ export class CertificateGenerator {
     return this.doc.output("blob")
   }
 
-  private addHeader(data: CertificateData) {
-    // Company logo (if available)
+  private addHeader(data: CertificateData, title: string) {
+    let leftY = this.MARGIN
+
+    // Logo (si la empresa cargo uno en Ajustes)
     if (data.companyLogo) {
-      this.doc.addImage(data.companyLogo, "PNG", this.MARGIN, this.MARGIN, 30, 20)
+      try {
+        this.doc.addImage(data.companyLogo, "PNG", this.MARGIN, leftY, 24, 16)
+      } catch {
+        // Formato de imagen no soportado por jsPDF (ej. SVG) -- se omite
+        // silenciosamente, el resto del encabezado sigue funcionando.
+      }
     }
 
-    // Company info (right aligned)
-    this.doc.setFontSize(12)
+    const textX = data.companyLogo ? this.MARGIN + 28 : this.MARGIN
+    this.doc.setFontSize(10)
     this.doc.setFont("helvetica", "bold")
-    this.doc.text(data.companyName, this.PAGE_WIDTH - this.MARGIN, this.MARGIN + 5, { align: "right" })
+    this.doc.text(data.companyName, textX, leftY + 4)
 
-    this.doc.setFontSize(9)
+    this.doc.setFontSize(7.5)
     this.doc.setFont("helvetica", "normal")
-    this.doc.text(data.companyRUT, this.PAGE_WIDTH - this.MARGIN, this.MARGIN + 10, { align: "right" })
-    this.doc.text(data.companyAddress, this.PAGE_WIDTH - this.MARGIN, this.MARGIN + 14, { align: "right" })
+    this.doc.text(`RUT: ${data.companyRUT}`, textX, leftY + 8.5)
+    this.doc.text(data.companyAddress, textX, leftY + 12.5)
+    this.doc.text(`Tel: ${data.companyPhone}`, textX, leftY + 16.5)
 
-    this.currentY = this.MARGIN + 25
-  }
+    let legalY = leftY + 21
+    if (data.sanitaryResolution) {
+      this.doc.setFont("helvetica", "bold")
+      this.doc.text("Resoluciones Sanitarias:", textX, legalY)
+      this.doc.setFont("helvetica", "normal")
+      const resLine = `N° ${data.sanitaryResolution.number}${data.sanitaryResolution.authority ? " " + data.sanitaryResolution.authority : ""}${data.sanitaryResolution.date ? " del " + data.sanitaryResolution.date : ""}`
+      const resLines = this.doc.splitTextToSize(resLine, 80)
+      this.doc.text(resLines, textX, legalY + 3.5)
+      legalY += 3.5 + resLines.length * 3.2
+    }
+    if (data.legalRepresentative) {
+      this.doc.setFont("helvetica", "bold")
+      this.doc.text("Representante Legal:", textX, legalY)
+      this.doc.setFont("helvetica", "normal")
+      this.doc.text(
+        `${data.legalRepresentative.name}${data.legalRepresentative.rut ? " RUT: " + data.legalRepresentative.rut : ""}`,
+        textX,
+        legalY + 3.5,
+      )
+      legalY += 7
+    }
 
-  private addTitle(title: string) {
-    this.doc.setFontSize(14)
+    // Titulo + folio, alineados a la derecha
+    this.doc.setFontSize(13)
     this.doc.setFont("helvetica", "bold")
-    this.doc.text(title, this.PAGE_WIDTH / 2, this.currentY, { align: "center" })
-    this.currentY += 8
-  }
+    const titleLines = this.doc.splitTextToSize(title, 78)
+    this.doc.text(titleLines, this.PAGE_WIDTH - this.MARGIN, this.MARGIN + 6, { align: "right" })
 
-  private addFolioNumber(folio: string) {
     this.doc.setFontSize(11)
-    this.doc.setFont("helvetica", "bold")
-    this.doc.text(`Folio N° ${folio}`, this.PAGE_WIDTH / 2, this.currentY, { align: "center" })
-    this.currentY += 8
+    this.doc.text(
+      `Folio N° ${data.folioNumber}`,
+      this.PAGE_WIDTH - this.MARGIN,
+      this.MARGIN + 6 + titleLines.length * 5.5 + 4,
+      { align: "right" },
+    )
+
+    this.currentY = Math.max(legalY, this.MARGIN + 30) + 2
+    this.doc.setDrawColor(...BRAND_COLOR)
+    this.doc.setLineWidth(0.4)
+    this.doc.line(this.MARGIN, this.currentY, this.PAGE_WIDTH - this.MARGIN, this.currentY)
+    this.currentY += 6
   }
 
   private addSectionTitle(title: string) {
     this.doc.setFontSize(10)
     this.doc.setFont("helvetica", "bold")
-    this.doc.setTextColor(0, 100, 150)
+    this.doc.setTextColor(...BRAND_COLOR)
     this.doc.text(title, this.MARGIN, this.currentY)
     this.doc.setTextColor(0, 0, 0)
     this.currentY += 6
@@ -215,7 +346,7 @@ export class CertificateGenerator {
     // Left column
     this.doc.setFontSize(9)
     this.doc.setFont("helvetica", "bold")
-    this.doc.setTextColor(0, 100, 150)
+    this.doc.setTextColor(...BRAND_COLOR)
     this.doc.text(leftColumn.title, this.MARGIN, this.currentY)
 
     this.currentY += 5
@@ -228,7 +359,7 @@ export class CertificateGenerator {
         this.doc.text(`${item.label}:`, this.MARGIN, this.currentY)
       }
       this.doc.setFont("helvetica", "normal")
-      const textLines = this.doc.splitTextToSize(item.value, columnWidth - 5)
+      const textLines = this.doc.splitTextToSize(item.value || "—", columnWidth - 5)
       this.doc.text(textLines, this.MARGIN + (item.label ? 35 : 0), this.currentY)
       this.currentY += textLines.length * 4
     })
@@ -237,7 +368,7 @@ export class CertificateGenerator {
     const rightY = startY
     this.doc.setFontSize(9)
     this.doc.setFont("helvetica", "bold")
-    this.doc.setTextColor(0, 100, 150)
+    this.doc.setTextColor(...BRAND_COLOR)
     this.doc.text(rightColumn.title, this.PAGE_WIDTH / 2 + 5, rightY)
 
     let tempY = rightY + 5
@@ -250,7 +381,7 @@ export class CertificateGenerator {
         this.doc.text(`${item.label}:`, this.PAGE_WIDTH / 2 + 5, tempY)
       }
       this.doc.setFont("helvetica", "normal")
-      const textLines = this.doc.splitTextToSize(item.value, columnWidth - 5)
+      const textLines = this.doc.splitTextToSize(item.value || "—", columnWidth - 5)
       this.doc.text(textLines, this.PAGE_WIDTH / 2 + 5 + (item.label ? 35 : 0), tempY)
       tempY += textLines.length * 4
     })
@@ -261,22 +392,36 @@ export class CertificateGenerator {
   private addProductsTable(
     products: Array<{
       productName: string
+      brand: string
+      ispRegistry: string
+      presentation: string
+      dose: string
       activeIngredient: string
       concentration: string
       quantity: string
+      applicationArea: string
     }>,
   ) {
     this.doc.autoTable({
       startY: this.currentY,
-      head: [["Nombre", "Ingrediente Activo", "Concentración", "Cantidad"]],
-      body: products.map((p) => [p.productName, p.activeIngredient, p.concentration, p.quantity]),
+      head: [["Nombre comercial", "Registro ISP", "Presentación", "Dosis aplicada", "Ingrediente activo", "Concentración", "Área tratada", "Cantidad"]],
+      body: products.map((p) => [
+        p.productName,
+        p.ispRegistry || "Genérico",
+        p.presentation || "—",
+        p.dose || "—",
+        p.activeIngredient || "Genérico",
+        p.concentration || "Genérico",
+        p.applicationArea || "—",
+        p.quantity,
+      ]),
       theme: "grid",
-      headStyles: { fillColor: [0, 100, 150], fontSize: 9, fontStyle: "bold" },
-      bodyStyles: { fontSize: 8 },
+      headStyles: { fillColor: BRAND_COLOR, fontSize: 7.5, fontStyle: "bold", halign: "center" },
+      bodyStyles: { fontSize: 7.5 },
       margin: { left: this.MARGIN, right: this.MARGIN },
     })
 
-    this.currentY = (this.doc as any).lastAutoTable.finalY + 5
+    this.currentY = this.doc.lastAutoTable.finalY + 5
   }
 
   // Tiempo de reingreso: informacion de seguridad para el cliente (cuando
@@ -286,6 +431,7 @@ export class CertificateGenerator {
   private addReentryTimes(reentryTimes: CertificateData["reentryTimes"]) {
     if (!reentryTimes || reentryTimes.length === 0) return
 
+    this.ensureSpace(10 + reentryTimes.length * 5)
     this.addSectionTitle("Tiempo de Reingreso")
     const boxY = this.currentY
     const boxHeight = 4 + reentryTimes.length * 5
@@ -335,7 +481,7 @@ export class CertificateGenerator {
     ])
 
     // Calculate totals
-    const totalDevices = inspections.length
+    const totalDevices = inspections.length || 1
     const totalPresent = inspections.filter((i) => i.stationPresent).length
     const totalActivity = inspections.filter((i) => i.activityPresent).length
     const avgConsumption = (inspections.reduce((sum, i) => sum + i.consumptionPercentage, 0) / totalDevices).toFixed(2)
@@ -393,7 +539,7 @@ export class CertificateGenerator {
       body: tableData,
       theme: "grid",
       headStyles: {
-        fillColor: [0, 100, 150],
+        fillColor: BRAND_COLOR,
         fontSize: 7,
         fontStyle: "bold",
         halign: "center",
@@ -429,70 +575,111 @@ export class CertificateGenerator {
       },
     })
 
-    this.currentY = (this.doc as any).lastAutoTable.finalY + 5
+    this.currentY = this.doc.lastAutoTable.finalY + 5
   }
 
-  private addSignatures(data: CertificateData) {
+  // Firma del Responsable Técnico -- el certificado formal (documento
+  // legal) solo lo respalda el Responsable Técnico de la empresa (ej.
+  // Ingeniero Agrónomo), no el técnico que ejecuto el servicio en terreno
+  // ni el cliente. Si la empresa aun no configuro su Responsable Técnico
+  // en Ajustes, se usa el técnico de terreno como respaldo para no dejar
+  // el certificado sin firma.
+  private addCertificateSignature(data: CertificateData) {
     const signatureY = this.currentY
-    const leftX = this.MARGIN + 20
-    const rightX = this.PAGE_WIDTH - this.MARGIN - 60
+    const centerX = this.PAGE_WIDTH / 2
 
-    // QR Code (left side)
     if (data.qrCodeUrl) {
       this.doc.addImage(data.qrCodeUrl, "PNG", this.MARGIN, signatureY, 25, 25)
       this.doc.setFontSize(6)
-      this.doc.text("Escanea el código para validar la", this.MARGIN, signatureY + 28)
-      this.doc.text("autenticidad de este certificado", this.MARGIN, signatureY + 31)
+      this.doc.text("Escanee para descargar y validar la", this.MARGIN, signatureY + 28)
+      this.doc.text("autenticidad de este documento", this.MARGIN, signatureY + 31)
     }
 
-    // Technician signature (center-left)
-    if (data.technicianSignature) {
-      this.doc.addImage(data.technicianSignature, "PNG", leftX, signatureY - 5, 40, 20)
+    const signer = data.technicalManager || { name: data.technicianName, rut: "", title: data.technicianTitle }
+    if (data.technicianSignature && !data.technicalManager) {
+      this.doc.addImage(data.technicianSignature, "PNG", centerX - 20, signatureY - 5, 40, 20)
     }
     this.doc.setFontSize(9)
     this.doc.setFont("helvetica", "bold")
-    this.doc.text(data.technicianName, leftX + 20, signatureY + 20, { align: "center" })
+    this.doc.text(signer.name, centerX, signatureY + 20, { align: "center" })
     this.doc.setFontSize(8)
     this.doc.setFont("helvetica", "normal")
-    this.doc.text(data.technicianTitle, leftX + 20, signatureY + 24, { align: "center" })
-
-    // Client signature (center-right)
-    if (data.clientSignature) {
-      this.doc.addImage(data.clientSignature, "PNG", rightX, signatureY - 5, 40, 20)
-    }
-    this.doc.setFontSize(9)
-    this.doc.setFont("helvetica", "bold")
-    this.doc.text(data.clientName, rightX + 20, signatureY + 20, { align: "center" })
-    this.doc.setFontSize(8)
-    this.doc.setFont("helvetica", "normal")
-    this.doc.text(data.clientPosition, rightX + 20, signatureY + 24, { align: "center" })
+    if (signer.rut) this.doc.text(`RUT: ${signer.rut}`, centerX, signatureY + 24, { align: "center" })
+    this.doc.text(signer.title, centerX, signatureY + (signer.rut ? 28 : 24), { align: "center" })
 
     this.currentY = signatureY + 35
+  }
 
-    // Verificación GPS: prueba de que el técnico estuvo físicamente en el
-    // lugar al iniciar el servicio. Se captura desde el celular del técnico
-    // pero antes nunca llegaba al documento que recibe el cliente.
-    if (data.gpsVerification) {
-      const g = data.gpsVerification
-      this.doc.setFontSize(6)
+  // Tres firmas (Técnico Aplicador, Responsable Técnico, y quien Recibe el
+  // servicio) -- formato del Reporte de Servicio, distinto del certificado
+  // formal que solo lleva la firma del Responsable Técnico.
+  private addThreeSignatures(data: CertificateData) {
+    const signatureY = this.currentY
+    const colWidth = (this.PAGE_WIDTH - 2 * this.MARGIN) / 3
+    const cols = [
+      {
+        x: this.MARGIN + colWidth / 2,
+        name: data.technicianName,
+        subtitle: data.technicianTitle,
+        signature: data.technicianSignature,
+      },
+      {
+        x: this.MARGIN + colWidth + colWidth / 2,
+        name: data.technicalManager?.name || "",
+        subtitle: data.technicalManager?.title || "",
+        signature: undefined,
+      },
+      {
+        x: this.MARGIN + 2 * colWidth + colWidth / 2,
+        name: data.clientName,
+        subtitle: `${data.clientPosition} · Recibe`,
+        signature: data.clientSignature,
+      },
+    ]
+
+    for (const col of cols) {
+      if (!col.name) continue
+      if (col.signature) {
+        this.doc.addImage(col.signature, "PNG", col.x - 20, signatureY - 5, 40, 20)
+      }
+      this.doc.setFontSize(8.5)
+      this.doc.setFont("helvetica", "bold")
+      this.doc.text(col.name, col.x, signatureY + 20, { align: "center" })
+      this.doc.setFontSize(7.5)
       this.doc.setFont("helvetica", "normal")
-      this.doc.setTextColor(100, 100, 100)
-      const coords = `${g.latitude.toFixed(5)}, ${g.longitude.toFixed(5)}`
-      const when = g.timestamp ? ` · ${g.timestamp}` : ""
-      this.doc.text(
-        `Visita verificada por GPS: ${coords}${when}`,
-        this.PAGE_WIDTH / 2,
-        this.currentY,
-        { align: "center" },
-      )
-      this.doc.setTextColor(0, 0, 0)
-      this.currentY += 4
+      this.doc.text(col.subtitle, col.x, signatureY + 24, { align: "center" })
     }
+
+    this.currentY = signatureY + 32
+
+    if (data.qrCodeUrl) {
+      this.doc.addImage(data.qrCodeUrl, "PNG", this.MARGIN, this.currentY, 20, 20)
+      this.doc.setFontSize(6)
+      this.doc.text("Escanee para descargar y validar", this.MARGIN, this.currentY + 23)
+      this.doc.text("la autenticidad de este documento", this.MARGIN, this.currentY + 26)
+      this.currentY += 30
+    }
+  }
+
+  // Advertencia legal contra falsificacion -- presente en el certificado
+  // de referencia (articulos 193, 197 y 198 del Codigo Penal), ausente
+  // por completo en nuestro documento hasta ahora.
+  private addLegalDisclaimer() {
+    this.ensureSpace(10)
+    this.doc.setFontSize(6)
+    this.doc.setFont("helvetica", "bold")
+    this.doc.setTextColor(120, 0, 0)
+    const text =
+      "LA ADULTERACIÓN O FALSIFICACIÓN DE ESTE CERTIFICADO Y EL USO DE UN CERTIFICADO FALSO, ES UN DELITO PENADO POR LA LEY, DESCRITO EN LOS ARTÍCULOS 193, 197 Y 198 DEL CÓDIGO PENAL"
+    const lines = this.doc.splitTextToSize(text, this.PAGE_WIDTH - 2 * this.MARGIN)
+    this.doc.text(lines, this.PAGE_WIDTH / 2, this.currentY, { align: "center" })
+    this.doc.setTextColor(0, 0, 0)
+    this.currentY += lines.length * 3
   }
 
   private addFooter(data: CertificateData) {
     // Green footer bar
-    this.doc.setFillColor(0, 120, 100)
+    this.doc.setFillColor(...FOOTER_COLOR)
     this.doc.rect(0, this.PAGE_HEIGHT - 15, this.PAGE_WIDTH, 15, "F")
 
     // Footer text
@@ -511,10 +698,21 @@ export class CertificateGenerator {
       this.PAGE_HEIGHT - 3,
       { align: "center" },
     )
+    this.doc.setTextColor(0, 0, 0)
   }
 
   private addSpacer(space: number) {
     this.currentY += space
+  }
+
+  // Salto de pagina manual cuando no queda suficiente espacio vertical
+  // para el proximo bloque -- sin esto, tablas largas o el bloque de
+  // firmas podian quedar cortados a mitad en el borde inferior de la hoja.
+  private ensureSpace(needed: number) {
+    if (this.currentY + needed > this.PAGE_HEIGHT - 20) {
+      this.doc.addPage()
+      this.currentY = this.MARGIN
+    }
   }
 }
 

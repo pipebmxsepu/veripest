@@ -44,7 +44,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
   const [generating, setGenerating] = useState(false)
   const [certGenerated, setCertGenerated] = useState(service.certificate_generated || false)
 
-  async function handleGenerate(detailed = false) {
+  async function handleGenerate(docType: "simple" | "detailed" | "reporte" = "simple") {
     if (!service?.execution_id) { toast.error("Sin ejecución registrada"); return }
     setGenerating(true)
     try {
@@ -61,13 +61,20 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
 
       let blob: Blob
       let fileName: string
-      if (detailed) {
+      if (docType === "detailed") {
         const { success, data, error } = await getDetailedCertificateData(service.execution_id)
         if (!success || !data) { toast.error(error || "Error al obtener datos"); return }
         const { CertificateGenerator } = await import("@/lib/pdf/certificate-generator")
         const gen = new CertificateGenerator()
         blob = gen.generateDetailedCertificate({ ...data, folioNumber: folioValue, qrCodeUrl })
         fileName = `Certificado-Detallado-${folioValue}.pdf`
+      } else if (docType === "reporte") {
+        const { success, data, error } = await getCertificateData(service.execution_id)
+        if (!success || !data) { toast.error(error || "Error al obtener datos"); return }
+        const { CertificateGenerator } = await import("@/lib/pdf/certificate-generator")
+        const gen = new CertificateGenerator()
+        blob = gen.generateServiceReport({ ...data, folioNumber: folioValue, qrCodeUrl })
+        fileName = `Reporte-Servicio-${folioValue}.pdf`
       } else {
         const { success, data, error } = await getCertificateData(service.execution_id)
         if (!success || !data) { toast.error(error || "Error al obtener datos"); return }
@@ -162,13 +169,17 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
         )}
         <Separator />
         <div className="space-y-2">
-          <Button size="sm" className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white" onClick={() => handleGenerate(false)} disabled={generating}>
+          <Button size="sm" className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white" onClick={() => handleGenerate("simple")} disabled={generating}>
             {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-            Certificado Simplificado
+            Certificado
           </Button>
-          <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => handleGenerate(true)} disabled={generating}>
+          <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => handleGenerate("reporte")} disabled={generating}>
             {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-            Certificado Detallado
+            Reporte de Servicio
+          </Button>
+          <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => handleGenerate("detailed")} disabled={generating}>
+            {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
+            Monitoreo Detallado
           </Button>
         </div>
       </div>
@@ -237,13 +248,17 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
         </div>
 
         <div className="space-y-2">
-          <Button size="sm" className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white" onClick={() => handleGenerate(false)} disabled={generating}>
+          <Button size="sm" className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white" onClick={() => handleGenerate("simple")} disabled={generating}>
             {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-            Descargar simplificado
+            Descargar certificado
           </Button>
-          <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => handleGenerate(true)} disabled={generating}>
+          <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => handleGenerate("reporte")} disabled={generating}>
             {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-            Descargar detallado
+            Descargar reporte de servicio
+          </Button>
+          <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => handleGenerate("detailed")} disabled={generating}>
+            {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
+            Descargar monitoreo detallado
           </Button>
         </div>
 

@@ -151,7 +151,7 @@ export function ServiceCompletionWizard({
     else onBack()
   }
 
-  async function handleGenerate(detailed = false) {
+  async function handleGenerate(docType: "simple" | "detailed" | "reporte" = "simple") {
     if (!service?.execution_id) { toast.error("Sin ejecución registrada"); return }
     setGenerating(true)
     try {
@@ -165,13 +165,20 @@ export function ServiceCompletionWizard({
 
       let blob: Blob
       let fileName: string
-      if (detailed) {
+      if (docType === "detailed") {
         const { success, data, error } = await getDetailedCertificateData(service.execution_id)
         if (!success || !data) { toast.error(error || "Error al obtener datos"); return }
         const { CertificateGenerator } = await import("@/lib/pdf/certificate-generator")
         const gen = new CertificateGenerator()
         blob = gen.generateDetailedCertificate({ ...data, folioNumber: folioValue, qrCodeUrl })
         fileName = `Certificado-Detallado-${folioValue}.pdf`
+      } else if (docType === "reporte") {
+        const { success, data, error } = await getCertificateData(service.execution_id)
+        if (!success || !data) { toast.error(error || "Error al obtener datos"); return }
+        const { CertificateGenerator } = await import("@/lib/pdf/certificate-generator")
+        const gen = new CertificateGenerator()
+        blob = gen.generateServiceReport({ ...data, folioNumber: folioValue, qrCodeUrl })
+        fileName = `Reporte-Servicio-${folioValue}.pdf`
       } else {
         const { success, data, error } = await getCertificateData(service.execution_id)
         if (!success || !data) { toast.error(error || "Error al obtener datos"); return }
@@ -385,28 +392,39 @@ export function ServiceCompletionWizard({
 
           {/* Download buttons */}
           <div className="space-y-3">
-            <p className="text-sm font-medium">Descargar certificado</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <p className="text-sm font-medium">Descargar documentos</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <Button
                 size="lg"
                 className="bg-[#1a1a2e] hover:bg-[#141428] text-white h-auto py-4 flex-col gap-1"
-                onClick={() => handleGenerate(false)}
+                onClick={() => handleGenerate("simple")}
                 disabled={generating}
               >
                 {generating ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />}
-                <span className="font-semibold">Certificado simplificado</span>
-                <span className="text-xs opacity-80 font-normal">Resumen para el cliente</span>
+                <span className="font-semibold">Certificado</span>
+                <span className="text-xs opacity-80 font-normal">Documento legal para el cliente</span>
               </Button>
               <Button
                 size="lg"
                 variant="outline"
                 className="h-auto py-4 flex-col gap-1"
-                onClick={() => handleGenerate(true)}
+                onClick={() => handleGenerate("reporte")}
                 disabled={generating}
               >
                 {generating ? <Loader2 className="h-5 w-5 animate-spin" /> : <FileText className="h-5 w-5" />}
-                <span className="font-semibold">Certificado detallado</span>
-                <span className="text-xs text-muted-foreground font-normal">Con inspección de unidades</span>
+                <span className="font-semibold">Reporte de servicio</span>
+                <span className="text-xs text-muted-foreground font-normal">GPS, insumos y firmas</span>
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="h-auto py-4 flex-col gap-1"
+                onClick={() => handleGenerate("detailed")}
+                disabled={generating}
+              >
+                {generating ? <Loader2 className="h-5 w-5 animate-spin" /> : <FileText className="h-5 w-5" />}
+                <span className="font-semibold">Monitoreo detallado</span>
+                <span className="text-xs text-muted-foreground font-normal">Inspección por unidad</span>
               </Button>
             </div>
           </div>
