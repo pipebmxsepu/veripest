@@ -26,8 +26,15 @@ const FOOTER_COLOR: [number, number, number] = [0, 120, 100]
 export class CertificateGenerator {
   private doc: jsPDF
   private readonly MARGIN = 18
-  private readonly PAGE_WIDTH = 210 // A4 width in mm
-  private readonly PAGE_HEIGHT = 297 // A4 height in mm
+  // A4: 210x297 en portrait. Antes estos eran "readonly" fijos en 210/297
+  // incluso para generateDetailedCertificate, que crea el doc en landscape
+  // (297x210 reales) -- el pie de pagina se dibujaba en Y=297-15=282mm,
+  // fuera de una hoja que solo mide 210mm de alto (por eso no se veia), y
+  // el titulo del encabezado se alineaba a la derecha usando 210mm en vez
+  // de los 297mm reales, dejando todo el bloque de titulo/folio corrido
+  // hacia la izquierda. Ahora se recalculan segun la orientacion real.
+  private PAGE_WIDTH = 210
+  private PAGE_HEIGHT = 297
   private currentY = this.MARGIN
 
   constructor() {
@@ -41,6 +48,11 @@ export class CertificateGenerator {
   // ─── Certificado formal (documento legal, respaldado por el Responsable
   // Técnico de la empresa) ──────────────────────────────────────────────
   generateSimplifiedCertificate(data: CertificateData): Blob {
+    this.doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
+    this.PAGE_WIDTH = 210
+    this.PAGE_HEIGHT = 297
+    this.currentY = this.MARGIN
+
     this.addHeader(data, "Certificado por Aplicación de Servicios de Saneamiento Ambiental")
     this.addSpacer(6)
 
@@ -141,6 +153,11 @@ export class CertificateGenerator {
 
   // ─── Reporte de Servicio (documento operativo: GPS, insumos, 3 firmas) ──
   generateServiceReport(data: CertificateData): Blob {
+    this.doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
+    this.PAGE_WIDTH = 210
+    this.PAGE_HEIGHT = 297
+    this.currentY = this.MARGIN
+
     this.addHeader(data, "Reporte de Servicio")
     this.addSpacer(6)
 
@@ -228,12 +245,17 @@ export class CertificateGenerator {
 
   // Generate detailed certificate with device inspections
   generateDetailedCertificate(data: DetailedCertificateData): Blob {
-    // Landscape orientation for detailed report
+    // Landscape orientation for detailed report -- A4 real es 297x210 en
+    // landscape, no 210x297. Sin este cambio el pie de pagina y la firma
+    // se dibujaban fuera de los limites reales de la hoja.
     this.doc = new jsPDF({
       orientation: "landscape",
       unit: "mm",
       format: "a4",
     })
+    this.PAGE_WIDTH = 297
+    this.PAGE_HEIGHT = 210
+    this.currentY = this.MARGIN
 
     this.addHeader(data, `Monitoreos - ${data.serviceType}`)
     this.addSpacer(3)
@@ -244,6 +266,13 @@ export class CertificateGenerator {
 
     // Device inspections table
     this.addDeviceInspectionsTable(data.deviceInspections)
+
+    // Cierre con firma del Responsable Técnico + QR, igual que el
+    // certificado formal -- antes la tabla terminaba el documento sin
+    // ningun respaldo ni verificacion.
+    this.ensureSpace(40)
+    this.addSpacer(6)
+    this.addCertificateSignature(data)
 
     // Footer
     this.addFooter(data)
