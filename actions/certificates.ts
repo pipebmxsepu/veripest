@@ -51,14 +51,17 @@ export async function getCertificateData(executionId: string): Promise<{
     return { success: false, error: "Ejecución no encontrada" }
   }
 
-  // Get company info
-  const { data: profile } = await supabase
-    .from("user_profiles")
-    .select("company_id")
-    .eq("id", execution.executed_by)
+  // Get company info. Antes se buscaba via execution.executed_by, una
+  // columna que no existe en service_executions -- la lookup nunca
+  // encontraba nada y el certificado siempre mostraba el nombre/RUT/
+  // direccion de la empresa por defecto ("EcoSanPlagas"), sin importar cual
+  // empresa emitio el servicio. company_id ya viene en scheduled_services
+  // (incluido en el "*" del select principal), no hace falta un segundo viaje.
+  const { data: company } = await supabase
+    .from("companies")
+    .select("*")
+    .eq("id", execution.scheduled_services.company_id)
     .single()
-
-  const { data: company } = await supabase.from("companies").select("*").eq("id", profile?.company_id).single()
 
   // Get product applications
   const { data: applications } = await supabase
@@ -98,11 +101,14 @@ export async function getCertificateData(executionId: string): Promise<{
 
   const certificateData: CertificateData = {
     // Company info
-    companyName: company?.company_name || "EcoSanPlagas",
+    // Nombres de columna reales en "companies": name (no company_name),
+    // contact_phone (no phone), contact_email (no email) -- ninguno de los
+    // 3 leia el valor real antes de este fix.
+    companyName: company?.name || "EcoSanPlagas",
     companyRUT: company?.rut || "",
     companyAddress: company?.address || "",
-    companyPhone: company?.phone || "",
-    companyEmail: company?.email || "",
+    companyPhone: company?.contact_phone || "",
+    companyEmail: company?.contact_email || "",
 
     // Certificate info
     folioNumber,
@@ -290,14 +296,32 @@ export async function saveCertificateNumber(
 export async function finalizeService(executionId: string, serviceId: string) {
   const supabase = await createClient()
 
+  // trigger_update_technician_performance (en scheduled_services) espera
+  // NEW.started_at/NEW.completed_at para calcular metricas del tecnico --
+  // sin esto, "DATE_TRUNC('month', NULL)" revienta el NOT NULL de
+  // technician_performance.period_start y toda la validacion fallaba
+  // (ver migracion 20260808000001). scheduled_services no se actualizaba
+  // nunca con esas fechas; se copian desde el execution real.
+  const { data: execution } = await supabase
+    .from("service_executions")
+    .select("started_at, completed_at")
+    .eq("id", executionId)
+    .single()
+
+  const now = new Date().toISOString()
+
   const [execRes, svcRes] = await Promise.all([
     supabase
       .from("service_executions")
-      .update({ execution_status: "completed" })
+      .update({ execution_status: "completed", completed_at: execution?.completed_at || now })
       .eq("id", executionId),
     supabase
       .from("scheduled_services")
-      .update({ status: "completed" })
+      .update({
+        status: "completed",
+        started_at: execution?.started_at || now,
+        completed_at: execution?.completed_at || now,
+      })
       .eq("id", serviceId),
   ])
 
