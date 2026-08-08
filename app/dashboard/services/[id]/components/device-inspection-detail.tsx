@@ -124,7 +124,12 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
     }
   }
 
-  const inspected = inspections.filter((i) => i.status === "inspected")
+  // saveDeviceInspectionV4 guarda status="ok" (ver actions/service-execution.ts),
+  // nunca "inspected" -- ese valor no lo escribe nada. statusConfig ya
+  // mapeaba ambos al mismo badge "Inspeccionado", pero este conteo solo
+  // miraba "inspected" y por eso el encabezado siempre mostraba "0
+  // completadas" aunque las filas de abajo se vieran bien.
+  const inspected = inspections.filter((i) => i.status === "ok" || i.status === "inspected")
   const skipped   = inspections.filter((i) => i.status === "skipped")
   const pending   = inspections.filter((i) => i.status === "pending")
 
@@ -148,8 +153,16 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
       <div className="space-y-2">
         {inspections.map((insp) => {
           const device = insp.client_location_devices
-          const deviceNum = device?.device_number ?? "—"
-          const deviceName = device?.device_name ?? device?.device_types?.name ?? "Dispositivo"
+          // Tratamientos de area (Desinsectación química / Higienizado /
+          // Sanitizado) no tienen client_location_devices -- se guardan con
+          // area_service_type_id en vez de device_id (ver migracion
+          // 20260807000007_area_inspections_storage.sql). Antes esto
+          // mostraba "#— — Dispositivo" para cualquiera de los 3.
+          const isAreaTreatment = !device && insp.area_service_type_id
+          const deviceNum = isAreaTreatment ? "A" : device?.device_number ?? "—"
+          const deviceName = isAreaTreatment
+            ? insp.service_types?.name || "Tratamiento de área"
+            : device?.device_name ?? device?.device_types?.name ?? "Dispositivo"
           const zone = device?.location_zones?.name
           const location = device?.location_detail
           const cfg = statusConfig[insp.status] ?? statusConfig.pending

@@ -1463,6 +1463,7 @@ export async function getExecutionInspectionsForAdmin(executionId: string) {
     .select(`
       id,
       device_id,
+      area_service_type_id,
       status,
       custom_data,
       observations,
@@ -1484,6 +1485,9 @@ export async function getExecutionInspectionsForAdmin(executionId: string) {
         location_zones (
           name
         )
+      ),
+      service_types!device_inspections_area_service_type_id_fkey (
+        name
       )
     `)
     .eq("service_execution_id", executionId)
