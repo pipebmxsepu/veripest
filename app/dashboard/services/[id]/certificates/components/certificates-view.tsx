@@ -4,7 +4,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { FileText, Download, Loader2 } from "lucide-react"
-import { getCertificateData, getDetailedCertificateData } from "@/actions/certificates"
+import { getCertificateData, getDetailedCertificateData, saveCertificateNumber } from "@/actions/certificates"
 import { CertificateGenerator, downloadPDF } from "@/lib/pdf/certificate-generator"
 import { toast } from "sonner"
 
@@ -22,9 +22,20 @@ export default function CertificatesView({ serviceId, executionId }: { serviceId
         return
       }
 
+      const QRCode = (await import("qrcode")).default
+      const qrCodeUrl = await QRCode.toDataURL(`Certificado VeriPest N° ${data.folioNumber}`, { width: 200, margin: 1 })
+
       const generator = new CertificateGenerator()
-      const pdfBlob = generator.generateSimplifiedCertificate(data)
-      downloadPDF(pdfBlob, `Certificado-${data.folioNumber}.pdf`)
+      const pdfBlob = generator.generateSimplifiedCertificate({ ...data, qrCodeUrl })
+      const fileName = `Certificado-${data.folioNumber}.pdf`
+      downloadPDF(pdfBlob, fileName)
+
+      // Igual que en certificate-panel.tsx: sube el PDF para que el link
+      // del correo al cliente ("Descargar Certificado") tenga adonde
+      // apuntar, y guarda el folio.
+      const { uploadCertificatePDF } = await import("@/lib/upload-certificate")
+      const certificateUrl = await uploadCertificatePDF(executionId, pdfBlob, fileName)
+      await saveCertificateNumber(executionId, data.folioNumber, certificateUrl || undefined)
 
       toast.success("Certificado descargado")
     } catch (error) {
@@ -45,9 +56,17 @@ export default function CertificatesView({ serviceId, executionId }: { serviceId
         return
       }
 
+      const QRCode = (await import("qrcode")).default
+      const qrCodeUrl = await QRCode.toDataURL(`Certificado VeriPest N° ${data.folioNumber}`, { width: 200, margin: 1 })
+
       const generator = new CertificateGenerator()
-      const pdfBlob = generator.generateDetailedCertificate(data)
-      downloadPDF(pdfBlob, `Certificado-Detallado-${data.folioNumber}.pdf`)
+      const pdfBlob = generator.generateDetailedCertificate({ ...data, qrCodeUrl })
+      const fileName = `Certificado-Detallado-${data.folioNumber}.pdf`
+      downloadPDF(pdfBlob, fileName)
+
+      const { uploadCertificatePDF } = await import("@/lib/upload-certificate")
+      const certificateUrl = await uploadCertificatePDF(executionId, pdfBlob, fileName)
+      await saveCertificateNumber(executionId, data.folioNumber, certificateUrl || undefined)
 
       toast.success("Certificado detallado descargado")
     } catch (error) {

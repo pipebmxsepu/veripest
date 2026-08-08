@@ -22,17 +22,17 @@ export async function getCertificateData(executionId: string): Promise<{
         clients!inner (
           id,
           client_name,
-          business_name,
-          rut,
-          phone,
-          email,
+          fantasy_name,
+          client_rut,
+          contact_email,
+          contact_phone,
           address
         ),
         client_locations!inner (
           id,
           location_name,
           address,
-          property_type
+          location_type
         ),
         service_types (
           name,
@@ -116,11 +116,11 @@ export async function getCertificateData(executionId: string): Promise<{
     expirationDate: expirationDate.toLocaleDateString("es-CL"),
 
     // Client/Property info
-    clientName: client.business_name || client.client_name,
+    clientName: client.fantasy_name || client.client_name,
     propertyAddress: location.address,
     propertyOwner: client.client_name,
     propertyOwnerAddress: client.address || location.address,
-    propertyType: location.property_type || "Comercial",
+    propertyType: location.location_type || "Comercial",
 
     // Service info
     serviceType: service.service_types?.name || "Servicio de Control de Plagas",
@@ -275,15 +275,22 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
 export async function saveCertificateNumber(
   executionId: string,
   certificateNumber: string,
+  certificateUrl?: string,
 ) {
   const supabase = await createClient()
 
+  const update: Record<string, unknown> = {
+    certificate_number: certificateNumber,
+    certificate_generated: true,
+  }
+  // certificate_url alimenta el link "Descargar Certificado" del correo al
+  // cliente (sendServiceEmail mas abajo) -- antes nada lo escribia nunca,
+  // asi que ese link siempre quedaba en "#".
+  if (certificateUrl) update.certificate_url = certificateUrl
+
   const { error } = await supabase
     .from("service_executions")
-    .update({
-      certificate_number: certificateNumber,
-      certificate_generated: true,
-    })
+    .update(update)
     .eq("id", executionId)
 
   if (error) return { success: false, error: error.message }

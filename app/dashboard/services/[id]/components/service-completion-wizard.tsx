@@ -155,23 +155,43 @@ export function ServiceCompletionWizard({
     if (!service?.execution_id) { toast.error("Sin ejecución registrada"); return }
     setGenerating(true)
     try {
+      // QR de verificacion (antes siempre llegaba vacio) y subida del PDF
+      // (antes se generaba y descargaba solo en el navegador del
+      // administrador, nunca quedaba en ningun lado accesible por el
+      // cliente) -- mismo fix que certificate-panel.tsx / certificates-view.tsx,
+      // este wizard tenia su propia copia del mismo codigo roto.
+      const QRCode = (await import("qrcode")).default
+      const qrCodeUrl = await QRCode.toDataURL(`Certificado VeriPest N° ${folioValue}`, { width: 200, margin: 1 })
+
+      let blob: Blob
+      let fileName: string
       if (detailed) {
         const { success, data, error } = await getDetailedCertificateData(service.execution_id)
         if (!success || !data) { toast.error(error || "Error al obtener datos"); return }
-        const { CertificateGenerator, downloadPDF } = await import("@/lib/pdf/certificate-generator")
+        const { CertificateGenerator } = await import("@/lib/pdf/certificate-generator")
         const gen = new CertificateGenerator()
-        const blob = gen.generateDetailedCertificate({ ...data, folioNumber: folioValue })
-        downloadPDF(blob, `Certificado-Detallado-${folioValue}.pdf`)
+        blob = gen.generateDetailedCertificate({ ...data, folioNumber: folioValue, qrCodeUrl })
+        fileName = `Certificado-Detallado-${folioValue}.pdf`
       } else {
         const { success, data, error } = await getCertificateData(service.execution_id)
         if (!success || !data) { toast.error(error || "Error al obtener datos"); return }
-        const { CertificateGenerator, downloadPDF } = await import("@/lib/pdf/certificate-generator")
+        const { CertificateGenerator } = await import("@/lib/pdf/certificate-generator")
         const gen = new CertificateGenerator()
-        const blob = gen.generateSimplifiedCertificate({ ...data, folioNumber: folioValue })
-        downloadPDF(blob, `Certificado-${folioValue}.pdf`)
+        blob = gen.generateSimplifiedCertificate({ ...data, folioNumber: folioValue, qrCodeUrl })
+        fileName = `Certificado-${folioValue}.pdf`
       }
+
+      const { downloadPDF } = await import("@/lib/pdf/certificate-generator")
+      downloadPDF(blob, fileName)
+
+      const { uploadCertificatePDF } = await import("@/lib/upload-certificate")
+      const certificateUrl = await uploadCertificatePDF(service.execution_id, blob, fileName)
+      if (!certificateUrl) {
+        toast.error("El certificado se descargó, pero no se pudo guardar una copia para enviar por correo")
+      }
+
+      await saveCertificateNumber(service.execution_id, folioValue, certificateUrl || undefined)
       if (!certGenerated) {
-        await saveCertificateNumber(service.execution_id, folioValue)
         setCertGenerated(true)
         onServiceUpdated()
       }

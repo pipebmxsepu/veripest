@@ -1,6 +1,16 @@
 import jsPDF from "jspdf"
-import "jspdf-autotable"
+import { applyPlugin } from "jspdf-autotable"
 import type { CertificateData, DetailedCertificateData, DeviceInspectionRow } from "@/types/certificate"
+
+// jspdf-autotable v5 dejo de garantizar que el import de solo efectos
+// secundarios ("import 'jspdf-autotable'") parche jsPDF.prototype.autoTable
+// de forma confiable bajo el code-splitting de Next.js -- el import se
+// resolvia, pero el metodo nunca terminaba adjuntado a la clase que este
+// archivo instancia ("TypeError: this.doc.autoTable is not a function"),
+// asi que NINGUN certificado (simple ni detallado) se generaba nunca,
+// aunque los datos ya llegaran bien. applyPlugin() hace el parche de forma
+// explicita, sin depender de que el bundler ejecute el side effect a tiempo.
+applyPlugin(jsPDF)
 
 // Extend jsPDF type
 declare module "jspdf" {
