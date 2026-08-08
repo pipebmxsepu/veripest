@@ -50,6 +50,23 @@ interface ProductAssignment {
   quantity_2: number
 }
 
+// ── Valores exactos de "estado" por tipo de dispositivo, usados en
+// "Condiciones de Equipos" (ver equipmentConditions mas abajo). Un tipo de
+// dispositivo nuevo con un valor de estado que no este en ninguna de estas
+// tres tablas cae en el "else" que muestra el texto tal cual, en vez de
+// perderse en silencio.
+const ESTADO_CONDITION_DANADO = new Set(["Deteriorada", "Dañada", "Dañado", "Mal estado"])
+const ESTADO_CONDITION_PROPIA = new Set(["Extraviada", "Bloqueada", "Extraviado", "Saturada"])
+const ESTADO_DETALLE_OK: Record<string, string> = {
+  "Buena": "Buen estado",
+  "Bien": "Buen estado",
+  "Intacta": "Intacta",
+  "Sin captura": "Sin captura",
+  "Captura": "Con captura",
+  "Con captura": "Con captura",
+  "Disparada": "Disparada",
+}
+
 export function ServiceSummaryStep({
   serviceId,
   executionId,
@@ -488,15 +505,31 @@ export function ServiceSummaryStep({
       }
 
       // Conservation / equipment state — DB: "estado", hardcoded: "estado_equipo"
+      //
+      // Comparacion por valor exacto, no por substring: antes "Saturada" y
+      // "Sin captura" caian en la rama de "Sucio" solo porque contienen una
+      // "S", y "Disparada" caia en "Dañado" por contener una "D". Con solo
+      // 11 tipos de dispositivo y un puñado de valores posibles por campo,
+      // una tabla explicita es mas simple de leer y no rompe con valores
+      // nuevos que compartan una letra con otra palabra.
       const estado = String(saved["estado_equipo"] || saved["estado"] || saved["estado_conservacion"] || "")
       if (estado) {
-        if (estado.includes("S") || estado.includes("suc")) { condition = "Sucio"; details.push(estado) }
-        else if (estado.includes("D") || estado.includes("dañ") || estado.includes("dan")) { condition = "Dañado"; details.push(estado) }
-        else if (estado.includes("B") || estado.includes("buen") || estado === "Bien") { if (condition === "Ok") details.push("Buen estado") }
-        else if (estado === "Extraviada" || estado === "Bloqueada" || estado === "Extraviado") { condition = estado; details.push(estado) }
-        else if (estado === "Captura" || estado === "Con captura") { details.push("Con captura") }
-        else if (estado === "Saturada") { condition = "Saturada"; details.push("Saturada") }
-        else if (estado === "Mal estado") { condition = "Dañado"; details.push("Mal estado") }
+        if (ESTADO_CONDITION_DANADO.has(estado)) {
+          condition = "Dañado"
+          details.push(estado)
+        } else if (ESTADO_CONDITION_PROPIA.has(estado)) {
+          // Extraviada / Bloqueada / Saturada: estados con nombre propio,
+          // no equivalen a "Ok" ni a "Dañado".
+          condition = estado
+          details.push(estado)
+        } else if (estado in ESTADO_DETALLE_OK) {
+          if (condition === "Ok") details.push(ESTADO_DETALLE_OK[estado])
+        } else {
+          // Valor no reconocido: se muestra tal cual en vez de perderse en
+          // silencio, para que un tipo de dispositivo nuevo no quede sin
+          // rastro en el resumen mientras se actualiza esta tabla.
+          details.push(estado)
+        }
       }
 
       // Adhesive plate saturation — DB: "porcentaje_saturacion", hardcoded: "estado_lamina_adhesiva"
@@ -1215,7 +1248,7 @@ export function ServiceSummaryStep({
                     ? "bg-emerald-100 text-emerald-700 border-emerald-200"
                     : eq.condition === "Ausente" || eq.condition === "Extraviada"
                     ? "bg-red-100 text-red-700 border-red-200"
-                    : eq.condition === "Dañado" || eq.condition === "Bloqueada"
+                    : eq.condition === "Dañado" || eq.condition === "Bloqueada" || eq.condition === "Saturada"
                     ? "bg-amber-100 text-amber-700 border-amber-200"
                     : "bg-gray-100 text-gray-700 border-gray-200"
                   return (
