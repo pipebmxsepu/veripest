@@ -158,7 +158,15 @@ export default function ServiceDetailPage() {
   const isPendingValidation = service.status === "pending_validation"
   const isCompleted = service.status === "completed" || service.status === "pending_validation" || service.execution_status === "completed"
 
-  if (showWizard || service.status === "completed") {
+  // Antes esto forzaba el wizard de certificacion para CUALQUIER servicio
+  // completed, incluso al volver a abrirlo despues -- ahi solo se ve un
+  // resumen de solo lectura de las inspecciones (#numero, zona, gramos de
+  // cebo), sin plagas controladas, estado del equipo ni forma de editar
+  // nada. La vista de detalle normal (mas abajo) si tiene edicion completa
+  // via DeviceInspectionDetail. El wizard ahora solo aparece cuando se pide
+  // explicitamente: justo despues de validar, o con el boton "Certificado
+  // y envio".
+  if (showWizard) {
     return (
       <div className="min-h-screen bg-background">
         <div className="max-w-5xl mx-auto px-4 py-6 md:px-8 md:py-10">
@@ -252,8 +260,14 @@ export default function ServiceDetailPage() {
             </Card>
           )}
 
-          <CertificatePanel service={service} isCompleted={isCompleted} income={income}
-            onSendToClient={handleSendToClient} sendingEmail={sendingEmail} onCertificateGenerated={() => loadData()} />
+          {/* CertificatePanel solo declara { service, onServiceUpdated } -- antes
+              se le pasaban props de una interfaz vieja (isCompleted, income,
+              onSendToClient, sendingEmail, onCertificateGenerated) que el
+              componente ignora silenciosamente, y nunca recibia
+              onServiceUpdated, que si usa internamente tras generar el primer
+              certificado (onServiceUpdated() explotaba en runtime: "is not a
+              function"). */}
+          <CertificatePanel service={service} onServiceUpdated={() => loadData()} />
 
           {/* Payment panel */}
           <Card className="p-5">

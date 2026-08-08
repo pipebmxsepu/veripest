@@ -1505,6 +1505,7 @@ export async function updateDeviceInspectionAdmin(
     observations?: string
     bait_grams_used?: number
     units_consumed?: number
+    status?: string
   },
 ) {
   const supabase = await createClient()

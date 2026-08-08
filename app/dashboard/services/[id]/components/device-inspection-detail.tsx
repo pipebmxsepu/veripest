@@ -80,6 +80,7 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editData, setEditData] = useState<Record<string, unknown>>({})
+  const [editStatus, setEditStatus] = useState<string>("ok")
   const [saving, setSaving] = useState(false)
 
   if (!inspections || inspections.length === 0) {
@@ -100,6 +101,7 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
 
   function openEdit(inspection: any) {
     setEditingId(inspection.id)
+    setEditStatus(inspection.status === "inspected" ? "ok" : inspection.status ?? "ok")
     setEditData({ ...(inspection.custom_data ?? {}), observaciones: inspection.observations ?? inspection.custom_data?.observaciones ?? "" })
   }
 
@@ -113,6 +115,7 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
         ? Number(editData.gramos_cebo_1 ?? 0) + Number(editData.gramos_cebo_2 ?? 0)
         : undefined,
       units_consumed: editData.repone_unidad === true ? 1 : editData.repone_unidad === false ? 0 : undefined,
+      status: editStatus,
     })
     setSaving(false)
     if (res.success) {
@@ -169,6 +172,7 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
           const StatusIcon = cfg.icon
           const customData: Record<string, unknown> = insp.custom_data ?? {}
           const hasData = Object.keys(customData).length > 0
+          const canExpand = hasData || !!insp.observations
           const isExpanded = expanded[insp.id]
 
           return (
@@ -176,9 +180,9 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
               {/* Row header */}
               <div
                 className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-muted/40 transition-colors"
-                onClick={() => hasData && toggleExpand(insp.id)}
+                onClick={() => canExpand && toggleExpand(insp.id)}
               >
-                <StatusIcon className={`h-4 w-4 shrink-0 ${insp.status === "inspected" ? "text-green-600" : insp.status === "skipped" ? "text-yellow-600" : "text-gray-400"}`} />
+                <StatusIcon className={`h-4 w-4 shrink-0 ${insp.status === "ok" || insp.status === "inspected" ? "text-green-600" : insp.status === "skipped" ? "text-yellow-600" : "text-gray-400"}`} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     <span className="font-medium text-sm">#{deviceNum} — {deviceName}</span>
@@ -195,17 +199,15 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
                   {insp.bait_grams_used > 0 && (
                     <span className="text-xs text-muted-foreground">{insp.bait_grams_used}g cebo</span>
                   )}
-                  {hasData && (
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); openEdit(insp) }}
-                      className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                      title="Editar inspección"
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                  {hasData && (
+                  <button
+                    type="button"
+                    onClick={(e) => { e.stopPropagation(); openEdit(insp) }}
+                    className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                    title="Editar inspección"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  {canExpand && (
                     isExpanded
                       ? <ChevronUp className="h-4 w-4 text-muted-foreground" />
                       : <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -214,7 +216,7 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
               </div>
 
               {/* Expanded detail */}
-              {isExpanded && hasData && (
+              {isExpanded && canExpand && (
                 <div className="border-t bg-muted/20 px-4 py-3">
                   <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
                     {Object.entries(customData)
@@ -246,6 +248,23 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
             <DialogTitle>Editar inspección</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Estado de la inspección</Label>
+              <select
+                className="w-full border rounded-md px-3 py-2 text-sm bg-background"
+                value={editStatus}
+                onChange={(e) => setEditStatus(e.target.value)}
+              >
+                <option value="ok">Inspeccionado</option>
+                <option value="skipped">Omitido</option>
+                <option value="pending">Pendiente</option>
+              </select>
+            </div>
+            {Object.keys(editData).length <= 1 && (
+              <p className="text-xs text-muted-foreground">
+                El técnico no registró datos adicionales para esta unidad. Puedes ajustar el estado y agregar observaciones.
+              </p>
+            )}
             {Object.entries(editData).map(([key, value]) => {
               if (key === "observaciones") return null // handled separately below
               const isBoolean = typeof value === "boolean"
