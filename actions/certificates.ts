@@ -269,6 +269,12 @@ export async function getCertificateData(executionId: string): Promise<{
     technicianName: service.technician?.full_name || "Técnico Responsable",
     technicianTitle: "Técnico Aplicador",
     technicianSignature: execution.technician_signature_url,
+    // La firma de "Recibe" mostraba clientName (razon social/nombre de
+    // fantasia de la empresa cliente, ej. "Supermercado El Roble") en vez
+    // de quien realmente firmo (execution.client_name_signed, ej. "Carlos
+    // Vega") -- nunca se leia esa columna, aunque ya se capturaba en el
+    // flujo de ejecucion del tecnico.
+    clientSignerName: execution.client_name_signed || client.fantasy_name || client.client_name,
     clientPosition: execution.client_position || "Representante",
     clientSignature: execution.client_signature_url,
 

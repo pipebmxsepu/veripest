@@ -84,6 +84,11 @@ export interface CertificateData {
   technicianName: string
   technicianTitle: string
   technicianSignature?: string
+  // Nombre de la persona que firmo por el cliente (execution.client_name_signed)
+  // -- distinto de clientName, que es la razon social/nombre de fantasia
+  // del cliente. La firma de "Recibe" debe mostrar quien firmo, no el
+  // nombre de la empresa.
+  clientSignerName: string
   clientPosition: string
   clientSignature?: string
 

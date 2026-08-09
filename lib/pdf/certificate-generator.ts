@@ -302,12 +302,14 @@ export class CertificateGenerator {
     // landscape para no apretar la tabla de arriba.
     this.addPhotoAnnex(data.deviceInspections)
 
-    // Cierre con firma del Responsable Técnico + QR, igual que el
-    // certificado formal -- antes la tabla terminaba el documento sin
-    // ningun respaldo ni verificacion.
-    this.ensureSpace(40)
+    // Cierre con las 3 firmas (técnico, responsable técnico, cliente) +
+    // QR -- es un documento operativo como el Reporte de Servicio, no el
+    // certificado formal (que solo lleva la firma del responsable
+    // técnico). Antes cerraba con una sola firma y la tabla quedaba sin
+    // respaldo del cliente.
+    this.ensureSpace(65)
     this.addSpacer(6)
-    this.addCertificateSignature(data)
+    this.addThreeSignatures(data)
 
     // Footer
     this.addFooter(data)
@@ -850,7 +852,11 @@ export class CertificateGenerator {
       },
       {
         x: this.MARGIN + 2 * colWidth + colWidth / 2,
-        name: data.clientName,
+        // clientSignerName = quien firmo (execution.client_name_signed,
+        // ej. "Carlos Vega") -- data.clientName es la razon social de la
+        // empresa cliente (ej. "Supermercado El Roble"), mostrarla aca
+        // hacia parecer que la EMPRESA firmo en vez de la persona.
+        name: data.clientSignerName,
         subtitle: `${data.clientPosition} · Recibe`,
         signature: data.clientSignature,
       },
@@ -896,29 +902,55 @@ export class CertificateGenerator {
     this.currentY += lines.length * 3
   }
 
+  // Pie de pagina de 2 columnas en vez de 3 lineas centradas -- antes solo
+  // repetia nombre/direccion/telefono de la empresa (ya visibles en el
+  // encabezado), sin aportar nada nuevo. Ahora la izquierda mantiene los
+  // datos de contacto y la derecha agrega folio + fecha de emision, util
+  // como referencia rapida al pie de cada hoja de un documento de varias
+  // paginas.
   private addFooter(data: CertificateData) {
     this.footerPages.add(this.doc.getCurrentPageInfo().pageNumber)
+    const footerY = this.PAGE_HEIGHT - 15
 
-    // Green footer bar
+    // Franja de acento angosta arriba del pie, mismo color de marca del
+    // resto del documento -- separa visualmente el pie del contenido.
+    this.doc.setFillColor(...BRAND_COLOR)
+    this.doc.rect(0, footerY, this.PAGE_WIDTH, 1, "F")
+
     this.doc.setFillColor(...FOOTER_COLOR)
-    this.doc.rect(0, this.PAGE_HEIGHT - 15, this.PAGE_WIDTH, 15, "F")
+    this.doc.rect(0, footerY + 1, this.PAGE_WIDTH, 14, "F")
 
-    // Footer text
     this.doc.setTextColor(255, 255, 255)
+
+    // Columna izquierda: identidad de la empresa
     this.doc.setFontSize(9)
     this.doc.setFont("helvetica", "bold")
-    this.doc.text(data.companyName, this.PAGE_WIDTH / 2, this.PAGE_HEIGHT - 10, { align: "center" })
-
-    this.doc.setFontSize(7)
+    this.doc.text(data.companyName, this.MARGIN, this.PAGE_HEIGHT - 9)
+    this.doc.setFontSize(6.5)
     this.doc.setFont("helvetica", "normal")
-    this.doc.text(data.companyAddress, this.PAGE_WIDTH / 2, this.PAGE_HEIGHT - 6, { align: "center" })
+    // Solo une con "·" las partes que existen -- una empresa sin
+    // direccion cargada mostraba "· Tel: ... ·" con puntos huerfanos.
+    const contactParts = [
+      data.companyAddress,
+      data.companyPhone ? `Tel: ${data.companyPhone}` : "",
+      data.companyEmail,
+    ].filter(Boolean)
+    this.doc.text(contactParts.join(" · "), this.MARGIN, this.PAGE_HEIGHT - 4.5)
 
+    // Columna derecha: folio + fecha de emision, referencia rapida al pie
+    // de cada hoja en documentos de varias paginas.
+    this.doc.setFontSize(7.5)
+    this.doc.setFont("helvetica", "bold")
+    this.doc.text(`Folio N° ${data.folioNumber}`, this.PAGE_WIDTH - this.MARGIN, this.PAGE_HEIGHT - 9, { align: "right" })
+    this.doc.setFontSize(6.5)
+    this.doc.setFont("helvetica", "normal")
     this.doc.text(
-      `Teléfono: ${data.companyPhone} | Correo: ${data.companyEmail}`,
-      this.PAGE_WIDTH / 2,
-      this.PAGE_HEIGHT - 3,
-      { align: "center" },
+      `Emitido el ${new Date().toLocaleDateString("es-CL")}`,
+      this.PAGE_WIDTH - this.MARGIN,
+      this.PAGE_HEIGHT - 4.5,
+      { align: "right" },
     )
+
     this.doc.setTextColor(0, 0, 0)
   }
 
@@ -942,10 +974,14 @@ export class CertificateGenerator {
       this.doc.setFont("helvetica", "normal")
       if (hasFooterBar) {
         this.doc.setTextColor(255, 255, 255)
+        // Centrado: el pie ya usa las esquinas para datos de la empresa
+        // (izquierda) y folio/fecha de emision (derecha) -- iba a
+        // superponerse si tambien se ponia en la esquina.
+        this.doc.text(`Página ${i} de ${totalPages}`, pageW / 2, pageH - 4.5, { align: "center" })
       } else {
         this.doc.setTextColor(130, 130, 130)
+        this.doc.text(`Página ${i} de ${totalPages}`, pageW - 6, pageH - 5, { align: "right" })
       }
-      this.doc.text(`Página ${i} de ${totalPages}`, pageW - 6, pageH - (hasFooterBar ? 3 : 5), { align: "right" })
       this.doc.setTextColor(0, 0, 0)
     }
   }
