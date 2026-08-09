@@ -158,13 +158,17 @@ export class CertificateGenerator {
 
     this.addReentryTimes(data.reentryTimes)
 
-    // 38mm para la firma + ~10mm para el disclaimer legal que va justo
-    // debajo -- reservarlos por separado (cada uno con su propio
-    // ensureSpace) dejaba a veces el disclaimer solo en una segunda hoja
-    // casi en blanco, cuando la firma alcanzaba a entrar justo al borde.
-    this.ensureSpace(49)
+    // Las 3 firmas (Técnico Aplicador, Responsable Técnico y Cliente)
+    // van siempre en la primera plana del certificado -- antes solo
+    // firmaba el Responsable Técnico aca (siguiendo el formato del
+    // certificado de referencia de la competencia), dejando afuera al
+    // tecnico que ejecuto el servicio y al cliente que lo recibio.
+    // ~62mm para el bloque de 3 firmas + QR, ~10mm para el disclaimer
+    // legal justo debajo -- reservados juntos para que ninguno de los
+    // dos quede solo en una segunda hoja casi en blanco.
+    this.ensureSpace(76)
     this.addSpacer(4)
-    this.addCertificateSignature(data)
+    this.addThreeSignatures(data)
     this.addLegalDisclaimer()
     this.addFooter(data)
   }
@@ -794,46 +798,13 @@ export class CertificateGenerator {
     return ext === "JPG" ? "JPEG" : ext
   }
 
-  // Firma del Responsable Técnico -- el certificado formal (documento
-  // legal) solo lo respalda el Responsable Técnico de la empresa (ej.
-  // Ingeniero Agrónomo), no el técnico que ejecuto el servicio en terreno
-  // ni el cliente. Si la empresa aun no configuro su Responsable Técnico
-  // en Ajustes, se usa el técnico de terreno como respaldo para no dejar
-  // el certificado sin firma.
-  private addCertificateSignature(data: CertificateData) {
-    const signatureY = this.currentY
-    const centerX = this.PAGE_WIDTH / 2
-
-    if (data.qrCodeUrl) {
-      this.doc.addImage(data.qrCodeUrl, "PNG", this.MARGIN, signatureY, 25, 25)
-      this.doc.setFontSize(6)
-      this.doc.text("Escanee para descargar y validar la", this.MARGIN, signatureY + 28)
-      this.doc.text("autenticidad de este documento", this.MARGIN, signatureY + 31)
-    }
-
-    const signer = data.technicalManager || { name: data.technicianName, rut: "", title: data.technicianTitle }
-    if (data.technicianSignature && !data.technicalManager) {
-      this.doc.addImage(data.technicianSignature, "PNG", centerX - 20, signatureY - 5, 40, 20)
-    }
-    this.doc.setFontSize(9)
-    this.doc.setFont("helvetica", "bold")
-    this.doc.text(signer.name, centerX, signatureY + 20, { align: "center" })
-    this.doc.setFontSize(8)
-    this.doc.setFont("helvetica", "normal")
-    if (signer.rut) this.doc.text(`RUT: ${signer.rut}`, centerX, signatureY + 24, { align: "center" })
-    this.doc.text(signer.title, centerX, signatureY + (signer.rut ? 28 : 24), { align: "center" })
-
-    // +32 (en vez de +35) causaba que el disclaimer legal que va justo
-    // despues arrancara solo 1mm debajo de la leyenda del QR
-    // ("autenticidad de este documento", en signatureY+31) -- el texto
-    // del disclaimer quedaba visualmente encima de esa leyenda. Se
-    // restaura un margen real de separacion.
-    this.currentY = signatureY + 35
-  }
-
   // Tres firmas (Técnico Aplicador, Responsable Técnico, y quien Recibe el
-  // servicio) -- formato del Reporte de Servicio, distinto del certificado
-  // formal que solo lleva la firma del Responsable Técnico.
+  // servicio) -- las 3 entidades van siempre en la primera plana de
+  // cualquier tipo de certificado (Certificado, Reporte de Servicio,
+  // Monitoreo Detallado), a pedido explicito -- antes el certificado
+  // formal solo llevaba la firma del Responsable Técnico, siguiendo el
+  // formato de un solo firmante del certificado de referencia de la
+  // competencia.
   private addThreeSignatures(data: CertificateData) {
     const signatureY = this.currentY
     const colWidth = (this.PAGE_WIDTH - 2 * this.MARGIN) / 3
