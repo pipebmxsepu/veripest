@@ -285,6 +285,12 @@ export class CertificateGenerator {
     // Device inspections table
     this.addDeviceInspectionsTable(data.deviceInspections)
 
+    // Registro fotografico: evidencia visual por unidad, cuando el
+    // tecnico registro fotos (hoy solo algunos tipos de dispositivo
+    // tienen un campo de foto configurado). Va en su propia pagina
+    // landscape para no apretar la tabla de arriba.
+    this.addPhotoAnnex(data.deviceInspections)
+
     // Cierre con firma del Responsable Técnico + QR, igual que el
     // certificado formal -- antes la tabla terminaba el documento sin
     // ningun respaldo ni verificacion.
@@ -645,6 +651,63 @@ export class CertificateGenerator {
     })
 
     this.currentY = this.doc.lastAutoTable.finalY + 5
+  }
+
+  // Registro fotografico por unidad: hoy solo se llena si el tipo de
+  // dispositivo tiene un campo de foto configurado (ej. "foto_lamina") --
+  // el tecnico la toma con la camara y queda como data URL dentro de
+  // custom_data. Se omiten en silencio los dispositivos sin fotos, y
+  // cualquier imagen invalida/inaccesible cae a un recuadro vacio en vez
+  // de romper la generacion de todo el documento.
+  private addPhotoAnnex(inspections: DeviceInspectionRow[]) {
+    const withPhotos = inspections.filter((i) => i.photos && i.photos.length > 0)
+    if (withPhotos.length === 0) return
+
+    this.ensureSpace(20)
+    this.addSpacer(4)
+    this.addSectionTitle("Registro Fotográfico")
+
+    const cols = 3
+    const gap = 6
+    const cellWidth = (this.PAGE_WIDTH - 2 * this.MARGIN - (cols - 1) * gap) / cols
+    const imgHeight = 42
+    const rowHeight = imgHeight + 10
+
+    withPhotos.forEach((insp, i) => {
+      const col = i % cols
+      if (col === 0) this.ensureSpace(rowHeight)
+
+      const x = this.MARGIN + col * (cellWidth + gap)
+      const y = this.currentY
+      const photo = insp.photos[0]
+
+      try {
+        this.doc.addImage(photo, this.getImageFormat(photo), x, y, cellWidth, imgHeight)
+      } catch {
+        this.doc.setDrawColor(200, 200, 200)
+        this.doc.rect(x, y, cellWidth, imgHeight)
+        this.doc.setFontSize(6)
+        this.doc.setTextColor(150, 150, 150)
+        this.doc.text("Imagen no disponible", x + cellWidth / 2, y + imgHeight / 2, { align: "center" })
+        this.doc.setTextColor(0, 0, 0)
+      }
+
+      this.doc.setFontSize(7)
+      this.doc.setFont("helvetica", "bold")
+      this.doc.text(`#${insp.deviceCode || "—"} ${insp.stationType || ""}`.trim(), x, y + imgHeight + 4, { maxWidth: cellWidth })
+
+      if (col === cols - 1 || i === withPhotos.length - 1) {
+        this.currentY += rowHeight
+      }
+    })
+
+    this.addSpacer(2)
+  }
+
+  private getImageFormat(src: string): string {
+    const dataUrlMatch = src.match(/^data:image\/(\w+);/)
+    const ext = (dataUrlMatch?.[1] || src.split("?")[0].split(".").pop() || "jpeg").toUpperCase()
+    return ext === "JPG" ? "JPEG" : ext
   }
 
   // Firma del Responsable Técnico -- el certificado formal (documento

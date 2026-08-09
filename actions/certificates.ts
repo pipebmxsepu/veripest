@@ -346,7 +346,27 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
         : estado === "Extraviada" || estado === "Bloqueada" ? estado
         : estado || "Sin dato"
 
+      // Fotos de la unidad: los campos dinamicos tipo "photo" (ver
+      // device_type_custom_fields, ej. "foto_lamina") guardan la imagen
+      // como data URL directamente dentro de custom_data -- no hay una
+      // columna dedicada poblada por el flujo real del tecnico. Se
+      // escanean los valores de custom_data buscando cualquier string que
+      // parezca una imagen (data URL o URL de foto), en vez de depender
+      // de nombres de campo especificos que cambian por tipo de
+      // dispositivo. Se agregan tambien photo_before/photo_after/
+      // device_photos por si algun otro flujo llega a poblarlos.
+      const isImageValue = (v: unknown): v is string =>
+        typeof v === "string" && (v.startsWith("data:image/") || /\.(jpe?g|png|webp|heic)(\?|$)/i.test(v))
+      const customDataPhotos = Object.values(cd).filter(isImageValue)
+      const dedicatedPhotos = [
+        inspection.photo_before,
+        inspection.photo_after,
+        ...(Array.isArray(inspection.device_photos) ? inspection.device_photos : []),
+      ].filter(isImageValue)
+      const photos = Array.from(new Set([...customDataPhotos, ...dedicatedPhotos]))
+
       return {
+        photos,
         date: new Date(inspection.inspection_date || inspection.created_at).toLocaleDateString("es-CL"),
         area: device?.location_zones?.name || device?.location_detail || "Exterior",
         perimeter: device?.location_detail || "",

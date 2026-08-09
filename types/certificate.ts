@@ -127,4 +127,9 @@ export interface DeviceInspectionRow {
   maintenanceType: string
   stationOperational: boolean
   notes: string
+  // Fotos de la unidad (data URLs o URLs), extraidas de los campos
+  // dinamicos tipo "photo" del formulario del tecnico. Puede venir vacio
+  // -- solo algunos tipos de dispositivo tienen un campo de foto
+  // configurado hoy.
+  photos: string[]
 }
