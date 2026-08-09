@@ -22,6 +22,8 @@ declare module "jspdf" {
 
 const BRAND_COLOR: [number, number, number] = [0, 100, 150]
 const FOOTER_COLOR: [number, number, number] = [0, 120, 100]
+const CARD_FILL: [number, number, number] = [248, 250, 251]
+const CARD_BORDER: [number, number, number] = [225, 230, 235]
 
 export class CertificateGenerator {
   private doc: jsPDF
@@ -36,6 +38,12 @@ export class CertificateGenerator {
   private PAGE_WIDTH = 210
   private PAGE_HEIGHT = 297
   private currentY = this.MARGIN
+  // Paginas donde addFooter() ya dibujo la franja de color -- usado por
+  // addPageNumbers() para saber si debe escribir en blanco (sobre la
+  // franja) o en gris (sobre pagina en blanco, ej. una pagina extra que
+  // autoTable genero solo por paginacion automatica, sin pasar por
+  // addFooter()).
+  private footerPages = new Set<number>()
 
   constructor() {
     this.doc = new jsPDF({
@@ -52,9 +60,11 @@ export class CertificateGenerator {
     this.PAGE_WIDTH = 210
     this.PAGE_HEIGHT = 297
     this.currentY = this.MARGIN
+    this.footerPages = new Set()
 
     this.renderCertificateBody(data)
 
+    this.addPageNumbers()
     return this.doc.output("blob")
   }
 
@@ -66,12 +76,12 @@ export class CertificateGenerator {
   // competencia (un solo PDF con ambas partes, no un documento aparte).
   private renderCertificateBody(data: CertificateData) {
     this.addHeader(data, "Certificado por Aplicación de Servicios de Saneamiento Ambiental")
-    this.addSpacer(6)
+    this.addSpacer(4)
 
     this.addBodyText(
       `Se otorga el presente certificado por prestación de servicios de saneamiento ambiental en el siguiente inmueble:`,
     )
-    this.addSpacer(5)
+    this.addSpacer(3)
 
     this.addTwoColumnSection(
       {
@@ -92,7 +102,7 @@ export class CertificateGenerator {
       },
     )
 
-    this.addSpacer(6)
+    this.addSpacer(4)
 
     this.addTwoColumnSection(
       {
@@ -103,12 +113,12 @@ export class CertificateGenerator {
         title: "Diagnóstico Previo",
         items: [
           { label: "Especies a controlar", value: data.pestSpecies || "Sin diagnóstico registrado" },
-          { label: "Grado de infestación", value: data.infestationGrade || "—" },
+          { label: "Grado de infestación", value: data.infestationGrade || "—", badgeColor: this.infestationBadgeColor(data.infestationGrade) },
         ],
       },
     )
 
-    this.addSpacer(6)
+    this.addSpacer(4)
 
     this.addTwoColumnSection(
       {
@@ -128,7 +138,7 @@ export class CertificateGenerator {
       },
     )
 
-    this.addSpacer(8)
+    this.addSpacer(5)
 
     // Una tabla por tratamiento (Desratización, Higienización, etc.) en
     // vez de una unica lista generica -- igual que el certificado de
@@ -143,19 +153,23 @@ export class CertificateGenerator {
       }
     }
 
-    this.ensureSpace(20)
+    this.ensureSpace(16)
     this.addSectionTitle("Observaciones")
     this.addBodyText(data.observations, true)
-    this.addSpacer(6)
+    this.addSpacer(4)
 
     this.addSectionTitle("Recomendaciones")
     this.addBodyText(data.recommendations, true)
-    this.addSpacer(6)
+    this.addSpacer(4)
 
     this.addReentryTimes(data.reentryTimes)
 
-    this.ensureSpace(45)
-    this.addSpacer(10)
+    // 38mm para la firma + ~10mm para el disclaimer legal que va justo
+    // debajo -- reservarlos por separado (cada uno con su propio
+    // ensureSpace) dejaba a veces el disclaimer solo en una segunda hoja
+    // casi en blanco, cuando la firma alcanzaba a entrar justo al borde.
+    this.ensureSpace(49)
+    this.addSpacer(4)
     this.addCertificateSignature(data)
     this.addLegalDisclaimer()
     this.addFooter(data)
@@ -167,9 +181,10 @@ export class CertificateGenerator {
     this.PAGE_WIDTH = 210
     this.PAGE_HEIGHT = 297
     this.currentY = this.MARGIN
+    this.footerPages = new Set()
 
     this.addHeader(data, "Reporte de Servicio")
-    this.addSpacer(6)
+    this.addSpacer(4)
 
     this.addTwoColumnSection(
       {
@@ -250,6 +265,7 @@ export class CertificateGenerator {
     this.addThreeSignatures(data)
     this.addFooter(data)
 
+    this.addPageNumbers()
     return this.doc.output("blob")
   }
 
@@ -264,6 +280,7 @@ export class CertificateGenerator {
     this.PAGE_WIDTH = 210
     this.PAGE_HEIGHT = 297
     this.currentY = this.MARGIN
+    this.footerPages = new Set()
 
     this.renderCertificateBody(data)
 
@@ -301,6 +318,7 @@ export class CertificateGenerator {
     // Footer
     this.addFooter(data)
 
+    this.addPageNumbers()
     return this.doc.output("blob")
   }
 
@@ -372,12 +390,26 @@ export class CertificateGenerator {
   }
 
   private addSectionTitle(title: string) {
+    // Pequeño acento de color antes del texto -- rompe la monotonia de
+    // puro texto en negrita y ayuda a escanear el documento rapido.
+    this.doc.setFillColor(...BRAND_COLOR)
+    this.doc.rect(this.MARGIN, this.currentY - 3, 2, 2, "F")
     this.doc.setFontSize(10)
     this.doc.setFont("helvetica", "bold")
     this.doc.setTextColor(...BRAND_COLOR)
-    this.doc.text(title, this.MARGIN, this.currentY)
+    this.doc.text(title, this.MARGIN + 4, this.currentY)
     this.doc.setTextColor(0, 0, 0)
     this.currentY += 6
+  }
+
+  // Colores del grado de infestacion, mismo criterio semaforo que se usa
+  // en el resto de la app para estados de riesgo.
+  private infestationBadgeColor(grade?: string): [number, number, number] {
+    const g = (grade || "").toLowerCase()
+    if (g === "alto") return [190, 40, 40]
+    if (g === "medio") return [195, 140, 15]
+    if (g === "bajo") return [35, 135, 75]
+    return [120, 120, 120]
   }
 
   private addBodyText(text: string, small = false) {
@@ -389,57 +421,105 @@ export class CertificateGenerator {
     this.currentY += lines.length * (small ? 4 : 5)
   }
 
+  // Cada seccion de dos columnas se dibuja como dos "tarjetas" (fondo gris
+  // muy claro, borde fino, franja de color a la izquierda) en vez de texto
+  // plano flotando en la pagina -- le da estructura visual al documento y
+  // separa claramente cada bloque de informacion, en vez de que todo se
+  // lea como un solo parrafo largo dividido en dos columnas invisibles.
   private addTwoColumnSection(
-    leftColumn: { title: string; items: Array<{ label: string; value: string }> },
-    rightColumn: { title: string; items: Array<{ label: string; value: string }> },
+    leftColumn: { title: string; items: Array<{ label: string; value: string; badgeColor?: [number, number, number] }> },
+    rightColumn: { title: string; items: Array<{ label: string; value: string; badgeColor?: [number, number, number] }> },
   ) {
-    const startY = this.currentY
-    const columnWidth = (this.PAGE_WIDTH - 2 * this.MARGIN - 10) / 2
+    const gap = 8
+    const padding = 3.2
+    const columnWidth = (this.PAGE_WIDTH - 2 * this.MARGIN - gap) / 2
+    const innerWidth = columnWidth - 2 * padding
+    const leftX = this.MARGIN
+    const rightX = this.MARGIN + columnWidth + gap
 
-    // Left column
-    this.doc.setFontSize(9)
-    this.doc.setFont("helvetica", "bold")
-    this.doc.setTextColor(...BRAND_COLOR)
-    this.doc.text(leftColumn.title, this.MARGIN, this.currentY)
-
-    this.currentY += 5
-    this.doc.setFontSize(8)
-    this.doc.setTextColor(0, 0, 0)
-
-    leftColumn.items.forEach((item) => {
+    // Ancho real de la etiqueta (en vez de un offset fijo adivinado): con
+    // un offset fijo, etiquetas largas como "Fecha inicio tratamiento:"
+    // (mas anchas que el offset asumido) se superponian con el valor --
+    // "Fecha inicio tratamiento:02-08-2026" pegado, sin espacio.
+    const labelWidth = (label: string) => {
+      if (!label) return 0
       this.doc.setFont("helvetica", "bold")
-      if (item.label) {
-        this.doc.text(`${item.label}:`, this.MARGIN, this.currentY)
-      }
-      this.doc.setFont("helvetica", "normal")
-      const textLines = this.doc.splitTextToSize(item.value || "—", columnWidth - 5)
-      this.doc.text(textLines, this.MARGIN + (item.label ? 35 : 0), this.currentY)
-      this.currentY += textLines.length * 4
-    })
+      this.doc.setFontSize(8)
+      return this.doc.getTextWidth(`${label}:`) + 3
+    }
 
-    // Right column
-    const rightY = startY
-    this.doc.setFontSize(9)
-    this.doc.setFont("helvetica", "bold")
-    this.doc.setTextColor(...BRAND_COLOR)
-    this.doc.text(rightColumn.title, this.PAGE_WIDTH / 2 + 5, rightY)
+    // Mide la altura que necesita cada columna antes de dibujar nada, para
+    // poder trazar las dos tarjetas del mismo alto (el mas alto de los dos).
+    const measure = (col: typeof leftColumn) => {
+      this.doc.setFontSize(8)
+      let h = 7
+      col.items.forEach((item) => {
+        if (item.badgeColor) {
+          h += 5
+          return
+        }
+        const valueWidth = innerWidth - labelWidth(item.label)
+        const lines = this.doc.splitTextToSize(item.value || "—", valueWidth)
+        h += lines.length * 4.2
+      })
+      return h + padding
+    }
 
-    let tempY = rightY + 5
-    this.doc.setFontSize(8)
-    this.doc.setTextColor(0, 0, 0)
+    const boxHeight = Math.max(measure(leftColumn), measure(rightColumn), 14)
+    this.ensureSpace(boxHeight)
+    const finalBoxY = this.currentY
 
-    rightColumn.items.forEach((item) => {
+    this.doc.setFillColor(...CARD_FILL)
+    this.doc.setDrawColor(...CARD_BORDER)
+    this.doc.setLineWidth(0.25)
+    this.doc.roundedRect(leftX, finalBoxY, columnWidth, boxHeight, 1.5, 1.5, "FD")
+    this.doc.roundedRect(rightX, finalBoxY, columnWidth, boxHeight, 1.5, 1.5, "FD")
+    this.doc.setFillColor(...BRAND_COLOR)
+    this.doc.rect(leftX, finalBoxY, 1, boxHeight, "F")
+    this.doc.rect(rightX, finalBoxY, 1, boxHeight, "F")
+
+    const renderColumn = (col: typeof leftColumn, x: number) => {
+      let y = finalBoxY + padding + 3
+      this.doc.setFontSize(9)
       this.doc.setFont("helvetica", "bold")
-      if (item.label) {
-        this.doc.text(`${item.label}:`, this.PAGE_WIDTH / 2 + 5, tempY)
-      }
-      this.doc.setFont("helvetica", "normal")
-      const textLines = this.doc.splitTextToSize(item.value || "—", columnWidth - 5)
-      this.doc.text(textLines, this.PAGE_WIDTH / 2 + 5 + (item.label ? 35 : 0), tempY)
-      tempY += textLines.length * 4
-    })
+      this.doc.setTextColor(...BRAND_COLOR)
+      this.doc.text(col.title, x + padding, y)
+      y += 5
+      this.doc.setFontSize(8)
 
-    this.currentY = Math.max(this.currentY, tempY)
+      col.items.forEach((item) => {
+        this.doc.setTextColor(0, 0, 0)
+        this.doc.setFont("helvetica", "bold")
+        const lw = labelWidth(item.label)
+        const valueX = x + padding + lw
+        if (item.label) this.doc.text(`${item.label}:`, x + padding, y)
+
+        if (item.badgeColor) {
+          const label = item.value || "—"
+          this.doc.setFontSize(7)
+          const badgeWidth = this.doc.getTextWidth(label) + 6
+          this.doc.setFillColor(...item.badgeColor)
+          this.doc.roundedRect(valueX, y - 3.3, badgeWidth, 4.6, 1.2, 1.2, "F")
+          this.doc.setTextColor(255, 255, 255)
+          this.doc.setFont("helvetica", "bold")
+          this.doc.text(label, valueX + 3, y)
+          this.doc.setFontSize(8)
+          y += 5
+        } else {
+          this.doc.setFont("helvetica", "normal")
+          const valueWidth = innerWidth - lw
+          const lines = this.doc.splitTextToSize(item.value || "—", valueWidth)
+          this.doc.text(lines, valueX, y)
+          y += lines.length * 4.2
+        }
+      })
+    }
+
+    renderColumn(leftColumn, leftX)
+    renderColumn(rightColumn, rightX)
+
+    this.doc.setTextColor(0, 0, 0)
+    this.currentY = finalBoxY + boxHeight + 6
   }
 
   private addProductsTable(
@@ -471,6 +551,10 @@ export class CertificateGenerator {
       theme: "grid",
       headStyles: { fillColor: BRAND_COLOR, textColor: [255, 255, 255], fontSize: 7.5, fontStyle: "bold", halign: "center" },
       bodyStyles: { fontSize: 7.5 },
+      // Franjas alternadas: sin esto, tablas de mas de 3-4 filas se leen
+      // como un bloque solido de texto, cuesta seguir una fila de
+      // izquierda a derecha.
+      alternateRowStyles: { fillColor: [245, 248, 250] },
       margin: { left: this.MARGIN, right: this.MARGIN },
     })
 
@@ -611,6 +695,7 @@ export class CertificateGenerator {
         valign: "middle",
       },
       bodyStyles: { fontSize: 6.5, cellPadding: 1.2 },
+      alternateRowStyles: { fillColor: [245, 248, 250] },
       columnStyles: {
         0: {},
         1: {},
@@ -739,6 +824,11 @@ export class CertificateGenerator {
     if (signer.rut) this.doc.text(`RUT: ${signer.rut}`, centerX, signatureY + 24, { align: "center" })
     this.doc.text(signer.title, centerX, signatureY + (signer.rut ? 28 : 24), { align: "center" })
 
+    // +32 (en vez de +35) causaba que el disclaimer legal que va justo
+    // despues arrancara solo 1mm debajo de la leyenda del QR
+    // ("autenticidad de este documento", en signatureY+31) -- el texto
+    // del disclaimer quedaba visualmente encima de esa leyenda. Se
+    // restaura un margen real de separacion.
     this.currentY = signatureY + 35
   }
 
@@ -810,6 +900,8 @@ export class CertificateGenerator {
   }
 
   private addFooter(data: CertificateData) {
+    this.footerPages.add(this.doc.getCurrentPageInfo().pageNumber)
+
     // Green footer bar
     this.doc.setFillColor(...FOOTER_COLOR)
     this.doc.rect(0, this.PAGE_HEIGHT - 15, this.PAGE_WIDTH, 15, "F")
@@ -831,6 +923,34 @@ export class CertificateGenerator {
       { align: "center" },
     )
     this.doc.setTextColor(0, 0, 0)
+  }
+
+  // "Página X de Y" en la esquina inferior derecha, solo cuando el
+  // documento tiene mas de una hoja -- antes un PDF de varias paginas
+  // (certificado + monitoreo detallado) no daba ninguna pista de cuantas
+  // paginas tenia ni en cual iba el lector. Texto gris (no blanco): no
+  // todas las paginas tienen la franja verde del pie dibujada -- una
+  // tabla larga puede generar paginas extra via la paginacion automatica
+  // de autoTable, sin pasar por addFooter(), y texto blanco ahi seria
+  // invisible sobre fondo blanco.
+  private addPageNumbers() {
+    const totalPages = this.doc.getNumberOfPages()
+    if (totalPages <= 1) return
+    for (let i = 1; i <= totalPages; i++) {
+      this.doc.setPage(i)
+      const pageW = this.doc.internal.pageSize.getWidth()
+      const pageH = this.doc.internal.pageSize.getHeight()
+      const hasFooterBar = this.footerPages.has(i)
+      this.doc.setFontSize(7)
+      this.doc.setFont("helvetica", "normal")
+      if (hasFooterBar) {
+        this.doc.setTextColor(255, 255, 255)
+      } else {
+        this.doc.setTextColor(130, 130, 130)
+      }
+      this.doc.text(`Página ${i} de ${totalPages}`, pageW - 6, pageH - (hasFooterBar ? 3 : 5), { align: "right" })
+      this.doc.setTextColor(0, 0, 0)
+    }
   }
 
   private addSpacer(space: number) {
