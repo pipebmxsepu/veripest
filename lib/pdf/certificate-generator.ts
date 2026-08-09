@@ -104,36 +104,30 @@ export class CertificateGenerator {
 
     this.addSpacer(4)
 
+    // Se fusionan "Entidad Solicitante" + "Diagnóstico" en una tarjeta y
+    // "Tratamientos" + "Metodología" en la otra -- antes eran 2 filas de
+    // tarjetas separadas (4 tarjetas), cada una con su propio titulo y
+    // padding. El certificado es un documento de una pagina por diseño
+    // (igual que el de referencia de la competencia); con 3 filas de
+    // tarjetas + tabla de productos + observaciones + firma, cualquier
+    // Recomendaciones un poco larga lo hacia desbordar a una segunda hoja
+    // casi vacia. 2 filas en vez de 3 deja margen real para texto libre.
     this.addTwoColumnSection(
       {
-        title: "Entidad o Persona que Solicitó el Trabajo",
-        items: [{ label: "Nombre", value: data.requestedByName }],
-      },
-      {
-        title: "Diagnóstico Previo",
+        title: "Entidad Solicitante y Diagnóstico Previo",
         items: [
+          { label: "Solicitado por", value: data.requestedByName },
           { label: "Especies a controlar", value: data.pestSpecies || "Sin diagnóstico registrado" },
           { label: "Grado de infestación", value: data.infestationGrade || "—", badgeColor: this.infestationBadgeColor(data.infestationGrade) },
         ],
       },
-    )
-
-    this.addSpacer(4)
-
-    this.addTwoColumnSection(
       {
-        title: "Tratamientos Realizados",
+        title: "Tratamiento y Metodología",
         items: [
-          { label: "", value: data.serviceCategoryNames.length ? data.serviceCategoryNames.join(", ") : data.treatmentType },
+          { label: "Tipo", value: data.serviceCategoryNames.length ? data.serviceCategoryNames.join(", ") : data.treatmentType },
           { label: "Lugares Tratados", value: data.areasTreated.length ? data.areasTreated.join(", ") : "Interior, Exterior" },
-        ],
-      },
-      {
-        title: "Metodología Aplicada",
-        items: [
-          { label: "", value: "M.I.P (Manejo Integrado de Plagas)" },
-          { label: "Fecha inicio tratamiento", value: data.treatmentDate },
-          { label: "Fecha término vigencia", value: data.expirationDate },
+          { label: "Metodología", value: "M.I.P (Manejo Integrado de Plagas)" },
+          { label: "Vigencia", value: `${data.treatmentDate} al ${data.expirationDate}` },
         ],
       },
     )
@@ -611,7 +605,7 @@ export class CertificateGenerator {
       inspection.baitRepositioned ? "Sí" : "No",
       inspection.baitRepositionedCount.toString(),
       inspection.cableReplaced ? "Sí" : "No",
-      inspection.cableReplacedCount.toString(),
+      inspection.baitGramsReplaced.toString(),
       inspection.maintenanceType,
       inspection.stationOperational ? "Sí" : "No",
       inspection.notes,
@@ -638,7 +632,7 @@ export class CertificateGenerator {
       "",
       inspections.reduce((sum, i) => sum + i.baitRepositionedCount, 0).toString(),
       "",
-      inspections.reduce((sum, i) => sum + i.cableReplacedCount, 0).toString(),
+      inspections.reduce((sum, i) => sum + i.baitGramsReplaced, 0).toString(),
       "",
       `${inspections.filter((i) => i.stationOperational).length} (${((inspections.filter((i) => i.stationOperational).length / totalDevices) * 100).toFixed(0)}%)`,
       "",
@@ -666,7 +660,10 @@ export class CertificateGenerator {
           "Estado de Conservación",
           "Reposicione Cebadero",
           "N° Cebo Repuesto (u)",
-          "Reposición de Cabo",
+          // "Reposición de Cabo" no correspondia al dato real que muestra
+          // (cambio_tubo = "¿Se cambió el Tubo UV?", un campo especifico
+          // de Equipo TUV) -- "cabo" en español no es "tubo".
+          "Reposición Tubo UV",
           "Cantidad Repuesta (g)",
           "Tipo de Mantenimiento",
           "Estación Queda Operativa",

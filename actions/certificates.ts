@@ -379,6 +379,14 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
         conservationState,
         baitRepositioned: cd["repone_cebo"] === true,
         baitRepositionedCount: cd["repone_cebo"] === true ? 1 : 0,
+        // "Cantidad Repuesta (g)" en la tabla del PDF mostraba
+        // cableReplacedCount (0 o 1, si se cambio el tubo UV) en vez de
+        // los gramos de cebo reales -- el tecnico registraba
+        // cantidad_cebo_gr=20 y el certificado siempre mostraba 0.
+        // bait_grams_used ya es una columna real de device_inspections,
+        // calculada por saveDeviceInspectionV4 a partir de
+        // cantidad_cebo_gr/gramos_cebo_1/gramos_cebo_2 -- nunca se leia.
+        baitGramsReplaced: Number(inspection.bait_grams_used) || 0,
         cableReplaced: cd["cambio_tubo"] === true,
         cableReplacedCount: cd["cambio_tubo"] === true ? 1 : 0,
         maintenanceType: cd["repone_unidad"] === true ? "Reposición de unidad" : "Mantención General",

@@ -122,6 +122,7 @@ export interface DeviceInspectionRow {
   conservationState: string
   baitRepositioned: boolean
   baitRepositionedCount: number
+  baitGramsReplaced: number
   cableReplaced: boolean
   cableReplacedCount: number
   maintenanceType: string
