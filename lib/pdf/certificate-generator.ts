@@ -306,16 +306,10 @@ export class CertificateGenerator {
     // landscape para no apretar la tabla de arriba.
     this.addPhotoAnnex(data.deviceInspections)
 
-    // Cierre con las 3 firmas (técnico, responsable técnico, cliente) +
-    // QR -- es un documento operativo como el Reporte de Servicio, no el
-    // certificado formal (que solo lleva la firma del responsable
-    // técnico). Antes cerraba con una sola firma y la tabla quedaba sin
-    // respaldo del cliente.
-    this.ensureSpace(65)
-    this.addSpacer(6)
-    this.addThreeSignatures(data)
-
-    // Footer
+    // Sin firma de cierre aca: las 3 firmas ya estan en la primera plana
+    // (renderCertificateBody) y respaldan el documento completo,
+    // incluida esta tabla de monitoreo -- firmar dos veces el mismo
+    // documento no aporta nada legalmente y se veia redundante.
     this.addFooter(data)
 
     this.addPageNumbers()
