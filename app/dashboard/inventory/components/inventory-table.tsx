@@ -64,8 +64,8 @@ export function InventoryTable({ products }: InventoryTableProps) {
     const matchesSearch =
       product.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       product.internal_code?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      product.laboratory?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      product.laboratory?.toLowerCase().includes(searchTerm.toLowerCase())
+      product.brand?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      product.brand?.toLowerCase().includes(searchTerm.toLowerCase())
     const matchesCategory = categoryFilter === "all" || (product.service_categories || []).includes(categoryFilter as any)
     const matchesToxicity = toxicityFilter === "all" || product.toxicity_level === Number.parseInt(toxicityFilter)
 
@@ -91,7 +91,7 @@ export function InventoryTable({ products }: InventoryTableProps) {
   const exportCSV = () => {
     const headers = ["Nombre", "Codigo", "Laboratorio", "Servicios", "Stock", "Stock Minimo", "Unidad", "Costo Unitario", "Toxicidad", "Estado"]
     const rows = filteredProducts.map((p) => [
-      p.name, p.internal_code || "", p.laboratory || "", (p.service_categories || []).join(", "),
+      p.name, p.internal_code || "", p.brand || "", (p.service_categories || []).join(", "),
       p.main_warehouse_stock || 0, p.minimum_stock || 0, p.storage_unit,
       p.average_cost_per_unit || 0, p.toxicity_level || "",
       (p.main_warehouse_stock || 0) === 0 ? "Sin Stock" : (p.main_warehouse_stock || 0) <= (p.minimum_stock || 0) ? "Stock Bajo" : "Normal",
@@ -231,7 +231,7 @@ export function InventoryTable({ products }: InventoryTableProps) {
                     <TableCell>
                       <div className="min-w-0">
                         <p className="font-medium text-sm truncate max-w-[200px]">{product.name}</p>
-                        {product.laboratory && <p className="text-[11px] text-muted-foreground truncate">{product.laboratory}</p>}
+                        {product.brand && <p className="text-[11px] text-muted-foreground truncate">{product.brand}</p>}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -284,7 +284,7 @@ export function InventoryTable({ products }: InventoryTableProps) {
                   <div className="flex items-start justify-between gap-2 mb-2">
                     <div className="flex-1 min-w-0">
                       <h3 className="font-medium text-sm truncate">{product.name}</h3>
-                      {product.laboratory && <p className="text-[11px] text-muted-foreground truncate">{product.laboratory}</p>}
+                      {product.brand && <p className="text-[11px] text-muted-foreground truncate">{product.brand}</p>}
                       <code className="text-[10px] bg-muted px-1.5 py-0.5 rounded mt-1 inline-block font-mono">{product.internal_code || "Sin código"}</code>
                     </div>
                     <DropdownMenu>

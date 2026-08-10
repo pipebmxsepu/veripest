@@ -111,7 +111,28 @@ interface ProductApplication {
 }
 
 export interface DetailedCertificateData extends CertificateData {
+  // Solo dispositivos fisicos (estaciones de cebo, trampas, Equipo TUV).
+  // Antes los tratamientos de area (Desinsectacion quimica / Higienizado /
+  // Sanitizado) tambien vivian aca, con la mayoria de las columnas en
+  // blanco porque no tienen dispositivo -- ahora tienen su propia tabla
+  // (areaTreatments) con columnas que si les aplican.
   deviceInspections: DeviceInspectionRow[]
+  areaTreatments: AreaTreatmentRow[]
+
+  // Especies capturadas en esta visita, agregadas por especie -- para el
+  // gráfico de torta del Certificado Detallado.
+  speciesCaptured: { species: string; count: number }[]
+
+  // Comparacion con la visita completada anterior en la misma sede (si
+  // existe). null cuando es la primera visita o la anterior no tuvo
+  // dispositivos inspeccionados -- el certificado omite la comparacion en
+  // ese caso, no muestra un "0% vs 0%" enganoso.
+  previousVisit: {
+    date: string
+    stationsPresentPct: number
+    activityPct: number
+    operationalPct: number
+  } | null
 }
 
 export interface DeviceInspectionRow {
@@ -138,4 +159,18 @@ export interface DeviceInspectionRow {
   // -- solo algunos tipos de dispositivo tienen un campo de foto
   // configurado hoy.
   photos: string[]
+}
+
+// Tratamientos de area (Desinsectacion quimica / Higienizado / Sanitizado):
+// no tienen un dispositivo fisico, asi que en vez de forzarlos en la
+// tabla de estaciones (con columnas como "N° Cebo Repuesto" que no les
+// aplican) tienen su propio set de columnas, comun a las 3 categorias.
+export interface AreaTreatmentRow {
+  date: string
+  treatmentName: string // ej. "Control de Chinches" (service_types.name)
+  methodology: string
+  reentryMinutes: number
+  controlledAgent: string // plaga controlada / agentes controlados
+  safetyMeasure: string // señalizacion / evacuacion del area, texto libre
+  notes: string
 }

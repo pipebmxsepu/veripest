@@ -68,7 +68,7 @@ export async function getInventoryProductsPaginated(
     .eq("is_active", true)
 
   if (filters?.search) {
-    query = query.or(`name.ilike.%${filters.search}%,internal_code.ilike.%${filters.search}%,brand.ilike.%${filters.search}%,laboratory.ilike.%${filters.search}%`)
+    query = query.or(`name.ilike.%${filters.search}%,internal_code.ilike.%${filters.search}%,brand.ilike.%${filters.search}%`)
   }
   if (filters?.category && filters.category !== "all") {
     query = query.contains("service_categories", [filters.category])
@@ -130,7 +130,7 @@ export async function getInventoryProductById(productId: string): Promise<Invent
 export async function createInventoryProduct(productData: {
   name: string
   internal_code?: string
-  laboratory?: string
+  brand?: string
   service_categories?: string[]
   isp_registry?: string
   isp_link?: string

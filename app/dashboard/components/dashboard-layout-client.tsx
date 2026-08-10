@@ -38,6 +38,7 @@ import {
 import { createClient } from "@/lib/supabase/client"
 import Image from "next/image"
 import { useTheme } from "next-themes"
+import { NotificationBell } from "./notification-bell"
 
 interface DashboardLayoutClientProps {
   children: React.ReactNode
@@ -102,7 +103,7 @@ export function DashboardLayoutClient({
     {
       title: "Sistema",
       items: [
-        ...(attendanceEnabled ? [{ name: "Recursos Humanos", href: "/dashboard/hr", icon: Wrench }] : []),
+        { name: "Recursos Humanos", href: "/dashboard/hr", icon: Wrench },
         { name: "Reportes", href: "/dashboard/reports", icon: FileText },
         { name: "Soporte", href: "/dashboard/support", icon: LifeBuoy },
         { name: "Configuración", href: "/dashboard/settings", icon: Settings },
@@ -129,18 +130,21 @@ export function DashboardLayoutClient({
             <Image
               src="/images/logo-icon.png"
               alt="VeriPest"
-              width={100}
-              height={100}
-              className="w-[100px] h-[100px] object-cover object-center"
+              width={32}
+              height={32}
+              className="w-8 h-8 object-cover object-center"
               priority
             />
           </div>
           {!isCollapsed && (
-            <span className={`text-[15px] font-bold tracking-tight whitespace-nowrap ${
-              isDark ? "text-gray-900" : "text-white"
-            }`}>
-              Veri<span className="font-extrabold">Pest</span>
-            </span>
+            <Image
+              src={isDark ? "/images/veripest-wordmark-navy.png" : "/images/veripest-wordmark-white.png"}
+              alt="VeriPest"
+              width={456}
+              height={169}
+              className="h-4 w-auto object-contain"
+              priority
+            />
           )}
         </Link>
       </div>
@@ -169,7 +173,7 @@ export function DashboardLayoutClient({
       )}
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto px-2 py-1 space-y-1 scrollbar-none">
+      <nav className="flex-1 overflow-y-auto px-2 py-1 space-y-1">
         {navigationSections.map((section, sIdx) => (
           <div key={section.title}>
             {!isCollapsed && (
@@ -197,10 +201,10 @@ export function DashboardLayoutClient({
                       isActive
                         ? isCollapsed
                           ? isDark
-                            ? "bg-[#1a1a2e] text-white shadow-sm"
+                            ? "bg-[#2c3e50] text-white shadow-sm"
                             : "bg-white text-gray-900 shadow-sm"
                           : isDark
-                            ? "bg-[#1a1a2e] text-white shadow-sm rounded-l-xl rounded-r-none -mr-2 pl-4"
+                            ? "bg-[#2c3e50] text-white shadow-sm rounded-l-xl rounded-r-none -mr-2 pl-4"
                             : "bg-white text-gray-900 shadow-sm rounded-l-xl rounded-r-none -mr-2 pl-4"
                         : isCollapsed
                           ? isDark
@@ -316,7 +320,7 @@ export function DashboardLayoutClient({
       {/* Sidebar Desktop — floating panel */}
       <aside
         className={`hidden lg:flex flex-col shrink-0 rounded-2xl transition-all duration-300 ease-in-out relative overflow-visible ${
-          isDark ? "bg-white" : "bg-[#1a1a2e]"
+          isDark ? "bg-white" : "bg-[#2c3e50]"
         } ${collapsed ? "w-[68px]" : "w-[240px]"}`}
       >
         <SidebarInner isCollapsed={collapsed} />
@@ -326,7 +330,7 @@ export function DashboardLayoutClient({
           onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
           className={`absolute -right-3.5 top-20 z-50 flex h-7 w-7 items-center justify-center rounded-full shadow-md transition-all duration-200 ease-out hover:scale-110 ${
             isDark
-              ? "bg-[#1a1a2e] border border-gray-200"
+              ? "bg-[#2c3e50] border border-gray-200"
               : "bg-white border border-gray-200"
           }`}
         >
@@ -342,17 +346,22 @@ export function DashboardLayoutClient({
       <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
         <SheetTrigger asChild className="lg:hidden">
           <Button variant="ghost" size="icon" className={`fixed left-4 top-4 z-40 h-9 w-9 rounded-xl shadow-md ${
-            isDark ? "bg-white text-gray-700" : "bg-[#1a1a2e] text-white"
+            isDark ? "bg-white text-gray-700" : "bg-[#2c3e50] text-white"
           }`}>
             <Menu className="h-5 w-5" />
           </Button>
         </SheetTrigger>
         <SheetContent side="left" className={`w-[240px] p-0 border-0 rounded-r-2xl ${
-          isDark ? "bg-white" : "bg-[#1a1a2e]"
+          isDark ? "bg-white" : "bg-[#2c3e50]"
         }`}>
           <SidebarInner />
         </SheetContent>
       </Sheet>
+
+      {/* Notification Bell — floating, visible on every dashboard page */}
+      <div className="fixed right-4 top-4 z-40">
+        <NotificationBell userId={user.id} isDark={isDark} />
+      </div>
 
       {/* Main Content */}
       <main className={`flex-1 overflow-y-auto rounded-2xl ${

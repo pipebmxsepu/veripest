@@ -51,7 +51,7 @@ function PhotoFieldInline({ fieldName, value, onChange }: { fieldName: string; v
         <button
           type="button"
           onClick={() => ref.current?.click()}
-          className="w-full flex items-center justify-center gap-2 py-8 border-2 border-dashed rounded-lg text-muted-foreground hover:border-[#1a1a2e] hover:text-[#1a1a2e] transition-colors"
+          className="w-full flex items-center justify-center gap-2 py-8 border-2 border-dashed rounded-lg text-muted-foreground hover:border-[#2c3e50] hover:text-[#2c3e50] transition-colors"
         >
           <Camera className="h-5 w-5" />
           <span className="text-sm font-medium">Tomar o seleccionar foto</span>
@@ -365,7 +365,7 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <Button onClick={() => setShowRegisterDialog(true)}
-            className="gap-2 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white">
+            className="gap-2 bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white">
             <Plus className="h-4 w-4" />
             Registrar dispositivos
           </Button>
@@ -402,7 +402,7 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
               <div className="flex gap-2 justify-end">
                 <Button variant="ghost" onClick={() => setShowRegisterDialog(false)}>Cancelar</Button>
                 <Button onClick={handleRegisterDevice} disabled={registering}
-                  className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white">
+                  className="bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white">
                   {registering ? <><Loader2 className="h-4 w-4 animate-spin" /> Registrando...</> : "Registrar"}
                 </Button>
               </div>
@@ -438,7 +438,7 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
       {/* Add device button */}
       {!hasVirtualDevice && (
         <Button variant="outline" size="sm" onClick={() => setShowRegisterDialog(true)}
-          className="gap-1.5 w-full border-dashed border-[#1a1a2e]/30 text-[#1a1a2e] hover:bg-[#1a1a2e]/5">
+          className="gap-1.5 w-full border-dashed border-[#2c3e50]/30 text-[#2c3e50] hover:bg-[#2c3e50]/5">
           <Plus className="h-3.5 w-3.5" />
           Agregar dispositivo
         </Button>
@@ -874,7 +874,7 @@ export function DeviceInspectionStep({ locationId, executionId, serviceTypeCateg
             <div className="flex gap-2 justify-end">
               <Button variant="ghost" onClick={() => setShowRegisterDialog(false)}>Cancelar</Button>
               <Button onClick={handleRegisterDevice} disabled={registering}
-                className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white">
+                className="bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white">
                 {registering ? <><Loader2 className="h-4 w-4 animate-spin" /> Registrando...</> : "Registrar"}
               </Button>
             </div>

@@ -38,6 +38,49 @@ export interface ServiceExecution {
   updated_at: string
 }
 
+// El estado de pago real vive en financial_incomes (facturado/pagado desde
+// la pestaña Boleta o el modulo de Ingresos). service_executions.payment_status
+// es un campo legado que nunca se actualiza (queda en "pending" para siempre),
+// asi que las listas de servicios lo derivan de aca en su lugar.
+async function fetchPaymentStatusMap(supabase: Awaited<ReturnType<typeof createClient>>, serviceIds: string[]) {
+  const map: Record<string, "pending" | "paid" | "overdue" | "partial"> = {}
+  if (serviceIds.length === 0) return map
+
+  const { data } = await supabase
+    .from("financial_incomes")
+    .select("work_order_id, payment_status, amount, amount_paid, due_date, created_at")
+    .in("work_order_id", serviceIds)
+    .order("created_at", { ascending: false })
+
+  const latestByService = new Map<string, { payment_status: string; amount: number; amount_paid: number; due_date: string | null }>()
+  for (const row of data || []) {
+    if (!latestByService.has(row.work_order_id)) {
+      latestByService.set(row.work_order_id, {
+        payment_status: row.payment_status,
+        amount: Number(row.amount) || 0,
+        amount_paid: Number(row.amount_paid) || 0,
+        due_date: row.due_date,
+      })
+    }
+  }
+
+  const now = new Date()
+  for (const [serviceId, income] of latestByService) {
+    const isFullyPaid = income.amount_paid >= income.amount && income.amount_paid > 0
+    if (isFullyPaid) {
+      map[serviceId] = "paid"
+    } else if (income.due_date && new Date(income.due_date) < now) {
+      map[serviceId] = "overdue"
+    } else if (income.amount_paid > 0) {
+      map[serviceId] = "partial"
+    } else {
+      map[serviceId] = "pending"
+    }
+  }
+
+  return map
+}
+
 export async function getLocationServices(locationId: string) {
   const supabase = await createClient()
 
@@ -339,9 +382,6 @@ export async function getScheduledServices(dateFrom?: string, dateTo?: string) {
       ),
       service_recurrence_config (
         recurrence_type
-      ),
-      service_executions (
-        payment_status
       )
     `)
     .eq("company_id", profile.company_id)
@@ -379,6 +419,8 @@ export async function getScheduledServices(dateFrom?: string, dateTo?: string) {
     }
   }
 
+  const paymentStatusMap = await fetchPaymentStatusMap(supabase, data.map((s: any) => s.id))
+
   // Transform data to include flattened fields
   const transformedData = data.map((service: any) => {
     const catIds: string[] = service.service_categories || []
@@ -395,7 +437,7 @@ export async function getScheduledServices(dateFrom?: string, dateTo?: string) {
       technician_name: service.technician?.full_name,
       created_by_name: service.created_by_profile?.full_name,
       recurrence_type: service.service_recurrence_config?.[0]?.recurrence_type,
-      payment_status: service.service_executions?.[0]?.payment_status || "pending",
+      payment_status: paymentStatusMap[service.id] || "pending",
     }
   })
 
@@ -605,7 +647,9 @@ export async function getServiceById(serviceId: string) {
         id,
         location_name,
         address,
-        contact_email
+        contact_email,
+        latitude,
+        longitude
       ),
       service_types (
         id,
@@ -673,6 +717,8 @@ export async function getServiceById(serviceId: string) {
     }
   }
 
+  const paymentStatusMap = await fetchPaymentStatusMap(supabase, [serviceId])
+
   // Transform data to include flattened fields
   const transformedData = {
     ...data,
@@ -680,6 +726,9 @@ export async function getServiceById(serviceId: string) {
     client_contact_email: data.client_locations?.contact_email || data.clients?.contact_email,
     location_name: data.client_locations?.location_name,
     location_address: data.client_locations?.address,
+    location_id: data.client_locations?.id,
+    location_latitude: data.client_locations?.latitude,
+    location_longitude: data.client_locations?.longitude,
     service_type_name: data.service_types?.name,
     service_type_category: data.service_types?.category,
     service_category_ids: catIds,
@@ -692,7 +741,7 @@ export async function getServiceById(serviceId: string) {
     actual_end_time: data.service_executions?.[0]?.completed_at,
     observations: data.service_executions?.[0]?.observations,
     recommendations: data.service_executions?.[0]?.recommendations,
-    payment_status: data.service_executions?.[0]?.payment_status || "pending",
+    payment_status: paymentStatusMap[serviceId] || "pending",
     payment_date: data.service_executions?.[0]?.payment_date,
     payment_reference: data.service_executions?.[0]?.payment_reference,
     invoice_pdf_url: data.service_executions?.[0]?.invoice_pdf_url,
@@ -789,7 +838,6 @@ export async function updateServicePaymentStatus(
   }
 
   revalidatePath("/dashboard/services")
-  revalidatePath(`/dashboard/services/${serviceId}`)
   return { success: true }
 }
 
@@ -833,8 +881,7 @@ export async function getCalendarData(dateFrom?: string, dateTo?: string) {
           service_types (id, name, category),
           technician:user_profiles!scheduled_services_technician_id_fkey (id, full_name),
           created_by_profile:user_profiles!scheduled_services_created_by_fkey (id, full_name),
-          service_recurrence_config (recurrence_type),
-          service_executions (payment_status)
+          service_recurrence_config (recurrence_type)
         `)
         .eq("company_id", companyId)
       if (dateFrom) q = q.gte("scheduled_date", dateFrom)
@@ -882,18 +929,37 @@ export async function getCalendarData(dateFrom?: string, dateTo?: string) {
     const catIds = (service as any).service_categories
     if (Array.isArray(catIds)) catIds.forEach((id: string) => allCategoryIds.add(id))
   }
+
+  const serviceIds = (servicesRes.data || []).map((s: any) => s.id)
+  const locationIds = [...new Set((servicesRes.data || []).map((s: any) => s.location_id).filter(Boolean))]
+
+  // Estas 3 consultas solo dependen de servicesRes (no entre si) -- antes se
+  // hacian una tras otra (await secuencial), sumando 3 round-trips completos
+  // de red al tiempo de carga del calendario. En paralelo se resuelven en el
+  // tiempo del mas lento de los 3, no en la suma de los 3.
+  const [catTypesRes, paymentStatusMap, deviceCountsRes] = await Promise.all([
+    allCategoryIds.size > 0
+      ? supabase.from("service_types").select("id, name, category").in("id", Array.from(allCategoryIds))
+      : Promise.resolve({ data: null as any[] | null }),
+    fetchPaymentStatusMap(supabase, serviceIds),
+    locationIds.length > 0
+      ? supabase.from("client_location_devices").select("location_id").in("location_id", locationIds).eq("is_active", true)
+      : Promise.resolve({ data: null as any[] | null }),
+  ])
+
   const categoryNameMap: Record<string, string> = {}
   const categoryCatMap: Record<string, string> = {}
-  if (allCategoryIds.size > 0) {
-    const { data: catTypes } = await supabase
-      .from("service_types")
-      .select("id, name, category")
-      .in("id", Array.from(allCategoryIds))
-    if (catTypes) {
-      catTypes.forEach((ct: any) => {
-        categoryNameMap[ct.id] = SERVICE_CATEGORY_LABELS[ct.category?.toLowerCase()] || ct.name
-        categoryCatMap[ct.id] = ct.category
-      })
+  if (catTypesRes.data) {
+    catTypesRes.data.forEach((ct: any) => {
+      categoryNameMap[ct.id] = SERVICE_CATEGORY_LABELS[ct.category?.toLowerCase()] || ct.name
+      categoryCatMap[ct.id] = ct.category
+    })
+  }
+
+  const deviceCountMap: Record<string, number> = {}
+  if (deviceCountsRes.data) {
+    for (const d of deviceCountsRes.data) {
+      deviceCountMap[d.location_id] = (deviceCountMap[d.location_id] || 0) + 1
     }
   }
 
@@ -910,28 +976,10 @@ export async function getCalendarData(dateFrom?: string, dateTo?: string) {
       technician_name: service.technician?.full_name,
       created_by_name: service.created_by_profile?.full_name,
       recurrence_type: service.service_recurrence_config?.[0]?.recurrence_type,
-      payment_status: service.service_executions?.[0]?.payment_status || "pending",
+      payment_status: paymentStatusMap[service.id] || "pending",
+      device_count: deviceCountMap[service.location_id] || 0,
     }
   })
-
-  // Device counts per location (lightweight — just counts, no details)
-  const locationIds = [...new Set(services.map((s: any) => s.location_id).filter(Boolean))]
-  let deviceCountMap: Record<string, number> = {}
-  if (locationIds.length > 0) {
-    const { data: deviceCounts } = await supabase
-      .from("client_location_devices")
-      .select("location_id")
-      .in("location_id", locationIds)
-      .eq("is_active", true)
-    if (deviceCounts) {
-      for (const d of deviceCounts) {
-        deviceCountMap[d.location_id] = (deviceCountMap[d.location_id] || 0) + 1
-      }
-    }
-  }
-  for (const svc of services) {
-    svc.device_count = deviceCountMap[svc.location_id] || 0
-  }
 
   const technicians = techsRes.data || []
   const frequencies = (freqsRes.data || []).sort((a: any, b: any) => (a.sort_order || 0) - (b.sort_order || 0))

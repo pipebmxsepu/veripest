@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import type { StockRequest, StockRequestStatus } from "@/types/operational"
 import { createWarehouseTransfer } from "@/actions/inventory"
+import { notifyCompanyAdmins } from "@/actions/notifications"
 
 // =====================================================
 // TÉCNICO: Crear solicitud de stock
@@ -30,16 +31,27 @@ export async function createStockRequest(data: {
   if (!profile?.company_id) return { success: false, error: "No se encontró la empresa" }
   if (profile.role !== "technician") return { success: false, error: "Solo los técnicos pueden solicitar stock" }
 
-  const { error } = await supabase.from("stock_requests").insert({
-    company_id: profile.company_id,
-    technician_id: user.id,
-    product_id: data.product_id,
-    quantity_requested: data.quantity_requested,
-    reason: data.reason || null,
-    status: "pending",
-  })
+  const [{ error }, { data: technician }, { data: product }] = await Promise.all([
+    supabase.from("stock_requests").insert({
+      company_id: profile.company_id,
+      technician_id: user.id,
+      product_id: data.product_id,
+      quantity_requested: data.quantity_requested,
+      reason: data.reason || null,
+      status: "pending",
+    }),
+    supabase.from("user_profiles").select("full_name").eq("id", user.id).single(),
+    supabase.from("inventory_products").select("name").eq("id", data.product_id).single(),
+  ])
 
   if (error) return { success: false, error: error.message }
+
+  await notifyCompanyAdmins(profile.company_id, {
+    type: "stock_request_created",
+    title: "Nueva solicitud de stock",
+    body: `${technician?.full_name || "Técnico"} solicitó ${data.quantity_requested} × ${product?.name || "producto"}`,
+    link: "/dashboard/inventory",
+  })
 
   revalidatePath("/tecnico/stock")
   revalidatePath("/dashboard/inventory")
@@ -62,7 +74,7 @@ export async function getMyStockRequests(): Promise<StockRequest[]> {
     .from("stock_requests")
     .select(`
       *,
-      product:inventory_products(id, name, storage_unit, laboratory),
+      product:inventory_products(id, name, storage_unit, brand),
       reviewed_by_user:user_profiles!reviewed_by(id, full_name)
     `)
     .eq("technician_id", user.id)
@@ -85,7 +97,7 @@ export async function getMyWarehouseStock(): Promise<{
   stock: Array<{
     id: string
     current_stock: number
-    product: { id: string; name: string; storage_unit: string; laboratory?: string; minimum_stock: number }
+    product: { id: string; name: string; storage_unit: string; brand?: string; minimum_stock: number }
   }>
 }> {
   const supabase = await createClient()
@@ -111,7 +123,7 @@ export async function getMyWarehouseStock(): Promise<{
     .select(`
       id,
       current_stock,
-      product:inventory_products(id, name, storage_unit, laboratory, minimum_stock)
+      product:inventory_products(id, name, storage_unit, brand, minimum_stock)
     `)
     .eq("warehouse_id", warehouse.id)
     .gt("current_stock", 0)
@@ -184,7 +196,7 @@ export async function getCompanyStockRequests(
     .from("stock_requests")
     .select(`
       *,
-      product:inventory_products(id, name, storage_unit, laboratory, main_warehouse_stock),
+      product:inventory_products(id, name, storage_unit, brand, main_warehouse_stock),
       technician:user_profiles!technician_id(id, full_name),
       reviewed_by_user:user_profiles!reviewed_by(id, full_name)
     `)

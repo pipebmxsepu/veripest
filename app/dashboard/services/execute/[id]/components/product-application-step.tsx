@@ -167,7 +167,7 @@ export function ProductApplicationStep({ executionId, onComplete }: ProductAppli
               Agregar Producto
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Agregar Producto</DialogTitle>
             </DialogHeader>

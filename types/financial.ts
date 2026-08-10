@@ -6,10 +6,17 @@ export interface FinancialSummary {
   incomeByMonth: MonthlyData[]
   expensesByMonth: MonthlyData[]
   incomeByClient: ClientIncome[]
+  incomeByTechnician: TechnicianIncome[]
   expensesByCategory: CategoryExpense[]
   pendingIncome: number
   overdueIncome: number
   unpaidExpenses: number
+  // Servicios completados que todavia no tienen boleta/factura registrada
+  // (sin fila en financial_incomes) -- antes esto no se distinguia de
+  // "pendiente de pago", pero son cosas distintas: uno todavia no se
+  // facturo, el otro ya se facturo y el cliente no ha pagado.
+  unbilledAmount: number
+  unbilledCount: number
 }
 
 export interface MonthlyData {
@@ -28,6 +35,13 @@ export interface ClientIncome {
   servicesCount: number
 }
 
+export interface TechnicianIncome {
+  technicianId: string
+  technicianName: string
+  totalIncome: number
+  servicesCount: number
+}
+
 export interface CategoryExpense {
   category: string
   categoryName: string
@@ -37,20 +51,33 @@ export interface CategoryExpense {
 }
 
 export interface IncomeRecord {
-  id: string
+  // id del registro real en financial_incomes -- null cuando el servicio
+  // todavia no tiene boleta/factura asociada ("unbilled"). serviceId
+  // siempre existe (es scheduled_services.id), es lo unico estable para
+  // navegar al detalle operativo del servicio.
+  id: string | null
   serviceId: string
   clientId: string
   clientName: string
   locationName: string
+  technicianId: string | null
+  technicianName: string
   serviceDate: string
   completedDate: string
   amount: number
-  paymentStatus: "pending" | "paid" | "overdue" | "partial"
+  amountPaid: number
+  amountDue: number
+  paymentStatus: "unbilled" | "pending" | "paid" | "overdue" | "partial"
   paymentDate: string | null
   paymentMethod: string | null
+  documentType: string | null
   invoiceNumber: string | null
   invoiceUrl: string | null
+  receiptUrl: string | null
+  dueDate: string | null
   daysOverdue: number
+  reminderCount: number
+  lastReminderAt: string | null
 }
 
 export interface ExpenseRecord {

@@ -903,7 +903,7 @@ export async function updateTechnician(
     }
 
     const { data: authUser } = await adminClient.auth.admin.getUserById(technicianId)
-    if (authUser.user && authUser.user.email !== data.email) {
+    if (authUser.user && data.email && authUser.user.email !== data.email) {
       console.log("[v0] Updating email from", authUser.user.email, "to", data.email)
       const { error: emailError } = await adminClient.auth.admin.updateUserById(technicianId, {
         email: data.email,

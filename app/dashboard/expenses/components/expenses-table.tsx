@@ -204,7 +204,7 @@ export function ExpensesTable({ expenses: initialExpenses }: ExpensesTableProps)
       </div>
 
       {/* Table */}
-      <div className="rounded-xl border bg-card overflow-hidden">
+      <div className="rounded-xl border bg-card overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/30 hover:bg-muted/30">

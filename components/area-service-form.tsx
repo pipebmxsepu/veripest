@@ -44,7 +44,7 @@ function BooleanButtons({
         variant={value === true ? "default" : "outline"}
         className={`flex-1 h-14 text-base font-semibold ${
           value === true
-            ? "bg-[#1a1a2e] hover:bg-[#141428] text-white border-[#1a1a2e]"
+            ? "bg-[#2c3e50] hover:bg-[#1e293b] text-white border-[#2c3e50]"
             : "bg-transparent border-2"
         }`}
         onClick={() => onChange(true)}

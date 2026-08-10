@@ -37,7 +37,7 @@ export default async function ClientsPage() {
                 </Button>
               </form>
               <CreateClientDialog>
-                <Button className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all duration-300 rounded-xl">
+                <Button className="bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white shadow-md hover:shadow-lg transition-all duration-300 rounded-xl">
                   <PlusIcon className="h-4 w-4 mr-2" />
                   <span className="hidden sm:inline">Nuevo Cliente</span>
                   <span className="sm:hidden">Nuevo</span>

@@ -126,7 +126,7 @@ export function RouteList() {
               Nueva Ruta
             </Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Crear Ruta</DialogTitle>
             </DialogHeader>

@@ -1,7 +1,8 @@
 import { Suspense } from "react"
-import { getIncomeRecords } from "@/actions/financial"
+import { getIncomeRecords, getFinancialSummary } from "@/actions/financial"
 import { IncomeTableEnhanced } from "./components/income-table-enhanced"
 import { IncomeStatsEnhanced } from "./components/income-stats-enhanced"
+import { CollectionAlerts } from "./components/collection-alerts"
 import { Loader2Icon } from "lucide-react"
 
 export const dynamic = "force-dynamic"
@@ -12,14 +13,17 @@ export const metadata = {
 }
 
 export default async function IncomePage() {
-  const { data: incomeRecords, error } = await getIncomeRecords({ range: "month" })
+  const [{ data: incomeRecords, error }, { data: summary, error: summaryError }] = await Promise.all([
+    getIncomeRecords({ range: "month" }),
+    getFinancialSummary({ range: "month" }),
+  ])
 
-  if (error) {
+  if (error || summaryError) {
     return (
       <div className="w-full min-h-screen">
         <div className="w-full max-w-none p-3 sm:p-4 lg:p-6">
           <div className="rounded-2xl border border-destructive/50 bg-destructive/10 p-4">
-            <p className="text-sm text-destructive font-medium">Error al cargar los ingresos: {error}</p>
+            <p className="text-sm text-destructive font-medium">Error al cargar los ingresos: {error || summaryError}</p>
           </div>
         </div>
       </div>
@@ -37,14 +41,18 @@ export default async function IncomePage() {
                 <span className="truncate">Ingresos</span>
               </h1>
               <p className="text-muted-foreground text-sm sm:text-base lg:text-lg mt-1">
-                Gestión de pagos y servicios realizados
+                Todos los servicios realizados, vistos como ingreso financiero
               </p>
             </div>
           </div>
         </div>
 
         <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
-          <IncomeStatsEnhanced records={incomeRecords || []} />
+          {summary && <IncomeStatsEnhanced summary={summary} />}
+        </Suspense>
+
+        <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
+          <CollectionAlerts />
         </Suspense>
 
         <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>

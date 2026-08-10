@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
+import { notifyCompanyAdmins } from "@/actions/notifications"
 import type {
   ServiceExecution,
   DeviceInspection,
@@ -1371,6 +1372,25 @@ export async function completeServiceExecution(
     return { success: false, error: serviceError.message }
   }
 
+  // Notifica a los admins de la empresa: hay un servicio recien completado
+  // por un tecnico esperando su revision antes de poder certificarse.
+  const { data: svc } = await supabase
+    .from("scheduled_services")
+    .select("company_id, clients(client_name), client_locations(location_name)")
+    .eq("id", serviceId)
+    .single()
+
+  if (svc?.company_id) {
+    const clientName = (svc.clients as any)?.client_name || "Cliente"
+    const locationName = (svc.client_locations as any)?.location_name || ""
+    await notifyCompanyAdmins(svc.company_id, {
+      type: "service_pending_validation",
+      title: "Servicio pendiente de validar",
+      body: `${clientName}${locationName ? " · " + locationName : ""}`,
+      link: `/dashboard/services/${serviceId}`,
+    })
+  }
+
   // Certificate is generated manually by admin after validation — not auto-generated here
   revalidatePath("/dashboard/services")
   return { success: true }
@@ -1524,6 +1544,42 @@ export async function updateDeviceInspectionAdmin(
 
   revalidatePath("/dashboard/services")
   return { success: true }
+}
+
+// ─── Admin: crear una inspección para un dispositivo que quedó sin
+// inspeccionar (device_id ya existe en client_location_devices pero no
+// tiene fila en device_inspections para esta ejecución) ───────────────────
+export async function createDeviceInspectionForDevice(
+  executionId: string,
+  deviceId: string,
+  fields: {
+    custom_data?: Record<string, unknown>
+    observations?: string
+    bait_grams_used?: number
+    units_consumed?: number
+    status?: string
+  },
+) {
+  const supabase = await createClient()
+
+  const { data, error } = await supabase
+    .from("device_inspections")
+    .insert({
+      service_execution_id: executionId,
+      device_id: deviceId,
+      status: fields.status ?? "ok",
+      custom_data: fields.custom_data ?? {},
+      observations: fields.observations ?? null,
+      bait_grams_used: fields.bait_grams_used ?? 0,
+      units_consumed: fields.units_consumed ?? 0,
+    })
+    .select("id")
+    .single()
+
+  if (error) return { success: false, error: error.message }
+
+  revalidatePath("/dashboard/services")
+  return { success: true, id: data.id }
 }
 
 export async function addManualDeviceInspection(

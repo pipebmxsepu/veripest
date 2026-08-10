@@ -541,7 +541,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
               )}
               <Button
                 size="lg"
-                className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white font-semibold"
+                className="w-full bg-[#2c3e50] hover:bg-[#1e293b] text-white font-semibold"
                 onClick={() => setCurrentStep("summary")}
                 disabled={completedCategories.size === 0}
               >
@@ -734,7 +734,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
                 <AlertDescription className="text-sm">{startError}</AlertDescription>
               </Alert>
             )}
-            <Button onClick={handleStartService} disabled={isLoadingGPS} className="w-full bg-[#1b263b] hover:bg-[#0f172a] text-white" size="lg">
+            <Button onClick={handleStartService} disabled={isLoadingGPS} className="w-full bg-[#1b263b] hover:bg-[#1e293b] text-white" size="lg">
               {isLoadingGPS ? (
                 <>
                   <div className="h-5 w-5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2" />

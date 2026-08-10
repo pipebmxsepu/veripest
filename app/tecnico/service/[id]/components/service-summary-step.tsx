@@ -1517,7 +1517,7 @@ export function ServiceSummaryStep({
           <Card id="sec-area" className="border shadow-sm scroll-mt-4">
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[#1a1a2e]" />
+                <Sparkles className="h-4 w-4 text-[#2c3e50]" />
                 Tratamientos de Área
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-0.5">Desinsectación química, higienizado o sanitizado</p>
@@ -1677,10 +1677,10 @@ export function ServiceSummaryStep({
               </div>
             ) : (<>
               {/* Summary of auto-calculated materials */}
-              <div className="bg-[#1a1a2e]/5 border border-[#1a1a2e]/20 rounded-xl p-3">
+              <div className="bg-[#2c3e50]/5 border border-[#2c3e50]/20 rounded-xl p-3">
                 <div className="flex items-center gap-2 mb-2">
-                  <Sparkles className="h-4 w-4 text-[#1a1a2e]" />
-                  <p className="text-xs font-semibold text-[#1a1a2e]">Materiales calculados desde inspecciones</p>
+                  <Sparkles className="h-4 w-4 text-[#2c3e50]" />
+                  <p className="text-xs font-semibold text-[#2c3e50]">Materiales calculados desde inspecciones</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {assignments.map((a, i) => {
@@ -1691,9 +1691,9 @@ export function ServiceSummaryStep({
                       : a.material_type === "tube" ? "Tubo UV"
                       : ""
                     return (
-                      <span key={i} className="inline-flex items-center gap-1 bg-white border border-[#1a1a2e]/20 rounded-lg px-2.5 py-1 text-xs">
+                      <span key={i} className="inline-flex items-center gap-1 bg-white border border-[#2c3e50]/20 rounded-lg px-2.5 py-1 text-xs">
                         <span className="font-medium text-[#1b263b]">{a.device_type_name}</span>
-                        <span className="text-[#1a1a2e] font-bold">{a.total_quantity} {a.unit}</span>
+                        <span className="text-[#2c3e50] font-bold">{a.total_quantity} {a.unit}</span>
                         {typeLabel && <span className="text-muted-foreground text-[10px]">({typeLabel})</span>}
                       </span>
                     )
@@ -1753,7 +1753,7 @@ export function ServiceSummaryStep({
                             </Badge>
                           )}
                         </div>
-                        <p className="text-sm font-bold text-[#1a1a2e]">
+                        <p className="text-sm font-bold text-[#2c3e50]">
                           {assignment.total_quantity} {assignment.unit}
                         </p>
                       </div>
@@ -1818,7 +1818,7 @@ export function ServiceSummaryStep({
                           <button
                             type="button"
                             onClick={() => updateAssignment(idx, { split: true })}
-                            className="text-xs text-[#1a1a2e] font-medium underline underline-offset-2"
+                            className="text-xs text-[#2c3e50] font-medium underline underline-offset-2"
                           >
                             + Dividir en 2 productos
                           </button>
@@ -2092,7 +2092,7 @@ export function ServiceSummaryStep({
                           <div className="flex items-center gap-2">
                             <span className="text-sm font-medium text-[#1b263b]">{category}</span>
                             {selectedInCategory > 0 && (
-                              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#1a1a2e] text-[10px] font-bold text-white px-1.5">
+                              <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#2c3e50] text-[10px] font-bold text-white px-1.5">
                                 {selectedInCategory}
                               </span>
                             )}
@@ -2118,8 +2118,8 @@ export function ServiceSummaryStep({
                                 }}
                                 className={`px-4 py-2.5 rounded-xl text-sm font-medium border-2 transition-all min-h-[44px] ${
                                   selectedRecs.has(rec.label)
-                                    ? "bg-[#1a1a2e] text-white border-[#1a1a2e] shadow-sm"
-                                    : "bg-white text-foreground border-border hover:border-[#1a1a2e]/40 active:scale-95"
+                                    ? "bg-[#2c3e50] text-white border-[#2c3e50] shadow-sm"
+                                    : "bg-white text-foreground border-border hover:border-[#2c3e50]/40 active:scale-95"
                                 }`}
                               >
                                 {rec.label}
@@ -2157,7 +2157,7 @@ export function ServiceSummaryStep({
         <Button
           onClick={() => setShowConfirm(true)}
           disabled={isCompleting || missingProductCount > 0}
-          className="w-full bg-[#1b263b] hover:bg-[#0f172a] text-white font-semibold disabled:opacity-50"
+          className="w-full bg-[#1b263b] hover:bg-[#1e293b] text-white font-semibold disabled:opacity-50"
           size="lg"
         >
           <FileText className="h-5 w-5 mr-2" />
@@ -2184,7 +2184,7 @@ export function ServiceSummaryStep({
               </Button>
               <Button
                 onClick={() => { setShowConfirm(false); handleCompleteService() }}
-                className="bg-[#1b263b] hover:bg-[#0f172a] text-white"
+                className="bg-[#1b263b] hover:bg-[#1e293b] text-white"
               >
                 {isCompleting ? "Finalizando..." : "Sí, completar"}
               </Button>

@@ -135,7 +135,7 @@ export function ViewProductDialog({ product, open, onOpenChange }: ViewProductDi
                   <Boxes className="h-3.5 w-3.5 text-muted-foreground" />
                   <div>
                     <p className="text-muted-foreground text-[11px]">Laboratorio</p>
-                    <p className="font-medium">{product.laboratory || "-"}</p>
+                    <p className="font-medium">{product.brand || "-"}</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">

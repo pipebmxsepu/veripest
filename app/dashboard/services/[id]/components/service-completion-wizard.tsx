@@ -73,8 +73,8 @@ function StepBar({ current }: { current: WizardStep }) {
                 <div
                   className={cn(
                     "h-8 w-8 rounded-full flex items-center justify-center text-sm font-semibold transition-colors",
-                    isDone    && "bg-[#1a1a2e] text-white",
-                    isActive  && "bg-[#1a1a2e] text-white ring-4 ring-[#1a1a2e]/20",
+                    isDone    && "bg-[#2c3e50] text-white",
+                    isActive  && "bg-[#2c3e50] text-white ring-4 ring-[#2c3e50]/20",
                     isPending && "bg-muted text-muted-foreground"
                   )}
                 >
@@ -91,7 +91,7 @@ function StepBar({ current }: { current: WizardStep }) {
               </div>
               {/* Connector line */}
               {idx < STEPS.length - 1 && (
-                <div className={cn("flex-1 h-0.5 mx-1 mt-[-16px]", isDone ? "bg-[#1a1a2e]" : "bg-muted")} />
+                <div className={cn("flex-1 h-0.5 mx-1 mt-[-16px]", isDone ? "bg-[#2c3e50]" : "bg-muted")} />
               )}
             </div>
           )
@@ -151,7 +151,7 @@ export function ServiceCompletionWizard({
     else onBack()
   }
 
-  async function handleGenerate(docType: "simple" | "detailed" | "reporte" = "simple") {
+  async function handleGenerate(docType: "simple" | "detailed" = "simple") {
     if (!service?.execution_id) { toast.error("Sin ejecución registrada"); return }
     setGenerating(true)
     try {
@@ -172,13 +172,6 @@ export function ServiceCompletionWizard({
         const gen = new CertificateGenerator()
         blob = gen.generateDetailedCertificate({ ...data, folioNumber: folioValue, qrCodeUrl })
         fileName = `Certificado-Detallado-${folioValue}.pdf`
-      } else if (docType === "reporte") {
-        const { success, data, error } = await getCertificateData(service.execution_id)
-        if (!success || !data) { toast.error(error || "Error al obtener datos"); return }
-        const { CertificateGenerator } = await import("@/lib/pdf/certificate-generator")
-        const gen = new CertificateGenerator()
-        blob = gen.generateServiceReport({ ...data, folioNumber: folioValue, qrCodeUrl })
-        fileName = `Reporte-Servicio-${folioValue}.pdf`
       } else {
         const { success, data, error } = await getCertificateData(service.execution_id)
         if (!success || !data) { toast.error(error || "Error al obtener datos"); return }
@@ -249,7 +242,7 @@ export function ServiceCompletionWizard({
         </button>
         <div className="flex-1">
           <div className="flex items-center gap-2">
-            <Award className="h-5 w-5 text-[#1a1a2e]" />
+            <Award className="h-5 w-5 text-[#2c3e50]" />
             <h1 className="text-xl font-bold">Certificacion del servicio</h1>
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
@@ -258,7 +251,7 @@ export function ServiceCompletionWizard({
             {service.scheduled_date ? ` · ${format(new Date(service.scheduled_date), "d MMM yyyy", { locale: es })}` : ""}
           </p>
         </div>
-        <Badge variant="outline" className="hidden sm:flex items-center gap-1.5 border-[#1a1a2e]/30 text-[#1a1a2e]">
+        <Badge variant="outline" className="hidden sm:flex items-center gap-1.5 border-[#2c3e50]/30 text-[#2c3e50]">
           <CheckCircle2 className="h-3.5 w-3.5" />
           Servicio completado
         </Badge>
@@ -330,19 +323,32 @@ export function ServiceCompletionWizard({
                   Unidades inspeccionadas ({inspections.length})
                 </p>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-                  {inspections.map((insp: any) => (
-                    <div key={insp.id} className="border rounded-md px-2.5 py-2 text-xs">
-                      <p className="font-medium truncate">
-                        #{insp.device_number || insp.deviceNumber || "–"} {insp.device_name || insp.deviceName || "Unidad"}
-                      </p>
-                      {(insp.zone || insp.zone_name) && (
-                        <p className="text-muted-foreground">{insp.zone || insp.zone_name}</p>
-                      )}
-                      {insp.bait_grams_used > 0 && (
-                        <p className="text-muted-foreground">{insp.bait_grams_used}g cebo</p>
-                      )}
-                    </div>
-                  ))}
+                  {inspections.map((insp: any) => {
+                    // Igual que DeviceInspectionDetail: la inspeccion trae el
+                    // dispositivo anidado en client_location_devices, no en
+                    // campos planos device_number/device_name. Los
+                    // tratamientos de area (Desinsectacion quimica /
+                    // Higienizado / Sanitizado) no tienen dispositivo -- usan
+                    // area_service_type_id + service_types.name.
+                    const device = insp.client_location_devices
+                    const isAreaTreatment = !device && insp.area_service_type_id
+                    const deviceNum = isAreaTreatment ? "A" : device?.device_number ?? "–"
+                    const deviceName = isAreaTreatment
+                      ? insp.service_types?.name || "Tratamiento de área"
+                      : device?.device_name ?? device?.device_types?.name ?? "Unidad"
+                    const zone = device?.location_zones?.name
+                    return (
+                      <div key={insp.id} className="border rounded-md px-2.5 py-2 text-xs">
+                        <p className="font-medium truncate">
+                          #{deviceNum} {deviceName}
+                        </p>
+                        {zone && <p className="text-muted-foreground">{zone}</p>}
+                        {insp.bait_grams_used > 0 && (
+                          <p className="text-muted-foreground">{insp.bait_grams_used}g cebo</p>
+                        )}
+                      </div>
+                    )
+                  })}
                 </div>
               </Card>
             )}
@@ -393,10 +399,10 @@ export function ServiceCompletionWizard({
           {/* Download buttons */}
           <div className="space-y-3">
             <p className="text-sm font-medium">Descargar documentos</p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Button
                 size="lg"
-                className="bg-[#1a1a2e] hover:bg-[#141428] text-white h-auto py-4 flex-col gap-1"
+                className="bg-[#2c3e50] hover:bg-[#1e293b] text-white h-auto py-4 flex-col gap-1"
                 onClick={() => handleGenerate("simple")}
                 disabled={generating}
               >
@@ -408,23 +414,12 @@ export function ServiceCompletionWizard({
                 size="lg"
                 variant="outline"
                 className="h-auto py-4 flex-col gap-1"
-                onClick={() => handleGenerate("reporte")}
-                disabled={generating}
-              >
-                {generating ? <Loader2 className="h-5 w-5 animate-spin" /> : <FileText className="h-5 w-5" />}
-                <span className="font-semibold">Reporte de servicio</span>
-                <span className="text-xs text-muted-foreground font-normal">GPS, insumos y firmas</span>
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="h-auto py-4 flex-col gap-1"
                 onClick={() => handleGenerate("detailed")}
                 disabled={generating}
               >
                 {generating ? <Loader2 className="h-5 w-5 animate-spin" /> : <FileText className="h-5 w-5" />}
-                <span className="font-semibold">Monitoreo detallado</span>
-                <span className="text-xs text-muted-foreground font-normal">Inspección por unidad</span>
+                <span className="font-semibold">Certificado detallado</span>
+                <span className="text-xs text-muted-foreground font-normal">+ inspección por unidad</span>
               </Button>
             </div>
           </div>
@@ -451,11 +446,11 @@ export function ServiceCompletionWizard({
           {income?.invoice_url ? (
             <div className="space-y-3">
               <div className="flex items-center gap-3 border rounded-lg px-3 py-3 bg-muted/30">
-                <FileText className="h-5 w-5 text-[#1a1a2e]" />
+                <FileText className="h-5 w-5 text-[#2c3e50]" />
                 <div className="flex-1">
                   <p className="text-sm font-medium">Documento ya registrado</p>
                   <a href={income.invoice_url} target="_blank" rel="noopener noreferrer"
-                     className="text-xs text-[#1a1a2e] hover:underline">
+                     className="text-xs text-[#2c3e50] hover:underline">
                     Ver PDF
                   </a>
                 </div>
@@ -563,7 +558,7 @@ export function ServiceCompletionWizard({
 
           <Button
             size="lg"
-            className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white"
+            className="w-full bg-[#2c3e50] hover:bg-[#1e293b] text-white"
             onClick={handleSend}
             disabled={sendingEmail || !sendEmail}
           >
@@ -597,7 +592,7 @@ export function ServiceCompletionWizard({
             )}
             <Button
               onClick={goNext}
-              className="bg-[#1a1a2e] hover:bg-[#141428] text-white"
+              className="bg-[#2c3e50] hover:bg-[#1e293b] text-white"
             >
               Siguiente
               <ArrowRight className="h-4 w-4 ml-1.5" />

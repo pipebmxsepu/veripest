@@ -50,7 +50,7 @@ export function CreateProductDialog() {
   const [formData, setFormData] = useState({
     name: "",
     internal_code: "",
-    laboratory: "",
+    brand: "",
     service_categories: [] as string[],
     isp_registry: "",
     isp_link: "",
@@ -88,7 +88,7 @@ export function CreateProductDialog() {
       const result = await createInventoryProduct({
         name: formData.name,
         internal_code: formData.internal_code || undefined,
-        laboratory: formData.laboratory || undefined,
+        brand: formData.brand || undefined,
         service_categories: formData.service_categories.length > 0 ? formData.service_categories : undefined,
         isp_registry: formData.isp_registry || undefined,
         isp_link: formData.isp_link || undefined,
@@ -113,7 +113,7 @@ export function CreateProductDialog() {
         toast.success("Producto creado correctamente")
         setOpen(false)
         setFormData({
-          name: "", internal_code: "", laboratory: "", service_categories: [],
+          name: "", internal_code: "", brand: "", service_categories: [],
           isp_registry: "", isp_link: "", manufacturer_link: "", sag_registry: "",
           active_ingredient: "", formulation: "", concentration: "", dose: "",
           toxicity_level: "", storage_unit: "lt", application_unit: "ml",
@@ -162,8 +162,8 @@ export function CreateProductDialog() {
                 <Input id="name" value={formData.name} onChange={(e) => updateField("name", e.target.value)} placeholder="Ej: Rodenticida Brodifacoum" required />
               </div>
               <div>
-                <Label htmlFor="laboratory" className="mb-1.5">Laboratorio *</Label>
-                <Input id="laboratory" value={formData.laboratory} onChange={(e) => updateField("laboratory", e.target.value)} placeholder="Ej: BASF, Bayer, Syngenta" />
+                <Label htmlFor="brand" className="mb-1.5">Laboratorio *</Label>
+                <Input id="brand" value={formData.brand} onChange={(e) => updateField("brand", e.target.value)} placeholder="Ej: BASF, Bayer, Syngenta" />
               </div>
               <div>
                 <Label htmlFor="internal_code" className="mb-1.5">Codigo Interno</Label>

@@ -5,11 +5,14 @@ import { useParams, useRouter } from "next/navigation"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   ArrowLeft, Award, Loader2, AlertCircle, Plus, PencilLine, ClipboardList, Trash2,
+  Info, ListChecks, FileCheck2, Receipt,
 } from "lucide-react"
 import { getServiceById, cancelService, deleteService, getAllServiceTypes } from "@/actions/services"
 import { getExecutionInspectionsForAdmin } from "@/actions/service-execution"
+import { getLocationDevices } from "@/actions/devices"
 import { getServiceIncome } from "@/actions/financial-incomes"
 import { sendServiceEmail, finalizeService } from "@/actions/certificates"
 import { DeviceInspectionDetail } from "./components/device-inspection-detail"
@@ -20,6 +23,7 @@ import { ServiceCompletionWizard } from "./components/service-completion-wizard"
 import { ServiceInfoCard } from "./components/service-info-card"
 import { ExecutionDetails } from "./components/execution-details"
 import { PricingCard } from "./components/pricing-card"
+import { LocationMapLoader } from "./components/location-map-loader"
 import { STATUS_CONFIG, PAYMENT_CONFIG } from "@/lib/service-status"
 import { toast } from "sonner"
 import {
@@ -34,6 +38,7 @@ export default function ServiceDetailPage() {
 
   const [service, setService] = useState<any>(null)
   const [inspections, setInspections] = useState<any[]>([])
+  const [devices, setDevices] = useState<any[]>([])
   const [income, setIncome] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
@@ -96,6 +101,13 @@ export default function ServiceDetailPage() {
       ])
       if (inspRes.success) setInspections(inspRes.data)
       if (incomeRes.success) setIncome(incomeRes.data)
+      if (res.data.location_id) {
+        try {
+          setDevices(await getLocationDevices(res.data.location_id))
+        } catch {
+          setDevices([])
+        }
+      }
       const typesRes = await getAllServiceTypes()
       if (typesRes.success && typesRes.data) setAllServiceTypes(typesRes.data)
     }
@@ -146,7 +158,7 @@ export default function ServiceDetailPage() {
   if (validating) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <Loader2 className="h-10 w-10 animate-spin text-[#1a1a2e]" />
+        <Loader2 className="h-10 w-10 animate-spin text-[#2c3e50]" />
         <p className="text-base font-medium">Validando servicio...</p>
         <p className="text-sm text-muted-foreground">Preparando el flujo de certificación</p>
       </div>
@@ -223,106 +235,157 @@ export default function ServiceDetailPage() {
         </Button>
       </div>
 
+      {isPendingValidation && (
+        <Card className="p-5 border-violet-200 bg-violet-50 dark:bg-violet-950/20 dark:border-violet-800">
+          <div className="flex items-start gap-3 mb-4">
+            <ClipboardList className="h-5 w-5 text-violet-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-violet-900 dark:text-violet-200 text-sm">El técnico completó el servicio</p>
+              <p className="text-xs text-violet-700 dark:text-violet-300 mt-0.5 leading-relaxed">
+                Revisa la información de ejecución, las observaciones y las unidades inspeccionadas. Cuando todo esté correcto, valida para continuar con la certificación.
+              </p>
+            </div>
+          </div>
+          <Button className="w-full bg-green-600 hover:bg-green-700 text-white font-semibold" onClick={handleValidate} disabled={validating}>
+            {validating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ClipboardList className="mr-2 h-4 w-4" />}
+            {validating ? "Validando..." : "Validar y Certificar"}
+          </Button>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* LEFT — main info */}
-        <div className="lg:col-span-2 space-y-6">
-          <ServiceInfoCard service={service} />
-          <PricingCard servicePrice={service.service_price} additionalCosts={service.additional_costs} />
-          {isCompleted && <ExecutionDetails service={service} onEdit={() => setShowEditModal(true)} />}
-          {(isCompleted || service.execution_status === "in_progress" || service.status === "in_progress" || isPendingValidation) && inspections.length > 0 && (
-            <DeviceInspectionDetail inspections={inspections} onUpdated={() => loadData()} />
-          )}
-          {service.special_instructions && (
-            <Card className="p-5">
-              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Instrucciones Especiales</h2>
-              <p className="text-sm bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-800">{service.special_instructions}</p>
-            </Card>
-          )}
+        {/* LEFT — tabbed content */}
+        <div className="lg:col-span-2">
+          <Tabs defaultValue="info" className="w-full">
+            <TabsList className="grid w-full grid-cols-5">
+              <TabsTrigger value="info" className="text-xs gap-1"><Info className="h-3.5 w-3.5" /> Servicio</TabsTrigger>
+              <TabsTrigger value="ejecucion" className="text-xs gap-1"><ListChecks className="h-3.5 w-3.5" /> Ejecución</TabsTrigger>
+              <TabsTrigger value="unidades" className="text-xs gap-1"><ClipboardList className="h-3.5 w-3.5" /> Unidades</TabsTrigger>
+              <TabsTrigger value="certificado" className="text-xs gap-1"><FileCheck2 className="h-3.5 w-3.5" /> Certificado</TabsTrigger>
+              <TabsTrigger value="boleta" className="text-xs gap-1"><Receipt className="h-3.5 w-3.5" /> Boleta</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="info" className="space-y-6 mt-4">
+              <ServiceInfoCard service={service} />
+              <PricingCard servicePrice={service.service_price} additionalCosts={service.additional_costs} />
+              {service.location_latitude != null && service.location_longitude != null && (
+                <Card className="p-5">
+                  <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Ubicación de la Sede</h2>
+                  <LocationMapLoader
+                    latitude={Number(service.location_latitude)}
+                    longitude={Number(service.location_longitude)}
+                    locationName={service.location_name}
+                    address={service.location_address}
+                  />
+                </Card>
+              )}
+              {service.special_instructions && (
+                <Card className="p-5">
+                  <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Instrucciones Especiales</h2>
+                  <p className="text-sm bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-800">{service.special_instructions}</p>
+                </Card>
+              )}
+            </TabsContent>
+
+            <TabsContent value="ejecucion" className="space-y-6 mt-4">
+              {isCompleted ? (
+                <ExecutionDetails service={service} onEdit={() => setShowEditModal(true)} />
+              ) : (
+                <Card className="p-5">
+                  <p className="text-sm text-muted-foreground">Este servicio aún no tiene una ejecución registrada.</p>
+                </Card>
+              )}
+            </TabsContent>
+
+            <TabsContent value="unidades" className="space-y-6 mt-4">
+              <DeviceInspectionDetail
+                inspections={inspections}
+                allDevices={devices}
+                executionId={service.execution_id}
+                onUpdated={() => loadData()}
+              />
+            </TabsContent>
+
+            <TabsContent value="certificado" className="space-y-6 mt-4">
+              {/* CertificatePanel solo declara { service, onServiceUpdated } -- antes
+                  se le pasaban props de una interfaz vieja (isCompleted, income,
+                  onSendToClient, sendingEmail, onCertificateGenerated) que el
+                  componente ignora silenciosamente, y nunca recibia
+                  onServiceUpdated, que si usa internamente tras generar el primer
+                  certificado (onServiceUpdated() explotaba en runtime: "is not a
+                  function"). */}
+              <CertificatePanel service={service} onServiceUpdated={() => loadData()} />
+            </TabsContent>
+
+            <TabsContent value="boleta" className="space-y-6 mt-4">
+              <Card className="p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-sm font-semibold">Asociar Boleta/Factura</h2>
+                  {isCompleted && !income && (
+                    <Button size="sm" variant="outline" onClick={() => setShowPaymentModal(true)} className="h-7 text-xs gap-1">
+                      <Plus className="h-3.5 w-3.5" /> Registrar
+                    </Button>
+                  )}
+                </div>
+                {income ? (
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">Documento</span>
+                      <span className="text-sm font-medium capitalize">{income.document_type || "Factura"}</span>
+                    </div>
+                    {income.invoice_number && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-muted-foreground">N° Folio</span>
+                        <span className="text-sm font-mono font-medium">{income.invoice_number}</span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-muted-foreground">Monto</span>
+                      <span className="text-sm font-semibold text-[#2c3e50]">${Number(income.amount).toLocaleString("es-CL")}</span>
+                    </div>
+                    {income.payment_status === "partial" && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-muted-foreground">Saldo pendiente</span>
+                        <span className="text-sm font-semibold text-amber-700">
+                          ${(Number(income.amount) - Number(income.amount_paid || 0)).toLocaleString("es-CL")}
+                        </span>
+                      </div>
+                    )}
+                    {income.payment_status && (
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-muted-foreground">Estado</span>
+                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                          income.payment_status === "paid" ? "bg-green-100 text-green-800"
+                          : income.payment_status === "partial" ? "bg-blue-100 text-blue-800"
+                          : "bg-amber-100 text-amber-800"
+                        }`}>
+                          {income.payment_status === "paid" ? "Pagado" : income.payment_status === "partial" ? "Abono parcial" : "Pendiente"}
+                        </span>
+                      </div>
+                    )}
+                    <Button size="sm" variant="ghost" className="w-full h-7 text-xs gap-1 mt-1" onClick={() => setShowPaymentModal(true)}>
+                      <PencilLine className="h-3.5 w-3.5" /> Editar registro
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="text-center py-4">
+                    <p className="text-xs text-muted-foreground mb-3">
+                      {isCompleted ? "Aún no se ha registrado pago para este servicio." : "Disponible al completar el servicio."}
+                    </p>
+                    {isCompleted && (
+                      <Button size="sm" onClick={() => setShowPaymentModal(true)} className="bg-[#2c3e50] hover:bg-[#1e293b] text-white text-xs gap-1">
+                        <Plus className="h-3.5 w-3.5" /> Registrar Pago
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </Card>
+            </TabsContent>
+          </Tabs>
         </div>
 
-        {/* RIGHT — sidebar */}
+        {/* RIGHT — sidebar (siempre visible, fuera de las pestañas) */}
         <div className="space-y-5">
-          {isPendingValidation && (
-            <Card className="p-5 border-violet-200 bg-violet-50 dark:bg-violet-950/20 dark:border-violet-800">
-              <div className="flex items-start gap-3 mb-4">
-                <ClipboardList className="h-5 w-5 text-violet-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold text-violet-900 dark:text-violet-200 text-sm">El técnico completó el servicio</p>
-                  <p className="text-xs text-violet-700 dark:text-violet-300 mt-0.5 leading-relaxed">
-                    Revisa la información de ejecución, las observaciones y las unidades inspeccionadas. Cuando todo esté correcto, valida para continuar con la certificación.
-                  </p>
-                </div>
-              </div>
-              <Button className="w-full bg-green-600 hover:bg-green-700 text-white font-semibold" onClick={handleValidate} disabled={validating}>
-                {validating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <ClipboardList className="mr-2 h-4 w-4" />}
-                {validating ? "Validando..." : "Validar y Certificar"}
-              </Button>
-            </Card>
-          )}
-
-          {/* CertificatePanel solo declara { service, onServiceUpdated } -- antes
-              se le pasaban props de una interfaz vieja (isCompleted, income,
-              onSendToClient, sendingEmail, onCertificateGenerated) que el
-              componente ignora silenciosamente, y nunca recibia
-              onServiceUpdated, que si usa internamente tras generar el primer
-              certificado (onServiceUpdated() explotaba en runtime: "is not a
-              function"). */}
-          <CertificatePanel service={service} onServiceUpdated={() => loadData()} />
-
-          {/* Payment panel */}
-          <Card className="p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-semibold">Asociar Boleta/Factura</h2>
-              {isCompleted && !income && (
-                <Button size="sm" variant="outline" onClick={() => setShowPaymentModal(true)} className="h-7 text-xs gap-1">
-                  <Plus className="h-3.5 w-3.5" /> Registrar
-                </Button>
-              )}
-            </div>
-            {income ? (
-              <div className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">Documento</span>
-                  <span className="text-sm font-medium capitalize">{income.document_type || "Factura"}</span>
-                </div>
-                {income.invoice_number && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">N° Folio</span>
-                    <span className="text-sm font-mono font-medium">{income.invoice_number}</span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-muted-foreground">Monto</span>
-                  <span className="text-sm font-semibold text-[#1a1a2e]">${Number(income.amount).toLocaleString("es-CL")}</span>
-                </div>
-                {income.payment_status && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground">Estado</span>
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
-                      income.payment_status === "paid" ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"
-                    }`}>
-                      {income.payment_status === "paid" ? "Pagado" : "Pendiente"}
-                    </span>
-                  </div>
-                )}
-                <Button size="sm" variant="ghost" className="w-full h-7 text-xs gap-1 mt-1" onClick={() => setShowPaymentModal(true)}>
-                  <PencilLine className="h-3.5 w-3.5" /> Editar registro
-                </Button>
-              </div>
-            ) : (
-              <div className="text-center py-4">
-                <p className="text-xs text-muted-foreground mb-3">
-                  {isCompleted ? "Aún no se ha registrado pago para este servicio." : "Disponible al completar el servicio."}
-                </p>
-                {isCompleted && (
-                  <Button size="sm" onClick={() => setShowPaymentModal(true)} className="bg-[#1a1a2e] hover:bg-[#141428] text-white text-xs gap-1">
-                    <Plus className="h-3.5 w-3.5" /> Registrar Pago
-                  </Button>
-                )}
-              </div>
-            )}
-          </Card>
-
           {/* Actions */}
           <Card className="p-5">
             <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Acciones</h2>
@@ -334,7 +397,7 @@ export default function ServiceDetailPage() {
                 </Button>
               )}
               {service.status === "completed" && (
-                <Button size="sm" className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white gap-1.5"
+                <Button size="sm" className="w-full bg-[#2c3e50] hover:bg-[#1e293b] text-white gap-1.5"
                   onClick={() => setShowWizard(true)}>
                   <Award className="h-4 w-4" /> Certificado y envío
                 </Button>
@@ -358,7 +421,8 @@ export default function ServiceDetailPage() {
         {/* Modals */}
         {showPaymentModal && (
           <RegisterPaymentModal open={showPaymentModal} onClose={() => setShowPaymentModal(false)} onSuccess={() => loadData()}
-            service={{ id, client_id: service.client_id ?? service.client?.id ?? "", service_price: service.service_price, client: service.client, certificate_number: service.certificate_number }} />
+            service={{ id, client_id: service.client_id ?? service.client?.id ?? "", service_price: service.service_price, client: service.client, certificate_number: service.certificate_number }}
+            existingIncome={income} />
         )}
         {showEditModal && (
           <EditServiceModal open={showEditModal} onClose={() => setShowEditModal(false)} onSuccess={() => loadData()}

@@ -8,6 +8,7 @@ import {
 import { getCompanySchedules } from "@/actions/work-schedules"
 import { TechnicianProfile } from "../components/technician-profile"
 import { redirect } from "next/navigation"
+import { isAttendanceEnabled } from "@/lib/plan-features"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -23,13 +24,14 @@ export default async function TechnicianDetailPage({ params }: { params: Promise
 
   const technician = techResult.data
 
-  const [specialtiesResult, certificationsResult, absencesResult, performanceResult, schedulesResult] =
+  const [specialtiesResult, certificationsResult, absencesResult, performanceResult, schedulesResult, attendanceEnabled] =
     await Promise.all([
       getTechnicianSpecialties(id),
       getTechnicianCertifications(id),
       getTechnicianAbsences(id),
       getTechnicianPerformance(id),
       getCompanySchedules(),
+      technician.company_id ? isAttendanceEnabled(technician.company_id) : Promise.resolve(false),
     ])
 
   const schedule = schedulesResult.success && schedulesResult.data
@@ -44,6 +46,7 @@ export default async function TechnicianDetailPage({ params }: { params: Promise
       absences={absencesResult.success ? absencesResult.data : []}
       performance={performanceResult.success ? performanceResult.data : null}
       schedule={schedule}
+      attendanceEnabled={attendanceEnabled}
     />
   )
 }

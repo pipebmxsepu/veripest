@@ -44,7 +44,7 @@ interface StockItem {
     id: string
     name: string
     storage_unit: string
-    laboratory?: string
+    brand?: string
     minimum_stock: number
   }
 }
@@ -130,7 +130,7 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
     const q = search.toLowerCase()
     return (
       item.product.name.toLowerCase().includes(q) ||
-      item.product.laboratory?.toLowerCase().includes(q)
+      item.product.brand?.toLowerCase().includes(q)
     )
   })
 
@@ -226,7 +226,7 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
         {/* Solicitar button */}
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogTrigger asChild>
-            <Button className="w-full h-11 text-sm font-semibold shadow-md bg-[#1a1a2e] hover:bg-[#141428]">
+            <Button className="w-full h-11 text-sm font-semibold shadow-md bg-[#2c3e50] hover:bg-[#1e293b]">
               <Plus className="h-4 w-4 mr-2" />
               Solicitar productos
             </Button>
@@ -254,7 +254,7 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
                       return (
                         <SelectItem key={p.id} value={p.id}>
                           <div className="flex flex-col">
-                            <span>{p.name}{p.laboratory ? ` — ${p.laboratory}` : ""}</span>
+                            <span>{p.name}{p.brand ? ` — ${p.brand}` : ""}</span>
                             {stockItem && (
                               <span className="text-xs text-muted-foreground">
                                 Stock actual: {stockItem.current_stock} {p.storage_unit}
@@ -378,8 +378,8 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
                     </div>
                     <div className="flex-1 min-w-0">
                       <p className="font-semibold text-[#1b263b] text-sm truncate">{item.product.name}</p>
-                      {item.product.laboratory && (
-                        <p className="text-xs text-[#1b263b]/40">{item.product.laboratory}</p>
+                      {item.product.brand && (
+                        <p className="text-xs text-[#1b263b]/40">{item.product.brand}</p>
                       )}
                       <div className="flex items-center gap-2 mt-0.5">
                         {isLow && (

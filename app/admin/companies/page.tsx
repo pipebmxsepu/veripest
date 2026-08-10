@@ -113,7 +113,7 @@ export default function CompaniesPage() {
               {loading ? <RefreshCwIcon className="h-4 w-4 animate-spin" /> : <RefreshCwIcon className="h-4 w-4 mr-2" />}
               {loading ? "" : "Actualizar"}
             </Button>
-            <Button onClick={() => setIsCreateOpen(true)} size="sm" className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white">
+            <Button onClick={() => setIsCreateOpen(true)} size="sm" className="bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white">
               <PlusIcon className="h-4 w-4 mr-2" /> Nueva Empresa
             </Button>
           </div>

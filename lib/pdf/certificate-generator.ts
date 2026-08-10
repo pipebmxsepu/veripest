@@ -1,6 +1,6 @@
 import jsPDF from "jspdf"
 import { applyPlugin } from "jspdf-autotable"
-import type { CertificateData, DetailedCertificateData, DeviceInspectionRow } from "@/types/certificate"
+import type { CertificateData, DetailedCertificateData, DeviceInspectionRow, AreaTreatmentRow } from "@/types/certificate"
 
 // jspdf-autotable v5 dejo de garantizar que el import de solo efectos
 // secundarios ("import 'jspdf-autotable'") parche jsPDF.prototype.autoTable
@@ -76,12 +76,12 @@ export class CertificateGenerator {
   // competencia (un solo PDF con ambas partes, no un documento aparte).
   private renderCertificateBody(data: CertificateData) {
     this.addHeader(data, "Certificado por Aplicación de Servicios de Saneamiento Ambiental")
-    this.addSpacer(4)
+    this.addSpacer(2)
 
     this.addBodyText(
       `Se otorga el presente certificado por prestación de servicios de saneamiento ambiental en el siguiente inmueble:`,
     )
-    this.addSpacer(3)
+    this.addSpacer(2)
 
     this.addTwoColumnSection(
       {
@@ -102,7 +102,7 @@ export class CertificateGenerator {
       },
     )
 
-    this.addSpacer(4)
+    this.addSpacer(2)
 
     // Se fusionan "Entidad Solicitante" + "Diagnóstico" en una tarjeta y
     // "Tratamientos" + "Metodología" en la otra -- antes eran 2 filas de
@@ -132,139 +132,70 @@ export class CertificateGenerator {
       },
     )
 
-    this.addSpacer(5)
+    this.addSpacer(3)
 
-    // Una tabla por tratamiento (Desratización, Higienización, etc.) en
-    // vez de una unica lista generica -- igual que el certificado de
-    // referencia. Cuando no hay categoria conocida, todo cae bajo un solo
-    // grupo "Tratamiento Aplicado".
-    if (data.productApplicationsByTreatment.length > 0) {
-      for (const group of data.productApplicationsByTreatment) {
-        this.ensureSpace(30)
-        this.addSectionTitle(group.treatmentName)
-        this.addProductsTable(group.products)
-        this.addSpacer(4)
-      }
+    // Una sola tabla con columna "Tratamiento" cuando el servicio cubre mas
+    // de una categoria (Desratización + Desinsectación + ...), en vez de
+    // una tabla completa -- con su propio titulo, encabezado y espaciado --
+    // por cada una. Con un solo tratamiento se deja la tabla simple de
+    // siempre. Antes, un servicio con varios tratamientos (caso real: 4
+    // categorias en un mismo servicio) generaba tantas tablas separadas que
+    // el certificado desbordaba a una segunda hoja y las firmas quedaban
+    // solas ahi.
+    if (data.productApplicationsByTreatment.length === 1) {
+      this.ensureSpace(30)
+      this.addSectionTitle(data.productApplicationsByTreatment[0].treatmentName)
+      this.addProductsTable(data.productApplicationsByTreatment[0].products)
+      this.addSpacer(2)
+    } else if (data.productApplicationsByTreatment.length > 1) {
+      this.ensureSpace(30)
+      this.addSectionTitle("Productos Aplicados")
+      const allProducts = data.productApplicationsByTreatment.flatMap((g) =>
+        g.products.map((p) => ({ ...p, treatmentName: g.treatmentName })),
+      )
+      this.addProductsTable(allProducts, true)
+      this.addSpacer(2)
     }
 
-    this.ensureSpace(16)
-    this.addSectionTitle("Observaciones")
-    this.addBodyText(data.observations, true)
-    this.addSpacer(4)
-
-    this.addSectionTitle("Recomendaciones")
-    this.addBodyText(data.recommendations, true)
-    this.addSpacer(4)
+    // Observaciones y Recomendaciones son texto libre de largo
+    // impredecible -- se les calcula el espacio que les queda de verdad
+    // antes del bloque de firmas (reingreso + GPS + firmas + disclaimer,
+    // todos con alto conocido de antemano) y se ajusta el tamaño de fuente
+    // para que entren ahi, truncando como ultimo recurso. Las firmas de la
+    // primera plana nunca se mueven a una segunda hoja.
+    const reentryH = this.measureReentryHeight(data.reentryTimes)
+    const gpsH = this.measureGpsHeight(data)
+    const signatureReserve = 70 // 3 firmas + QR (~62mm) + disclaimer legal (~8mm)
+    // Sin piso artificial: si lo que queda de verdad es poco (o negativo),
+    // eso es exactamente lo que renderFlexibleText tiene que respetar. Un
+    // "Math.max(budget, N)" aca garantizaba desbordar por construccion en
+    // servicios con mucho contenido fijo (varias categorias + tabla de
+    // productos + reingreso + GPS): forzaba a reservar N mm para texto
+    // aunque solo quedaran de verdad menos de N.
+    // Mismo limite inferior que usa ensureSpace (PAGE_HEIGHT - 20) -- antes
+    // este calculo usaba -18, 2mm mas optimista que el limite real que
+    // ensureSpace aplica al final, asi que un presupuesto que "alcanzaba
+    // por poco" en realidad no alcanzaba y el salto de pagina disparaba
+    // igual.
+    const budget = (this.PAGE_HEIGHT - 20) - this.currentY - reentryH - gpsH - signatureReserve
+    this.renderFlexibleText(data.observations, data.recommendations, budget)
 
     this.addReentryTimes(data.reentryTimes)
+    this.addGpsVerification(data)
 
     // Las 3 firmas (Técnico Aplicador, Responsable Técnico y Cliente)
     // van siempre en la primera plana del certificado -- antes solo
     // firmaba el Responsable Técnico aca (siguiendo el formato del
     // certificado de referencia de la competencia), dejando afuera al
     // tecnico que ejecuto el servicio y al cliente que lo recibio.
-    // ~62mm para el bloque de 3 firmas + QR, ~10mm para el disclaimer
-    // legal justo debajo -- reservados juntos para que ninguno de los
-    // dos quede solo en una segunda hoja casi en blanco.
-    this.ensureSpace(76)
+    // ensureSpace aca es un respaldo defensivo nada mas -- con el
+    // presupuesto de arriba, Observaciones/Recomendaciones ya se ajustaron
+    // para que este bloque quepa sin necesidad de saltar de pagina.
+    this.ensureSpace(signatureReserve)
     this.addSpacer(4)
     this.addThreeSignatures(data)
     this.addLegalDisclaimer()
     this.addFooter(data)
-  }
-
-  // ─── Reporte de Servicio (documento operativo: GPS, insumos, 3 firmas) ──
-  generateServiceReport(data: CertificateData): Blob {
-    this.doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
-    this.PAGE_WIDTH = 210
-    this.PAGE_HEIGHT = 297
-    this.currentY = this.MARGIN
-    this.footerPages = new Set()
-
-    this.addHeader(data, "Reporte de Servicio")
-    this.addSpacer(4)
-
-    this.addTwoColumnSection(
-      {
-        title: "Cliente",
-        items: [
-          { label: "", value: data.clientName },
-          { label: "Razón Social", value: data.propertyOwner },
-          { label: "RUT", value: data.clientRUT || "—" },
-          { label: "Dirección", value: data.propertyAddress },
-        ],
-      },
-      {
-        title: "Servicio",
-        items: [
-          { label: "Fecha", value: data.serviceDate },
-          { label: "Tipo", value: data.serviceCategoryNames.length ? data.serviceCategoryNames.join(", ") : data.treatmentType },
-          { label: "Metodología", value: "M.I.P (Manejo Integrado de Plagas)" },
-        ],
-      },
-    )
-
-    this.addSpacer(6)
-
-    // GPS de inicio y termino -- prueba de presencia fisica del tecnico en
-    // terreno, capturado por su celular pero antes nunca se mostraba en
-    // ningun documento.
-    const gpsItems: { label: string; value: string }[] = []
-    if (data.gpsVerification) {
-      const g = data.gpsVerification
-      gpsItems.push({ label: "Inicio", value: `${g.timestamp || "—"}  (${g.latitude.toFixed(6)}, ${g.longitude.toFixed(6)})` })
-    }
-    if (data.gpsVerificationEnd) {
-      const g = data.gpsVerificationEnd
-      gpsItems.push({ label: "Término", value: `${g.timestamp || "—"}  (${g.latitude.toFixed(6)}, ${g.longitude.toFixed(6)})` })
-    }
-    if (gpsItems.length > 0) {
-      this.addSectionTitle("Verificación GPS de la Visita")
-      for (const item of gpsItems) {
-        this.doc.setFontSize(8)
-        this.doc.setFont("helvetica", "bold")
-        this.doc.text(`${item.label}:`, this.MARGIN, this.currentY)
-        this.doc.setFont("helvetica", "normal")
-        this.doc.text(item.value, this.MARGIN + 20, this.currentY)
-        this.currentY += 4.5
-      }
-      this.addSpacer(4)
-    }
-
-    if (data.pestSpecies || data.infestationGrade) {
-      this.addSectionTitle("Diagnóstico Técnico")
-      this.addBodyText(`Especies a controlar: ${data.pestSpecies || "—"}`, true)
-      this.addBodyText(`Grado de infestación: ${data.infestationGrade || "—"}`, true)
-      this.addSpacer(4)
-    }
-
-    if (data.productApplicationsByTreatment.length > 0) {
-      for (const group of data.productApplicationsByTreatment) {
-        this.ensureSpace(30)
-        this.addSectionTitle(group.treatmentName)
-        this.addProductsTable(group.products)
-        this.addSpacer(4)
-      }
-    }
-
-    this.ensureSpace(20)
-    this.addSectionTitle("Actividades Realizadas")
-    this.addBodyText(data.observations, true)
-    this.addSpacer(4)
-
-    this.addSectionTitle("Recomendaciones y/o Observaciones")
-    this.addBodyText(data.recommendations, true)
-    this.addSpacer(6)
-
-    this.addReentryTimes(data.reentryTimes)
-
-    this.ensureSpace(55)
-    this.addSpacer(10)
-    this.addThreeSignatures(data)
-    this.addFooter(data)
-
-    this.addPageNumbers()
-    return this.doc.output("blob")
   }
 
   // Certificado + monitoreo detallado por unidad, igual a como lo entrega
@@ -295,10 +226,20 @@ export class CertificateGenerator {
     this.addBodyText(`Estación ${data.clientName}`)
     this.addSpacer(6)
 
-    this.addReentryTimes(data.reentryTimes)
+    // Tiempo de Reingreso ya se muestra en la primera plana
+    // (renderCertificateBody) -- no se repite aca, la info es la misma y
+    // duplicarla en las dos planas no aporta nada.
 
-    // Device inspections table
+    // Device inspections table + resumen visual -- solo si el servicio
+    // tuvo dispositivos fisicos (un servicio 100% tratamientos de area no
+    // tiene nada que mostrar aca).
     this.addDeviceInspectionsTable(data.deviceInspections)
+    this.addVisualSummary(data.deviceInspections, data.previousVisit)
+    this.addSpeciesPieChart(data.speciesCaptured)
+
+    // Tratamientos de area en su propia tabla, con columnas que si les
+    // aplican (ver comentario en addAreaTreatmentsTable).
+    this.addAreaTreatmentsTable(data.areaTreatments)
 
     // Registro fotografico: evidencia visual por unidad, cuando el
     // tecnico registro fotos (hoy solo algunos tipos de dispositivo
@@ -336,19 +277,19 @@ export class CertificateGenerator {
 
     this.doc.setFontSize(7.5)
     this.doc.setFont("helvetica", "normal")
-    this.doc.text(`RUT: ${data.companyRUT}`, textX, leftY + 8.5)
-    this.doc.text(data.companyAddress, textX, leftY + 12.5)
-    this.doc.text(`Tel: ${data.companyPhone}`, textX, leftY + 16.5)
+    this.doc.text(`RUT: ${data.companyRUT}`, textX, leftY + 8)
+    this.doc.text(data.companyAddress, textX, leftY + 11.5)
+    this.doc.text(`Tel: ${data.companyPhone}`, textX, leftY + 15)
 
-    let legalY = leftY + 21
+    let legalY = leftY + 19
     if (data.sanitaryResolution) {
       this.doc.setFont("helvetica", "bold")
       this.doc.text("Resoluciones Sanitarias:", textX, legalY)
       this.doc.setFont("helvetica", "normal")
       const resLine = `N° ${data.sanitaryResolution.number}${data.sanitaryResolution.authority ? " " + data.sanitaryResolution.authority : ""}${data.sanitaryResolution.date ? " del " + data.sanitaryResolution.date : ""}`
       const resLines = this.doc.splitTextToSize(resLine, 80)
-      this.doc.text(resLines, textX, legalY + 3.5)
-      legalY += 3.5 + resLines.length * 3.2
+      this.doc.text(resLines, textX, legalY + 3.2)
+      legalY += 3.2 + resLines.length * 3
     }
     if (data.legalRepresentative) {
       this.doc.setFont("helvetica", "bold")
@@ -357,9 +298,9 @@ export class CertificateGenerator {
       this.doc.text(
         `${data.legalRepresentative.name}${data.legalRepresentative.rut ? " RUT: " + data.legalRepresentative.rut : ""}`,
         textX,
-        legalY + 3.5,
+        legalY + 3.2,
       )
-      legalY += 7
+      legalY += 6.2
     }
 
     // Titulo + folio, alineados a la derecha
@@ -376,11 +317,11 @@ export class CertificateGenerator {
       { align: "right" },
     )
 
-    this.currentY = Math.max(legalY, this.MARGIN + 30) + 2
+    this.currentY = Math.max(legalY, this.MARGIN + 27) + 1
     this.doc.setDrawColor(...BRAND_COLOR)
     this.doc.setLineWidth(0.4)
     this.doc.line(this.MARGIN, this.currentY, this.PAGE_WIDTH - this.MARGIN, this.currentY)
-    this.currentY += 6
+    this.currentY += 4.5
   }
 
   private addSectionTitle(title: string) {
@@ -393,7 +334,7 @@ export class CertificateGenerator {
     this.doc.setTextColor(...BRAND_COLOR)
     this.doc.text(title, this.MARGIN + 4, this.currentY)
     this.doc.setTextColor(0, 0, 0)
-    this.currentY += 6
+    this.currentY += 5
   }
 
   // Colores del grado de infestacion, mismo criterio semaforo que se usa
@@ -406,13 +347,25 @@ export class CertificateGenerator {
     return [120, 120, 120]
   }
 
-  private addBodyText(text: string, small = false) {
-    this.doc.setFontSize(small ? 8 : 9)
+  private addBodyText(text: string, small = false, fontSize?: number) {
+    const fs = fontSize ?? (small ? 8 : 9)
+    this.doc.setFontSize(fs)
     this.doc.setFont("helvetica", "normal")
 
     const lines = this.doc.splitTextToSize(text, this.PAGE_WIDTH - 2 * this.MARGIN)
     this.doc.text(lines, this.MARGIN, this.currentY)
-    this.currentY += lines.length * (small ? 4 : 5)
+    this.currentY += lines.length * this.lineHeightFor(fs)
+  }
+
+  // Alto de linea aproximado para un tamaño de fuente dado -- usado tanto
+  // por addBodyText como por el calculo de presupuesto de
+  // renderFlexibleText (deben coincidir, si no la estimacion previa no
+  // predice lo que realmente se va a dibujar).
+  private lineHeightFor(fontSize: number): number {
+    if (fontSize >= 9) return 5
+    if (fontSize >= 8) return 4
+    if (fontSize >= 7) return 3.6
+    return 3.2
   }
 
   // Cada seccion de dos columnas se dibuja como dos "tarjetas" (fondo gris
@@ -425,7 +378,7 @@ export class CertificateGenerator {
     rightColumn: { title: string; items: Array<{ label: string; value: string; badgeColor?: [number, number, number] }> },
   ) {
     const gap = 8
-    const padding = 3.2
+    const padding = 2.6
     const columnWidth = (this.PAGE_WIDTH - 2 * this.MARGIN - gap) / 2
     const innerWidth = columnWidth - 2 * padding
     const leftX = this.MARGIN
@@ -454,7 +407,7 @@ export class CertificateGenerator {
         }
         const valueWidth = innerWidth - labelWidth(item.label)
         const lines = this.doc.splitTextToSize(item.value || "—", valueWidth)
-        h += lines.length * 4.2
+        h += lines.length * 3.8
       })
       return h + padding
     }
@@ -478,7 +431,7 @@ export class CertificateGenerator {
       this.doc.setFont("helvetica", "bold")
       this.doc.setTextColor(...BRAND_COLOR)
       this.doc.text(col.title, x + padding, y)
-      y += 5
+      y += 4.5
       this.doc.setFontSize(8)
 
       col.items.forEach((item) => {
@@ -504,7 +457,7 @@ export class CertificateGenerator {
           const valueWidth = innerWidth - lw
           const lines = this.doc.splitTextToSize(item.value || "—", valueWidth)
           this.doc.text(lines, valueX, y)
-          y += lines.length * 4.2
+          y += lines.length * 3.8
         }
       })
     }
@@ -513,7 +466,7 @@ export class CertificateGenerator {
     renderColumn(rightColumn, rightX)
 
     this.doc.setTextColor(0, 0, 0)
-    this.currentY = finalBoxY + boxHeight + 6
+    this.currentY = finalBoxY + boxHeight + 4
   }
 
   private addProductsTable(
@@ -527,24 +480,41 @@ export class CertificateGenerator {
       concentration: string
       quantity: string
       applicationArea: string
+      treatmentName?: string
     }>,
+    // Cuando el servicio cubre mas de un tratamiento (Desratizacion +
+    // Desinsectacion + ...), antes se dibujaba una tabla completa por
+    // tratamiento -- cada una con su propio titulo de seccion, encabezado
+    // de tabla y espaciado, lo que consumia espacio vertical extra y era
+    // justo lo que hacia desbordar el certificado a una segunda hoja
+    // (dejando las firmas solas ahi). Con showTreatmentColumn se junta
+    // todo en una sola tabla con una columna "Tratamiento" al inicio.
+    showTreatmentColumn = false,
   ) {
+    const head = showTreatmentColumn
+      ? ["Tratamiento", "Nombre comercial", "Registro ISP", "Presentación", "Dosis aplicada", "Ingrediente activo", "Concentración", "Área tratada", "Cantidad"]
+      : ["Nombre comercial", "Registro ISP", "Presentación", "Dosis aplicada", "Ingrediente activo", "Concentración", "Área tratada", "Cantidad"]
+
     this.doc.autoTable({
       startY: this.currentY,
-      head: [["Nombre comercial", "Registro ISP", "Presentación", "Dosis aplicada", "Ingrediente activo", "Concentración", "Área tratada", "Cantidad"]],
-      body: products.map((p) => [
-        p.productName,
-        p.ispRegistry || "Genérico",
-        p.presentation || "—",
-        p.dose || "—",
-        p.activeIngredient || "Genérico",
-        p.concentration || "Genérico",
-        p.applicationArea || "—",
-        p.quantity,
-      ]),
+      head: [head],
+      body: products.map((p) => {
+        const row = [
+          p.productName,
+          p.ispRegistry || "Genérico",
+          p.presentation || "—",
+          p.dose || "—",
+          p.activeIngredient || "Genérico",
+          p.concentration || "Genérico",
+          p.applicationArea || "—",
+          p.quantity,
+        ]
+        return showTreatmentColumn ? [p.treatmentName || "—", ...row] : row
+      }),
       theme: "grid",
-      headStyles: { fillColor: BRAND_COLOR, textColor: [255, 255, 255], fontSize: 7.5, fontStyle: "bold", halign: "center" },
-      bodyStyles: { fontSize: 7.5 },
+      styles: { cellPadding: 1.2 },
+      headStyles: { fillColor: BRAND_COLOR, textColor: [255, 255, 255], fontSize: 7, fontStyle: "bold", halign: "center" },
+      bodyStyles: { fontSize: 7 },
       // Franjas alternadas: sin esto, tablas de mas de 3-4 filas se leen
       // como un bloque solido de texto, cuesta seguir una fila de
       // izquierda a derecha.
@@ -552,7 +522,7 @@ export class CertificateGenerator {
       margin: { left: this.MARGIN, right: this.MARGIN },
     })
 
-    this.currentY = this.doc.lastAutoTable.finalY + 5
+    this.currentY = this.doc.lastAutoTable.finalY + 3
   }
 
   // Tiempo de reingreso: informacion de seguridad para el cliente (cuando
@@ -587,10 +557,131 @@ export class CertificateGenerator {
       y += 5
     }
 
-    this.currentY = boxY + boxHeight + 5
+    this.currentY = boxY + boxHeight + 3
+  }
+
+  // Alto que va a ocupar addReentryTimes/addGpsVerification SIN dibujarlas
+  // todavia -- necesario para calcular cuanto espacio le queda de verdad a
+  // Observaciones/Recomendaciones antes del bloque de firmas (ver
+  // renderFlexibleText). Debe reflejar exactamente lo que esos metodos
+  // dibujan, o el presupuesto calculado no sirve de nada.
+  private measureReentryHeight(reentryTimes: CertificateData["reentryTimes"]): number {
+    if (!reentryTimes || reentryTimes.length === 0) return 0
+    return 6 /* addSectionTitle */ + (4 + reentryTimes.length * 5) /* caja */ + 3 /* spacer final */
+  }
+
+  private measureGpsHeight(data: CertificateData): number {
+    if (!data.gpsVerification && !data.gpsVerificationEnd) return 0
+    return 4.5 /* una sola linea */ + 2 /* spacer final */
+  }
+
+  // Verificacion GPS de que el tecnico estuvo fisicamente en el lugar --
+  // antes solo aparecia en el "Reporte de Servicio", un tercer documento
+  // aparte. Al reducir a 2 tipos de certificado (con/sin detalle), esta
+  // seccion se fusiona al cuerpo compartido de ambos: una sola linea
+  // compacta (sin titulo de seccion propio, para no gastar espacio que el
+  // certificado no tiene de sobra), omitida por completo si el servicio no
+  // tiene coordenadas capturadas.
+  private addGpsVerification(data: CertificateData) {
+    const parts: string[] = []
+    if (data.gpsVerification) {
+      const g = data.gpsVerification
+      parts.push(`Inicio ${g.timestamp || "—"} (${g.latitude.toFixed(5)}, ${g.longitude.toFixed(5)})`)
+    }
+    if (data.gpsVerificationEnd) {
+      const g = data.gpsVerificationEnd
+      parts.push(`Término ${g.timestamp || "—"} (${g.latitude.toFixed(5)}, ${g.longitude.toFixed(5)})`)
+    }
+    if (parts.length === 0) return
+
+    this.doc.setFontSize(6.5)
+    this.doc.setFont("helvetica", "bold")
+    this.doc.text("Verificación GPS:", this.MARGIN, this.currentY)
+    this.doc.setFont("helvetica", "normal")
+    this.doc.text(parts.join("   ·   "), this.MARGIN + 22, this.currentY)
+    this.currentY += 4.5
+    this.addSpacer(2)
+  }
+
+  // Observaciones y Recomendaciones son texto libre de largo impredecible
+  // -- el resto del certificado (tarjetas, tabla de productos, reingreso,
+  // GPS) tiene una altura acotada, pero estas dos secciones podian ser
+  // arbitrariamente largas y empujar las firmas a una segunda hoja casi en
+  // blanco. En vez de eso, se calcula cuanto espacio queda de verdad antes
+  // del bloque de firmas y se reduce el tamaño de fuente (8 -> 6pt) hasta
+  // que el texto entre en ese presupuesto. El certificado es un documento
+  // de una plana por diseño: las firmas nunca se mueven de la primera hoja.
+  private renderFlexibleText(observations: string, recommendations: string, budget: number) {
+    const maxWidth = this.PAGE_WIDTH - 2 * this.MARGIN
+    const titleH = 5 // addSectionTitle
+    const fontSizes = [8, 7.5, 7, 6.5, 6]
+
+    let chosenSize = fontSizes[fontSizes.length - 1]
+    let obsLines = this.doc.splitTextToSize(observations, maxWidth)
+    let recLines = this.doc.splitTextToSize(recommendations, maxWidth)
+    let fits = false
+    for (const fs of fontSizes) {
+      const lineH = this.lineHeightFor(fs)
+      this.doc.setFontSize(fs)
+      const oLines = this.doc.splitTextToSize(observations, maxWidth)
+      const rLines = this.doc.splitTextToSize(recommendations, maxWidth)
+      const needed = 2 * titleH + 4 + (oLines.length + rLines.length) * lineH // +4: spacer entre secciones + spacer final
+      chosenSize = fs
+      obsLines = oLines
+      recLines = rLines
+      if (needed <= budget) { fits = true; break }
+    }
+
+    // Ultimo recurso: ni siquiera al tamaño minimo (6pt) entra en el
+    // presupuesto disponible -- pasa con servicios que combinan varias
+    // categorias, texto libre muy largo, tabla de productos y GPS/reingreso
+    // a la vez, donde el resto del certificado (tarjetas, encabezado legal,
+    // firmas) ya deja muy poco margen, a veces literalmente cero o negativo.
+    // En vez de recortar las dos secciones a fragmentos ilegibles, se
+    // prioriza Recomendaciones (va dirigida al cliente, es la mas relevante
+    // en la practica) y se omite Observaciones por completo -- ese
+    // contenido ya esta disponible integro en la pestaña Ejecucion del
+    // portal y en el Certificado Detallado. Si ni siquiera queda espacio
+    // para una linea de Recomendaciones, se omite tambien: las firmas de la
+    // primera plana nunca se mueven a una segunda hoja por darle espacio a
+    // texto libre.
+    let showObservations = true
+    let showRecommendations = true
+    if (!fits) {
+      showObservations = false
+      const lineH = this.lineHeightFor(chosenSize)
+      const recOnlyBudget = budget - titleH - 2 // -2: el spacer que se agrega despues del texto
+      if (recOnlyBudget < lineH) {
+        showRecommendations = false
+      } else {
+        const recMaxLines = Math.max(1, Math.floor(recOnlyBudget / lineH))
+        if (recLines.length > recMaxLines) {
+          recLines = recLines.slice(0, Math.max(1, recMaxLines - 1)).concat("(el texto completo está disponible en el sistema)")
+        }
+      }
+    }
+
+    if (showObservations) {
+      this.addSectionTitle("Observaciones")
+      this.doc.setFontSize(chosenSize)
+      this.doc.setFont("helvetica", "normal")
+      this.doc.text(obsLines, this.MARGIN, this.currentY)
+      this.currentY += obsLines.length * this.lineHeightFor(chosenSize)
+      this.addSpacer(2)
+    }
+
+    if (!showRecommendations) return
+
+    this.addSectionTitle("Recomendaciones")
+    this.doc.setFontSize(chosenSize)
+    this.doc.setFont("helvetica", "normal")
+    this.doc.text(recLines, this.MARGIN, this.currentY)
+    this.currentY += recLines.length * this.lineHeightFor(chosenSize)
+    this.addSpacer(2)
   }
 
   private addDeviceInspectionsTable(inspections: DeviceInspectionRow[]) {
+    if (inspections.length === 0) return
     const tableData = inspections.map((inspection) => [
       inspection.date,
       inspection.area,
@@ -733,6 +824,245 @@ export class CertificateGenerator {
     })
 
     this.currentY = this.doc.lastAutoTable.finalY + 5
+  }
+
+  // Tratamientos de area (Desinsectacion quimica / Higienizado /
+  // Sanitizado): no tienen dispositivo fisico, asi que antes vivian
+  // mezclados en la tabla de estaciones con casi todas las columnas en
+  // blanco ("N° Cebo Repuesto", "Reposicion Tubo UV" no significan nada
+  // para un tratamiento de area). Tabla propia, con columnas que si les
+  // aplican a las 3 categorias por igual.
+  private addAreaTreatmentsTable(treatments: AreaTreatmentRow[]) {
+    if (treatments.length === 0) return
+
+    this.addSectionTitle("Tratamientos de Área")
+
+    const tableData = treatments.map((t) => [
+      t.date,
+      t.treatmentName,
+      t.methodology,
+      t.reentryMinutes > 0 ? `${t.reentryMinutes} min` : "—",
+      t.controlledAgent,
+      t.safetyMeasure,
+      t.notes,
+    ])
+
+    this.doc.autoTable({
+      startY: this.currentY,
+      head: [["Fecha", "Tratamiento", "Metodología", "Tiempo Reingreso", "Agente/Plaga Controlado", "Medida de Seguridad", "Notas"]],
+      body: tableData,
+      theme: "grid",
+      tableWidth: "auto",
+      headStyles: {
+        fillColor: BRAND_COLOR,
+        textColor: [255, 255, 255],
+        fontSize: 7.5,
+        fontStyle: "bold",
+        halign: "center",
+        valign: "middle",
+      },
+      bodyStyles: { fontSize: 7, cellPadding: 1.5 },
+      alternateRowStyles: { fillColor: [245, 248, 250] },
+      columnStyles: {
+        3: { halign: "center" },
+      },
+      margin: { left: this.MARGIN, right: this.MARGIN },
+      didParseCell: (hookData: any) => {
+        if (hookData.section === "head") {
+          hookData.cell.styles.fillColor = BRAND_COLOR
+          hookData.cell.styles.textColor = [255, 255, 255]
+        }
+      },
+    })
+
+    this.currentY = this.doc.lastAutoTable.finalY + 6
+  }
+
+  // Resumen visual de la tabla de estaciones: 3 barras horizontales (%
+  // presentes, % con actividad, % operativas al cierre) en vez de solo la
+  // fila TOTALES de la tabla -- un vistazo rapido antes de entrar al
+  // detalle fila por fila, y le da al documento el tipo de acabado
+  // profesional que se espera de un certificado generado por software
+  // (no solo tablas, tambien una lectura visual inmediata). Cuando hay una
+  // visita anterior en la misma sede, se agrega ademas una flecha de
+  // tendencia (▲/▼/=) comparando el mismo KPI contra esa visita.
+  private addVisualSummary(inspections: DeviceInspectionRow[], previousVisit: DetailedCertificateData["previousVisit"]) {
+    if (inspections.length === 0) return
+
+    const total = inspections.length
+    const metrics = [
+      { label: "Estaciones Presentes", count: inspections.filter((i) => i.stationPresent).length, prevPct: previousVisit?.stationsPresentPct },
+      { label: "Con Actividad Detectada", count: inspections.filter((i) => i.activityPresent).length, prevPct: previousVisit?.activityPct },
+      { label: "Operativas al Cierre", count: inspections.filter((i) => i.stationOperational).length, prevPct: previousVisit?.operationalPct },
+    ]
+
+    this.ensureSpace(6 + metrics.length * 9 + 10)
+    this.addSectionTitle("Resumen Visual")
+    if (previousVisit) {
+      this.doc.setFontSize(7)
+      this.doc.setFont("helvetica", "italic")
+      this.doc.setTextColor(120, 120, 120)
+      this.doc.text(`Comparado con la visita anterior (${previousVisit.date})`, this.MARGIN, this.currentY)
+      this.doc.setTextColor(0, 0, 0)
+      this.currentY += 5
+    }
+    this.addSpacer(2)
+
+    const labelWidth = 42
+    const trendWidth = previousVisit ? 20 : 0
+    const pctWidth = 16
+    const barX = this.MARGIN + labelWidth
+    const barWidth = this.PAGE_WIDTH - this.MARGIN - barX - pctWidth - trendWidth
+    const barHeight = 4.5
+
+    for (const m of metrics) {
+      const pct = total > 0 ? m.count / total : 0
+      const y = this.currentY
+
+      this.doc.setFontSize(8)
+      this.doc.setFont("helvetica", "normal")
+      this.doc.setTextColor(60, 60, 60)
+      this.doc.text(m.label, this.MARGIN, y + barHeight - 1)
+
+      // Riel de fondo
+      this.doc.setFillColor(...CARD_FILL)
+      this.doc.setDrawColor(...CARD_BORDER)
+      this.doc.roundedRect(barX, y, barWidth, barHeight, 1, 1, "FD")
+
+      // Relleno proporcional -- verde si >=80%, ambar si >=50%, rojo si menos,
+      // mismo criterio semaforo que el resto de la app.
+      const fillColor: [number, number, number] = pct >= 0.8 ? [35, 135, 75] : pct >= 0.5 ? [195, 140, 15] : [190, 40, 40]
+      if (pct > 0) {
+        this.doc.setFillColor(...fillColor)
+        this.doc.roundedRect(barX, y, Math.max(barWidth * pct, barHeight), barHeight, 1, 1, "F")
+      }
+
+      this.doc.setFontSize(8)
+      this.doc.setFont("helvetica", "bold")
+      this.doc.setTextColor(0, 0, 0)
+      this.doc.text(`${(pct * 100).toFixed(0)}%`, barX + barWidth + pctWidth, y + barHeight - 1, { align: "right" })
+
+      if (previousVisit && m.prevPct !== undefined) {
+        const currentPctRounded = Math.round(pct * 100)
+        const delta = currentPctRounded - m.prevPct
+        const trendColor: [number, number, number] = delta > 0 ? [35, 135, 75] : delta < 0 ? [190, 40, 40] : [120, 120, 120]
+        const deltaText = `${delta === 0 ? "=" : (delta > 0 ? "+" : "") + delta}pp`
+
+        this.doc.setFontSize(7.5)
+        this.doc.setFont("helvetica", "bold")
+        this.doc.setTextColor(...trendColor)
+        const textRightX = barX + barWidth + pctWidth + trendWidth
+        this.doc.text(deltaText, textRightX, y + barHeight - 1, { align: "right" })
+
+        // Triangulo dibujado, no caracter unicode ▲/▼ -- la fuente por
+        // defecto de jsPDF (helvetica) no trae esos glifos y los
+        // reemplazaba por caracteres de relleno ilegibles ("%²" en vez de
+        // una flecha). delta === 0 no dibuja nada (ya dice "=pp").
+        if (delta !== 0) {
+          const textWidth = this.doc.getTextWidth(deltaText)
+          const triX = textRightX - textWidth - 4.5
+          const triY = y + barHeight - 1
+          this.doc.setFillColor(...trendColor)
+          if (delta > 0) {
+            this.doc.triangle(triX, triY - 0.3, triX + 1.6, triY - 3, triX + 3.2, triY - 0.3, "F")
+          } else {
+            this.doc.triangle(triX, triY - 2.7, triX + 1.6, triY + 0.3, triX + 3.2, triY - 2.7, "F")
+          }
+        }
+      }
+
+      this.currentY += barHeight + 4.5
+    }
+
+    this.doc.setTextColor(0, 0, 0)
+    this.addSpacer(3)
+  }
+
+  // Colores para el grafico de torta -- misma paleta de marca del resto
+  // del certificado (azul, verde) mas 4 tonos complementarios, ciclados si
+  // hay mas de 6 especies (caso raro pero no imposible).
+  private static readonly PIE_COLORS: [number, number, number][] = [
+    BRAND_COLOR,
+    FOOTER_COLOR,
+    [195, 140, 15],
+    [190, 40, 40],
+    [130, 80, 170],
+    [90, 90, 90],
+  ]
+
+  // Dibuja un "gajo" de torta a mano: jsPDF no trae graficos, asi que se
+  // arma como un poligono de muchos puntos cortos siguiendo el arco
+  // (uno cada ~4°, suficientemente suave a ojo) y se rellena. doc.lines()
+  // dibuja desde (x,y) usando deltas relativos, no coordenadas absolutas.
+  private drawPieSlice(cx: number, cy: number, r: number, startDeg: number, endDeg: number, color: [number, number, number]) {
+    const steps = Math.max(2, Math.ceil((endDeg - startDeg) / 4))
+    const points: [number, number][] = []
+    for (let i = 0; i <= steps; i++) {
+      const deg = startDeg + (endDeg - startDeg) * (i / steps)
+      const rad = (deg * Math.PI) / 180
+      points.push([cx + r * Math.cos(rad), cy + r * Math.sin(rad)])
+    }
+    const deltas: [number, number][] = [[points[0][0] - cx, points[0][1] - cy]]
+    for (let i = 1; i < points.length; i++) {
+      deltas.push([points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]])
+    }
+    const last = points[points.length - 1]
+    deltas.push([cx - last[0], cy - last[1]])
+
+    this.doc.setFillColor(...color)
+    this.doc.setDrawColor(...color)
+    this.doc.lines(deltas, cx, cy, [1, 1], "F", true)
+  }
+
+  // Especies capturadas en la visita, como torta + leyenda -- construido a
+  // partir de "especie_capturada"/"cantidad_capturada" en las inspecciones
+  // de Captura Viva / Captura Viva con Lámina / Trampa de Golpe. Se omite
+  // por completo si no hubo capturas (no tiene sentido mostrar una torta
+  // vacia).
+  private addSpeciesPieChart(species: { species: string; count: number }[]) {
+    if (species.length === 0) return
+
+    const radius = 13
+    const rowH = 5
+    const legendH = species.length * rowH
+    const blockH = Math.max(radius * 2 + 6, legendH + 4)
+    this.ensureSpace(5 + blockH + 4)
+    this.addSectionTitle("Especies Capturadas")
+    this.addSpacer(2)
+
+    const total = species.reduce((sum, s) => sum + s.count, 0)
+    const cx = this.MARGIN + radius + 2
+    const cy = this.currentY + radius
+
+    let cumulativeDeg = -90
+    species.forEach((s, i) => {
+      const sliceDeg = (s.count / total) * 360
+      const color = CertificateGenerator.PIE_COLORS[i % CertificateGenerator.PIE_COLORS.length]
+      // Un solo gajo (100% de un tipo) no tiene angulo final distinto del
+      // inicial al dar la vuelta completa -- se fuerza un circulo entero
+      // en vez de un arco de 0°.
+      this.drawPieSlice(cx, cy, radius, cumulativeDeg, sliceDeg >= 359.9 ? cumulativeDeg + 359.9 : cumulativeDeg + sliceDeg, color)
+      cumulativeDeg += sliceDeg
+    })
+
+    // Leyenda a la derecha de la torta
+    const legendX = this.MARGIN + radius * 2 + 14
+    let legendY = this.currentY + 2
+    this.doc.setFontSize(8)
+    species.forEach((s, i) => {
+      const color = CertificateGenerator.PIE_COLORS[i % CertificateGenerator.PIE_COLORS.length]
+      const pct = ((s.count / total) * 100).toFixed(0)
+      this.doc.setFillColor(...color)
+      this.doc.rect(legendX, legendY - 2.8, 3, 3, "F")
+      this.doc.setFont("helvetica", "normal")
+      this.doc.setTextColor(0, 0, 0)
+      this.doc.text(`${s.species} — ${s.count} (${pct}%)`, legendX + 5, legendY)
+      legendY += rowH
+    })
+
+    this.doc.setTextColor(0, 0, 0)
+    this.currentY += blockH
+    this.addSpacer(3)
   }
 
   // Registro fotografico por unidad: hoy solo se llena si el tipo de

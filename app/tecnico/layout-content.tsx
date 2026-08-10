@@ -5,6 +5,7 @@ import { useEffect, useState } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
+import Image from "next/image"
 import { Home, Package, User } from "lucide-react"
 import { ClockControlButton } from "./components/clock-control-button"
 
@@ -111,9 +112,17 @@ export default function TechnicianLayoutContent({
       <div className="flex min-h-screen flex-col">
         <header className="sticky top-0 w-full border-b bg-background z-10">
           <div className="container flex h-16 items-center px-4 md:px-6">
-            <Link className="flex items-center gap-2 font-semibold" href="/tecnico">
-              <img src="/logo-icon.svg" alt="VeriPest" className="h-14 w-14" />
-              <span className="text-sm">VeriPest Técnico</span>
+            <Link className="flex items-center gap-2.5 font-semibold" href="/tecnico">
+              <img src="/logo-icon.svg" alt="" className="h-9 w-9 shrink-0" />
+              <Image
+                src="/images/veripest-wordmark-navy.png"
+                alt="VeriPest"
+                width={456}
+                height={169}
+                className="h-4 w-auto object-contain"
+                priority
+              />
+              <span className="text-xs text-muted-foreground">Técnico</span>
             </Link>
           </div>
         </header>

@@ -618,7 +618,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
           <div className="flex items-center justify-between relative">
             <div className="absolute top-4 left-[15%] right-[15%] h-[3px] bg-muted rounded-full" />
             <div
-              className="absolute top-4 left-[15%] h-[3px] bg-[#1a1a2e] dark:bg-[#e2e8f0] rounded-full transition-all duration-500 ease-out"
+              className="absolute top-4 left-[15%] h-[3px] bg-[#2c3e50] dark:bg-[#e2e8f0] rounded-full transition-all duration-500 ease-out"
               style={{ width: `${(step / (STEPS.length - 1)) * 70}%` }}
             />
             {STEPS.map((s, i) => {
@@ -630,8 +630,8 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                   <div
                     className={cn(
                       "w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 border-2",
-                      isActive && "bg-[#1a1a2e] dark:bg-[#e2e8f0] border-[#1a1a2e] dark:border-[#e2e8f0] text-white dark:text-[#1a1a2e] shadow-lg shadow-[#1a1a2e]/25 scale-110 ring-2 ring-[#1a1a2e]/15 dark:ring-[#e2e8f0]/15",
-                      isDone && "bg-[#1a1a2e] dark:bg-[#e2e8f0] border-[#1a1a2e] dark:border-[#e2e8f0] text-white dark:text-[#1a1a2e] dark:text-[#e2e8f0]",
+                      isActive && "bg-[#2c3e50] dark:bg-[#e2e8f0] border-[#2c3e50] dark:border-[#e2e8f0] text-white dark:text-[#2c3e50] shadow-lg shadow-[#2c3e50]/25 scale-110 ring-2 ring-[#2c3e50]/15 dark:ring-[#e2e8f0]/15",
+                      isDone && "bg-[#2c3e50] dark:bg-[#e2e8f0] border-[#2c3e50] dark:border-[#e2e8f0] text-white dark:text-[#2c3e50] dark:text-[#e2e8f0]",
                       !isActive && !isDone && "bg-background border-muted-foreground/20 text-muted-foreground",
                     )}
                   >
@@ -645,7 +645,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                   </div>
                   <span className={cn(
                     "text-xs mt-1.5 transition-colors",
-                    isActive ? "text-[#1a1a2e] dark:text-[#e2e8f0] font-semibold" : isDone ? "text-[#1a1a2e] dark:text-[#e2e8f0] font-medium" : "text-muted-foreground font-normal",
+                    isActive ? "text-[#2c3e50] dark:text-[#e2e8f0] font-semibold" : isDone ? "text-[#2c3e50] dark:text-[#e2e8f0] font-medium" : "text-muted-foreground font-normal",
                   )}>
                     {s.label}
                   </span>
@@ -672,8 +672,8 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
 
                 <div>
                   <div className="flex items-center gap-2 mb-3">
-                    <div className="p-1.5 rounded-lg bg-[#1a1a2e]/10 dark:bg-[#e2e8f0]/10">
-                      <Building2 className="h-4 w-4 text-[#1a1a2e] dark:text-[#e2e8f0]" />
+                    <div className="p-1.5 rounded-lg bg-[#2c3e50]/10 dark:bg-[#e2e8f0]/10">
+                      <Building2 className="h-4 w-4 text-[#2c3e50] dark:text-[#e2e8f0]" />
                     </div>
                     <h3 className="text-sm font-semibold text-foreground">Cliente y Ubicación</h3>
                   </div>
@@ -685,7 +685,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                           <PopoverTrigger asChild>
                             <FormControl>
                               <Button variant="outline" role="combobox" aria-expanded={clientComboOpen}
-                                className={cn("w-full justify-between font-normal h-10 border-border/60 focus:ring-[#1a1a2e]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#1a1a2e] dark:focus:border-[#e2e8f0]", field.value && "text-foreground")}>
+                                className={cn("w-full justify-between font-normal h-10 border-border/60 focus:ring-[#2c3e50]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#2c3e50] dark:focus:border-[#e2e8f0]", field.value && "text-foreground")}>
                                 <span className={cn(!selectedClientName && "text-muted-foreground")}>
                                   {selectedClientName ?? "Buscar cliente..."}
                                 </span>
@@ -725,7 +725,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                         <FormLabel className="text-sm font-medium text-foreground">Sede <span className="text-destructive">*</span></FormLabel>
                         <Select value={field.value} onValueChange={field.onChange} disabled={!formValues.clientId}>
                           <FormControl>
-                            <SelectTrigger className={cn("h-10 border-border/60 focus:ring-[#1a1a2e]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#1a1a2e] dark:focus:border-[#e2e8f0]")}>
+                            <SelectTrigger className={cn("h-10 border-border/60 focus:ring-[#2c3e50]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#2c3e50] dark:focus:border-[#e2e8f0]")}>
                               <SelectValue placeholder="Seleccionar sede" />
                             </SelectTrigger>
                           </FormControl>
@@ -745,14 +745,14 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                   <div>
                     <div className="flex items-center justify-between mb-3">
                       <div className="flex items-center gap-2">
-                        <div className="p-1.5 rounded-lg bg-[#1a1a2e]/10 dark:bg-[#e2e8f0]/10">
-                          <FileText className="h-4 w-4 text-[#1a1a2e] dark:text-[#e2e8f0]" />
+                        <div className="p-1.5 rounded-lg bg-[#2c3e50]/10 dark:bg-[#e2e8f0]/10">
+                          <FileText className="h-4 w-4 text-[#2c3e50] dark:text-[#e2e8f0]" />
                         </div>
                         <h3 className="text-sm font-semibold text-foreground">Servicios a Realizar</h3>
                         <span className="text-destructive">*</span>
                       </div>
                       {locationServices.length > 0 && (
-                        <div className="flex items-center gap-1.5 text-xs text-[#1a1a2e] dark:text-[#e2e8f0]">
+                        <div className="flex items-center gap-1.5 text-xs text-[#2c3e50] dark:text-[#e2e8f0]">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           <span>{locationServices.length} contratado{locationServices.length !== 1 ? "s" : ""}</span>
                         </div>
@@ -778,13 +778,13 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                             className={cn(
                               "group relative rounded-xl border-2 p-3 cursor-pointer transition-all duration-200",
                               isSelected
-                                ? "border-[#1a1a2e] dark:border-[#e2e8f0] bg-[#1a1a2e]/5 dark:bg-[#e2e8f0]/5 shadow-sm"
-                                : "border-border/50 hover:border-[#1a1a2e]/30 dark:hover:border-[#e2e8f0]/30 hover:bg-accent/30",
-                              isContracted && !isSelected && "border-[#1a1a2e]/20 dark:border-[#e2e8f0]/20 bg-[#1a1a2e]/[0.02] dark:bg-[#e2e8f0]/[0.02]",
+                                ? "border-[#2c3e50] dark:border-[#e2e8f0] bg-[#2c3e50]/5 dark:bg-[#e2e8f0]/5 shadow-sm"
+                                : "border-border/50 hover:border-[#2c3e50]/30 dark:hover:border-[#e2e8f0]/30 hover:bg-accent/30",
+                              isContracted && !isSelected && "border-[#2c3e50]/20 dark:border-[#e2e8f0]/20 bg-[#2c3e50]/[0.02] dark:bg-[#e2e8f0]/[0.02]",
                             )}>
                             <div className="flex items-center gap-3">
                               <Checkbox checked={isSelected} onCheckedChange={() => toggleService(cat.id)}
-                                className="data-[state=checked]:bg-[#1a1a2e] dark:data-[state=checked]:bg-[#e2e8f0] data-[state=checked]:border-[#1a1a2e] dark:data-[state=checked]:border-[#e2e8f0] shrink-0" />
+                                className="data-[state=checked]:bg-[#2c3e50] dark:data-[state=checked]:bg-[#e2e8f0] data-[state=checked]:border-[#2c3e50] dark:data-[state=checked]:border-[#e2e8f0] shrink-0" />
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2">
                                   <span className="font-medium text-sm">{cat.label}</span>
@@ -794,7 +794,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                                     </span>
                                   )}
                                   {isContracted && (
-                                    <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-[#1a1a2e] dark:text-[#e2e8f0] border-[#1a1a2e]/30 bg-[#1a1a2e]/5 ml-auto shrink-0">Contratado</Badge>
+                                    <Badge variant="outline" className="text-[10px] h-5 px-1.5 text-[#2c3e50] dark:text-[#e2e8f0] border-[#2c3e50]/30 bg-[#2c3e50]/5 ml-auto shrink-0">Contratado</Badge>
                                   )}
                                 </div>
                               </div>
@@ -866,8 +866,8 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
               <Card className="p-5 border-border/50 space-y-5">
                 <div>
                   <div className="flex items-center gap-2 mb-3">
-                    <div className="p-1.5 rounded-lg bg-[#1a1a2e]/10 dark:bg-[#e2e8f0]/10">
-                      <Clock className="h-4 w-4 text-[#1a1a2e] dark:text-[#e2e8f0]" />
+                    <div className="p-1.5 rounded-lg bg-[#2c3e50]/10 dark:bg-[#e2e8f0]/10">
+                      <Clock className="h-4 w-4 text-[#2c3e50] dark:text-[#e2e8f0]" />
                     </div>
                     <h3 className="text-sm font-semibold text-foreground">Frecuencia</h3>
                   </div>
@@ -875,7 +875,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                     <FormItem>
                       <Select value={field.value} onValueChange={field.onChange}>
                         <FormControl>
-                          <SelectTrigger className="h-10 border-border/60 focus:ring-[#1a1a2e]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#1a1a2e] dark:focus:border-[#e2e8f0]">
+                          <SelectTrigger className="h-10 border-border/60 focus:ring-[#2c3e50]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#2c3e50] dark:focus:border-[#e2e8f0]">
                             <SelectValue placeholder="Seleccionar frecuencia" />
                           </SelectTrigger>
                         </FormControl>
@@ -919,7 +919,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                           <FormLabel className="text-xs font-medium text-foreground">Tipo de programación</FormLabel>
                           <Select value={field.value} onValueChange={field.onChange}>
                             <FormControl>
-                              <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#1a1a2e]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#1a1a2e] dark:focus:border-[#e2e8f0]"><SelectValue /></SelectTrigger>
+                              <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2c3e50]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#2c3e50] dark:focus:border-[#e2e8f0]"><SelectValue /></SelectTrigger>
                             </FormControl>
                             <SelectContent>
                               <SelectItem value="weekday">Por día de la semana</SelectItem>
@@ -933,7 +933,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                           <FormLabel className="text-xs font-medium text-foreground">¿Cuántas visitas?</FormLabel>
                           <Select value={field.value.toString()} onValueChange={(v) => field.onChange(Number(v))}>
                             <FormControl>
-                              <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#1a1a2e]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#1a1a2e] dark:focus:border-[#e2e8f0]"><SelectValue /></SelectTrigger>
+                              <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2c3e50]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#2c3e50] dark:focus:border-[#e2e8f0]"><SelectValue /></SelectTrigger>
                             </FormControl>
                             <SelectContent>
                               <SelectItem value="3">3 visitas</SelectItem>
@@ -953,7 +953,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                             <FormLabel className="text-xs font-medium text-foreground">Semana del mes</FormLabel>
                             <Select value={field.value.toString()} onValueChange={(v) => field.onChange(Number(v))}>
                               <FormControl>
-                                <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#1a1a2e]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#1a1a2e] dark:focus:border-[#e2e8f0]"><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2c3e50]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#2c3e50] dark:focus:border-[#e2e8f0]"><SelectValue /></SelectTrigger>
                               </FormControl>
                               <SelectContent>
                                 <SelectItem value="1">Primera</SelectItem>
@@ -969,7 +969,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                             <FormLabel className="text-xs font-medium text-foreground">Día de la semana</FormLabel>
                             <Select value={field.value.toString()} onValueChange={(v) => field.onChange(Number(v))}>
                               <FormControl>
-                                <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#1a1a2e]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#1a1a2e] dark:focus:border-[#e2e8f0]"><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2c3e50]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#2c3e50] dark:focus:border-[#e2e8f0]"><SelectValue /></SelectTrigger>
                               </FormControl>
                               <SelectContent>
                                 <SelectItem value="1">Lunes</SelectItem>
@@ -990,7 +990,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                           <FormLabel className="text-xs font-medium text-foreground">Día del mes</FormLabel>
                           <Select value={field.value.toString()} onValueChange={(v) => field.onChange(Number(v))}>
                             <FormControl>
-                              <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#1a1a2e]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#1a1a2e] dark:focus:border-[#e2e8f0]"><SelectValue /></SelectTrigger>
+                              <SelectTrigger className="h-9 text-sm border-border/60 focus:ring-[#2c3e50]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#2c3e50] dark:focus:border-[#e2e8f0]"><SelectValue /></SelectTrigger>
                             </FormControl>
                             <SelectContent className="max-h-[280px] overflow-y-auto">
                               {Array.from({ length: 28 }, (_, i) => (
@@ -1003,11 +1003,11 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                     )}
 
                     {getNextOccurrences().length > 0 && (
-                      <div className="p-3 bg-[#1a1a2e]/5 dark:bg-[#e2e8f0]/5 rounded-xl">
-                        <p className="text-xs font-medium text-[#1a1a2e] dark:text-[#e2e8f0] mb-1.5">Próximas visitas programadas:</p>
+                      <div className="p-3 bg-[#2c3e50]/5 dark:bg-[#e2e8f0]/5 rounded-xl">
+                        <p className="text-xs font-medium text-[#2c3e50] dark:text-[#e2e8f0] mb-1.5">Próximas visitas programadas:</p>
                         <div className="flex flex-wrap gap-1.5">
                           {getNextOccurrences().map((d, i) => (
-                            <Badge key={i} variant="outline" className="text-[11px] border-[#1a1a2e]/20 dark:border-[#e2e8f0]/20 text-[#1a1a2e] dark:text-[#e2e8f0]">{format(d, "d MMM yyyy", { locale: es })}</Badge>
+                            <Badge key={i} variant="outline" className="text-[11px] border-[#2c3e50]/20 dark:border-[#e2e8f0]/20 text-[#2c3e50] dark:text-[#e2e8f0]">{format(d, "d MMM yyyy", { locale: es })}</Badge>
                           ))}
                         </div>
                       </div>
@@ -1018,8 +1018,8 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2">
-                      <div className="p-1.5 rounded-lg bg-[#1a1a2e]/10 dark:bg-[#e2e8f0]/10">
-                        <Users className="h-4 w-4 text-[#1a1a2e] dark:text-[#e2e8f0]" />
+                      <div className="p-1.5 rounded-lg bg-[#2c3e50]/10 dark:bg-[#e2e8f0]/10">
+                        <Users className="h-4 w-4 text-[#2c3e50] dark:text-[#e2e8f0]" />
                       </div>
                       <h3 className="text-sm font-semibold text-foreground">Técnicos Asignados</h3>
                       <span className="text-destructive">*</span>
@@ -1032,7 +1032,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                     )}
                     {showSuggestions && suggestedTechnicians.length > 0 && (
                       <Button type="button" variant="outline" size="sm" onClick={applyTopSuggestion}
-                        className="gap-1.5 h-7 text-xs border-[#1a1a2e]/30 dark:border-[#e2e8f0]/30 text-[#1a1a2e] dark:text-[#e2e8f0] hover:bg-[#1a1a2e]/5 dark:hover:bg-[#e2e8f0]/5">
+                        className="gap-1.5 h-7 text-xs border-[#2c3e50]/30 dark:border-[#e2e8f0]/30 text-[#2c3e50] dark:text-[#e2e8f0] hover:bg-[#2c3e50]/5 dark:hover:bg-[#e2e8f0]/5">
                         <Sparkles className="h-3 w-3" />
                         Auto-asignar
                       </Button>
@@ -1040,8 +1040,8 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                   </div>
 
                   {showSuggestions && suggestedTechnicians.length > 0 && (
-                    <div className="bg-[#1a1a2e]/5 dark:bg-[#e2e8f0]/5 border border-[#1a1a2e]/20 dark:border-[#e2e8f0]/20 rounded-xl p-3 space-y-2 mb-3">
-                      <div className="flex items-center gap-2 text-xs font-medium text-[#1a1a2e] dark:text-[#e2e8f0]">
+                    <div className="bg-[#2c3e50]/5 dark:bg-[#e2e8f0]/5 border border-[#2c3e50]/20 dark:border-[#e2e8f0]/20 rounded-xl p-3 space-y-2 mb-3">
+                      <div className="flex items-center gap-2 text-xs font-medium text-[#2c3e50] dark:text-[#e2e8f0]">
                         <Sparkles className="h-3.5 w-3.5" />
                         <span>Sugerencias Inteligentes</span>
                       </div>
@@ -1051,23 +1051,23 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                             className={cn(
                               "flex items-center justify-between p-2.5 rounded-lg border cursor-pointer transition-all duration-200",
                               formValues.technicianIds.includes(suggestion.technician_id)
-                                ? "bg-[#1a1a2e]/10 dark:bg-[#e2e8f0]/10 border-[#1a1a2e] dark:border-[#e2e8f0]"
+                                ? "bg-[#2c3e50]/10 dark:bg-[#e2e8f0]/10 border-[#2c3e50] dark:border-[#e2e8f0]"
                                 : "bg-background hover:bg-accent border-border/50",
-                              index === 0 && "border-[#1a1a2e]/50 dark:border-[#e2e8f0]/50",
+                              index === 0 && "border-[#2c3e50]/50 dark:border-[#e2e8f0]/50",
                             )}
                             onClick={() => toggleTechnician(suggestion.technician_id)}>
                             <div className="flex items-center gap-2.5">
                               <Checkbox checked={formValues.technicianIds.includes(suggestion.technician_id)}
                                 onCheckedChange={() => toggleTechnician(suggestion.technician_id)}
-                                className="data-[state=checked]:bg-[#1a1a2e] dark:data-[state=checked]:bg-[#e2e8f0] data-[state=checked]:border-[#1a1a2e] dark:data-[state=checked]:border-[#e2e8f0]" />
+                                className="data-[state=checked]:bg-[#2c3e50] dark:data-[state=checked]:bg-[#e2e8f0] data-[state=checked]:border-[#2c3e50] dark:data-[state=checked]:border-[#e2e8f0]" />
                               <div>
                                 <div className="flex items-center gap-2">
                                   <span className="font-medium text-sm">{suggestion.technician_name}</span>
-                                  {index === 0 && <Badge className="bg-[#1a1a2e] dark:bg-[#e2e8f0] text-white dark:text-[#1a1a2e] text-[10px] h-4 px-1.5">Mejor opción</Badge>}
+                                  {index === 0 && <Badge className="bg-[#2c3e50] dark:bg-[#e2e8f0] text-white dark:text-[#2c3e50] text-[10px] h-4 px-1.5">Mejor opción</Badge>}
                                 </div>
                                 <div className="text-[11px] text-muted-foreground mt-0.5 flex flex-wrap gap-2">
                                   {suggestion.distance_km && <span>{suggestion.distance_km.toFixed(1)} km</span>}
-                                  <span className="text-[#1a1a2e] dark:text-[#e2e8f0] font-medium">Score: {suggestion.score}/100</span>
+                                  <span className="text-[#2c3e50] dark:text-[#e2e8f0] font-medium">Score: {suggestion.score}/100</span>
                                 </div>
                               </div>
                             </div>
@@ -1086,13 +1086,13 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                         className={cn(
                           "flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer transition-all duration-150",
                           formValues.technicianIds.includes(technician.id)
-                            ? "border-[#1a1a2e] dark:border-[#e2e8f0] bg-[#1a1a2e]/5 dark:bg-[#e2e8f0]/5"
+                            ? "border-[#2c3e50] dark:border-[#e2e8f0] bg-[#2c3e50]/5 dark:bg-[#e2e8f0]/5"
                             : "border-border/50 hover:border-border hover:bg-accent/50",
                         )}
                       >
                         <Checkbox checked={formValues.technicianIds.includes(technician.id)}
                           onCheckedChange={() => toggleTechnician(technician.id)}
-                          className="data-[state=checked]:bg-[#1a1a2e] dark:data-[state=checked]:bg-[#e2e8f0] data-[state=checked]:border-[#1a1a2e] dark:data-[state=checked]:border-[#e2e8f0]" />
+                          className="data-[state=checked]:bg-[#2c3e50] dark:data-[state=checked]:bg-[#e2e8f0] data-[state=checked]:border-[#2c3e50] dark:data-[state=checked]:border-[#e2e8f0]" />
                         <span className="text-sm font-medium truncate">{technician.full_name}</span>
                       </div>
                     ))}
@@ -1118,8 +1118,8 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
               <Card className="p-5 border-border/50 space-y-5">
                 <div>
                   <div className="flex items-center gap-2 mb-3">
-                    <div className="p-1.5 rounded-lg bg-[#1a1a2e]/10 dark:bg-[#e2e8f0]/10">
-                      <CalendarIcon className="h-4 w-4 text-[#1a1a2e] dark:text-[#e2e8f0]" />
+                    <div className="p-1.5 rounded-lg bg-[#2c3e50]/10 dark:bg-[#e2e8f0]/10">
+                      <CalendarIcon className="h-4 w-4 text-[#2c3e50] dark:text-[#e2e8f0]" />
                     </div>
                     <h3 className="text-sm font-semibold text-foreground">Fecha y Hora</h3>
                   </div>
@@ -1132,7 +1132,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                             <PopoverTrigger asChild>
                               <FormControl>
                                 <Button variant="outline"
-                                  className={cn("w-full justify-start text-left font-normal h-10 border-border/60 focus:ring-[#1a1a2e]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#1a1a2e] dark:focus:border-[#e2e8f0]", !date && "text-muted-foreground")}>
+                                  className={cn("w-full justify-start text-left font-normal h-10 border-border/60 focus:ring-[#2c3e50]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#2c3e50] dark:focus:border-[#e2e8f0]", !date && "text-muted-foreground")}>
                                   <CalendarIcon className="mr-2 h-4 w-4" />
                                   {date ? format(date, "PPP", { locale: es }) : "Seleccionar fecha"}
                                 </Button>
@@ -1156,7 +1156,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                         <FormLabel className="text-sm font-medium text-foreground">Hora *</FormLabel>
                         <FormControl>
                           <Input type="time" {...field}
-                            className={cn("h-10 border-border/60 focus:ring-[#1a1a2e]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#1a1a2e] dark:focus:border-[#e2e8f0]", isDateTimeInPast && "border-amber-400 focus-visible:ring-amber-400")} />
+                            className={cn("h-10 border-border/60 focus:ring-[#2c3e50]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#2c3e50] dark:focus:border-[#e2e8f0]", isDateTimeInPast && "border-amber-400 focus-visible:ring-amber-400")} />
                         </FormControl>
                         <FormMessage />
                         {isDateTimeInPast && (
@@ -1204,8 +1204,8 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
 
                 <div>
                   <div className="flex items-center gap-2 mb-3">
-                    <div className="p-1.5 rounded-lg bg-[#1a1a2e]/10 dark:bg-[#e2e8f0]/10">
-                      <CreditCard className="h-4 w-4 text-[#1a1a2e] dark:text-[#e2e8f0]" />
+                    <div className="p-1.5 rounded-lg bg-[#2c3e50]/10 dark:bg-[#e2e8f0]/10">
+                      <CreditCard className="h-4 w-4 text-[#2c3e50] dark:text-[#e2e8f0]" />
                     </div>
                     <h3 className="text-sm font-semibold text-foreground">Precio</h3>
                   </div>
@@ -1214,7 +1214,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                       <FormControl>
                         <Input type="number" {...field} value={field.value ?? ""}
                           placeholder="0" min="0" step="100"
-                          className="h-10 border-border/60 focus:ring-[#1a1a2e]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#1a1a2e] dark:focus:border-[#e2e8f0]" />
+                          className="h-10 border-border/60 focus:ring-[#2c3e50]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#2c3e50] dark:focus:border-[#e2e8f0]" />
                       </FormControl>
                       {locationData?.flat_rate_per_visit && !formValues.servicePrice && (
                         <p className="text-[11px] text-muted-foreground mt-1.5">
@@ -1228,8 +1228,8 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
 
                 <div className="space-y-4">
                   <div className="flex items-center gap-2 mb-1">
-                    <div className="p-1.5 rounded-lg bg-[#1a1a2e]/10 dark:bg-[#e2e8f0]/10">
-                      <Bell className="h-4 w-4 text-[#1a1a2e] dark:text-[#e2e8f0]" />
+                    <div className="p-1.5 rounded-lg bg-[#2c3e50]/10 dark:bg-[#e2e8f0]/10">
+                      <Bell className="h-4 w-4 text-[#2c3e50] dark:text-[#e2e8f0]" />
                     </div>
                     <h3 className="text-sm font-semibold text-foreground">Recordatorio y Notas</h3>
                   </div>
@@ -1237,7 +1237,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                     <FormItem className="flex flex-row items-center space-x-2 space-y-0">
                       <FormControl>
                         <Checkbox checked={field.value} onCheckedChange={field.onChange}
-                          className="data-[state=checked]:bg-[#1a1a2e] dark:data-[state=checked]:bg-[#e2e8f0] data-[state=checked]:border-[#1a1a2e] dark:data-[state=checked]:border-[#e2e8f0]" />
+                          className="data-[state=checked]:bg-[#2c3e50] dark:data-[state=checked]:bg-[#e2e8f0] data-[state=checked]:border-[#2c3e50] dark:data-[state=checked]:border-[#e2e8f0]" />
                       </FormControl>
                       <FormLabel className="text-sm font-medium text-foreground cursor-pointer">Enviar recordatorio al cliente</FormLabel>
                     </FormItem>
@@ -1248,7 +1248,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                         <FormLabel className="text-xs font-medium text-foreground">Días antes del servicio</FormLabel>
                         <Select value={field.value} onValueChange={field.onChange}>
                           <FormControl>
-                            <SelectTrigger className="w-32 h-9 text-sm border-border/60 focus:ring-[#1a1a2e]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#1a1a2e] dark:focus:border-[#e2e8f0]"><SelectValue /></SelectTrigger>
+                            <SelectTrigger className="w-32 h-9 text-sm border-border/60 focus:ring-[#2c3e50]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#2c3e50] dark:focus:border-[#e2e8f0]"><SelectValue /></SelectTrigger>
                           </FormControl>
                           <SelectContent>
                             <SelectItem value="1">1 día</SelectItem>
@@ -1267,7 +1267,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                       <FormControl>
                         <Textarea {...field} value={field.value ?? ""}
                           placeholder="Observaciones o instrucciones especiales..." rows={2}
-                          className="border-border/60 focus:ring-[#1a1a2e]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#1a1a2e] dark:focus:border-[#e2e8f0]" />
+                          className="border-border/60 focus:ring-[#2c3e50]/20 dark:focus:ring-[#e2e8f0]/20 focus:border-[#2c3e50] dark:focus:border-[#e2e8f0]" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1292,7 +1292,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                 </Button>
                 {isEditMode ? (
                   <Button type="submit" disabled={loading}
-                    className="h-9 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all text-sm">
+                    className="h-9 bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white shadow-md hover:shadow-lg transition-all text-sm">
                     {loading ? (
                       <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> Guardando...</>
                     ) : (
@@ -1301,13 +1301,13 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
                   </Button>
                 ) : step < 2 ? (
                   <Button type="button" onClick={nextStep}
-                    className="gap-1.5 h-9 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] dark:text-[#e2e8f0] text-white shadow-md hover:shadow-lg transition-all text-sm">
+                    className="gap-1.5 h-9 bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] dark:text-[#e2e8f0] text-white shadow-md hover:shadow-lg transition-all text-sm">
                     Siguiente
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
                 ) : (
                   <Button type="submit" disabled={loading}
-                    className="h-9 bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] dark:text-[#e2e8f0] text-white shadow-md hover:shadow-lg transition-all text-sm">
+                    className="h-9 bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] dark:text-[#e2e8f0] text-white shadow-md hover:shadow-lg transition-all text-sm">
                     {loading ? (
                       <><Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" /> Creando...</>
                     ) : (

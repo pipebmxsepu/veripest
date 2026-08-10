@@ -168,7 +168,7 @@ export function RouteSuggestions({ suggestions, onRefresh }: RouteSuggestionsPro
 
       {/* Detail dialog */}
       <Dialog open={!!detailSuggestion} onOpenChange={(o) => !o && setDetailSuggestion(null)}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <MapPin className="h-4 w-4" />

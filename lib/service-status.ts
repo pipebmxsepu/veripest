@@ -9,6 +9,7 @@ export const STATUS_CONFIG: Record<string, { label: string; className: string }>
 export const PAYMENT_CONFIG: Record<string, { label: string; className: string }> = {
   pending:  { label: "Sin facturar",  className: "bg-gray-100 text-gray-700 border-gray-200" },
   invoiced: { label: "Facturado",     className: "bg-blue-100 text-blue-800 border-blue-200" },
+  partial:  { label: "Abono parcial", className: "bg-blue-100 text-blue-800 border-blue-200" },
   paid:     { label: "Pagado",        className: "bg-green-100 text-green-800 border-green-200" },
   overdue:  { label: "Vencido",       className: "bg-red-100 text-red-800 border-red-200" },
 }

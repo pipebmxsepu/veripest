@@ -35,7 +35,7 @@ export default function ServicesPage() {
           </div>
           <div className="flex-shrink-0 sm:ml-auto">
             <CreateServiceDialog onCreated={() => calendarLoadData?.()}>
-              <Button className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-sm hover:shadow-md transition-all duration-300 rounded-lg h-8 text-xs sm:text-sm w-full sm:w-auto">
+              <Button className="bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white shadow-sm hover:shadow-md transition-all duration-300 rounded-lg h-8 text-xs sm:text-sm w-full sm:w-auto">
                 <Plus className="h-3.5 w-3.5 mr-1.5" />
                 Nuevo Servicio
               </Button>

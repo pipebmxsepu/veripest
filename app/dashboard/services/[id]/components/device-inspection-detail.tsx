@@ -25,12 +25,23 @@ import {
   Loader2,
   ClipboardList,
 } from "lucide-react"
-import { updateDeviceInspectionAdmin } from "@/actions/service-execution"
+import { updateDeviceInspectionAdmin, createDeviceInspectionForDevice } from "@/actions/service-execution"
 import { toast } from "sonner"
 
 interface DeviceInspectionDetailProps {
   inspections: any[]
   onUpdated: () => void
+  // Todos los dispositivos activos de la sede (no solo los inspeccionados).
+  // Si se pasa, se muestran tambien los dispositivos sin inspeccion --
+  // "Todas las Unidades" en vez de solo "Unidades Inspeccionadas".
+  allDevices?: any[]
+  executionId?: string
+}
+
+const NOT_INSPECTED = {
+  label: "Sin inspeccionar",
+  icon: AlertCircle,
+  className: "bg-gray-100 text-gray-500 border-gray-200",
 }
 
 const statusConfig: Record<string, { label: string; icon: any; className: string }> = {
@@ -76,21 +87,35 @@ function FormatFieldValue({ value }: { value: unknown }) {
   return <span>{String(value)}</span>
 }
 
-export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspectionDetailProps) {
+export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, executionId }: DeviceInspectionDetailProps) {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({})
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null)
   const [editData, setEditData] = useState<Record<string, unknown>>({})
   const [editStatus, setEditStatus] = useState<string>("ok")
   const [saving, setSaving] = useState(false)
 
-  if (!inspections || inspections.length === 0) {
+  const showAllUnits = !!allDevices
+  const title = showAllUnits ? "Todas las Unidades" : "Unidades Inspeccionadas"
+
+  // Dispositivos de la sede que no tienen inspeccion registrada en esta
+  // ejecucion -- se muestran igual, marcados como "Sin inspeccionar", para
+  // que el admin pueda completarlos manualmente.
+  const inspectedDeviceIds = new Set(inspections.map((i) => i.device_id).filter(Boolean))
+  const uninspectedDevices = showAllUnits
+    ? (allDevices || []).filter((d) => !inspectedDeviceIds.has(d.id))
+    : []
+
+  if ((!inspections || inspections.length === 0) && uninspectedDevices.length === 0) {
     return (
       <Card className="p-5">
         <div className="flex items-center gap-2 mb-1">
           <ClipboardList className="h-4 w-4 text-muted-foreground" />
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Unidades Inspeccionadas</h2>
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{title}</h2>
         </div>
-        <p className="text-sm text-muted-foreground mt-3">No se registraron inspecciones de dispositivos para este servicio.</p>
+        <p className="text-sm text-muted-foreground mt-3">
+          {showAllUnits ? "Esta sede no tiene dispositivos registrados." : "No se registraron inspecciones de dispositivos para este servicio."}
+        </p>
       </Card>
     )
   }
@@ -101,14 +126,21 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
 
   function openEdit(inspection: any) {
     setEditingId(inspection.id)
+    setEditingDeviceId(null)
     setEditStatus(inspection.status === "inspected" ? "ok" : inspection.status ?? "ok")
     setEditData({ ...(inspection.custom_data ?? {}), observaciones: inspection.observations ?? inspection.custom_data?.observaciones ?? "" })
   }
 
+  function openEditUninspected(device: any) {
+    setEditingId(null)
+    setEditingDeviceId(device.id)
+    setEditStatus("ok")
+    setEditData({ observaciones: "" })
+  }
+
   async function handleSave() {
-    if (!editingId) return
     setSaving(true)
-    const res = await updateDeviceInspectionAdmin(editingId, {
+    const payload = {
       custom_data: editData,
       observations: editData.observaciones as string,
       bait_grams_used: editData.gramos_cebo_1 != null || editData.gramos_cebo_2 != null
@@ -116,11 +148,17 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
         : undefined,
       units_consumed: editData.repone_unidad === true ? 1 : editData.repone_unidad === false ? 0 : undefined,
       status: editStatus,
-    })
+    }
+    const res = editingId
+      ? await updateDeviceInspectionAdmin(editingId, payload)
+      : executionId && editingDeviceId
+        ? await createDeviceInspectionForDevice(executionId, editingDeviceId, payload)
+        : { success: false, error: "Falta el ID de la ejecución" }
     setSaving(false)
     if (res.success) {
-      toast.success("Inspección actualizada")
+      toast.success(editingId ? "Inspección actualizada" : "Inspección registrada")
       setEditingId(null)
+      setEditingDeviceId(null)
       onUpdated()
     } else {
       toast.error(res.error || "Error al guardar")
@@ -142,13 +180,14 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <ClipboardList className="h-4 w-4 text-muted-foreground" />
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Unidades Inspeccionadas</h2>
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{title}</h2>
         </div>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span className="text-green-600 font-medium">{inspected.length} completadas</span>
           {skipped.length > 0 && <span className="text-yellow-600">{skipped.length} omitidas</span>}
           {pending.length > 0 && <span className="text-gray-500">{pending.length} pendientes</span>}
-          <span className="text-muted-foreground">/ {inspections.length} total</span>
+          {uninspectedDevices.length > 0 && <span className="text-gray-500">{uninspectedDevices.length} sin inspeccionar</span>}
+          <span className="text-muted-foreground">/ {inspections.length + uninspectedDevices.length} total</span>
         </div>
       </div>
 
@@ -239,10 +278,38 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
             </div>
           )
         })}
+
+        {uninspectedDevices.map((device) => (
+          <div key={device.id} className="border border-dashed rounded-lg overflow-hidden">
+            <div className="flex items-center gap-3 px-3 py-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0 text-gray-400" />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-sm">#{device.device_number ?? "—"} — {device.device_name ?? device.device_types?.name ?? "Dispositivo"}</span>
+                  <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${NOT_INSPECTED.className}`}>{NOT_INSPECTED.label}</Badge>
+                </div>
+                {(device.location_zones?.name || device.location_detail) && (
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+                    <MapPin className="h-3 w-3 shrink-0" />
+                    <span>{[device.location_zones?.name, device.location_detail].filter(Boolean).join(" · ")}</span>
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => openEditUninspected(device)}
+                className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                title="Registrar inspección"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* Edit Modal */}
-      <Dialog open={!!editingId} onOpenChange={(open) => { if (!open) setEditingId(null) }}>
+      <Dialog open={!!editingId || !!editingDeviceId} onOpenChange={(open) => { if (!open) { setEditingId(null); setEditingDeviceId(null) } }}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Editar inspección</DialogTitle>
@@ -320,7 +387,7 @@ export function DeviceInspectionDetail({ inspections, onUpdated }: DeviceInspect
             <Button variant="outline" onClick={() => setEditingId(null)} disabled={saving}>
               Cancelar
             </Button>
-            <Button onClick={handleSave} disabled={saving} className="bg-[#1a1a2e] hover:bg-[#141428] text-white">
+            <Button onClick={handleSave} disabled={saving} className="bg-[#2c3e50] hover:bg-[#1e293b] text-white">
               {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
               Guardar cambios
             </Button>

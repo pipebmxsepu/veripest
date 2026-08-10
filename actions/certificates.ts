@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
-import type { CertificateData, DetailedCertificateData, DeviceInspectionRow } from "@/types/certificate"
+import type { CertificateData, DetailedCertificateData, DeviceInspectionRow, AreaTreatmentRow } from "@/types/certificate"
 
 export async function getCertificateData(executionId: string): Promise<{
   success: boolean
@@ -155,7 +155,7 @@ export async function getCertificateData(executionId: string): Promise<{
 
   const groupedByTreatment = new Map<string, typeof productApplications>()
   for (const p of productApplications) {
-    const label = (p as any)._category ? TREATMENT_LABELS[(p as any)._category] || "Tratamiento Aplicado" : "Tratamiento Aplicado"
+    const label = (p as any)._category ? TREATMENT_LABELS[(p as any)._category] || "Producto sin categoría asignada" : "Producto sin categoría asignada"
     if (!groupedByTreatment.has(label)) groupedByTreatment.set(label, [])
     groupedByTreatment.get(label)!.push(p)
   }
@@ -229,8 +229,13 @@ export async function getCertificateData(executionId: string): Promise<{
     productApplications: productApplications.map(({ _category, ...p }: any) => p),
     productApplicationsByTreatment,
 
-    // Observations
-    observations: execution.observations || "Sin observaciones adicionales.",
+    // Observations -- "observations" es texto libre opcional que el tecnico
+    // puede escribir a mano; "work_description" es el resumen autogenerado a
+    // partir de las inspecciones (ver actions/service-execution.ts). Cuando
+    // el tecnico no escribe nada a mano, el certificado igual debe mostrar
+    // que se hizo, no un generico "sin observaciones" -- antes ignoraba
+    // work_description por completo aunque tuviera contenido real.
+    observations: execution.observations || execution.work_description || "Sin observaciones adicionales.",
     recommendations: execution.recommendations || "Mantener las medidas de higiene y prevención recomendadas.",
 
     // Tiempo de reingreso (información de seguridad para el cliente)
@@ -318,20 +323,46 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
         location_detail,
         device_types ( name ),
         location_zones ( name )
+      ),
+      service_types!device_inspections_area_service_type_id_fkey (
+        name
       )
     `,
     )
     .eq("service_execution_id", executionId)
     .order("created_at")
 
-  // Tabla pensada para estaciones de cebo de roedores (columnas como "N°
-  // Cebo Repuesto", "Reposicion de Cabo"). Para los tipos que no encajan en
-  // ese molde (Trampa de Golpe, Captura Viva, Equipo TUV, tratamientos de
-  // area) se mapea lo que aplica y se deja en blanco lo que no -- un
-  // rediseño de la tabla para reflejar cada tipo es un trabajo aparte, mas
-  // grande que esta correccion de datos.
+  const previousVisit = await getPreviousVisitSummary(supabase, executionId)
+
+  // Tratamientos de area (Desinsectacion quimica / Higienizado /
+  // Sanitizado) no tienen dispositivo fisico -- antes vivian mezclados en
+  // esta misma tabla, con la mayoria de las columnas ("N° Cebo Repuesto",
+  // "Reposicion Tubo UV", etc.) en blanco porque no les aplican. Ahora se
+  // separan en dos listas desde aca: deviceInspectionsRaw solo dispositivos
+  // fisicos, areaInspectionsRaw solo tratamientos de area -- cada uno con
+  // su propia tabla en el PDF (ver certificate-generator.ts).
+  const deviceInspectionsRaw = inspections?.filter((i) => i.client_location_devices) || []
+  const areaInspectionsRaw = inspections?.filter((i) => !i.client_location_devices && i.area_service_type_id) || []
+
+  // Especies capturadas: solo lo registran los tipos de dispositivo con
+  // captura (Captura Viva, Captura Viva con Lámina, Trampa de Golpe) via
+  // "especie_capturada" + "cantidad_capturada" en custom_data. Se agrupa
+  // por especie sumando cantidades -- antes esta informacion no se
+  // mostraba en ningun documento, quedaba enterrada en custom_data.
+  const speciesCounts = new Map<string, number>()
+  for (const inspection of deviceInspectionsRaw) {
+    const cd = (inspection.custom_data || {}) as Record<string, unknown>
+    const species = cd["especie_capturada"] as string | undefined
+    if (!species) continue
+    const qty = Number(cd["cantidad_capturada"]) || 1
+    speciesCounts.set(species, (speciesCounts.get(species) || 0) + qty)
+  }
+  const speciesCaptured = Array.from(speciesCounts.entries())
+    .map(([species, count]) => ({ species, count }))
+    .sort((a, b) => b.count - a.count)
+
   const deviceRows: DeviceInspectionRow[] =
-    inspections?.map((inspection) => {
+    deviceInspectionsRaw.map((inspection) => {
       const cd = (inspection.custom_data || {}) as Record<string, unknown>
       const device = inspection.client_location_devices as any
 
@@ -399,14 +430,109 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
         stationOperational: cd["unidad_operativa"] !== false,
         notes: String(cd["observaciones"] ?? inspection.observations ?? ""),
       }
-    }) || []
+    })
+
+  // Tratamientos de area: metodologia y agente controlado se guardan bajo
+  // nombres de campo distintos segun la categoria (Desinsectacion quimica
+  // usa "metodologia" + "plaga_controlada", Higienizado usa
+  // "metodo_aplicacion" + "tipos_control", Sanitizado usa "tipo_sanitizacion"
+  // + "tipos_control") -- se intentan en orden en vez de asumir uno solo.
+  const areaRows: AreaTreatmentRow[] = areaInspectionsRaw.map((inspection) => {
+    const cd = (inspection.custom_data || {}) as Record<string, unknown>
+    const joinIfArray = (v: unknown) => (Array.isArray(v) ? v.join(", ") : (v as string | undefined))
+
+    const methodology =
+      (cd["metodologia"] as string) || (cd["metodo_aplicacion"] as string) || (cd["tipo_sanitizacion"] as string) || "—"
+    const controlledAgent =
+      (cd["plaga_controlada"] as string) || joinIfArray(cd["tipos_control"]) || "—"
+    const safetyMeasure =
+      cd["señalizacion"] === true ? "Área señalizada"
+      : cd["area_evacuada"] === true ? "Área evacuada"
+      : cd["area_evacuada"] === false ? "Sin evacuar"
+      : "—"
+
+    return {
+      date: new Date(inspection.inspection_date || inspection.created_at).toLocaleDateString("es-CL"),
+      treatmentName: (inspection as any).service_types?.name || "Tratamiento de área",
+      methodology,
+      reentryMinutes: Number(cd["tiempo_reingreso_min"]) || 0,
+      controlledAgent,
+      safetyMeasure,
+      notes: String(cd["observaciones"] ?? inspection.observations ?? ""),
+    }
+  })
 
   const detailedData: DetailedCertificateData = {
     ...baseData,
     deviceInspections: deviceRows,
+    areaTreatments: areaRows,
+    speciesCaptured,
+    previousVisit,
   }
 
   return { success: true, data: detailedData }
+}
+
+// Busca la visita completada anterior mas reciente en la misma sede (antes
+// de esta), y calcula los mismos 3 KPIs que el Resumen Visual del
+// certificado (presentes / con actividad / operativas) para poder mostrar
+// una comparacion -- "mejoro o empeoro respecto de la ultima vez". Si no
+// hay una visita anterior con dispositivos inspeccionados (primera visita
+// al local, o la anterior no tuvo dispositivos), devuelve null y el
+// certificado simplemente no muestra la comparacion.
+async function getPreviousVisitSummary(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  currentExecutionId: string,
+): Promise<DetailedCertificateData["previousVisit"]> {
+  const { data: currentExec } = await supabase
+    .from("service_executions")
+    .select("scheduled_service_id, scheduled_services ( location_id, scheduled_date )")
+    .eq("id", currentExecutionId)
+    .single()
+
+  const locationId = (currentExec as any)?.scheduled_services?.location_id
+  const currentDate = (currentExec as any)?.scheduled_services?.scheduled_date
+  if (!locationId || !currentDate) return null
+
+  const { data: prevService } = await supabase
+    .from("scheduled_services")
+    .select("scheduled_date, service_executions ( id )")
+    .eq("location_id", locationId)
+    .eq("status", "completed")
+    .lt("scheduled_date", currentDate)
+    .order("scheduled_date", { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  const prevExecutionId = (prevService as any)?.service_executions?.[0]?.id
+  if (!prevExecutionId) return null
+
+  const { data: prevInspections } = await supabase
+    .from("device_inspections")
+    .select("custom_data, client_location_devices ( device_number )")
+    .eq("service_execution_id", prevExecutionId)
+
+  const prevDeviceRows = (prevInspections || []).filter((i) => i.client_location_devices)
+  if (prevDeviceRows.length === 0) return null
+
+  const total = prevDeviceRows.length
+  const countWhere = (pred: (cd: Record<string, unknown>) => boolean) =>
+    prevDeviceRows.filter((i) => pred((i.custom_data || {}) as Record<string, unknown>)).length
+
+  const presentPct = (countWhere((cd) => cd["unidad_presente"] !== false) / total) * 100
+  const activityPct =
+    (countWhere((cd) => {
+      const estado = String(cd["estado"] ?? cd["estado_dispositivo"] ?? "")
+      return estado === "Captura" || estado === "Disparada" || estado === "Saturada" || cd["roedor_capturado"] === true || cd["insectos_capturados"] === true
+    }) / total) * 100
+  const operationalPct = (countWhere((cd) => cd["unidad_operativa"] !== false) / total) * 100
+
+  return {
+    date: new Date((prevService as any).scheduled_date).toLocaleDateString("es-CL"),
+    stationsPresentPct: Math.round(presentPct),
+    activityPct: Math.round(activityPct),
+    operationalPct: Math.round(operationalPct),
+  }
 }
 
 // ─── Save the certificate folio / number back to the execution ────────────────

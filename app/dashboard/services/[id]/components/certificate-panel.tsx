@@ -44,7 +44,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
   const [generating, setGenerating] = useState(false)
   const [certGenerated, setCertGenerated] = useState(service.certificate_generated || false)
 
-  async function handleGenerate(docType: "simple" | "detailed" | "reporte" = "simple") {
+  async function handleGenerate(docType: "simple" | "detailed" = "simple") {
     if (!service?.execution_id) { toast.error("Sin ejecución registrada"); return }
     setGenerating(true)
     try {
@@ -68,13 +68,6 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
         const gen = new CertificateGenerator()
         blob = gen.generateDetailedCertificate({ ...data, folioNumber: folioValue, qrCodeUrl })
         fileName = `Certificado-Detallado-${folioValue}.pdf`
-      } else if (docType === "reporte") {
-        const { success, data, error } = await getCertificateData(service.execution_id)
-        if (!success || !data) { toast.error(error || "Error al obtener datos"); return }
-        const { CertificateGenerator } = await import("@/lib/pdf/certificate-generator")
-        const gen = new CertificateGenerator()
-        blob = gen.generateServiceReport({ ...data, folioNumber: folioValue, qrCodeUrl })
-        fileName = `Reporte-Servicio-${folioValue}.pdf`
       } else {
         const { success, data, error } = await getCertificateData(service.execution_id)
         if (!success || !data) { toast.error(error || "Error al obtener datos"); return }
@@ -139,7 +132,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
     return (
       <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <Award className="h-4 w-4 text-[#1a1a2e]" />
+          <Award className="h-4 w-4 text-[#2c3e50]" />
           <h2 className="text-sm font-semibold">Certificado</h2>
         </div>
         <p className="text-xs text-muted-foreground">
@@ -154,7 +147,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
     return (
       <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <Award className="h-4 w-4 text-[#1a1a2e]" />
+          <Award className="h-4 w-4 text-[#2c3e50]" />
           <h2 className="text-sm font-semibold">Certificado</h2>
         </div>
         <div className="flex items-center gap-2">
@@ -169,17 +162,13 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
         )}
         <Separator />
         <div className="space-y-2">
-          <Button size="sm" className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white" onClick={() => handleGenerate("simple")} disabled={generating}>
+          <Button size="sm" className="w-full bg-[#2c3e50] hover:bg-[#1e293b] text-white" onClick={() => handleGenerate("simple")} disabled={generating}>
             {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
             Certificado
           </Button>
-          <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => handleGenerate("reporte")} disabled={generating}>
-            {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-            Reporte de Servicio
-          </Button>
           <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => handleGenerate("detailed")} disabled={generating}>
             {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-            Monitoreo Detallado
+            Certificado Detallado
           </Button>
         </div>
       </div>
@@ -191,7 +180,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
     return (
       <div className="space-y-3">
         <div className="flex items-center gap-2">
-          <Award className="h-4 w-4 text-[#1a1a2e]" />
+          <Award className="h-4 w-4 text-[#2c3e50]" />
           <h2 className="text-sm font-semibold">Certificado</h2>
         </div>
         <p className="text-xs text-muted-foreground leading-relaxed">
@@ -199,7 +188,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
         </p>
         <Button
           size="sm"
-          className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white"
+          className="w-full bg-[#2c3e50] hover:bg-[#1e293b] text-white"
           onClick={() => setStep("generate")}
         >
           <FileCheck className="h-4 w-4 mr-2" />
@@ -214,7 +203,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
     return (
       <div className="space-y-4">
         <div className="flex items-center gap-2">
-          <Award className="h-4 w-4 text-[#1a1a2e]" />
+          <Award className="h-4 w-4 text-[#2c3e50]" />
           <h2 className="text-sm font-semibold">Generar Certificado</h2>
         </div>
 
@@ -248,17 +237,13 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
         </div>
 
         <div className="space-y-2">
-          <Button size="sm" className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white" onClick={() => handleGenerate("simple")} disabled={generating}>
+          <Button size="sm" className="w-full bg-[#2c3e50] hover:bg-[#1e293b] text-white" onClick={() => handleGenerate("simple")} disabled={generating}>
             {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
             Descargar certificado
           </Button>
-          <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => handleGenerate("reporte")} disabled={generating}>
-            {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-            Descargar reporte de servicio
-          </Button>
           <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => handleGenerate("detailed")} disabled={generating}>
             {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-            Descargar monitoreo detallado
+            Descargar certificado detallado
           </Button>
         </div>
 
@@ -271,7 +256,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
             </div>
             <Button
               size="sm"
-              className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white"
+              className="w-full bg-[#2c3e50] hover:bg-[#1e293b] text-white"
               onClick={() => setStep("send")}
             >
               <Mail className="h-4 w-4 mr-2" />
@@ -295,7 +280,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
-        <Award className="h-4 w-4 text-[#1a1a2e]" />
+        <Award className="h-4 w-4 text-[#2c3e50]" />
         <h2 className="text-sm font-semibold">Enviar al Cliente</h2>
       </div>
 
@@ -318,7 +303,7 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
 
       <Button
         size="sm"
-        className="w-full bg-[#1a1a2e] hover:bg-[#141428] text-white"
+        className="w-full bg-[#2c3e50] hover:bg-[#1e293b] text-white"
         onClick={handleSend}
         disabled={sendingEmail || !sendEmail}
       >

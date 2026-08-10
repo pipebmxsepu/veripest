@@ -61,7 +61,7 @@ export default async function TechniciansPage() {
             </div>
             <div className="flex-shrink-0 w-full sm:w-auto">
               <CreateTechnicianDialog currentTechnicianCount={currentTechnicianCount} maxTechnicians={maxTechnicians}>
-                <Button className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white shadow-md hover:shadow-lg transition-all duration-300 rounded-xl w-full sm:w-auto">
+                <Button className="bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white shadow-md hover:shadow-lg transition-all duration-300 rounded-xl w-full sm:w-auto">
                   <PlusIcon className="h-4 w-4 mr-2" />
                   Nuevo Técnico
                 </Button>
@@ -84,7 +84,7 @@ export default async function TechniciansPage() {
                   </p>
                 </div>
                 <CreateTechnicianDialog currentTechnicianCount={currentTechnicianCount} maxTechnicians={maxTechnicians}>
-                  <Button className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white rounded-xl">
+                  <Button className="bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white rounded-xl">
                     <PlusIcon className="h-4 w-4 mr-2" />
                     Crear Primer Técnico
                   </Button>

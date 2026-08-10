@@ -54,7 +54,7 @@ export type InventoryProduct = {
   company_id: string
   name: string
   internal_code?: string
-  laboratory?: string
+  brand?: string
   service_categories?: ServiceCategory[]
   isp_registry?: string
   isp_link?: string

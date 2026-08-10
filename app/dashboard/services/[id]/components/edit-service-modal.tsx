@@ -370,7 +370,7 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <PencilLine className="h-5 w-5 text-[#1a1a2e]" />
+            <PencilLine className="h-5 w-5 text-[#2c3e50]" />
             Editar Servicio
           </DialogTitle>
         </DialogHeader>
@@ -623,13 +623,13 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                     <Badge
                       key={catId}
                       variant="secondary"
-                      className="gap-1.5 py-1 px-2.5 text-sm bg-[#1a1a2e]/10 text-[#1a1a2e] border border-[#1a1a2e]/20 hover:bg-[#1a1a2e]/20"
+                      className="gap-1.5 py-1 px-2.5 text-sm bg-[#2c3e50]/10 text-[#2c3e50] border border-[#2c3e50]/20 hover:bg-[#2c3e50]/20"
                     >
                       {label}
                       <button
                         type="button"
                         onClick={() => handleRemoveCategory(catId)}
-                        className="ml-0.5 rounded-full p-0.5 hover:bg-[#1a1a2e]/30 transition-colors"
+                        className="ml-0.5 rounded-full p-0.5 hover:bg-[#2c3e50]/30 transition-colors"
                         disabled={selectedCategories.length <= 1}
                         title={selectedCategories.length <= 1 ? "Debe haber al menos una categoría" : "Eliminar categoría"}
                       >
@@ -948,7 +948,7 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                       <Button
                         type="button"
                         size="sm"
-                        className="bg-[#1a1a2e] hover:bg-[#141428] text-white"
+                        className="bg-[#2c3e50] hover:bg-[#1e293b] text-white"
                         disabled={addingUnit || !newUnitName.trim() || !service.execution_id}
                         onClick={async () => {
                           if (!service.execution_id) return
@@ -1139,7 +1139,7 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
           <Button
             onClick={handleSave}
             disabled={saving}
-            className="bg-[#1a1a2e] hover:bg-[#141428] text-white"
+            className="bg-[#2c3e50] hover:bg-[#1e293b] text-white"
           >
             {saving ? (
               <>

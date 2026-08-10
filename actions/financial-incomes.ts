@@ -11,7 +11,8 @@ export interface CreateIncomePayload {
   invoice_number?: string
   invoice_url?: string
   due_date?: string
-  payment_status: "pending" | "paid"
+  payment_status: "pending" | "paid" | "partial"
+  amount_paid?: number
   payment_method?: string
   payment_date?: string
   payment_reference?: string
@@ -77,9 +78,31 @@ export async function createServiceIncome(formData: FormData) {
   const payment_date     = formData.get("payment_date") as string | null
   const payment_reference = formData.get("payment_reference") as string | null
   const description      = formData.get("description") as string | null
+  const amountPaidRaw    = formData.get("amount_paid") as string | null
 
   if (!client_id) return { success: false, error: "client_id es requerido" }
   if (!amount || isNaN(amount)) return { success: false, error: "Monto inválido" }
+
+  const amountPaid =
+    payment_status === "paid" ? amount
+    : payment_status === "partial" ? Math.min(Number(amountPaidRaw) || 0, amount)
+    : 0
+  if (payment_status === "partial" && amountPaid <= 0) {
+    return { success: false, error: "Ingresa el monto abonado para un pago parcial" }
+  }
+
+  if (invoice_number && document_type !== "none") {
+    const { data: dup } = await supabase
+      .from("financial_incomes")
+      .select("id")
+      .eq("company_id", profile.company_id)
+      .eq("document_type", document_type)
+      .eq("invoice_number", invoice_number)
+      .maybeSingle()
+    if (dup) {
+      return { success: false, error: `Ya existe una ${document_type} con el folio "${invoice_number}" registrada en otro servicio.` }
+    }
+  }
 
   // Upload files if provided
   let invoiceUrl: string | null = null
@@ -102,13 +125,14 @@ export async function createServiceIncome(formData: FormData) {
       work_order_id:     work_order_id || null,
       client_id,
       amount,
+      amount_paid:       amountPaid,
       document_type:     document_type || null,
       invoice_number:    invoice_number || null,
       invoice_url:       invoiceUrl,
       due_date:          due_date || null,
       payment_status:    payment_status || "pending",
       payment_method:    payment_method || null,
-      payment_date:      payment_status === "paid" ? (payment_date || new Date().toISOString().split("T")[0]) : null,
+      payment_date:      payment_status === "paid" || payment_status === "partial" ? (payment_date || new Date().toISOString().split("T")[0]) : null,
       payment_reference: payment_reference || null,
       receipt_url:       receiptUrl,
       description:       description || null,
@@ -146,6 +170,7 @@ export async function updateServiceIncome(
   incomeId: string,
   fields: Partial<{
     payment_status: string
+    amount_paid: number
     payment_method: string
     payment_date: string
     payment_reference: string
@@ -159,6 +184,28 @@ export async function updateServiceIncome(
   files?: { invoiceFile?: File | null; receiptFile?: File | null },
 ) {
   const supabase = await createClient()
+
+  if (fields.invoice_number && fields.document_type && fields.document_type !== "none") {
+    const { data: current } = await supabase
+      .from("financial_incomes")
+      .select("company_id")
+      .eq("id", incomeId)
+      .single()
+
+    if (current) {
+      const { data: dup } = await supabase
+        .from("financial_incomes")
+        .select("id")
+        .eq("company_id", current.company_id)
+        .eq("document_type", fields.document_type)
+        .eq("invoice_number", fields.invoice_number)
+        .neq("id", incomeId)
+        .maybeSingle()
+      if (dup) {
+        return { success: false, error: `Ya existe una ${fields.document_type} con el folio "${fields.invoice_number}" registrada en otro servicio.` }
+      }
+    }
+  }
 
   // Upload new files if provided
   if (files?.invoiceFile && files.invoiceFile.size > 0) {

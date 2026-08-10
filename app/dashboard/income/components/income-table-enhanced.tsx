@@ -7,18 +7,40 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Mail, Pencil, Eye, Search, Download, Loader2, Calendar, Filter, ExternalLink } from "lucide-react"
-import { RegisterPaymentDialog } from "./register-payment-dialog"
-import { SendReminderDialog } from "./send-reminder-dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet"
+import { Separator } from "@/components/ui/separator"
+import {
+  Eye, Search, Download, Loader2, Calendar, Filter, ExternalLink, CircleDollarSign, FileText,
+} from "lucide-react"
 import type { IncomeRecord, DateRange } from "@/types/financial"
-import { getIncomeRecords, exportIncomeToCSV } from "@/actions/financial"
+import { getIncomeRecords, exportIncomeToCSV, markIncomeAsPaid } from "@/actions/financial"
 import { useToast } from "@/hooks/use-toast"
 import Link from "next/link"
 
 interface IncomeTableEnhancedProps {
   initialData: IncomeRecord[]
+}
+
+const STATUS_CONFIG: Record<IncomeRecord["paymentStatus"], { label: string; className: string }> = {
+  unbilled: { label: "Sin facturar", className: "bg-slate-100 text-slate-700 border-slate-200" },
+  pending: { label: "Pendiente", className: "bg-amber-100 text-amber-800 border-amber-200" },
+  paid: { label: "Pagado", className: "bg-green-100 text-green-800 border-green-200" },
+  overdue: { label: "Vencido", className: "bg-red-100 text-red-800 border-red-200" },
+  partial: { label: "Parcial", className: "bg-blue-100 text-blue-800 border-blue-200" },
+}
+
+function StatusBadge({ record }: { record: IncomeRecord }) {
+  const cfg = STATUS_CONFIG[record.paymentStatus]
+  return (
+    <Badge variant="outline" className={cfg.className}>
+      {cfg.label}
+      {record.paymentStatus === "overdue" && record.daysOverdue > 0 && ` (${record.daysOverdue}d)`}
+    </Badge>
+  )
 }
 
 export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
@@ -27,8 +49,8 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [dateRange, setDateRange] = useState<DateRange>("month")
   const [selectedRecord, setSelectedRecord] = useState<IncomeRecord | null>(null)
-  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false)
-  const [isReminderDialogOpen, setIsReminderDialogOpen] = useState(false)
+  const [showCollectDialog, setShowCollectDialog] = useState(false)
+  const [showDetail, setShowDetail] = useState(false)
   const [isPending, startTransition] = useTransition()
   const [isExporting, setIsExporting] = useState(false)
   const { toast } = useToast()
@@ -65,35 +87,30 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
         link.download = `ingresos-${dateRange}-${new Date().toISOString().split("T")[0]}.csv`
         link.click()
         URL.revokeObjectURL(url)
-        toast({
-          title: "Exportación exitosa",
-          description: "El archivo CSV se ha descargado",
-        })
+        toast({ title: "Exportación exitosa", description: "El archivo CSV se ha descargado" })
       } else {
         throw new Error(result.error)
       }
     } catch (error: any) {
-      toast({
-        title: "Error",
-        description: error.message || "Error al exportar",
-        variant: "destructive",
-      })
+      toast({ title: "Error", description: error.message || "Error al exportar", variant: "destructive" })
     } finally {
       setIsExporting(false)
     }
   }
 
-  const getStatusBadge = (status: string, daysOverdue: number) => {
-    switch (status) {
-      case "paid":
-        return <Badge className="bg-green-600">Pagado</Badge>
-      case "overdue":
-        return <Badge variant="destructive">Vencido ({daysOverdue}d)</Badge>
-      case "partial":
-        return <Badge className="bg-blue-600">Parcial</Badge>
-      default:
-        return <Badge variant="secondary">Pendiente</Badge>
-    }
+  function openCollect(record: IncomeRecord) {
+    setSelectedRecord(record)
+    setShowCollectDialog(true)
+  }
+
+  function openDetail(record: IncomeRecord) {
+    setSelectedRecord(record)
+    setShowDetail(true)
+  }
+
+  async function refreshCurrentRange() {
+    const result = await getIncomeRecords({ range: dateRange })
+    if (result.success && result.data) setData(result.data)
   }
 
   return (
@@ -116,14 +133,16 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
             </div>
 
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-full sm:w-[150px]">
+              <SelectTrigger className="w-full sm:w-[170px]">
                 <Filter className="mr-2 h-4 w-4" />
                 <SelectValue placeholder="Estado" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos</SelectItem>
-                <SelectItem value="paid">Pagados</SelectItem>
+                <SelectItem value="unbilled">Sin facturar</SelectItem>
                 <SelectItem value="pending">Pendientes</SelectItem>
+                <SelectItem value="partial">Abono parcial</SelectItem>
+                <SelectItem value="paid">Pagados</SelectItem>
                 <SelectItem value="overdue">Vencidos</SelectItem>
               </SelectContent>
             </Select>
@@ -147,12 +166,6 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
               {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
               Exportar
             </Button>
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/dashboard/finance">
-                <ExternalLink className="mr-2 h-4 w-4" />
-                Dashboard
-              </Link>
-            </Button>
           </div>
         </div>
 
@@ -171,10 +184,10 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
                   <TableRow>
                     <TableHead>Cliente</TableHead>
                     <TableHead>Sede</TableHead>
+                    <TableHead>Técnico</TableHead>
                     <TableHead>Fecha Servicio</TableHead>
                     <TableHead className="text-right">Monto</TableHead>
                     <TableHead>Estado</TableHead>
-                    <TableHead>Fecha Pago</TableHead>
                     <TableHead className="text-right">Acciones</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -187,46 +200,28 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
                     </TableRow>
                   ) : (
                     filteredData.map((record) => (
-                      <TableRow key={record.id}>
+                      <TableRow key={record.id ?? record.serviceId}>
                         <TableCell className="font-medium">{record.clientName}</TableCell>
                         <TableCell>{record.locationName}</TableCell>
+                        <TableCell className="text-muted-foreground">{record.technicianName}</TableCell>
                         <TableCell>{format(new Date(record.serviceDate), "dd MMM yyyy", { locale: es })}</TableCell>
                         <TableCell className="text-right font-mono">${record.amount.toLocaleString("es-CL")}</TableCell>
-                        <TableCell>{getStatusBadge(record.paymentStatus, record.daysOverdue)}</TableCell>
-                        <TableCell>
-                          {record.paymentDate
-                            ? format(new Date(record.paymentDate), "dd MMM yyyy", { locale: es })
-                            : "-"}
-                        </TableCell>
+                        <TableCell><StatusBadge record={record} /></TableCell>
                         <TableCell className="text-right">
                           <div className="flex justify-end gap-1">
-                            {record.paymentStatus !== "paid" && (
-                              <>
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  onClick={() => {
-                                    setSelectedRecord(record)
-                                    setIsPaymentDialogOpen(true)
-                                  }}
-                                  title="Registrar pago"
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  size="icon"
-                                  variant="ghost"
-                                  onClick={() => {
-                                    setSelectedRecord(record)
-                                    setIsReminderDialogOpen(true)
-                                  }}
-                                  title="Enviar recordatorio"
-                                >
-                                  <Mail className="h-4 w-4" />
-                                </Button>
-                              </>
+                            {record.paymentStatus === "unbilled" && (
+                              <Button size="icon" variant="ghost" title="Ir a facturar" asChild>
+                                <Link href={`/dashboard/services/${record.serviceId}`}>
+                                  <FileText className="h-4 w-4" />
+                                </Link>
+                              </Button>
                             )}
-                            <Button size="icon" variant="ghost" title="Ver detalle">
+                            {(record.paymentStatus === "pending" || record.paymentStatus === "overdue" || record.paymentStatus === "partial") && (
+                              <Button size="icon" variant="ghost" title="Cobrar" onClick={() => openCollect(record)}>
+                                <CircleDollarSign className="h-4 w-4" />
+                              </Button>
+                            )}
+                            <Button size="icon" variant="ghost" title="Ver detalle" onClick={() => openDetail(record)}>
                               <Eye className="h-4 w-4" />
                             </Button>
                           </div>
@@ -244,14 +239,14 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
                 <div className="py-8 text-center text-muted-foreground">No se encontraron registros</div>
               ) : (
                 filteredData.map((record) => (
-                  <Card key={record.id}>
+                  <Card key={record.id ?? record.serviceId}>
                     <CardContent className="p-4">
                       <div className="flex items-start justify-between">
                         <div className="space-y-1">
                           <p className="font-medium">{record.clientName}</p>
                           <p className="text-sm text-muted-foreground">{record.locationName}</p>
                         </div>
-                        {getStatusBadge(record.paymentStatus, record.daysOverdue)}
+                        <StatusBadge record={record} />
                       </div>
                       <div className="mt-3 flex items-center justify-between">
                         <div>
@@ -261,30 +256,21 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
                           <p className="font-mono font-bold">${record.amount.toLocaleString("es-CL")}</p>
                         </div>
                         <div className="flex gap-1">
-                          {record.paymentStatus !== "paid" && (
-                            <>
-                              <Button
-                                size="icon"
-                                variant="outline"
-                                onClick={() => {
-                                  setSelectedRecord(record)
-                                  setIsPaymentDialogOpen(true)
-                                }}
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                size="icon"
-                                variant="outline"
-                                onClick={() => {
-                                  setSelectedRecord(record)
-                                  setIsReminderDialogOpen(true)
-                                }}
-                              >
-                                <Mail className="h-4 w-4" />
-                              </Button>
-                            </>
+                          {record.paymentStatus === "unbilled" && (
+                            <Button size="icon" variant="outline" asChild>
+                              <Link href={`/dashboard/services/${record.serviceId}`}>
+                                <FileText className="h-4 w-4" />
+                              </Link>
+                            </Button>
                           )}
+                          {(record.paymentStatus === "pending" || record.paymentStatus === "overdue" || record.paymentStatus === "partial") && (
+                            <Button size="icon" variant="outline" onClick={() => openCollect(record)}>
+                              <CircleDollarSign className="h-4 w-4" />
+                            </Button>
+                          )}
+                          <Button size="icon" variant="outline" onClick={() => openDetail(record)}>
+                            <Eye className="h-4 w-4" />
+                          </Button>
                         </div>
                       </div>
                     </CardContent>
@@ -295,40 +281,225 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
           </>
         )}
 
-        {/* Dialogs */}
         {selectedRecord && (
-          <>
-            <RegisterPaymentDialog
-              open={isPaymentDialogOpen}
-              onOpenChange={setIsPaymentDialogOpen}
-              execution={{
-                id: selectedRecord.id,
-                scheduled_services: {
-                  total_service_cost: selectedRecord.amount,
-                  clients: { business_name: selectedRecord.clientName },
-                },
-              }}
-              onSuccess={() => {
-                setIsPaymentDialogOpen(false)
-                window.location.reload()
-              }}
-            />
-            <SendReminderDialog
-              open={isReminderDialogOpen}
-              onOpenChange={setIsReminderDialogOpen}
-              execution={{
-                id: selectedRecord.id,
-                scheduled_services: {
-                  clients: { contact_email: "", business_name: selectedRecord.clientName },
-                },
-              }}
-              onSuccess={() => {
-                setIsReminderDialogOpen(false)
-              }}
-            />
-          </>
+          <CollectPaymentDialog
+            open={showCollectDialog}
+            onOpenChange={setShowCollectDialog}
+            record={selectedRecord}
+            onSuccess={() => {
+              setShowCollectDialog(false)
+              refreshCurrentRange()
+            }}
+          />
+        )}
+
+        {selectedRecord && (
+          <IncomeDetailSheet open={showDetail} onOpenChange={setShowDetail} record={selectedRecord} />
         )}
       </CardContent>
     </Card>
+  )
+}
+
+// ─── Cobrar: marca la boleta/factura como pagada sin pasar por el panel
+// completo del servicio -- para cuando ya se registro la boleta y solo
+// falta confirmar que el cliente pago (llego la transferencia, etc.).
+// Exportado: tambien lo usa CollectionAlerts (panel de alertas de mora).
+export function CollectPaymentDialog({
+  open,
+  onOpenChange,
+  record,
+  onSuccess,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  record: IncomeRecord
+  onSuccess: () => void
+}) {
+  const due = record.amountDue ?? record.amount
+  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split("T")[0])
+  const [paymentMethod, setPaymentMethod] = useState("")
+  const [reference, setReference] = useState("")
+  const [paymentAmount, setPaymentAmount] = useState(due.toString())
+  const [saving, setSaving] = useState(false)
+  const { toast } = useToast()
+
+  const isPartial = Number(paymentAmount) > 0 && Number(paymentAmount) < due
+
+  async function handleConfirm() {
+    if (!record.id) return
+    if (!paymentAmount || isNaN(Number(paymentAmount)) || Number(paymentAmount) <= 0) {
+      toast({ title: "Monto inválido", description: "Ingresa el monto a cobrar", variant: "destructive" })
+      return
+    }
+    setSaving(true)
+    const res = await markIncomeAsPaid(record.id, {
+      payment_date: paymentDate,
+      payment_method: paymentMethod || undefined,
+      payment_reference: reference || undefined,
+      payment_amount: Number(paymentAmount),
+    })
+    setSaving(false)
+    if (res.success) {
+      toast({ title: isPartial ? "Abono registrado" : "Pago registrado", description: `${record.clientName} — $${Number(paymentAmount).toLocaleString("es-CL")}` })
+      onSuccess()
+    } else {
+      toast({ title: "Error", description: res.error || "No se pudo registrar el pago", variant: "destructive" })
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Registrar cobro</DialogTitle>
+        </DialogHeader>
+        <div className="space-y-3 py-2">
+          <div className="rounded-lg bg-muted/40 px-3 py-2 text-sm">
+            <p className="font-medium">{record.clientName}</p>
+            <p className="text-muted-foreground">{record.locationName} · Saldo ${due.toLocaleString("es-CL")}</p>
+            {record.invoiceNumber && <p className="text-xs text-muted-foreground mt-1">Folio {record.invoiceNumber}</p>}
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Monto a cobrar</Label>
+            <Input type="number" value={paymentAmount} onChange={(e) => setPaymentAmount(e.target.value)} />
+            {isPartial && (
+              <p className="text-xs text-blue-700">
+                Quedará como abono parcial. Saldo restante: ${(due - Number(paymentAmount)).toLocaleString("es-CL")}
+              </p>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Fecha de pago</Label>
+            <Input type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Método de pago (opcional)</Label>
+            <Input value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} placeholder="Transferencia, efectivo..." />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Referencia (opcional)</Label>
+            <Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="N° de operación..." />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancelar</Button>
+          <Button onClick={handleConfirm} disabled={saving} className="bg-[#2c3e50] hover:bg-[#1e293b] text-white">
+            {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            Confirmar cobro
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ─── Ver detalle: toda la informacion del servicio, pero en formato
+// financiero (cliente, tecnico, montos, folio, estado de pago) -- con un
+// link directo al detalle operativo completo del servicio.
+function IncomeDetailSheet({
+  open,
+  onOpenChange,
+  record,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  record: IncomeRecord
+}) {
+  const cfg = STATUS_CONFIG[record.paymentStatus]
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="sm:max-w-md">
+        <SheetHeader>
+          <SheetTitle>Detalle del Ingreso</SheetTitle>
+        </SheetHeader>
+        <div className="space-y-4 py-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-semibold text-base">{record.clientName}</p>
+              <p className="text-sm text-muted-foreground">{record.locationName}</p>
+            </div>
+            <Badge variant="outline" className={cfg.className}>{cfg.label}</Badge>
+          </div>
+
+          <Separator />
+
+          <div className="grid grid-cols-2 gap-3 text-sm">
+            <div>
+              <p className="text-xs text-muted-foreground">Técnico</p>
+              <p className="font-medium">{record.technicianName}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Fecha del servicio</p>
+              <p className="font-medium">{format(new Date(record.serviceDate), "dd MMM yyyy", { locale: es })}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Monto</p>
+              <p className="font-medium font-mono">${record.amount.toLocaleString("es-CL")}</p>
+            </div>
+            {record.paymentStatus === "partial" && (
+              <div>
+                <p className="text-xs text-muted-foreground">Saldo pendiente</p>
+                <p className="font-medium font-mono text-blue-700">${record.amountDue.toLocaleString("es-CL")}</p>
+              </div>
+            )}
+            {record.documentType && (
+              <div>
+                <p className="text-xs text-muted-foreground">Documento</p>
+                <p className="font-medium capitalize">{record.documentType}</p>
+              </div>
+            )}
+            {record.invoiceNumber && (
+              <div>
+                <p className="text-xs text-muted-foreground">N° Folio</p>
+                <p className="font-medium font-mono">{record.invoiceNumber}</p>
+              </div>
+            )}
+            {record.dueDate && (
+              <div>
+                <p className="text-xs text-muted-foreground">Vencimiento</p>
+                <p className="font-medium">{format(new Date(record.dueDate), "dd MMM yyyy", { locale: es })}</p>
+              </div>
+            )}
+            {record.paymentDate && (
+              <div>
+                <p className="text-xs text-muted-foreground">Fecha de pago</p>
+                <p className="font-medium">{format(new Date(record.paymentDate), "dd MMM yyyy", { locale: es })}</p>
+              </div>
+            )}
+            {record.paymentMethod && (
+              <div>
+                <p className="text-xs text-muted-foreground">Método de pago</p>
+                <p className="font-medium">{record.paymentMethod}</p>
+              </div>
+            )}
+            {record.reminderCount > 0 && record.lastReminderAt && (
+              <div>
+                <p className="text-xs text-muted-foreground">Recordatorios enviados</p>
+                <p className="font-medium">{record.reminderCount} · último {format(new Date(record.lastReminderAt), "dd MMM yyyy", { locale: es })}</p>
+              </div>
+            )}
+          </div>
+
+          {record.invoiceUrl && (
+            <>
+              <Separator />
+              <Button variant="outline" size="sm" className="w-full" asChild>
+                <a href={record.invoiceUrl} target="_blank" rel="noopener noreferrer">
+                  <FileText className="h-4 w-4 mr-2" /> Ver documento
+                </a>
+              </Button>
+            </>
+          )}
+        </div>
+        <SheetFooter>
+          <Button className="w-full bg-[#2c3e50] hover:bg-[#1e293b] text-white" asChild>
+            <Link href={`/dashboard/services/${record.serviceId}`}>
+              <ExternalLink className="h-4 w-4 mr-2" /> Ver servicio completo
+            </Link>
+          </Button>
+        </SheetFooter>
+      </SheetContent>
+    </Sheet>
   )
 }

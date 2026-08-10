@@ -136,7 +136,7 @@ export function ClockControlButton() {
       {/* FAB Button */}
       <Button
         onClick={() => setOpen(true)}
-        className="rounded-full h-14 w-14 shadow-xl bg-[#1a1a2e] hover:bg-[#2a2a3e] hover:scale-105 active:scale-95 text-white transition-all duration-200"
+        className="rounded-full h-14 w-14 shadow-xl bg-[#2c3e50] hover:bg-[#2a2a3e] hover:scale-105 active:scale-95 text-white transition-all duration-200"
         size="icon"
       >
         <Clock className="h-6 w-6" />

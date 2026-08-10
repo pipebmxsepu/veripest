@@ -48,7 +48,7 @@ export function ExecutionDetails({ service, onEdit }: ExecutionDetailsProps) {
         {realDurationMinutes && (
           <div className="col-span-2">
             <p className="text-xs text-muted-foreground">Duración real</p>
-            <p className="font-semibold text-sm text-[#1a1a2e]">{realDurationMinutes}</p>
+            <p className="font-semibold text-sm text-[#2c3e50]">{realDurationMinutes}</p>
           </div>
         )}
       </div>
@@ -166,7 +166,7 @@ export function ExecutionDetails({ service, onEdit }: ExecutionDetailsProps) {
         <button
           type="button"
           onClick={onEdit}
-          className="text-sm text-[#1a1a2e] hover:text-[#141428] font-medium flex items-center gap-1.5 transition-colors"
+          className="text-sm text-[#2c3e50] hover:text-[#1e293b] font-medium flex items-center gap-1.5 transition-colors"
         >
           ✏️ Editar datos del servicio
         </button>

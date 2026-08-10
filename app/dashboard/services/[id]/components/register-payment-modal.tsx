@@ -10,7 +10,7 @@ import { Separator } from "@/components/ui/separator"
 import { Badge } from "@/components/ui/badge"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Loader2, FileText, CreditCard, Receipt, Upload, X } from "lucide-react"
-import { createServiceIncome, getPaymentMethods } from "@/actions/financial-incomes"
+import { createServiceIncome, updateServiceIncome, getPaymentMethods } from "@/actions/financial-incomes"
 import { toast } from "sonner"
 import { format } from "date-fns"
 
@@ -25,6 +25,18 @@ interface RegisterPaymentModalProps {
     client?: { billing_email?: string; contact_email?: string }
     certificate_number?: string
   }
+  existingIncome?: {
+    id: string
+    document_type?: string | null
+    invoice_number?: string | null
+    amount?: number | null
+    amount_paid?: number | null
+    due_date?: string | null
+    payment_status?: string | null
+    payment_method?: string | null
+    payment_date?: string | null
+    payment_reference?: string | null
+  } | null
 }
 
 const DOC_TYPES = [
@@ -33,7 +45,7 @@ const DOC_TYPES = [
   { value: "none",   label: "Sin documento por ahora" },
 ]
 
-export function RegisterPaymentModal({ open, onClose, onSuccess, service }: RegisterPaymentModalProps) {
+export function RegisterPaymentModal({ open, onClose, onSuccess, service, existingIncome }: RegisterPaymentModalProps) {
   const [step, setStep] = useState<"document" | "payment">("document")
 
   // Document section
@@ -45,7 +57,8 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
   const [invoiceFile,   setInvoiceFile]   = useState<File | null>(null)
 
   // Payment section
-  const [payStatus,     setPayStatus]     = useState<"pending" | "paid">("pending")
+  const [payStatus,     setPayStatus]     = useState<"pending" | "paid" | "partial">("pending")
+  const [amountPaid,    setAmountPaid]    = useState("")
   const [payMethods,    setPayMethods]    = useState<{ id: string; name: string; code: string }[]>([])
   const [payMethod,     setPayMethod]     = useState("")
   const [payDate,       setPayDate]       = useState(format(new Date(), "yyyy-MM-dd"))
@@ -57,9 +70,33 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
   useEffect(() => {
     if (open) {
       getPaymentMethods().then((r) => { if (r.success) setPayMethods(r.data) })
-      setAmount(service.service_price?.toString() ?? "")
+
+      if (existingIncome) {
+        setDocType((existingIncome.document_type as "factura" | "boleta" | "none") || "factura")
+        setFolioNumber(existingIncome.invoice_number ?? "")
+        setAmount(existingIncome.amount?.toString() ?? service.service_price?.toString() ?? "")
+        setDueDate(existingIncome.due_date ?? "")
+        setPayStatus((existingIncome.payment_status as "pending" | "paid" | "partial") || "pending")
+        setAmountPaid(existingIncome.amount_paid ? existingIncome.amount_paid.toString() : "")
+        setPayMethod(existingIncome.payment_method ?? "")
+        setPayDate(existingIncome.payment_date ?? format(new Date(), "yyyy-MM-dd"))
+        setPayReference(existingIncome.payment_reference ?? "")
+      } else {
+        setDocType("factura")
+        setFolioNumber("")
+        setAmount(service.service_price?.toString() ?? "")
+        setDueDate("")
+        setPayStatus("pending")
+        setAmountPaid("")
+        setPayMethod("")
+        setPayDate(format(new Date(), "yyyy-MM-dd"))
+        setPayReference("")
+      }
+      setStep("document")
+      setInvoiceFile(null)
+      setReceiptFile(null)
     }
-  }, [open, service.service_price])
+  }, [open, service.service_price, existingIncome])
 
   const needsReference = ["transferencia", "cheque", "tarjeta", "transfer", "card", "check"].some(
     (k) => payMethod.toLowerCase().includes(k)
@@ -77,25 +114,57 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
       return
     }
 
+    if (payStatus === "partial" && (!amountPaid || isNaN(Number(amountPaid)) || Number(amountPaid) <= 0)) {
+      toast.error("Ingresa el monto abonado")
+      return
+    }
+    if (payStatus === "partial" && Number(amountPaid) >= Number(amount)) {
+      toast.error("El monto abonado debe ser menor al monto total. Si ya pagó todo, usa \"Pagado al registrar\"")
+      return
+    }
+
     setSaving(true)
 
-    // Build FormData so File objects are serialized correctly to the server action
-    const fd = new FormData()
-    fd.append("work_order_id",    service.id)
-    fd.append("client_id",        service.client_id)
-    fd.append("amount",           amount)
-    fd.append("document_type",    docType)
-    fd.append("payment_status",   payStatus)
-    if (folioNumber)   fd.append("invoice_number",    folioNumber)
-    if (dueDate)       fd.append("due_date",           dueDate)
-    if (payMethod)     fd.append("payment_method",     payMethod)
-    if (payStatus === "paid") fd.append("payment_date", payDate)
-    if (payReference)  fd.append("payment_reference",  payReference)
-    if (invoiceFile)   fd.append("invoiceFile",        invoiceFile)
-    if (receiptFile)   fd.append("receiptFile",        receiptFile)
+    const resolvedAmountPaid = payStatus === "paid" ? Number(amount) : payStatus === "partial" ? Number(amountPaid) : 0
 
-    const res = await createServiceIncome(fd)
-    console.log("[v0] createServiceIncome result:", res)
+    let res: { success: boolean; error?: string }
+
+    if (existingIncome) {
+      res = await updateServiceIncome(
+        existingIncome.id,
+        {
+          amount: Number(amount),
+          amount_paid: resolvedAmountPaid,
+          document_type: docType,
+          invoice_number: folioNumber || undefined,
+          due_date: dueDate || undefined,
+          payment_status: payStatus,
+          payment_method: payMethod || undefined,
+          payment_date: payStatus !== "pending" ? payDate : undefined,
+          payment_reference: payReference || undefined,
+        },
+        { invoiceFile, receiptFile },
+      )
+    } else {
+      // Build FormData so File objects are serialized correctly to the server action
+      const fd = new FormData()
+      fd.append("work_order_id",    service.id)
+      fd.append("client_id",        service.client_id)
+      fd.append("amount",           amount)
+      fd.append("document_type",    docType)
+      fd.append("payment_status",   payStatus)
+      if (folioNumber)   fd.append("invoice_number",    folioNumber)
+      if (dueDate)       fd.append("due_date",           dueDate)
+      if (payMethod)     fd.append("payment_method",     payMethod)
+      if (payStatus !== "pending") fd.append("payment_date", payDate)
+      if (payStatus === "partial") fd.append("amount_paid", amountPaid)
+      if (payReference)  fd.append("payment_reference",  payReference)
+      if (invoiceFile)   fd.append("invoiceFile",        invoiceFile)
+      if (receiptFile)   fd.append("receiptFile",        receiptFile)
+
+      res = await createServiceIncome(fd)
+    }
+
     setSaving(false)
 
     if (!res.success) {
@@ -103,7 +172,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
       return
     }
 
-    toast.success("Pago registrado correctamente")
+    toast.success(existingIncome ? "Registro actualizado correctamente" : "Pago registrado correctamente")
     onSuccess()
     onClose()
   }
@@ -113,8 +182,8 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Receipt className="h-5 w-5 text-[#1a1a2e]" />
-            Registrar Pago
+            <Receipt className="h-5 w-5 text-[#2c3e50]" />
+            {existingIncome ? "Editar Registro" : "Registrar Pago"}
           </DialogTitle>
         </DialogHeader>
 
@@ -147,7 +216,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
                     onClick={() => setDocType(d.value as "factura" | "boleta" | "none")}
                     className={`border rounded-lg p-3 text-sm font-medium text-center transition-all ${
                       docType === d.value
-                        ? "border-[#1a1a2e] bg-[#1a1a2e]/5 text-[#1a1a2e]"
+                        ? "border-[#2c3e50] bg-[#2c3e50]/5 text-[#2c3e50]"
                         : "border-border hover:border-muted-foreground"
                     }`}
                   >
@@ -206,7 +275,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
                   </Label>
                   {invoiceFile ? (
                     <div className="flex items-center gap-2 border rounded-lg px-3 py-2 bg-muted/50">
-                      <FileText className="h-4 w-4 text-[#1a1a2e] shrink-0" />
+                      <FileText className="h-4 w-4 text-[#2c3e50] shrink-0" />
                       <span className="text-xs truncate flex-1">{invoiceFile.name}</span>
                       <button type="button" onClick={() => setInvoiceFile(null)} className="text-muted-foreground hover:text-destructive">
                         <X className="h-3.5 w-3.5" />
@@ -236,7 +305,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
             )}
 
             <div className="flex justify-end">
-              <Button size="sm" onClick={() => setStep("payment")} className="bg-[#1a1a2e] hover:bg-[#141428] text-white">
+              <Button size="sm" onClick={() => setStep("payment")} className="bg-[#2c3e50] hover:bg-[#1e293b] text-white">
                 Continuar →
               </Button>
             </div>
@@ -248,17 +317,18 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
           <div className="space-y-4">
             <div>
               <Label className="text-xs text-muted-foreground mb-2 block">Estado del pago</Label>
-              <RadioGroup value={payStatus} onValueChange={(v) => setPayStatus(v as "pending" | "paid")} className="grid grid-cols-2 gap-2">
+              <RadioGroup value={payStatus} onValueChange={(v) => setPayStatus(v as "pending" | "paid" | "partial")} className="grid grid-cols-3 gap-2">
                 {[
-                  { value: "pending", label: "Pendiente de pago" },
-                  { value: "paid",    label: "Pagado al registrar" },
+                  { value: "pending", label: "Pendiente" },
+                  { value: "partial", label: "Abono parcial" },
+                  { value: "paid",    label: "Pagado" },
                 ].map((opt) => (
                   <Label
                     key={opt.value}
                     htmlFor={`pay-${opt.value}`}
                     className={`flex items-center gap-2 border rounded-lg p-3 cursor-pointer transition-all ${
                       payStatus === opt.value
-                        ? "border-[#1a1a2e] bg-[#1a1a2e]/5"
+                        ? "border-[#2c3e50] bg-[#2c3e50]/5"
                         : "border-border hover:border-muted-foreground"
                     }`}
                   >
@@ -269,7 +339,25 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
               </RadioGroup>
             </div>
 
-            {payStatus === "paid" && (
+            {payStatus === "partial" && (
+              <div>
+                <Label className="text-xs text-muted-foreground">Monto abonado ahora *</Label>
+                <Input
+                  type="number"
+                  value={amountPaid}
+                  onChange={(e) => setAmountPaid(e.target.value)}
+                  placeholder="0"
+                  className="mt-1"
+                />
+                {amount && amountPaid && !isNaN(Number(amountPaid)) && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Saldo pendiente: ${(Number(amount) - Number(amountPaid)).toLocaleString("es-CL")}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {(payStatus === "paid" || payStatus === "partial") && (
               <>
                 <Separator />
                 <div className="grid grid-cols-2 gap-3">
@@ -327,7 +415,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
                   </Label>
                   {receiptFile ? (
                     <div className="flex items-center gap-2 border rounded-lg px-3 py-2 bg-muted/50">
-                      <FileText className="h-4 w-4 text-[#1a1a2e] shrink-0" />
+                      <FileText className="h-4 w-4 text-[#2c3e50] shrink-0" />
                       <span className="text-xs truncate flex-1">{receiptFile.name}</span>
                       <button type="button" onClick={() => setReceiptFile(null)} className="text-muted-foreground hover:text-destructive">
                         <X className="h-3.5 w-3.5" />
@@ -368,8 +456,12 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground">Estado pago</span>
-                <Badge className={payStatus === "paid" ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"}>
-                  {payStatus === "paid" ? "Pagado" : "Pendiente"}
+                <Badge className={
+                  payStatus === "paid" ? "bg-green-100 text-green-800"
+                  : payStatus === "partial" ? "bg-blue-100 text-blue-800"
+                  : "bg-amber-100 text-amber-800"
+                }>
+                  {payStatus === "paid" ? "Pagado" : payStatus === "partial" ? "Abono parcial" : "Pendiente"}
                 </Badge>
               </div>
             </div>
@@ -379,7 +471,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service }: Regi
         <DialogFooter className="gap-2 pt-2">
           <Button variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button>
           {step === "payment" && (
-            <Button onClick={handleSave} disabled={saving} className="bg-[#1a1a2e] hover:bg-[#141428] text-white">
+            <Button onClick={handleSave} disabled={saving} className="bg-[#2c3e50] hover:bg-[#1e293b] text-white">
               {saving ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Guardando...</> : "Guardar registro"}
             </Button>
           )}

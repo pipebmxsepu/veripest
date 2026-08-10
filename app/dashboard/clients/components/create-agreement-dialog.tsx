@@ -101,7 +101,7 @@ export function CreateAgreementDialog({ clientId, onCreated }: CreateAgreementDi
         <Plus className="h-4 w-4 mr-1" />
         Nuevo Acuerdo
       </Button>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Crear Acuerdo de Servicio</DialogTitle>
           <DialogDescription>Define los términos del acuerdo con el cliente</DialogDescription>

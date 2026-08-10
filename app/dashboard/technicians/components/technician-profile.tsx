@@ -21,6 +21,7 @@ import {
   User,
   MapPin,
   CalendarClock,
+  Lock,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
@@ -29,7 +30,9 @@ import { CertificationsSection } from "./certifications-section"
 import { AbsencesSection } from "./absences-section"
 import { PerformanceSection } from "./performance-section"
 import { AnalyticsTab } from "./analytics-tab"
+import { AttendanceSummaryTab } from "./attendance-summary-tab"
 import { EditTechnicianDialog } from "./edit-technician-dialog"
+import { UpgradePrompt } from "@/components/upgrade-prompt"
 
 const DAY_LABELS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]
 
@@ -52,6 +55,7 @@ interface TechnicianProfileProps {
     work_saturday: boolean
     work_sunday: boolean
   } | null
+  attendanceEnabled?: boolean
 }
 
 function getInitials(name: string | null): string {
@@ -79,6 +83,7 @@ export function TechnicianProfile({
   absences,
   performance,
   schedule,
+  attendanceEnabled = false,
 }: TechnicianProfileProps) {
   const router = useRouter()
   const [editDialogOpen, setEditDialogOpen] = useState(false)
@@ -238,7 +243,7 @@ export function TechnicianProfile({
 
       {/* Tabs */}
       <Tabs defaultValue="performance" className="space-y-4">
-        <TabsList className="grid w-full max-w-2xl grid-cols-5 h-auto p-1 bg-muted/50">
+        <TabsList className="grid w-full max-w-3xl grid-cols-6 h-auto p-1 bg-muted/50">
           <TabsTrigger value="performance" className="flex items-center gap-1.5 text-xs py-2">
             <TrendingUp className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Desempeño</span>
@@ -246,6 +251,11 @@ export function TechnicianProfile({
           <TabsTrigger value="analytics" className="flex items-center gap-1.5 text-xs py-2">
             <BarChart3 className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Analytics</span>
+          </TabsTrigger>
+          <TabsTrigger value="attendance" className="flex items-center gap-1.5 text-xs py-2">
+            <Clock className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Horas</span>
+            {!attendanceEnabled && <Lock className="h-3 w-3 ml-0.5" />}
           </TabsTrigger>
           <TabsTrigger value="specialties" className="flex items-center gap-1.5 text-xs py-2">
             <Award className="h-3.5 w-3.5" />
@@ -272,6 +282,14 @@ export function TechnicianProfile({
 
         <TabsContent value="analytics">
           <AnalyticsTab technicianId={technician.id} />
+        </TabsContent>
+
+        <TabsContent value="attendance">
+          {attendanceEnabled ? (
+            <AttendanceSummaryTab technicianId={technician.id} />
+          ) : (
+            <UpgradePrompt feature="Horas trabajadas y asistencia" />
+          )}
         </TabsContent>
 
         <TabsContent value="specialties">

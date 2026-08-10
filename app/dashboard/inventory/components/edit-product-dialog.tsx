@@ -49,7 +49,7 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
   const [formData, setFormData] = useState({
     name: "",
     internal_code: "",
-    laboratory: "",
+    brand: "",
     service_categories: [] as string[],
     isp_registry: "",
     isp_link: "",
@@ -75,7 +75,7 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
       setFormData({
         name: product.name || "",
         internal_code: product.internal_code || "",
-        laboratory: product.laboratory || "",
+        brand: product.brand || "",
         service_categories: product.service_categories || [],
         isp_registry: product.isp_registry || "",
         isp_link: product.isp_link || "",
@@ -115,7 +115,7 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
       const result = await updateInventoryProduct(product.id, {
         name: formData.name,
         internal_code: formData.internal_code || undefined,
-        laboratory: formData.laboratory || undefined,
+        brand: formData.brand || undefined,
         service_categories: formData.service_categories.length > 0 ? formData.service_categories as any : undefined,
         isp_registry: formData.isp_registry || undefined,
         isp_link: formData.isp_link || undefined,
@@ -173,8 +173,8 @@ export function EditProductDialog({ product, open, onOpenChange }: EditProductDi
                 <Input id="edit-name" value={formData.name} onChange={(e) => updateField("name", e.target.value)} required />
               </div>
               <div>
-                <Label htmlFor="edit-laboratory" className="mb-1.5">Laboratorio *</Label>
-                <Input id="edit-laboratory" value={formData.laboratory} onChange={(e) => updateField("laboratory", e.target.value)} />
+                <Label htmlFor="edit-brand" className="mb-1.5">Laboratorio *</Label>
+                <Input id="edit-brand" value={formData.brand} onChange={(e) => updateField("brand", e.target.value)} />
               </div>
               <div>
                 <Label htmlFor="edit-internal_code" className="mb-1.5">Codigo Interno</Label>

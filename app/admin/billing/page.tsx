@@ -383,7 +383,7 @@ export default function BillingPage() {
           <AlertCircleIcon className="h-16 w-16 text-destructive mx-auto mb-4" />
           <h2 className="text-xl font-bold text-destructive mb-2">Error al cargar datos</h2>
           <p className="text-muted-foreground mb-4">{error}</p>
-          <Button onClick={() => fetchBillingData(true)} disabled={dataLoading} className="bg-[#1a1a2e] dark:bg-[#e2e8f0] dark:text-[#1a1a2e] text-white rounded-xl">
+          <Button onClick={() => fetchBillingData(true)} disabled={dataLoading} className="bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white rounded-xl">
             {dataLoading ? <Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> : <RefreshCwIcon className="mr-2 h-4 w-4" />}
             Reintentar
           </Button>

@@ -11,7 +11,6 @@ import { toast } from "sonner"
 export default function CertificatesView({ serviceId, executionId }: { serviceId: string; executionId: string }) {
   const [loadingSimple, setLoadingSimple] = useState(false)
   const [loadingDetailed, setLoadingDetailed] = useState(false)
-  const [loadingReport, setLoadingReport] = useState(false)
 
   const handleDownloadSimplified = async () => {
     setLoadingSimple(true)
@@ -44,37 +43,6 @@ export default function CertificatesView({ serviceId, executionId }: { serviceId
       toast.error("Error al generar certificado")
     } finally {
       setLoadingSimple(false)
-    }
-  }
-
-  const handleDownloadReport = async () => {
-    setLoadingReport(true)
-    try {
-      const { success, data, error } = await getCertificateData(executionId)
-
-      if (!success || !data) {
-        toast.error(error || "Error al generar reporte")
-        return
-      }
-
-      const QRCode = (await import("qrcode")).default
-      const qrCodeUrl = await QRCode.toDataURL(`Certificado VeriPest N° ${data.folioNumber}`, { width: 200, margin: 1 })
-
-      const generator = new CertificateGenerator()
-      const pdfBlob = generator.generateServiceReport({ ...data, qrCodeUrl })
-      const fileName = `Reporte-Servicio-${data.folioNumber}.pdf`
-      downloadPDF(pdfBlob, fileName)
-
-      const { uploadCertificatePDF } = await import("@/lib/upload-certificate")
-      const certificateUrl = await uploadCertificatePDF(executionId, pdfBlob, fileName)
-      await saveCertificateNumber(executionId, data.folioNumber, certificateUrl || undefined)
-
-      toast.success("Reporte de servicio descargado")
-    } catch (error) {
-      console.error("Error generating service report:", error)
-      toast.error("Error al generar reporte de servicio")
-    } finally {
-      setLoadingReport(false)
     }
   }
 
@@ -118,7 +86,7 @@ export default function CertificatesView({ serviceId, executionId }: { serviceId
         </p>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-2">
         {/* Certificate */}
         <Card className="p-6">
           <div className="flex items-start gap-4">
@@ -141,35 +109,6 @@ export default function CertificatesView({ serviceId, executionId }: { serviceId
                   <>
                     <Download className="h-4 w-4 mr-2" />
                     Descargar Certificado
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
-        </Card>
-
-        {/* Service Report */}
-        <Card className="p-6">
-          <div className="flex items-start gap-4">
-            <div className="p-3 bg-amber-500/10 rounded-lg">
-              <FileText className="h-6 w-6 text-amber-600" />
-            </div>
-            <div className="flex-1">
-              <h3 className="font-semibold text-lg">Reporte de Servicio</h3>
-              <p className="text-sm text-muted-foreground mt-1">
-                Documento operativo con GPS de inicio y término, insumos utilizados y firmas del técnico, responsable
-                técnico y quien recibe.
-              </p>
-              <Button onClick={handleDownloadReport} disabled={loadingReport} variant="outline" className="mt-4 w-full md:w-auto">
-                {loadingReport ? (
-                  <>
-                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                    Generando...
-                  </>
-                ) : (
-                  <>
-                    <Download className="h-4 w-4 mr-2" />
-                    Descargar Reporte
                   </>
                 )}
               </Button>
