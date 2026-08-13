@@ -176,10 +176,16 @@ export function DeviceInspectionStep({
   const isBaitStationDevice = fields.some(f => f.display_group === "cebo") &&
     fields.some(f => f.display_group === "presencia")
 
-  // Captura Viva devices need progressive disclosure when state is Extraviada/Bloqueada
+  // Captura Viva devices need progressive disclosure when state is Extraviada/Bloqueada.
+  // "Captura Viva con Lámina" se renombro a "Captura con Lámina Adhesiva" (feedback
+  // de un tecnico, para no usar "pegajosa"/"viva" en el nombre) -- se agrega ese
+  // patron para no perder la deteccion.
   const deviceNameLower = getDeviceTypeName(currentDevice).toLowerCase()
-  const isCapturaVivaDevice = (deviceNameLower.includes("captura viva") || deviceNameLower.includes("trampa viva")) &&
-    !deviceNameLower.includes("peg") && !deviceNameLower.includes("golpe")
+  const isCapturaVivaDevice =
+    deviceNameLower.includes("lámina adhesiva") ||
+    deviceNameLower.includes("lamina adhesiva") ||
+    ((deviceNameLower.includes("captura viva") || deviceNameLower.includes("trampa viva")) &&
+      !deviceNameLower.includes("peg") && !deviceNameLower.includes("golpe"))
 
   // Determine which section should be visible based on form data
   const getVisibleSection = (): number => {
@@ -224,7 +230,7 @@ export function DeviceInspectionStep({
       }
 
       if (condicionCebo === undefined || condicionCebo === null) return 3
-      if (condicionCebo === "Consumo normal") {
+      if (condicionCebo === "Consumo total" || condicionCebo === "Consumo parcial" || condicionCebo === "Consumo normal") {
         if (!porcentajeConsumo) return 3
       }
       if (reponeCebo === undefined || reponeCebo === null) return 3

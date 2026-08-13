@@ -455,7 +455,9 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
 
   // ── Helper: live trap with adhesive lamina (also matches tube with lamina inside) ──
   const isLiveTrapWithLamina = (s: string) =>
-    (s.includes("captura viva") || s.includes("trampa viva")) &&
+    // "Captura Viva con Lámina" se renombro a "Captura con Lámina Adhesiva"
+    // (feedback de un tecnico) -- se agrega ese patron para no perder el match.
+    (s.includes("captura viva") || s.includes("trampa viva") || s.includes("captura con lámina") || s.includes("captura con lamina")) &&
     (s.includes("lámina") || s.includes("lamina") || s.includes("adhesiv") || s.includes("tubo"))
 
   // ── Helper: does the device name look like a snap trap? ────────────
@@ -595,8 +597,8 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
         mk("unidad_presente",      "Unidad (plástico) Presente",       "boolean", 1,  null,                                                                       true,  null,                    null,                    "presencia"),
         mk("motivo_ausencia",      "Motivo de Ausencia",               "select",  2,  ["Extraviada", "Bloqueada"],                                                 true,  "unidad_presente",        "false",                  "inspeccion"),
         mk("estado_dispositivo",   "Estado del Dispositivo",           "select",  3,  ["Buena", "Deteriorada", "Dañada"],                                          true,  "unidad_presente",        "true",                   "inspeccion"),
-        mk("condicion_cebo",       "Condición del Cebo (rodenticida)", "select",  4,  ["Consumo normal", "Cebo húmedo", "Cebo temperatura elevada", "Cebo en mal estado"], false, "unidad_presente&&estado_dispositivo", "true&&not_in:Dañada", "cebo"),
-        mk("porcentaje_consumo",   "% Consumo de Cebo",                "select",  5,  ["0%", "25%", "50%", "75%", "100%"],                                         false, "condicion_cebo",         "Consumo normal",         "cebo"),
+        mk("condicion_cebo",       "Condición del Cebo (rodenticida)", "select",  4,  ["Consumo total", "Consumo parcial", "Cebo húmedo", "Cebo temperatura elevada", "Cebo en mal estado"], false, "unidad_presente&&estado_dispositivo", "true&&not_in:Dañada", "cebo"),
+        mk("porcentaje_consumo",   "% Consumo de Cebo",                "select",  5,  ["0%", "25%", "50%", "75%", "100%"],                                         false, "condicion_cebo",         "in:Consumo total,Consumo parcial",         "cebo"),
         mk("repone_cebo",          "Reponer Cebo (rodenticida)",       "boolean", 6,  null,                                                                       false, "unidad_presente&&estado_dispositivo", "true&&not_in:Dañada", "cebo", "force_true_if:porcentaje_consumo_in_50%,80%,100%|force_false_if:porcentaje_consumo_in_0%,25%"),
         mk("cantidad_cebo_gr",     "Cantidad de Cebo (gramos)",        "number",  7,  null,                                                                       false, "repone_cebo",            "true",                   "cebo"),
         mk("repone_unidad",        "Reponer Dispositivo (plástico)",   "boolean", 8,  null,                                                                       false, null,                    null,                     "cierre"),
@@ -612,9 +614,9 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
         mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true,  null, null, "presencia"),
         mk("estado_conservacion",       "Estado de la Unidad",       "select",  2,  ["Sin captura", "Captura", "Extraviada", "Bloqueada"],                      true,  "unidad_presente", "true", "inspeccion"),
         mk("cantidad_capturada",        "Cantidad de Roedores",      "number",  3,  null,                                                                       false, "estado_conservacion", "Captura", "captura"),
-        mk("especie_capturada",         "Especie",                   "select",  4,  ["Rata café", "Rata negra", "Ratón", "Laucha", "Otro"],                       false, "estado_conservacion", "Captura", "captura"),
+        mk("especie_capturada",         "Especie",                   "select",  4,  ["Rata de Alcantarilla", "Rata de Tejado", "Ratón Común", "Laucha", "Otro"],                       false, "estado_conservacion", "Captura", "captura"),
         mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro", "captura"),
-        mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 6,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
+        mk("trampa_reseteada",          "Trampa Operativa",          "boolean", 6,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
         mk("estado_lamina",             "Estado de la Lámina",       "select",  7,  ["Buena", "Con polvo", "Con suciedad", "Con insectos", "Mojada", "Saturada"], true,  "unidad_presente&&estado_conservacion", "true&&not_in:Extraviada,Bloqueada", "lamina"),
         mk("reemplazo_lamina",          "Reemplazó Lámina Adhesiva", "boolean", 8,  null,                                                                       false, "unidad_presente", "true", "lamina", "auto_true_unless:estado_lamina=Buena"),
         mk("cantidad_laminas_usadas",   "Cantidad de Láminas Usadas","number",  9,  null,                                                                       true,  "reemplazo_lamina", "true", "lamina"),
@@ -652,9 +654,9 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
         mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true, null, null, "presencia"),
         mk("estado_trampa",             "Estado de la Trampa",       "select",  2,  ["Intacta", "Disparada", "Dañada", "Bloqueada", "Extraviada"],               true,  "unidad_presente", "true", "inspeccion"),
         mk("roedor_capturado",          "Roedor Capturado",          "boolean", 3,  null,                                                                       false, "unidad_presente", "true", "captura"),
-        mk("especie_capturada",         "Especie Capturada",         "select",  4,  ["Rata café (Rattus norvegicus)", "Rata negra (Rattus rattus)", "Ratón doméstico (Mus musculus)", "Laucha", "Otro roedor"], false, "roedor_capturado", "true", "captura"),
+        mk("especie_capturada",         "Especie Capturada",         "select",  4,  ["Rata de Alcantarilla (Rattus norvegicus)", "Rata de Tejado (Rattus rattus)", "Ratón Común (Mus musculus)", "Laucha", "Otro roedor"], false, "roedor_capturado", "true", "captura"),
         mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro roedor", "captura"),
-        mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 6,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
+        mk("trampa_reseteada",          "Trampa Operativa",          "boolean", 6,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
         mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 7,  null,                                                                       false, "unidad_presente", "true", "cierre"),
         mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  8,  ["Dañada irreparable", "Sin acceso", "Extraviada", "Otro"],                  false, "unidad_operativa", "false", "cierre"),
         mk("motivo_no_operativa_otro",  "Especificar motivo",        "text",    9,  null,                                                                       false, "motivo_no_operativa", "Otro", "cierre"),
@@ -668,9 +670,9 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
         mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true, null, null, "presencia"),
         mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Sin captura", "Captura", "Extraviada", "Bloqueada"],                      true,  "unidad_presente", "true", "inspeccion"),
         mk("cantidad_capturada",        "Cantidad de Roedores",      "number",  3,  null,                                                                       false, "estado_conservacion", "Captura", "captura"),
-        mk("especie_capturada",         "Especie",                   "select",  4,  ["Rata café", "Rata negra", "Ratón", "Laucha", "Otro"],                       false, "estado_conservacion", "Captura", "captura"),
+        mk("especie_capturada",         "Especie",                   "select",  4,  ["Rata de Alcantarilla", "Rata de Tejado", "Ratón Común", "Laucha", "Otro"],                       false, "estado_conservacion", "Captura", "captura"),
         mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro", "captura"),
-        mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 6,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
+        mk("trampa_reseteada",          "Trampa Operativa",          "boolean", 6,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
         mk("cebo_en_trampa",            "Repone Cebo de Atracción",  "boolean", 7,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
         mk("tipo_cebo_atraccion",       "Tipo de Cebo de Atracción", "select",  8,  ["Alimento sólido", "Pasta", "Gel", "Otro"],                               false, "cebo_en_trampa", "true", "mantenimiento"),
         mk("tipo_cebo_otro",            "Especificar cebo",          "text",    9,  null,                                                                       false, "tipo_cebo_atraccion", "Otro", "mantenimiento"),
@@ -688,7 +690,7 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Buena", "Deteriorada", "Dañada", "Bloqueada"],                                        true,  "unidad_presente", "true", "inspeccion"),
       mk("presenta_actividad",        "Presenta Actividad",        "boolean", 3,  null,                                                                                  false, "unidad_presente", "true", "cebo"),
       mk("roedor_capturado",          "Roedor Capturado",          "boolean", 4,  null,                                                                                  false, "unidad_presente", "true", "captura"),
-      mk("especie_capturada",         "Especie Capturada",         "select",  5,  ["Rata café (Rattus norvegicus)", "Rata negra (Rattus rattus)", "Ratón doméstico (Mus musculus)", "Laucha", "Otro roedor"], false, "roedor_capturado", "true", "captura"),
+      mk("especie_capturada",         "Especie Capturada",         "select",  5,  ["Rata de Alcantarilla (Rattus norvegicus)", "Rata de Tejado (Rattus rattus)", "Ratón Común (Mus musculus)", "Laucha", "Otro roedor"], false, "roedor_capturado", "true", "captura"),
       mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 6,  null,                                                                                  false, "unidad_presente", "true", "cierre"),
       mk("motivo_no_operativa",       "Motivo No Operativa",       "select",  7,  ["Dañada", "Sin acceso", "Extraviada", "Otro"],                                         false, "unidad_operativa", "false", "cierre"),
       mk("observaciones",             "Observaciones",             "text",    8,  null,                                                                                  false, "unidad_presente", "any", "cierre"),
@@ -800,9 +802,9 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
       mk("unidad_presente",           "Unidad Presente",           "boolean", 1,  null,                                                                       true, null, null, "presencia"),
       mk("estado_conservacion",       "Estado de Conservación",    "select",  2,  ["Sin captura", "Captura", "Extraviada", "Bloqueada"],                      true,  "unidad_presente", "true", "inspeccion"),
       mk("cantidad_capturada",        "Cantidad de Roedores",      "number",  3,  null,                                                                       false, "estado_conservacion", "Captura", "captura"),
-      mk("especie_capturada",         "Especie",                   "select",  4,  ["Rata café", "Rata negra", "Ratón", "Laucha", "Otro"],                       false, "estado_conservacion", "Captura", "captura"),
+      mk("especie_capturada",         "Especie",                   "select",  4,  ["Rata de Alcantarilla", "Rata de Tejado", "Ratón Común", "Laucha", "Otro"],                       false, "estado_conservacion", "Captura", "captura"),
       mk("especie_otra",              "Especificar especie",       "text",    5,  null,                                                                       false, "especie_capturada", "Otro", "captura"),
-      mk("trampa_reseteada",          "Trampa Reseteada",          "boolean", 6,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
+      mk("trampa_reseteada",          "Trampa Operativa",          "boolean", 6,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
       mk("cebo_en_trampa",            "Repone Cebo de Atracción",  "boolean", 7,  null,                                                                       false, "unidad_presente", "true", "mantenimiento"),
       mk("tipo_cebo_atraccion",       "Tipo de Cebo de Atracción", "select",  8,  ["Alimento sólido", "Pasta atrayente", "Gel atrayente", "Otro"],             false, "cebo_en_trampa", "true", "mantenimiento"),
       mk("unidad_operativa",          "Unidad Queda Operativa",    "boolean", 9,  null,                                                                       false, "unidad_presente", "true", "cierre"),

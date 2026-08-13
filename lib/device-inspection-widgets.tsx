@@ -27,9 +27,14 @@ export function isDeviceFieldVisible(
   const reponeUnidad = formData["repone_unidad"]
 
   if (field.field_name === "porcentaje_consumo") {
+    // "Consumo normal" se separo en "Consumo total"/"Consumo parcial" (feedback
+    // de un tecnico: era ambiguo). Datos historicos guardados como "Consumo
+    // normal" siguen mostrando el campo -- de lo contrario un registro viejo
+    // dejaria de verse completo.
+    const condicionCebo = formData["condicion_cebo"]
     return formData["unidad_presente"] === true &&
            estadoDisp !== "Dañada" &&
-           formData["condicion_cebo"] === "Consumo normal"
+           (condicionCebo === "Consumo total" || condicionCebo === "Consumo parcial" || condicionCebo === "Consumo normal")
   }
 
   if (field.field_name === "cantidad_cebo_gr") {
