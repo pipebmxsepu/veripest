@@ -490,7 +490,7 @@ export async function ejecutarReporte(reporteId: string): Promise<{ success: boo
       // Reporte de clientes
       const [{ count: totalClients }, { count: totalLocations }] = await Promise.all([
         supabase.from("clients").select("*", { count: "exact", head: true }),
-        supabase.from("client_locations").select("*", { count: "exact", head: true }),
+        supabase.from("client_locations").select("*", { count: "exact", head: true }).eq("is_active", true),
       ])
 
       reportData.data = [

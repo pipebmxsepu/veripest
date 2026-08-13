@@ -14,7 +14,6 @@ import {
 import {
   MoreHorizontalIcon,
   EditIcon,
-  TrashIcon,
   MapPinIcon,
   MailIcon,
   PhoneIcon,
@@ -22,7 +21,7 @@ import {
   EyeIcon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { toggleClientStatus, deleteClient } from "@/actions/clients"
+import { toggleClientStatus } from "@/actions/clients"
 import { useState } from "react"
 import { toast } from "sonner"
 import type { Client } from "@/actions/clients"
@@ -45,20 +44,6 @@ export function ClientCard({ client }: ClientCardProps) {
       toast.success(`Cliente ${!client.is_active ? "activado" : "desactivado"} exitosamente`)
     } else {
       toast.error(result.error || "Error al cambiar estado")
-    }
-  }
-
-  const handleDelete = async () => {
-    if (!confirm("¿Estás seguro de eliminar este cliente? Esta acción no se puede deshacer.")) return
-
-    setIsLoading(true)
-    const result = await deleteClient(client.id)
-    setIsLoading(false)
-
-    if (result.success) {
-      toast.success("Cliente eliminado exitosamente")
-    } else {
-      toast.error(result.error || "Error al eliminar cliente")
     }
   }
 
@@ -121,14 +106,6 @@ export function ClientCard({ client }: ClientCardProps) {
               >
                 <PowerIcon className="h-3.5 w-3.5 mr-2" />
                 {client.is_active ? "Desactivar" : "Activar"}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={handleDelete}
-                className="rounded-lg cursor-pointer text-destructive focus:text-destructive focus:bg-destructive/10"
-              >
-                <TrashIcon className="h-3.5 w-3.5 mr-2" />
-                Eliminar cliente
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

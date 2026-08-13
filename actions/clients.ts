@@ -79,7 +79,10 @@ export async function getClientStats() {
 
     if (clientsError) throw clientsError
 
-    const { data: locations, error: locationsError } = await supabase.from("client_locations").select("id")
+    const { data: locations, error: locationsError } = await supabase
+      .from("client_locations")
+      .select("id")
+      .eq("is_active", true)
 
     if (locationsError) throw locationsError
 
@@ -148,20 +151,12 @@ export async function updateClient(id: string, clientData: Partial<Client>) {
   }
 }
 
+// "Eliminar" un cliente ahora solo lo desactiva -- un borrado fisico
+// arrastraba en cascada (ON DELETE CASCADE) todas sus sedes, servicios
+// agendados y ejecutados, fotos, firmas, documentos y acuerdos, de forma
+// irreversible. Se mantiene el nombre de la funcion por compatibilidad.
 export async function deleteClient(id: string) {
-  try {
-    const supabase = await createSupabaseClient()
-
-    const { error } = await supabase.from("clients").delete().eq("id", id)
-
-    if (error) throw error
-
-    revalidatePath("/dashboard/clients")
-    return { success: true }
-  } catch (error) {
-    console.error("Error in deleteClient:", error)
-    return { success: false, error: "Error al eliminar cliente" }
-  }
+  return toggleClientStatus(id, false)
 }
 
 export async function toggleClientStatus(id: string, isActive: boolean) {

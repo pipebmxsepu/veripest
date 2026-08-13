@@ -49,7 +49,7 @@ export default async function ClientDetailPage({
 
   const { count: totalServices } = await supabase
     .from("service_executions")
-    .select("*", { count: "only", head: true })
+    .select("*", { count: "exact", head: true })
     .in(
       "scheduled_service_id",
       await supabase
@@ -64,7 +64,7 @@ export default async function ClientDetailPage({
 
   const { count: pendingRemindersCount } = await supabase
     .from("scheduled_services")
-    .select("*", { count: "only", head: true })
+    .select("*", { count: "exact", head: true })
     .in(
       "location_id",
       locations.map((l) => l.id),

@@ -127,6 +127,25 @@ export async function upsertWorkSchedule(data: {
       return { success: false, error: "Sin permisos" }
     }
 
+    // El id del tecnico objetivo llega directo del cliente. Sin esta
+    // verificacion, un company_admin podia sobrescribir el horario de un
+    // tecnico de OTRA empresa pasando su id -- las policies RLS de
+    // work_schedules solo validan la empresa de la fila que se escribe (que
+    // este codigo siempre tageaba con la propia empresa del admin), nunca la
+    // empresa real del technician_id recibido.
+    const { data: targetTech } = await supabase
+      .from("user_profiles")
+      .select("company_id")
+      .eq("id", data.technician_id)
+      .eq("role", "technician")
+      .single()
+
+    if (!targetTech) return { success: false, error: "Técnico no encontrado" }
+    if (profile.role !== "global_admin" && targetTech.company_id !== profile.company_id) {
+      return { success: false, error: "Sin permisos" }
+    }
+    const targetCompanyId = targetTech.company_id
+
     const { data: existing } = await supabase
       .from("work_schedules")
       .select("id")
@@ -195,7 +214,7 @@ export async function upsertWorkSchedule(data: {
         .from("work_schedules")
         .insert({
           technician_id: data.technician_id,
-          company_id: profile.company_id,
+          company_id: targetCompanyId,
           ...scheduleData,
           updated_at: undefined,
         })
@@ -221,7 +240,7 @@ export async function deleteWorkSchedule(scheduleId: string) {
 
     const { data: profile } = await supabase
       .from("user_profiles")
-      .select("role")
+      .select("role, company_id")
       .eq("id", user.id)
       .single()
 
@@ -229,10 +248,17 @@ export async function deleteWorkSchedule(scheduleId: string) {
       return { success: false, error: "Sin permisos" }
     }
 
-    const { error } = await supabase
+    let query = supabase
       .from("work_schedules")
       .update({ is_active: false, updated_at: new Date().toISOString() })
       .eq("id", scheduleId)
+
+    // Un company_admin solo puede desactivar horarios de su propia empresa.
+    if (profile.role !== "global_admin") {
+      query = query.eq("company_id", profile.company_id)
+    }
+
+    const { error } = await query
 
     if (error) return { success: false, error: error.message }
 

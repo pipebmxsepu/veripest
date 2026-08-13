@@ -1,5 +1,59 @@
 import type { TimeClockRecord, WorkSchedule, PermissionRequest, DailyAttendanceSummary, ClockState } from "@/types/attendance"
 
+// El servidor (Vercel/Node) corre en UTC, no en hora de Chile. Comparar
+// horas de marcaje contra un horario de turno (ej. "09:00") usando
+// Date.getHours()/toISOString() -- como hacia este archivo antes -- toma la
+// hora UTC, no la de Chile: cada marcaje aparecia con ~3-4 horas de atraso
+// falso, y un marcaje despues de las ~20:00 hora Chile quedaba bucketeado en
+// el dia UTC siguiente. Mismo tipo de bug que ya se corrigio para
+// started_at/completed_at en actions/services.ts.
+const CHILE_TZ = "America/Santiago"
+
+export function toChileDateString(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-CA", { timeZone: CHILE_TZ })
+}
+
+export function toChileMinutesOfDay(iso: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: CHILE_TZ,
+    hourCycle: "h23",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(new Date(iso))
+  const hour = Number(parts.find((p) => p.type === "hour")?.value ?? "0") % 24
+  const minute = Number(parts.find((p) => p.type === "minute")?.value ?? "0")
+  return hour * 60 + minute
+}
+
+// Offset (en minutos) de America/Santiago respecto a UTC para el instante
+// dado -- calculado en vivo (no hardcodeado) porque Chile cambia entre
+// UTC-3/UTC-4 segun horario de verano.
+function chileOffsetMinutes(instant: Date): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: CHILE_TZ,
+    hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }).formatToParts(instant)
+  const map: Record<string, string> = {}
+  for (const p of parts) map[p.type] = p.value
+  const asUTC = Date.UTC(
+    Number(map.year), Number(map.month) - 1, Number(map.day),
+    Number(map.hour), Number(map.minute), Number(map.second),
+  )
+  return (asUTC - instant.getTime()) / 60000
+}
+
+// Convierte un dia calendario en hora de Chile ("YYYY-MM-DD") al rango de
+// instantes UTC que hay que usar en un filtro .gte/.lte contra una columna
+// timestamptz, para que "el dia X" signifique el dia X en Chile y no en UTC.
+export function chileDayRangeToUtc(dateStr: string): { startUtc: string; endUtc: string } {
+  const offsetMin = chileOffsetMinutes(new Date(`${dateStr}T12:00:00Z`))
+  const startUtcMs = Date.parse(`${dateStr}T00:00:00Z`) - offsetMin * 60000
+  const endUtcMs = Date.parse(`${dateStr}T23:59:59.999Z`) - offsetMin * 60000
+  return { startUtc: new Date(startUtcMs).toISOString(), endUtc: new Date(endUtcMs).toISOString() }
+}
+
 export function getCurrentClockState(records: TimeClockRecord[]): ClockState {
   const sorted = [...records].sort(
     (a, b) => new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime()
@@ -8,8 +62,8 @@ export function getCurrentClockState(records: TimeClockRecord[]): ClockState {
   if (sorted.length === 0) return "idle"
 
   const last = sorted[sorted.length - 1]
-  const today = new Date().toISOString().split("T")[0]
-  const lastDate = new Date(last.recorded_at).toISOString().split("T")[0]
+  const today = toChileDateString(new Date().toISOString())
+  const lastDate = toChileDateString(last.recorded_at)
 
   if (lastDate !== today) return "idle"
 
@@ -96,10 +150,7 @@ export function calculateDailySummary(
   permission: PermissionRequest | null,
   date: string
 ): DailyAttendanceSummary {
-  const dayRecords = records.filter((r) => {
-    const recordDate = new Date(r.recorded_at).toISOString().split("T")[0]
-    return recordDate === date
-  })
+  const dayRecords = records.filter((r) => toChileDateString(r.recorded_at) === date)
 
   const findRecord = (type: string) =>
     dayRecords.find((r) => r.record_type === type)
@@ -147,17 +198,11 @@ export function calculateDailySummary(
     }
   }
 
-  const startMin = new Date(workStart.recorded_at).getHours() * 60 + new Date(workStart.recorded_at).getMinutes()
-  const endMin = workEnd
-    ? new Date(workEnd.recorded_at).getHours() * 60 + new Date(workEnd.recorded_at).getMinutes()
-    : new Date().getHours() * 60 + new Date().getMinutes()
+  const startMin = toChileMinutesOfDay(workStart.recorded_at)
+  const endMin = workEnd ? toChileMinutesOfDay(workEnd.recorded_at) : toChileMinutesOfDay(new Date().toISOString())
 
-  const lunchStartMin = lunchStart
-    ? new Date(lunchStart.recorded_at).getHours() * 60 + new Date(lunchStart.recorded_at).getMinutes()
-    : null
-  const lunchEndMin = lunchEnd
-    ? new Date(lunchEnd.recorded_at).getHours() * 60 + new Date(lunchEnd.recorded_at).getMinutes()
-    : null
+  const lunchStartMin = lunchStart ? toChileMinutesOfDay(lunchStart.recorded_at) : null
+  const lunchEndMin = lunchEnd ? toChileMinutesOfDay(lunchEnd.recorded_at) : null
 
   const totalMinutes = endMin - startMin
   const lunchMinutes = lunchStartMin && lunchEndMin ? lunchEndMin - lunchStartMin : 0

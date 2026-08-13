@@ -998,13 +998,15 @@ export async function registerExpensePayment(
   paymentData: {
     payment_date: string
     payment_method: string
-    amount_paid: number
     payment_reference?: string
+    payment_receipt_url?: string | null
   },
 ) {
   return updateExpensePayment(expenseId, {
     payment_date: paymentData.payment_date,
     payment_method: paymentData.payment_method,
+    payment_reference: paymentData.payment_reference,
+    payment_receipt_url: paymentData.payment_receipt_url ?? undefined,
   })
 }
 
@@ -1013,6 +1015,7 @@ export async function updateExpensePayment(
   paymentData: {
     payment_date: string
     payment_method: string
+    payment_reference?: string
     payment_receipt_url?: string
   },
 ) {
@@ -1024,6 +1027,7 @@ export async function updateExpensePayment(
       payment_status: "paid",
       payment_date: paymentData.payment_date,
       payment_method: paymentData.payment_method,
+      payment_reference: paymentData.payment_reference || null,
       payment_receipt_url: paymentData.payment_receipt_url || null,
       updated_at: new Date().toISOString(),
     })

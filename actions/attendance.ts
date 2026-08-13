@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { isAttendanceEnabled } from "@/lib/plan-features"
 import type { ClockRecordType, TimeClockRecord, DailyAttendanceSummary } from "@/types/attendance"
-import { calculateDailySummary } from "@/lib/attendance-calculations"
+import { calculateDailySummary, toChileDateString, chileDayRangeToUtc } from "@/lib/attendance-calculations"
 
 export async function clockAction(
   recordType: ClockRecordType,
@@ -59,15 +59,16 @@ export async function getTodayClockRecords(technicianId?: string) {
     const { data: { user }, error: userError } = await supabase.auth.getUser()
     if (userError || !user) return { success: false, error: "No autenticado" }
 
-    const today = new Date().toISOString().split("T")[0]
+    const today = toChileDateString(new Date().toISOString())
     const targetId = technicianId || user.id
+    const { startUtc, endUtc } = chileDayRangeToUtc(today)
 
     const { data: records, error } = await supabase
       .from("time_clock_records")
       .select("*")
       .eq("technician_id", targetId)
-      .gte("recorded_at", `${today}T00:00:00`)
-      .lte("recorded_at", `${today}T23:59:59`)
+      .gte("recorded_at", startUtc)
+      .lte("recorded_at", endUtc)
       .order("recorded_at", { ascending: true })
 
     if (error) return { success: false, error: error.message }
@@ -86,8 +87,8 @@ export async function getTechnicianAttendance(technicianId: string, startDate: s
       .from("time_clock_records")
       .select("*")
       .eq("technician_id", technicianId)
-      .gte("recorded_at", `${startDate}T00:00:00`)
-      .lte("recorded_at", `${endDate}T23:59:59`)
+      .gte("recorded_at", chileDayRangeToUtc(startDate).startUtc)
+      .lte("recorded_at", chileDayRangeToUtc(endDate).endUtc)
       .order("recorded_at", { ascending: true })
 
     if (error) return { success: false, error: error.message }
@@ -113,10 +114,7 @@ export async function getTechnicianAttendance(technicianId: string, startDate: s
 
     while (current <= end) {
       const dateStr = current.toISOString().split("T")[0]
-      const dayRecords = (records || []).filter((r) => {
-        const recordDate = new Date(r.recorded_at).toISOString().split("T")[0]
-        return recordDate === dateStr
-      })
+      const dayRecords = (records || []).filter((r) => toChileDateString(r.recorded_at) === dateStr)
 
       const dayPermission = (permissions || []).find((p) => {
         if (p.permission_type === "half_day" && p.permission_date === dateStr) return true
@@ -162,15 +160,14 @@ export async function getAllTechniciansAttendance(date: string) {
     const { data: technicians } = await techQuery
     if (!technicians) return { success: false, error: "No se encontraron técnicos" }
 
-    const startOfDay = `${date}T00:00:00`
-    const endOfDay = `${date}T23:59:59`
+    const { startUtc, endUtc } = chileDayRangeToUtc(date)
 
     const { data: records } = await supabase
       .from("time_clock_records")
       .select("*")
       .in("technician_id", technicians.map((t) => t.id))
-      .gte("recorded_at", startOfDay)
-      .lte("recorded_at", endOfDay)
+      .gte("recorded_at", startUtc)
+      .lte("recorded_at", endUtc)
 
     const { data: permissions } = await supabase
       .from("permission_requests")
@@ -180,13 +177,25 @@ export async function getAllTechniciansAttendance(date: string) {
       .lte("start_date", date)
       .gte("end_date", date)
 
+    // Antes se pasaba schedule=null para todos, asi que calculateDailySummary
+    // caia siempre al horario por defecto 08:00-17:00 para calcular atrasos y
+    // salidas anticipadas, sin importar el horario real configurado de cada
+    // tecnico -- el reporte individual (getTechnicianAttendance, arriba) si lo
+    // hacia bien, pero este dashboard general no.
+    const { data: schedules } = await supabase
+      .from("work_schedules")
+      .select("*")
+      .in("technician_id", technicians.map((t) => t.id))
+      .eq("is_active", true)
+
     const summaries = technicians.map((tech) => {
       const techRecords = (records || []).filter((r) => r.technician_id === tech.id)
       const techPermission = (permissions || []).find((p) => p.technician_id === tech.id) || null
+      const techSchedule = (schedules || []).find((s) => s.technician_id === tech.id) || null
 
       return {
         technician: tech,
-        summary: calculateDailySummary(techRecords, null, techPermission, date),
+        summary: calculateDailySummary(techRecords, techSchedule, techPermission, date),
       }
     })
 

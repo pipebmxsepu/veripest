@@ -18,7 +18,7 @@ export function UpcomingPaymentsAlert({ payments }: UpcomingPaymentsAlertProps) 
 
   const upcomingPayments = safePayments.filter((expense) => {
     if (expense.payment_status === "paid") return false
-    const dueDate = new Date(expense.payment_due_date)
+    const dueDate = new Date(expense.due_date)
     const today = new Date()
     const daysUntilDue = Math.ceil((dueDate.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
     return daysUntilDue <= 7 && daysUntilDue >= 0
@@ -37,7 +37,7 @@ export function UpcomingPaymentsAlert({ payments }: UpcomingPaymentsAlertProps) 
           {upcomingPayments.slice(0, 3).map((expense) => (
             <li key={expense.id} className="text-sm">
               {expense.supplier_name} - {formatCLP(expense.total_amount || 0)} - Vence:{" "}
-              {format(new Date(expense.payment_due_date), "dd/MM/yyyy", { locale: es })}
+              {format(new Date(expense.due_date), "dd/MM/yyyy", { locale: es })}
             </li>
           ))}
           {upcomingPayments.length > 3 && (

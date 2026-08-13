@@ -30,6 +30,75 @@ export async function getActiveCompanies(): Promise<{ id: string; name: string; 
   }
 }
 
+// Verifica que quien llama sea company_admin/global_admin y que el técnico
+// objetivo pertenezca a su empresa (o exista, si es global_admin). Antes,
+// updateTechnician/deleteTechnician/createTechnician* no verificaban nada:
+// cualquier usuario autenticado -- incluido un tecnico -- podia editar el
+// email/contraseña o eliminar la cuenta de cualquier otro usuario del
+// sistema, de cualquier empresa, pasando su id directamente.
+async function checkTechnicianAccess(
+  technicianId: string,
+): Promise<{ success: true; companyId: string } | { success: false; message: string }> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { success: false, message: "No autenticado" }
+
+  const { data: callerProfile } = await supabase
+    .from("user_profiles")
+    .select("role, company_id")
+    .eq("id", user.id)
+    .single()
+
+  if (!callerProfile || (callerProfile.role !== "company_admin" && callerProfile.role !== "global_admin")) {
+    return { success: false, message: "No tienes permisos para realizar esta acción." }
+  }
+
+  if (callerProfile.role === "global_admin") {
+    const { data: target } = await supabase.from("user_profiles").select("company_id").eq("id", technicianId).single()
+    if (!target?.company_id) return { success: false, message: "Técnico no encontrado." }
+    return { success: true, companyId: target.company_id }
+  }
+
+  if (!callerProfile.company_id) return { success: false, message: "No se pudo obtener la empresa del usuario" }
+
+  const { data: target } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", technicianId)
+    .single()
+
+  if (!target || target.company_id !== callerProfile.company_id || target.role !== "technician") {
+    return { success: false, message: "No tienes permisos para realizar esta acción sobre este usuario." }
+  }
+
+  return { success: true, companyId: callerProfile.company_id }
+}
+
+// Verifica que quien llama sea company_admin/global_admin, para acciones
+// que no tienen un tecnico objetivo todavia (ej. crear uno nuevo).
+async function checkCanManageTechnicians(): Promise<{ success: true; companyId: string } | { success: false; message: string }> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { success: false, message: "No autenticado" }
+
+  const { data: callerProfile } = await supabase
+    .from("user_profiles")
+    .select("role, company_id")
+    .eq("id", user.id)
+    .single()
+
+  if (!callerProfile || (callerProfile.role !== "company_admin" && callerProfile.role !== "global_admin")) {
+    return { success: false, message: "No tienes permisos para realizar esta acción." }
+  }
+  if (!callerProfile.company_id) return { success: false, message: "No se pudo obtener la empresa del usuario" }
+
+  return { success: true, companyId: callerProfile.company_id }
+}
+
 // Función auxiliar para verificar permisos de admin global
 async function checkGlobalAdminRole() {
   try {
@@ -749,6 +818,9 @@ export async function createTechnician(data: {
     if (!profile || !profile.company_id) {
       return { success: false, message: "No se pudo obtener la empresa del usuario" }
     }
+    if (profile.role !== "company_admin" && profile.role !== "global_admin") {
+      return { success: false, message: "No tienes permisos para realizar esta acción." }
+    }
 
     // Check if email already exists
     const { data: existingUser } = await adminClient.auth.admin.listUsers()
@@ -840,6 +912,9 @@ export async function updateTechnician(
   try {
     console.log("[v0] updateTechnician called with:", { technicianId, hasSignature: !!data.signature })
 
+    const access = await checkTechnicianAccess(technicianId)
+    if (!access.success) return access
+
     const supabase = await createClient()
     const adminClient = createAdminClient()
 
@@ -850,18 +925,7 @@ export async function updateTechnician(
       }
     }
 
-    const {
-      data: { user },
-    } = await supabase.auth.getUser()
-    if (!user) {
-      return { success: false, message: "Usuario no autenticado" }
-    }
-
-    const { data: profile } = await supabase.from("user_profiles").select("company_id").eq("id", user.id).single()
-
-    if (!profile || !profile.company_id) {
-      return { success: false, message: "No se pudo obtener la empresa del usuario" }
-    }
+    const profile = { company_id: access.companyId }
 
     const { data: existingRut } = await supabase
       .from("user_profiles")
@@ -965,6 +1029,9 @@ export async function updateTechnician(
 // ELIMINAR TÉCNICO
 export async function deleteTechnician(technicianId: string): Promise<UserActionResult> {
   try {
+    const access = await checkTechnicianAccess(technicianId)
+    if (!access.success) return access
+
     const adminClient = createAdminClient()
 
     if (!adminClient) {
@@ -1027,6 +1094,9 @@ export async function createTechnicianWithValidation(data: {
 
     if (!profile || !profile.company_id) {
       return { success: false, message: "No se pudo obtener la empresa del usuario" }
+    }
+    if (profile.role !== "company_admin" && profile.role !== "global_admin") {
+      return { success: false, message: "No tienes permisos para realizar esta acción." }
     }
 
     // Get plan limits
