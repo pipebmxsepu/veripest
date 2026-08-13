@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { DashboardLayoutClient } from "./components/dashboard-layout-client"
 import { getPendingStockRequestsCount } from "@/actions/stock-requests"
+import { getPendingSupportTicketsCount } from "@/actions/support"
+import { getPendingPermissionRequestsCount } from "@/actions/permissions"
 import { isAttendanceEnabled } from "@/lib/plan-features"
 
 export default async function DashboardLayout({
@@ -85,9 +87,16 @@ export default async function DashboardLayout({
   }
 
   const pendingStockRequests = getPendingStockRequestsCount()
+  const pendingSupportTickets = getPendingSupportTicketsCount()
+  const pendingPermissionRequests = getPendingPermissionRequestsCount()
   const attendanceEnabled = profile.company_id ? isAttendanceEnabled(profile.company_id) : Promise.resolve(false)
 
-  const [pendingStock, attendance] = await Promise.all([pendingStockRequests, attendanceEnabled])
+  const [pendingStock, pendingSupport, pendingPermissions, attendance] = await Promise.all([
+    pendingStockRequests,
+    pendingSupportTickets,
+    pendingPermissionRequests,
+    attendanceEnabled,
+  ])
 
   return (
     <DashboardLayoutClient
@@ -95,6 +104,8 @@ export default async function DashboardLayout({
       profile={profile}
       company={company}
       pendingStockRequests={pendingStock}
+      pendingSupportTickets={pendingSupport}
+      pendingPermissionRequests={pendingPermissions}
       attendanceEnabled={attendance}
     >
       {children}

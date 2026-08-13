@@ -10,6 +10,37 @@ import type {
   SupportMetrics,
 } from "@/types/support"
 
+// ADMIN: Contar tickets de soporte abiertos de la empresa
+// (para badge en sidebar del admin -- mismo patron que
+// getPendingStockRequestsCount en actions/stock-requests.ts). Se apoya en
+// las RLS de support_tickets (acotadas por company_id) para no necesitar
+// filtrar manualmente por empresa.
+export async function getPendingSupportTicketsCount(): Promise<number> {
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return 0
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", user.id)
+    .single()
+
+  if (!profile?.company_id) return 0
+  if (!["company_admin", "global_admin"].includes(profile.role)) return 0
+
+  const { count } = await supabase
+    .from("support_tickets")
+    .select("id", { count: "exact", head: true })
+    .eq("company_id", profile.company_id)
+    .in("status", ["open", "in_progress"])
+
+  return count || 0
+}
+
 export async function getSupportTickets(filters?: SupportFilters): Promise<SupportTicket[]> {
   const supabase = await createClient()
 

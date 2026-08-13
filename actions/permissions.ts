@@ -5,6 +5,38 @@ import { isAttendanceEnabled } from "@/lib/plan-features"
 import type { PermissionRequest, PermissionType, PermissionStatus } from "@/types/attendance"
 import { countBusinessDays } from "@/lib/chilean-holidays"
 
+// ADMIN: Contar solicitudes de permiso/vacaciones pendientes
+// (para badge en sidebar del admin -- mismo patron que
+// getPendingStockRequestsCount en actions/stock-requests.ts)
+export async function getPendingPermissionRequestsCount(): Promise<number> {
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return 0
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", user.id)
+    .single()
+
+  if (!profile?.company_id) return 0
+  if (!["company_admin", "global_admin"].includes(profile.role)) return 0
+
+  const enabled = await isAttendanceEnabled(profile.company_id)
+  if (!enabled) return 0
+
+  const { count } = await supabase
+    .from("permission_requests")
+    .select("id", { count: "exact", head: true })
+    .eq("company_id", profile.company_id)
+    .eq("status", "pending")
+
+  return count || 0
+}
+
 export async function createPermissionRequest(data: {
   permission_type: PermissionType
   permission_date?: string

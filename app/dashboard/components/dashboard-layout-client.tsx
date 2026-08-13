@@ -46,6 +46,8 @@ interface DashboardLayoutClientProps {
   profile: any
   company: any
   pendingStockRequests?: number
+  pendingSupportTickets?: number
+  pendingPermissionRequests?: number
   attendanceEnabled?: boolean
 }
 
@@ -67,6 +69,8 @@ export function DashboardLayoutClient({
   profile,
   company,
   pendingStockRequests = 0,
+  pendingSupportTickets = 0,
+  pendingPermissionRequests = 0,
   attendanceEnabled = false,
 }: DashboardLayoutClientProps) {
   const pathname = usePathname()
@@ -103,9 +107,9 @@ export function DashboardLayoutClient({
     {
       title: "Sistema",
       items: [
-        { name: "Recursos Humanos", href: "/dashboard/hr", icon: Wrench },
+        { name: "Recursos Humanos", href: "/dashboard/hr", icon: Wrench, badge: pendingPermissionRequests },
         { name: "Reportes", href: "/dashboard/reports", icon: FileText },
-        { name: "Soporte", href: "/dashboard/support", icon: LifeBuoy },
+        { name: "Soporte", href: "/dashboard/support", icon: LifeBuoy, badge: pendingSupportTickets },
         { name: "Configuración", href: "/dashboard/settings", icon: Settings },
       ],
     },
