@@ -68,87 +68,57 @@ export function useAuthForm() {
     return emailValid && passwordValid
   }, [validateField])
 
-  const handleSubmit = useCallback(
-    async (onSuccess: (destination: string) => void) => {
-      console.log("[v0] === LOGIN FLOW START ===")
-      console.log("[v0] Login form submitted")
-      console.log("[v0] Form data:", { email: formData.email, hasPassword: !!formData.password })
+  const handleSubmit = useCallback(async () => {
+    if (!validateForm()) return
 
-      if (!validateForm()) {
-        console.log("[v0] Form validation failed", errors)
+    setIsLoading(true)
+    setErrors({})
+
+    try {
+      const supabase = await createClient()
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: formData.email,
+        password: formData.password,
+      })
+
+      if (error) {
+        setErrors({
+          general:
+            error.message === "Invalid login credentials"
+              ? "Credenciales incorrectas. Verifica tu email y contraseña."
+              : error.message,
+        })
+        setIsLoading(false)
         return
       }
 
-      console.log("[v0] Form validation passed")
-      setIsLoading(true)
-      setErrors({})
-
-      try {
-        console.log("[v0] Creating Supabase client...")
-        const supabase = await createClient()
-        console.log("[v0] Supabase client created successfully")
-
-        console.log("[v0] Attempting login with browser client...")
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: formData.email,
-          password: formData.password,
-        })
-
-        console.log("[v0] Login response received")
-
-        if (error) {
-          console.log("[v0] Login error:", error.message)
-          setErrors({
-            general:
-              error.message === "Invalid login credentials"
-                ? "Credenciales incorrectas. Verifica tu email y contraseña."
-                : error.message,
-          })
-          setIsLoading(false)
-          return
-        }
-
-        if (!data.user) {
-          console.log("[v0] No user returned after login")
-          setErrors({ general: "Error al iniciar sesión" })
-          setIsLoading(false)
-          return
-        }
-
-        console.log("[v0] Login successful, user ID:", data.user.id)
-
-        console.log("[v0] Fetching user profile...")
-        const { data: profile, error: profileError } = await supabase
-          .from("user_profiles")
-          .select("role")
-          .eq("id", data.user.id)
-          .single()
-
-        if (profileError || !profile) {
-          console.log("[v0] Error fetching profile:", profileError?.message)
-          setErrors({ general: "Error al obtener información del usuario" })
-          setIsLoading(false)
-          return
-        }
-
-        console.log("[v0] User role:", profile.role)
-
-        const destination = ROLE_REDIRECTS[profile.role as keyof typeof ROLE_REDIRECTS] || "/dashboard"
-        console.log("[v0] Redirecting to:", destination)
-
-        console.log("[v0] Waiting for cookie sync...")
-        await new Promise((resolve) => setTimeout(resolve, 500))
-        console.log("[v0] Cookie sync complete, executing redirect now")
-
-        window.location.href = destination
-      } catch (error) {
-        console.error("[v0] Unexpected error:", error)
-        setErrors({ general: "Error inesperado. Inténtalo nuevamente." })
+      if (!data.user) {
+        setErrors({ general: "Error al iniciar sesión" })
         setIsLoading(false)
+        return
       }
-    },
-    [formData, validateForm, errors],
-  )
+
+      const { data: profile, error: profileError } = await supabase
+        .from("user_profiles")
+        .select("role")
+        .eq("id", data.user.id)
+        .single()
+
+      if (profileError || !profile) {
+        setErrors({ general: "Error al obtener información del usuario" })
+        setIsLoading(false)
+        return
+      }
+
+      const destination = ROLE_REDIRECTS[profile.role as keyof typeof ROLE_REDIRECTS] || "/dashboard"
+      window.location.href = destination
+    } catch (error) {
+      console.error("Error inesperado al iniciar sesión:", error)
+      setErrors({ general: "Error inesperado. Inténtalo nuevamente." })
+      setIsLoading(false)
+    }
+  }, [formData, validateForm])
 
   return {
     formData,
