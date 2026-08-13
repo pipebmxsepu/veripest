@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { HRPageClient } from "./components/hr-page-client"
+import { toChileDateString } from "@/lib/attendance-calculations"
 
 export const dynamic = "force-dynamic"
 
@@ -18,7 +19,7 @@ export default async function HRPage() {
 
   if (!profile) redirect("/admin")
 
-  const today = new Date().toISOString().split("T")[0]
+  const today = toChileDateString(new Date().toISOString())
 
   return <HRPageClient companyId={profile.company_id} today={today} />
 }

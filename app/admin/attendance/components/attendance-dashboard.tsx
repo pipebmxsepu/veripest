@@ -22,7 +22,7 @@ import {
   MapPin,
 } from "lucide-react"
 import { getAllTechniciansAttendance } from "@/actions/attendance"
-import { format } from "date-fns"
+import { format, parseISO } from "date-fns"
 import { es } from "date-fns/locale"
 
 interface AttendanceDashboardProps {
@@ -65,9 +65,13 @@ export function AttendanceDashboard({ companyId, date: initialDate }: Attendance
   }, [fetchData])
 
   const navigateDate = (days: number) => {
-    const current = new Date(date)
+    // parseISO/format en vez de new Date()+toISOString(): un string de solo
+    // fecha ("2026-08-13") es interpretado como medianoche UTC por new Date(),
+    // asi que formatearlo en una zona horaria detras de UTC (ej. Chile) lo
+    // mostraba como el dia anterior.
+    const current = parseISO(date)
     current.setDate(current.getDate() + days)
-    setDate(current.toISOString().split("T")[0])
+    setDate(format(current, "yyyy-MM-dd"))
   }
 
   const metrics = {
@@ -102,7 +106,7 @@ export function AttendanceDashboard({ companyId, date: initialDate }: Attendance
             </Button>
             <div className="text-center">
               <p className="text-sm font-semibold capitalize">
-                {format(new Date(date), "EEEE d 'de' MMMM yyyy", { locale: es })}
+                {format(parseISO(date), "EEEE d 'de' MMMM yyyy", { locale: es })}
               </p>
             </div>
             <Button variant="outline" size="icon" onClick={() => navigateDate(1)}>
