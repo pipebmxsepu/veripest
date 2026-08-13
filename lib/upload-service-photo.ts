@@ -23,6 +23,21 @@ export async function uploadServicePhoto(
   return data?.publicUrl || null
 }
 
+export async function deleteServicePhoto(publicUrl: string): Promise<boolean> {
+  const marker = `/object/public/${BUCKET}/`
+  const idx = publicUrl.indexOf(marker)
+  if (idx === -1) return false
+  const path = publicUrl.slice(idx + marker.length)
+
+  const supabase = createClient()
+  const { error } = await supabase.storage.from(BUCKET).remove([path])
+  if (error) {
+    console.error("Photo delete failed:", error.message)
+    return false
+  }
+  return true
+}
+
 export async function uploadServicePhotoFromDataURL(
   serviceExecutionId: string,
   dataUrl: string,

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
+import { createAdminClient } from "@/lib/supabase/admin"
 
 export interface NotificationRecord {
   id: string
@@ -24,11 +25,25 @@ export async function notifyCompanyAdmins(
 ) {
   const supabase = await createClient()
 
-  const { data: admins } = await supabase
+  // Usa el cliente admin (service role) para esta consulta: cuando quien
+  // dispara el evento es un tecnico (solicitar stock, completar servicio),
+  // las policies RLS de user_profiles no le permiten ver las filas de otros
+  // usuarios -- ni siquiera las de los company_admin de su propia empresa.
+  // Con el cliente normal, esa consulta volvia vacia y la funcion salia en
+  // silencio sin crear ninguna notificacion, sin loggear error alguno.
+  const adminClient = createAdminClient()
+  const lookupClient = adminClient || supabase
+
+  const { data: admins, error: adminsError } = await lookupClient
     .from("user_profiles")
     .select("id")
     .eq("company_id", companyId)
     .eq("role", "company_admin")
+
+  if (adminsError) {
+    console.error("[notifications] Error fetching company admins:", adminsError.message)
+    return { success: false, error: adminsError.message }
+  }
 
   if (!admins || admins.length === 0) return { success: true }
 

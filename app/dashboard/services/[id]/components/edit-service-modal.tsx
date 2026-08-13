@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select"
 import { Loader2, PencilLine, Sparkles, Check, X, Plus, AlertTriangle, CheckCircle2, Bell } from "lucide-react"
 import { updateServiceAdmin, updateServiceCategories } from "@/actions/services"
-import { updateDeviceInspectionAdmin, addManualDeviceInspection, getExecutionInspectionsForAdmin } from "@/actions/service-execution"
+import { updateDeviceInspectionAdmin, addManualDeviceInspection, getExecutionInspectionsForAdmin, getDeviceFormFields } from "@/actions/service-execution"
 import { getTechnicians } from "@/actions/users"
 import { correctSpanishText } from "@/actions/ai-correction"
 import { checkTechnicianAvailability } from "@/actions/check-availability"
@@ -30,6 +30,8 @@ import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { cn } from "@/lib/utils"
+import { renderDeviceInspectionField, GROUP_LABELS, setFieldWithTriggers, getMissingRequiredLabels } from "@/lib/device-inspection-widgets"
+import type { DeviceFormField } from "@/types/service-execution"
 
 interface InspectionEdit {
   id: string
@@ -39,6 +41,11 @@ interface InspectionEdit {
   customData: Record<string, unknown>
   observations: string
   baitGramsUsed: number
+  isAreaTreatment: boolean
+  areaServiceTypeId: string | null
+  deviceTypeId: string | null
+  requiresBait?: boolean
+  category: string | null
 }
 
 interface EditServiceModalProps {
@@ -53,6 +60,9 @@ interface EditServiceModalProps {
     observations?: string
     recommendations?: string
     work_description?: string
+    actual_start_time?: string
+    actual_end_time?: string
+    after_photos?: string[]
     special_instructions?: string
     status?: string
     scheduled_date?: string
@@ -65,6 +75,7 @@ interface EditServiceModalProps {
     client_position?: string
     representative_email?: string
     client_signature_url?: string
+    original_signature_url?: string
     inspections?: any[]
     service_categories?: string[]
     service_category_names?: string[]
@@ -78,6 +89,16 @@ interface EditServiceModalProps {
 }
 
 import { fieldLabel } from "@/lib/utils/field-labels"
+
+// Convierte un timestamp ISO a formato "yyyy-MM-ddTHH:mm" en hora local, el
+// formato que espera un input datetime-local.
+function toDatetimeLocalValue(iso?: string | null): string {
+  if (!iso) return ""
+  const d = new Date(iso)
+  if (isNaN(d.getTime())) return ""
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
 
 export function EditServiceModal({ open, onClose, onSuccess, service }: EditServiceModalProps) {
   const [technicians, setTechnicians] = useState<any[]>([])
@@ -103,6 +124,12 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
     return (service.observations ?? "").replace(/\n?Correo representante:\s*[^\n]*/gi, "").trim()
   })
   const [recommendations, setRecommendations] = useState(service.recommendations ?? "")
+  const [workDescription, setWorkDescription] = useState(service.work_description ?? "")
+  const [startedAt, setStartedAt] = useState(toDatetimeLocalValue(service.actual_start_time))
+  const [completedAt, setCompletedAt] = useState(toDatetimeLocalValue(service.actual_end_time))
+  const [photos, setPhotos] = useState<string[]>(service.after_photos ?? [])
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const [deletingPhoto, setDeletingPhoto] = useState<string | null>(null)
 
   // Tab 3 — Representante
   const [clientNameSigned, setClientNameSigned] = useState(service.client_name_signed ?? "")
@@ -114,6 +141,7 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
     return match?.[1]?.trim() ?? service.client_contact_email ?? ""
   })
   const [signatureUrl, setSignatureUrl] = useState(service.client_signature_url ?? "")
+  const [uploadingSignature, setUploadingSignature] = useState(false)
 
   // Tab 2 — AI correction state
   const [correctingObs, setCorrectingObs] = useState(false)
@@ -138,6 +166,8 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
   const [newUnitObs, setNewUnitObs] = useState("")
   const [newUnitBait, setNewUnitBait] = useState("")
   const [addingUnit, setAddingUnit] = useState(false)
+  const [fieldSchemas, setFieldSchemas] = useState<Record<string, DeviceFormField[]>>({})
+  const [unitFilter, setUnitFilter] = useState<string>("all")
 
   // Tab — Servicios (categorías)
   const SERVICE_CATEGORY_LABELS: Record<string, string> = {
@@ -182,6 +212,10 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
     setInfestationGrade(service.infestation_grade ?? "")
     setObservations((service.observations ?? "").replace(/\n?Correo representante:\s*[^\n]*/gi, "").trim())
     setRecommendations(service.recommendations ?? "")
+    setWorkDescription(service.work_description ?? "")
+    setStartedAt(toDatetimeLocalValue(service.actual_start_time))
+    setCompletedAt(toDatetimeLocalValue(service.actual_end_time))
+    setPhotos(service.after_photos ?? [])
     setClientNameSigned(service.client_name_signed ?? "")
     setClientRut(service.client_rut ?? "")
     setClientPosition(service.client_position ?? "")
@@ -200,17 +234,54 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
       const map: Record<string, InspectionEdit> = {}
       for (const insp of inspections) {
         const device = insp.client_location_devices
+        const isAreaTreatment = !device && !!insp.area_service_type_id
         map[insp.id] = {
           id: insp.id,
           deviceNumber: device?.device_number ?? "—",
-          deviceName: device?.device_name ?? device?.device_types?.name ?? "Dispositivo",
+          deviceName: isAreaTreatment
+            ? insp.service_types?.name ?? "Tratamiento de área"
+            : device?.device_name ?? device?.device_types?.name ?? "Dispositivo",
           zone: device?.location_zones?.name,
           customData: { ...(insp.custom_data ?? {}) },
           observations: insp.observations ?? insp.custom_data?.observaciones ?? "",
           baitGramsUsed: insp.bait_grams_used ?? 0,
+          isAreaTreatment,
+          areaServiceTypeId: insp.area_service_type_id ?? null,
+          deviceTypeId: device?.device_types?.id ?? null,
+          requiresBait: device?.device_types?.requires_bait,
+          category: isAreaTreatment
+            ? insp.service_types?.category ?? null
+            : device?.device_types?.service_category ?? null,
         }
       }
       setInspEdits(map)
+      setUnitFilter("all")
+
+      // Trae el esquema real de campos (el mismo que usa el tecnico) por cada
+      // combinacion unica de tipo de dispositivo / categoria de area, para que
+      // el editor de unidades renderice exactamente los mismos controles.
+      const uniqueKeys = new Map<string, { deviceTypeId: string; deviceName: string; requiresBait?: boolean; category: string }>()
+      for (const insp of Object.values(map)) {
+        const key = insp.deviceTypeId ?? `area:${insp.category ?? ""}`
+        if (!uniqueKeys.has(key)) {
+          uniqueKeys.set(key, {
+            deviceTypeId: insp.deviceTypeId ?? "",
+            deviceName: insp.deviceName,
+            requiresBait: insp.requiresBait,
+            category: insp.category ?? "",
+          })
+        }
+      }
+      Promise.all(
+        Array.from(uniqueKeys.entries()).map(([key, info]) =>
+          getDeviceFormFields(info.deviceTypeId, info.deviceName, info.requiresBait, info.category).then((res) => [
+            key,
+            res.success ? res.data ?? [] : [],
+          ] as const)
+        )
+      ).then((results) => {
+        setFieldSchemas(Object.fromEntries(results))
+      })
     }
 
     if (service.inspections?.length) {
@@ -319,10 +390,15 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
         special_instructions: specialInstructions,
         observations,
         recommendations,
+        work_description: workDescription,
+        started_at: startedAt ? new Date(startedAt).toISOString() : undefined,
+        completed_at: completedAt ? new Date(completedAt).toISOString() : undefined,
+        after_photos: photos,
         client_name_signed: clientNameSigned,
         client_rut: clientRut,
         client_position: clientPosition,
         representative_email: representativeEmail,
+        client_signature_url: signatureUrl || null,
         requires_reminder: editRequiresReminder,
         reminder_days_before: editRequiresReminder ? Number(editReminderDays) : null,
         pest_species: pestSpecies,
@@ -343,6 +419,7 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
             insp.customData.gramos_cebo_1 != null || insp.customData.gramos_cebo_2 != null
               ? Number(insp.customData.gramos_cebo_1 ?? 0) + Number(insp.customData.gramos_cebo_2 ?? 0)
               : insp.baitGramsUsed,
+          ...(insp.isAreaTreatment && insp.areaServiceTypeId ? { area_service_type_id: insp.areaServiceTypeId } : {}),
         })
       )
       if (inspPromises.length) {
@@ -691,6 +768,39 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
               </p>
             ) : (
               <>
+                {/* Real execution time */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Inicio real</Label>
+                    <Input
+                      type="datetime-local"
+                      value={startedAt}
+                      onChange={(e) => setStartedAt(e.target.value)}
+                      className="text-sm"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Fin real</Label>
+                    <Input
+                      type="datetime-local"
+                      value={completedAt}
+                      onChange={(e) => setCompletedAt(e.target.value)}
+                      className="text-sm"
+                    />
+                  </div>
+                </div>
+
+                {/* Work performed */}
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Trabajo realizado</Label>
+                  <Textarea
+                    value={workDescription}
+                    onChange={(e) => setWorkDescription(e.target.value)}
+                    placeholder="Describe el trabajo realizado..."
+                    className="text-sm resize-none h-24"
+                  />
+                </div>
+
                 {/* Observations (= what the technician did) with AI correction */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
@@ -809,6 +919,73 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                     className="text-sm resize-none h-20"
                   />
                 </div>
+
+                {/* Service photos */}
+                <div className="space-y-2">
+                  <Label className="text-xs text-muted-foreground">Fotos del servicio</Label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {photos.map((url, i) => (
+                      <div key={url + i} className="relative group">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={url}
+                          alt={`Foto ${i + 1}`}
+                          className="rounded-lg border border-border/50 object-cover w-full h-20"
+                        />
+                        <button
+                          type="button"
+                          disabled={deletingPhoto === url}
+                          onClick={async () => {
+                            setDeletingPhoto(url)
+                            try {
+                              const { deleteServicePhoto } = await import("@/lib/upload-service-photo")
+                              await deleteServicePhoto(url)
+                            } finally {
+                              setPhotos((prev) => prev.filter((_, idx) => idx !== i))
+                              setDeletingPhoto(null)
+                            }
+                          }}
+                          className="absolute top-1 right-1 rounded-full bg-black/60 text-white p-0.5 opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-100"
+                          title="Eliminar foto"
+                        >
+                          {deletingPhoto === url ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
+                        </button>
+                      </div>
+                    ))}
+                    <label
+                      className={cn(
+                        "flex flex-col items-center justify-center gap-1 h-20 rounded-lg border-2 border-dashed text-muted-foreground text-xs cursor-pointer hover:border-primary/50 hover:text-foreground transition-colors",
+                        uploadingPhoto && "opacity-50 pointer-events-none"
+                      )}
+                    >
+                      {uploadingPhoto ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                      Agregar
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        disabled={uploadingPhoto || !service.execution_id}
+                        onChange={async (e) => {
+                          const files = Array.from(e.target.files ?? [])
+                          e.target.value = ""
+                          if (!files.length || !service.execution_id) return
+                          setUploadingPhoto(true)
+                          try {
+                            const { uploadServicePhoto } = await import("@/lib/upload-service-photo")
+                            for (const file of files) {
+                              const url = await uploadServicePhoto(service.execution_id, file)
+                              if (url) setPhotos((prev) => [...prev, url])
+                              else toast.error(`No se pudo subir ${file.name}`)
+                            }
+                          } finally {
+                            setUploadingPhoto(false)
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
               </>
             )}
           </TabsContent>
@@ -877,19 +1054,30 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                   </div>
                 </div>
 
-                {/* Signature — preview with delete option */}
+                {/* Signature — preview, replace, delete, revert to original */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <Label className="text-xs text-muted-foreground">Firma del representante</Label>
-                    {signatureUrl && (
-                      <button
-                        type="button"
-                        className="text-xs text-destructive hover:underline flex items-center gap-1"
-                        onClick={() => setSignatureUrl("")}
-                      >
-                        <X className="h-3 w-3" /> Eliminar firma
-                      </button>
-                    )}
+                    <div className="flex items-center gap-3">
+                      {service.original_signature_url && signatureUrl !== service.original_signature_url && (
+                        <button
+                          type="button"
+                          className="text-xs text-primary hover:underline flex items-center gap-1"
+                          onClick={() => setSignatureUrl(service.original_signature_url ?? "")}
+                        >
+                          Revertir a firma original
+                        </button>
+                      )}
+                      {signatureUrl && (
+                        <button
+                          type="button"
+                          className="text-xs text-destructive hover:underline flex items-center gap-1"
+                          onClick={() => setSignatureUrl("")}
+                        >
+                          <X className="h-3 w-3" /> Eliminar firma
+                        </button>
+                      )}
+                    </div>
                   </div>
                   {signatureUrl ? (
                     <div className="border rounded-xl bg-white p-3 flex justify-center">
@@ -905,6 +1093,42 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                       <p className="text-xs">Sin firma registrada</p>
                       <p className="text-[11px]">La firma se captura en el dispositivo del técnico durante la ejecución.</p>
                     </div>
+                  )}
+                  <label
+                    className={cn(
+                      "flex items-center justify-center gap-1.5 h-9 rounded-lg border-2 border-dashed text-muted-foreground text-xs cursor-pointer hover:border-primary/50 hover:text-foreground transition-colors",
+                      uploadingSignature && "opacity-50 pointer-events-none"
+                    )}
+                  >
+                    {uploadingSignature ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                    {signatureUrl ? "Reemplazar firma" : "Subir firma"}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      disabled={uploadingSignature || !service.execution_id}
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0]
+                        e.target.value = ""
+                        if (!file || !service.execution_id) return
+                        setUploadingSignature(true)
+                        try {
+                          const { uploadServicePhoto } = await import("@/lib/upload-service-photo")
+                          const url = await uploadServicePhoto(service.execution_id, file)
+                          if (url) setSignatureUrl(url)
+                          else toast.error("No se pudo subir la firma")
+                        } finally {
+                          setUploadingSignature(false)
+                        }
+                      }}
+                    />
+                  </label>
+                  {service.original_signature_url && (
+                    <p className="text-[11px] text-muted-foreground">
+                      {signatureUrl === service.original_signature_url
+                        ? "Esta es la firma original registrada por el cliente."
+                        : "La firma original del cliente queda respaldada y se puede restaurar en cualquier momento."}
+                    </p>
                   )}
                 </div>
               </>
@@ -976,6 +1200,10 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                                   customData: {},
                                   observations: newUnitObs,
                                   baitGramsUsed: newUnitBait ? Number(newUnitBait) : 0,
+                                  isAreaTreatment: false,
+                                  areaServiceTypeId: null,
+                                  deviceTypeId: null,
+                                  category: null,
                                 },
                               }))
                               setNewUnitName(""); setNewUnitNumber(""); setNewUnitZone(""); setNewUnitObs(""); setNewUnitBait("")
@@ -998,6 +1226,43 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                   </Button>
                 )}
 
+              {hasInspections && (() => {
+                // Categorías presentes entre las unidades registradas -- para
+                // poder filtrar "presiona Desratización y solo ve esas unidades".
+                const presentCategories = Array.from(
+                  new Set(Object.values(inspEdits).map((i) => i.category).filter((c): c is string => !!c))
+                )
+                if (presentCategories.length < 2) return null
+                return (
+                  <div className="flex flex-wrap gap-1.5 pb-1">
+                    <button
+                      type="button"
+                      onClick={() => setUnitFilter("all")}
+                      className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                        unitFilter === "all" ? "bg-[#2c3e50] text-white border-[#2c3e50]" : "border-border text-muted-foreground hover:border-[#2c3e50]/50"
+                      }`}
+                    >
+                      Todos ({Object.keys(inspEdits).length})
+                    </button>
+                    {presentCategories.map((cat) => {
+                      const count = Object.values(inspEdits).filter((i) => i.category === cat).length
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => setUnitFilter(cat)}
+                          className={`px-3 py-1 rounded-full text-xs font-medium border transition-colors ${
+                            unitFilter === cat ? "bg-[#2c3e50] text-white border-[#2c3e50]" : "border-border text-muted-foreground hover:border-[#2c3e50]/50"
+                          }`}
+                        >
+                          {SERVICE_CATEGORY_LABELS[cat] ?? cat} ({count})
+                        </button>
+                      )
+                    })}
+                  </div>
+                )
+              })()}
+
               {!hasInspections ? (
                 <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground">
                   <p className="text-sm font-medium">Sin unidades registradas</p>
@@ -1005,90 +1270,135 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                 </div>
               ) : (
               <div className="space-y-4">
-                {Object.values(inspEdits).map((insp) => (
+                {Object.values(inspEdits)
+                  .filter((insp) => unitFilter === "all" || insp.category === unitFilter)
+                  .map((insp) => (
                   <div key={insp.id} className="border rounded-lg p-4 space-y-3">
                     {/* Device header */}
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold">#{insp.deviceNumber} — {insp.deviceName}</span>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-sm font-semibold">
+                        {insp.isAreaTreatment
+                          ? allServiceTypes.find((st) => st.id === insp.areaServiceTypeId)?.name ?? insp.deviceName
+                          : `#${insp.deviceNumber} — ${insp.deviceName}`}
+                      </span>
                       {insp.zone && (
                         <span className="text-xs text-muted-foreground bg-muted px-2 py-0.5 rounded-full">{insp.zone}</span>
                       )}
+                      {insp.isAreaTreatment && (
+                        <div className="flex items-center gap-1.5 ml-auto">
+                          <Label className="text-[11px] text-muted-foreground">Tipo de servicio</Label>
+                          <Select
+                            value={insp.areaServiceTypeId ?? ""}
+                            onValueChange={(v) =>
+                              setInspEdits((prev) => ({
+                                ...prev,
+                                [insp.id]: { ...prev[insp.id], areaServiceTypeId: v },
+                              }))
+                            }
+                          >
+                            <SelectTrigger className="h-7 text-xs w-44">
+                              <SelectValue placeholder="Sin asignar" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {allServiceTypes.map((st) => (
+                                <SelectItem key={st.id} value={st.id}>
+                                  {st.name} <span className="text-muted-foreground">({SERVICE_CATEGORY_LABELS[st.category] ?? st.category})</span>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
                     </div>
 
-                    {/* Custom data fields */}
-                    <div className="grid grid-cols-2 gap-3">
-                      {Object.entries(insp.customData)
-                        .filter(([key]) => key !== "observaciones")
-                        .map(([key, value]) => {
-                          const isBoolean = typeof value === "boolean"
-                          const isNumber = typeof value === "number"
-                          const isArray = Array.isArray(value)
-                          return (
-                            <div key={key} className="space-y-1">
-                              <Label className="text-[11px] text-muted-foreground">{fieldLabel(key)}</Label>
-                              {isBoolean ? (
-                                <Select
-                                  value={insp.customData[key] ? "true" : "false"}
-                                  onValueChange={(v) =>
-                                    setInspEdits((prev) => ({
-                                      ...prev,
-                                      [insp.id]: {
-                                        ...prev[insp.id],
-                                        customData: { ...prev[insp.id].customData, [key]: v === "true" },
-                                      },
-                                    }))
-                                  }
-                                >
-                                  <SelectTrigger className="h-8 text-xs">
-                                    <SelectValue />
-                                  </SelectTrigger>
-                                  <SelectContent>
-                                    <SelectItem value="true">Sí</SelectItem>
-                                    <SelectItem value="false">No</SelectItem>
-                                  </SelectContent>
-                                </Select>
-                              ) : isNumber ? (
-                                <Input
-                                  type="number"
-                                  value={insp.customData[key] as number}
-                                  className="h-8 text-xs"
-                                  onChange={(e) =>
-                                    setInspEdits((prev) => ({
-                                      ...prev,
-                                      [insp.id]: {
-                                        ...prev[insp.id],
-                                        customData: { ...prev[insp.id].customData, [key]: Number(e.target.value) },
-                                      },
-                                    }))
-                                  }
-                                />
-                              ) : isArray ? (
-                                <div className="flex flex-wrap gap-1 p-2 border rounded-md bg-muted/30 min-h-[32px]">
-                                  {value.map((item, i) => (
-                                    <span key={i} className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-[#1b263b]/10 text-[#1b263b]">
-                                      {String(item)}
-                                    </span>
-                                  ))}
-                                </div>
-                              ) : (
-                                <Input
-                                  value={insp.customData[key] as string}
-                                  className="h-8 text-xs"
-                                  onChange={(e) =>
-                                    setInspEdits((prev) => ({
-                                      ...prev,
-                                      [insp.id]: {
-                                        ...prev[insp.id],
-                                        customData: { ...prev[insp.id].customData, [key]: e.target.value },
-                                      },
-                                    }))
-                                  }
-                                />
+                    {/* Custom data fields — mismo esquema y widgets que ve el técnico */}
+                    {(() => {
+                      const schemaKey = insp.deviceTypeId ?? `area:${insp.category ?? ""}`
+                      const schema = fieldSchemas[schemaKey]
+
+                      const setCustomField = (fieldName: string, value: unknown) => {
+                        setInspEdits((prev) => ({
+                          ...prev,
+                          [insp.id]: {
+                            ...prev[insp.id],
+                            customData: schema
+                              ? setFieldWithTriggers(schema, prev[insp.id].customData, fieldName, value)
+                              : { ...prev[insp.id].customData, [fieldName]: value },
+                          },
+                        }))
+                      }
+
+                      if (!schema || schema.length === 0) {
+                        // Sin esquema (aun cargando, o unidad agregada manualmente sin
+                        // tipo real): editor genérico como respaldo, por campo.
+                        return (
+                          <div className="grid grid-cols-2 gap-3">
+                            {Object.entries(insp.customData)
+                              .filter(([key]) => key !== "observaciones")
+                              .map(([key, value]) => {
+                                const isBoolean = typeof value === "boolean"
+                                const isNumber = typeof value === "number"
+                                const isArray = Array.isArray(value)
+                                return (
+                                  <div key={key} className="space-y-1">
+                                    <Label className="text-[11px] text-muted-foreground">{fieldLabel(key)}</Label>
+                                    {isBoolean ? (
+                                      <Select value={value ? "true" : "false"} onValueChange={(v) => setCustomField(key, v === "true")}>
+                                        <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                                        <SelectContent>
+                                          <SelectItem value="true">Sí</SelectItem>
+                                          <SelectItem value="false">No</SelectItem>
+                                        </SelectContent>
+                                      </Select>
+                                    ) : isNumber ? (
+                                      <Input type="number" value={value as number} className="h-8 text-xs" onChange={(e) => setCustomField(key, Number(e.target.value))} />
+                                    ) : isArray ? (
+                                      <div className="flex flex-wrap gap-1 p-2 border rounded-md bg-muted/30 min-h-[32px]">
+                                        {(value as unknown[]).map((item, i) => (
+                                          <span key={i} className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-[#1b263b]/10 text-[#1b263b]">
+                                            {String(item)}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    ) : (
+                                      <Input value={value as string} className="h-8 text-xs" onChange={(e) => setCustomField(key, e.target.value)} />
+                                    )}
+                                  </div>
+                                )
+                              })}
+                          </div>
+                        )
+                      }
+
+                      const missing = getMissingRequiredLabels(schema, insp.customData)
+                      const groups: Record<string, DeviceFormField[]> = {}
+                      for (const f of schema) {
+                        if (["producto_usado", "producto_utilizado", "producto_cebo", "producto_cebo_1"].includes(f.field_name)) continue
+                        const g = f.display_group ?? "otros"
+                        if (!groups[g]) groups[g] = []
+                        groups[g].push(f)
+                      }
+
+                      return (
+                        <div className="space-y-4">
+                          {missing.length > 0 && (
+                            <p className="text-[11px] text-amber-600 flex items-center gap-1">
+                              <AlertTriangle className="h-3 w-3" /> Falta completar: {missing.join(", ")}
+                            </p>
+                          )}
+                          {Object.entries(groups).map(([group, groupFields]) => (
+                            <div key={group} className="space-y-3">
+                              {GROUP_LABELS[group] && (
+                                <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">{GROUP_LABELS[group]}</p>
                               )}
+                              <div className="grid grid-cols-2 gap-3">
+                                {groupFields.map((f) => renderDeviceInspectionField(f, insp.customData, setCustomField))}
+                              </div>
                             </div>
-                          )
-                        })}
-                    </div>
+                          ))}
+                        </div>
+                      )
+                    })()}
 
                     {/* Observations + grams */}
                     <div className="grid grid-cols-2 gap-3">

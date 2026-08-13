@@ -756,28 +756,18 @@ export async function createWarehouseTransfer(transferData: {
     return { success: false, error: transferError.message }
   }
 
-  // Update stock based on transfer type
+  // Update stock based on transfer type.
+  //
+  // main_to_technician y technician_to_main: el trigger de BD
+  // (process_warehouse_transfer, disparado por el INSERT en warehouse_transfers
+  // de arriba) ya hace TODO el movimiento de stock para estos dos tipos --
+  // tanto main_warehouse_stock como technician_warehouse_stock. Este codigo
+  // volvia a aplicar el mismo movimiento manualmente, duplicando cada
+  // transferencia (ej. aprobar una solicitud de 100 unidades restaba 200 de
+  // la bodega principal). Solo se deja el registro de movimiento (auditoria)
+  // y, para technician_to_technician, el manejo manual sigue siendo
+  // necesario porque el trigger no cubre ese caso.
   if (transferData.transfer_type === "main_to_technician") {
-    // Decrease main warehouse stock
-    const { data: product } = await supabase
-      .from("inventory_products")
-      .select("main_warehouse_stock")
-      .eq("id", transferData.product_id)
-      .single()
-
-    if (product) {
-      await supabase
-        .from("inventory_products")
-        .update({
-          main_warehouse_stock: (product.main_warehouse_stock || 0) - transferData.quantity,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", transferData.product_id)
-    }
-
-    // Technician warehouse stock is auto-updated by DB trigger (trigger_process_warehouse_transfer)
-
-    // Create movement record
     await createInventoryMovement({
       product_id: transferData.product_id,
       movement_type: "transfer_out",
@@ -786,42 +776,6 @@ export async function createWarehouseTransfer(transferData: {
       notes: `Transferencia a bodega de técnico`,
     })
   } else if (transferData.transfer_type === "technician_to_main") {
-    // Decrease technician warehouse stock
-    if (transferData.from_warehouse_id) {
-      const { data: existing } = await supabase
-        .from("technician_warehouse_stock")
-        .select("id, current_stock")
-        .eq("warehouse_id", transferData.from_warehouse_id)
-        .eq("product_id", transferData.product_id)
-        .maybeSingle()
-
-      if (existing) {
-        const newStock = Math.max(0, existing.current_stock - transferData.quantity)
-        await supabase
-          .from("technician_warehouse_stock")
-          .update({ current_stock: newStock, last_updated: new Date().toISOString() })
-          .eq("id", existing.id)
-      }
-    }
-
-    // Increase main warehouse stock
-    const { data: product } = await supabase
-      .from("inventory_products")
-      .select("main_warehouse_stock")
-      .eq("id", transferData.product_id)
-      .single()
-
-    if (product) {
-      await supabase
-        .from("inventory_products")
-        .update({
-          main_warehouse_stock: (product.main_warehouse_stock || 0) + transferData.quantity,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", transferData.product_id)
-    }
-
-    // Create movement record
     await createInventoryMovement({
       product_id: transferData.product_id,
       movement_type: "transfer_in",

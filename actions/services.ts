@@ -685,6 +685,7 @@ export async function getServiceById(serviceId: string) {
         execution_status,
         certificate_sent_to,
         client_signature_url,
+        original_signature_url,
         after_photos
       )
     `)
@@ -756,6 +757,7 @@ export async function getServiceById(serviceId: string) {
     execution_status: data.service_executions?.[0]?.execution_status,
     certificate_sent_to: data.service_executions?.[0]?.certificate_sent_to,
     client_signature_url: data.service_executions?.[0]?.client_signature_url,
+    original_signature_url: data.service_executions?.[0]?.original_signature_url,
     after_photos: data.service_executions?.[0]?.after_photos,
     device_count: 0,
     product_count: 0,
@@ -1016,11 +1018,15 @@ export async function updateServiceAdmin(
     observations?: string
     recommendations?: string
     work_description?: string
+    started_at?: string | null
+    completed_at?: string | null
+    after_photos?: string[]
     // Representative / client who signed
     client_name_signed?: string
     client_rut?: string
     client_position?: string
     representative_email?: string
+    client_signature_url?: string | null
     // Diagnóstico previo (para el certificado)
     pest_species?: string
     infestation_grade?: string
@@ -1074,10 +1080,20 @@ export async function updateServiceAdmin(
     if (updates.observations !== undefined)        execFields.observations = updates.observations
     if (updates.recommendations !== undefined)     execFields.recommendations = updates.recommendations
     if (updates.work_description !== undefined)    execFields.work_description = updates.work_description
+    if (updates.started_at !== undefined)          execFields.started_at = updates.started_at
+    if (updates.completed_at !== undefined)        execFields.completed_at = updates.completed_at
+    if (updates.started_at && updates.completed_at) {
+      const diffMinutes = Math.round(
+        (new Date(updates.completed_at).getTime() - new Date(updates.started_at).getTime()) / 60000,
+      )
+      execFields.actual_duration_minutes = diffMinutes >= 0 ? diffMinutes : null
+    }
+    if (updates.after_photos !== undefined)        execFields.after_photos = updates.after_photos
     if (updates.client_name_signed !== undefined)  execFields.client_name_signed = updates.client_name_signed
     if (updates.client_rut !== undefined)          execFields.client_rut = updates.client_rut
     if (updates.client_position !== undefined)     execFields.client_position = updates.client_position
     if (updates.representative_email !== undefined) execFields.representative_email = updates.representative_email
+    if (updates.client_signature_url !== undefined) execFields.client_signature_url = updates.client_signature_url
 
     if (Object.keys(execFields).length > 0) {
       const { error } = await supabase

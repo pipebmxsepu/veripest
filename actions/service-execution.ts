@@ -1330,7 +1330,7 @@ export async function completeServiceExecution(
   // Get start time to calculate duration
   const { data: execution } = await supabase
     .from("service_executions")
-    .select("started_at")
+    .select("started_at, original_signature_url")
     .eq("id", executionId)
     .single()
 
@@ -1348,6 +1348,11 @@ export async function completeServiceExecution(
       completed_at: completedAt,
       actual_duration_minutes: duration,
       client_signature_url: signatureData.signature_url,
+      // La firma original del cliente se guarda una sola vez, en la primera
+      // finalizacion, y nunca se vuelve a tocar aqui -- es la copia que el
+      // admin puede restaurar despues si edita/rompe client_signature_url
+      // por error.
+      ...(execution?.original_signature_url ? {} : { original_signature_url: signatureData.signature_url }),
       client_name_signed: signatureData.client_name,
       client_position: signatureData.client_position,
       client_satisfaction_rating: signatureData.satisfaction_rating,
@@ -1500,14 +1505,17 @@ export async function getExecutionInspectionsForAdmin(executionId: string) {
         device_types (
           id,
           name,
-          service_category
+          service_category,
+          requires_bait
         ),
         location_zones (
           name
         )
       ),
       service_types!device_inspections_area_service_type_id_fkey (
-        name
+        id,
+        name,
+        category
       )
     `)
     .eq("service_execution_id", executionId)
@@ -1526,6 +1534,10 @@ export async function updateDeviceInspectionAdmin(
     bait_grams_used?: number
     units_consumed?: number
     status?: string
+    // Reasigna a que tipo de servicio pertenece este registro -- solo valido
+    // para tratamientos de area (sin device_id), que es donde el tecnico
+    // puede haber elegido el tipo equivocado al registrar.
+    area_service_type_id?: string
   },
 ) {
   const supabase = await createClient()

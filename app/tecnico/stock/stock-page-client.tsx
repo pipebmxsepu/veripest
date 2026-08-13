@@ -214,9 +214,9 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
             </div>
             <div className="bg-white/10 rounded-xl p-3 text-center">
               <p className="text-2xl font-bold text-white">
-                {stock.filter((s) => s.current_stock <= s.product.minimum_stock).length}
+                {stock.filter((s) => s.current_stock === 0).length}
               </p>
-              <p className="text-white/50 text-xs">Stock bajo</p>
+              <p className="text-white/50 text-xs">Sin stock</p>
             </div>
           </div>
         </div>
@@ -367,7 +367,7 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
               </div>
             ) : (
               filteredStock.map((item) => {
-                const isLow = item.current_stock <= item.product.minimum_stock
+                const isLow = item.current_stock === 0
                 return (
                   <div
                     key={item.id}
@@ -384,12 +384,9 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
                       <div className="flex items-center gap-2 mt-0.5">
                         {isLow && (
                           <span className="flex items-center gap-0.5 text-[10px] text-amber-600 font-medium">
-                            <AlertTriangle className="h-3 w-3" /> Stock bajo
+                            <AlertTriangle className="h-3 w-3" /> Sin stock
                           </span>
                         )}
-                        <span className="text-[10px] text-[#1b263b]/30">
-                          Mín: {item.product.minimum_stock} {item.product.storage_unit}
-                        </span>
                       </div>
                     </div>
                     <div className="text-right flex-shrink-0">

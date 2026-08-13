@@ -33,7 +33,7 @@ export async function POST(request: Request) {
     // Verify execution belongs to this user
     const { data: exec } = await supabase
       .from("service_executions")
-      .select("technician_id, started_at")
+      .select("technician_id, started_at, original_signature_url")
       .eq("id", execution_id)
       .single()
 
@@ -81,6 +81,9 @@ export async function POST(request: Request) {
         certificate_generated: false,
         certificate_sent_to: certificate_sent_to ?? null,
         client_signature_url: client_signature_url ?? null,
+        // Solo se graba una vez -- es la copia que el admin puede restaurar
+        // despues si edita/rompe client_signature_url por error.
+        ...(exec?.original_signature_url || !client_signature_url ? {} : { original_signature_url: client_signature_url }),
         after_photos: photo_urls ?? null,
       })
       .eq("id", execution_id)

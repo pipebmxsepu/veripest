@@ -85,8 +85,15 @@ export async function getTechnicianStock(technicianId: string): Promise<Technici
     const items: TechnicianStockItem[] = stockItems.map((item) => {
       const product = item.product as any
       const currentStock = item.current_stock || 0
-      const minStock = product?.minimum_stock || 0
 
+      // No existe un umbral de "minimo" propio de la bodega de cada tecnico
+      // -- product.minimum_stock es el punto de reorden de la bodega
+      // PRINCIPAL (el que usa Gastos/Inventario central), una escala
+      // totalmente distinta a lo que un tecnico lleva en su kit de campo.
+      // Compararlos generaba falsos positivos/negativos segun el producto
+      // (ej. un tecnico con 100 unidades marcado "stock bajo" porque el
+      // minimo central es mucho mayor). Sin un umbral valido por tecnico,
+      // solo se marca "bajo" cuando literalmente no queda nada.
       return {
         product_id: item.product_id,
         product_name: product?.name || "Producto",
@@ -94,7 +101,7 @@ export async function getTechnicianStock(technicianId: string): Promise<Technici
         current_stock: currentStock,
         application_unit: product?.application_unit || "unit",
         storage_unit: product?.storage_unit || "unit",
-        low_stock: currentStock <= minStock && currentStock > 0,
+        low_stock: currentStock === 0,
         estimated_services_remaining: Math.floor(currentStock / 100), // Estimate: 100 units per service average
       }
     })

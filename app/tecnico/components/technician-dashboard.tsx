@@ -395,10 +395,8 @@ export function TechnicianDashboard({
               <p className="text-white/50 text-xs">
                 {stockSummary
                   ? stockSummary.outOfStockProducts > 0
-                    ? `${stockSummary.outOfStockProducts} sin stock, ${stockSummary.lowStockProducts} bajo`
-                    : stockSummary.lowStockProducts > 0
-                      ? `${stockSummary.lowStockProducts} productos con stock bajo`
-                      : `${stockSummary.totalProducts} productos disponibles`
+                    ? `${stockSummary.outOfStockProducts} producto${stockSummary.outOfStockProducts !== 1 ? "s" : ""} sin stock`
+                    : `${stockSummary.totalProducts} productos disponibles`
                   : "Stock disponible"}
               </p>
             </div>
