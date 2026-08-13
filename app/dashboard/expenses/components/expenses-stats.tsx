@@ -24,8 +24,11 @@ export function ExpensesStats({ expenses }: ExpensesStatsProps) {
 
   const gastosVencidos = expensesList
     .filter((e) => {
-      if (e.payment_status !== "pending" || !e.payment_due_date) return false
-      return new Date(e.payment_due_date) < new Date()
+      // La columna real es due_date -- "payment_due_date" no existe en
+      // "expenses", asi que esta tarjeta mostraba $0 siempre aunque
+      // la tabla de abajo (que si usa due_date) mostrara gastos vencidos.
+      if (e.payment_status !== "pending" || !e.due_date) return false
+      return new Date(e.due_date) < new Date()
     })
     .reduce((sum, expense) => sum + Number(expense.total_amount), 0)
 
