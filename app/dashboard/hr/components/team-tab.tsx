@@ -12,6 +12,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog"
 import { useToast } from "@/components/ui/use-toast"
 import {
@@ -550,6 +551,10 @@ export function TeamTab({ companyId }: TeamTabProps) {
               <CalendarClock className="h-5 w-5" />
               Horario — {editingSchedule?.full_name}
             </DialogTitle>
+            <DialogDescription>
+              Este horario también se usa para la asignación automática de servicios y la
+              optimización de rutas de este técnico, no solo para el módulo de asistencia.
+            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 mt-4">

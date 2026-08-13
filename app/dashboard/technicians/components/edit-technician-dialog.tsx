@@ -181,6 +181,10 @@ export function EditTechnicianDialog({ technician, open, onOpenChange }: EditTec
             <p className="text-xs text-muted-foreground">
               Tiempo máximo de trabajo en terreno por día (ej: 420 = 7 horas)
             </p>
+            <p className="text-xs text-muted-foreground">
+              Se usa para la asignación automática de servicios y la optimización de rutas,
+              independiente del plan de tu empresa — no solo para el módulo de Recursos Humanos.
+            </p>
           </div>
 
           <div className="space-y-2">
