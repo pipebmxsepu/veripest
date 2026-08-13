@@ -38,12 +38,16 @@ export async function DashboardMetrics({ companyId }: DashboardMetricsProps) {
         .eq("company_id", companyId)
         .eq("is_active", true)
     ),
+    // client_locations no tiene columna company_id -- se acota por empresa a
+    // traves de clients.company_id. Antes esto consultaba una columna
+    // inexistente, el error quedaba atrapado por safeQuery() y la tarjeta
+    // mostraba "0" siempre, para cualquier empresa.
     safeQuery(
       supabase
         .from("client_locations")
-        .select("id", { count: "exact", head: true })
-        .eq("company_id", companyId)
+        .select("id, clients!inner(company_id)", { count: "exact", head: true })
         .eq("is_active", true)
+        .eq("clients.company_id", companyId)
     ),
     safeQuery(
       supabase
@@ -68,13 +72,16 @@ export async function DashboardMetrics({ companyId }: DashboardMetricsProps) {
         .eq("payment_status", "paid")
         .gte("payment_date", monthStart)
     ),
-    // Expenses this month
+    // Expenses this month -- la columna real es invoice_date (asi se guarda
+    // en actions/expenses.ts), no "expense_date": esa columna no existe en
+    // "expenses", asi que esta consulta tambien fallaba en silencio y la
+    // tarjeta mostraba "$0" siempre.
     safeQuery(
       supabase
         .from("expenses")
         .select("total_amount")
         .eq("company_id", companyId)
-        .gte("expense_date", monthStart)
+        .gte("invoice_date", monthStart)
     ),
     // Services pending validation
     safeQuery(
