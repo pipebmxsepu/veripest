@@ -1606,6 +1606,13 @@ export async function addManualDeviceInspection(
     bait_grams_used?: number
     status?: string
     custom_data?: Record<string, unknown>
+    // device_inspections exige exactamente uno de device_id/area_service_type_id
+    // (constraint device_inspections_device_or_area_chk). Una unidad agregada
+    // manualmente no tiene un device_id real, asi que necesita un tipo de
+    // servicio de area -- sin esto el insert siempre fallaba con un 23514 que
+    // ademas quedaba silencioso en la UI (el toast de error nunca llegaba a
+    // dispararse de forma confiable).
+    area_service_type_id: string
   },
 ) {
   "use server"
@@ -1615,6 +1622,7 @@ export async function addManualDeviceInspection(
     .from("device_inspections")
     .insert({
       service_execution_id: executionId,
+      area_service_type_id: fields.area_service_type_id,
       status: fields.status ?? "inspected",
       observations: fields.observations ?? null,
       bait_grams_used: fields.bait_grams_used ?? 0,

@@ -165,6 +165,7 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
   const [newUnitZone, setNewUnitZone] = useState("")
   const [newUnitObs, setNewUnitObs] = useState("")
   const [newUnitBait, setNewUnitBait] = useState("")
+  const [newUnitServiceTypeId, setNewUnitServiceTypeId] = useState("")
   const [addingUnit, setAddingUnit] = useState(false)
   const [fieldSchemas, setFieldSchemas] = useState<Record<string, DeviceFormField[]>>({})
   const [unitFilter, setUnitFilter] = useState<string>("all")
@@ -1169,6 +1170,21 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                         <Input type="number" min={0} value={newUnitBait} onChange={(e) => setNewUnitBait(e.target.value)} placeholder="0" className="text-sm" />
                       </div>
                       <div className="space-y-1 col-span-2">
+                        <Label className="text-xs text-muted-foreground">Tipo de servicio *</Label>
+                        <Select value={newUnitServiceTypeId} onValueChange={setNewUnitServiceTypeId}>
+                          <SelectTrigger className="text-sm">
+                            <SelectValue placeholder="Selecciona el tipo de servicio" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {allServiceTypes.map((st) => (
+                              <SelectItem key={st.id} value={st.id}>
+                                {st.name} <span className="text-muted-foreground">({SERVICE_CATEGORY_LABELS[st.category] ?? st.category})</span>
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-1 col-span-2">
                         <Label className="text-xs text-muted-foreground">Observaciones</Label>
                         <Textarea value={newUnitObs} onChange={(e) => setNewUnitObs(e.target.value)} placeholder="Observaciones de la unidad..." className="text-sm resize-none h-16" />
                       </div>
@@ -1181,9 +1197,9 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                         type="button"
                         size="sm"
                         className="bg-[#2c3e50] hover:bg-[#1e293b] text-white"
-                        disabled={addingUnit || !newUnitName.trim() || !service.execution_id}
+                        disabled={addingUnit || !newUnitName.trim() || !newUnitServiceTypeId || !service.execution_id}
                         onClick={async () => {
-                          if (!service.execution_id) return
+                          if (!service.execution_id || !newUnitServiceTypeId) return
                           setAddingUnit(true)
                           try {
                             const res = await addManualDeviceInspection(service.execution_id, {
@@ -1192,12 +1208,14 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                               zone: newUnitZone.trim() || undefined,
                               observations: newUnitObs.trim() || undefined,
                               bait_grams_used: newUnitBait ? Number(newUnitBait) : 0,
+                              area_service_type_id: newUnitServiceTypeId,
                             })
                             if (!res.success) {
                               toast.error(res.error ?? "Error al agregar unidad")
                             } else {
                               // Add to local inspEdits so it shows immediately
                               const tempId = res.id ?? `manual-${Date.now()}`
+                              const st = allServiceTypes.find((t) => t.id === newUnitServiceTypeId)
                               setInspEdits((prev) => ({
                                 ...prev,
                                 [tempId]: {
@@ -1208,13 +1226,13 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                                   customData: {},
                                   observations: newUnitObs,
                                   baitGramsUsed: newUnitBait ? Number(newUnitBait) : 0,
-                                  isAreaTreatment: false,
-                                  areaServiceTypeId: null,
+                                  isAreaTreatment: true,
+                                  areaServiceTypeId: newUnitServiceTypeId,
                                   deviceTypeId: null,
-                                  category: null,
+                                  category: st?.category ?? null,
                                 },
                               }))
-                              setNewUnitName(""); setNewUnitNumber(""); setNewUnitZone(""); setNewUnitObs(""); setNewUnitBait("")
+                              setNewUnitName(""); setNewUnitNumber(""); setNewUnitZone(""); setNewUnitObs(""); setNewUnitBait(""); setNewUnitServiceTypeId("")
                               setShowAddUnit(false)
                               toast.success("Unidad agregada")
                             }
@@ -1229,7 +1247,16 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
                     </div>
                   </div>
                 ) : (
-                  <Button type="button" variant="outline" size="sm" className="w-full gap-1.5" onClick={() => setShowAddUnit(true)}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full gap-1.5"
+                    onClick={() => {
+                      setNewUnitServiceTypeId((prev) => prev || selectedCategories[0] || "")
+                      setShowAddUnit(true)
+                    }}
+                  >
                     <Plus className="h-3.5 w-3.5" /> Agregar unidad manualmente
                   </Button>
                 )}
