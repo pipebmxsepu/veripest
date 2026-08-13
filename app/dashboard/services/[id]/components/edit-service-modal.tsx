@@ -200,7 +200,14 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
 
   useEffect(() => {
     if (!open) return
-    // Reset all fields to current service values
+    // Reset all fields to current service values.
+    //
+    // Depende de service.id, no del objeto `service` completo: page.tsx lo
+    // pasa como un literal `{...}` que se recrea en cada render del padre.
+    // Si este efecto dependiera del objeto entero, cualquier re-render del
+    // padre mientras el modal esta abierto (por ej. Fast Refresh en
+    // desarrollo, o una revalidacion en curso) lo reiniciaba de vuelta a la
+    // pestaña "Servicio" y pisaba cualquier cambio sin guardar del usuario.
     setActiveTab("servicio")
     setTechnicianId(service.technician_id ?? "")
     setScheduledDate(service.scheduled_date ?? "")
@@ -302,7 +309,8 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
       setTechnicians(Array.isArray(res) ? res : (res.data ?? []))
       setLoadingTechs(false)
     })
-  }, [open, service])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, service.id])
 
   // Check technician availability when fields change
   useEffect(() => {
