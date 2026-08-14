@@ -1,10 +1,10 @@
-<svg width="370" height="734" viewBox="0 0 370 734" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="370" height="734" fill="#0a0a0c" />
+<svg width="440" height="640" viewBox="0 0 440 640" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="440" height="640" fill="#0a0a0c" />
   <defs>
     <linearGradient id="ribbonBase" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#2c3339" />
-      <stop offset="30%" stop-color="#5b6b74" />
-      <stop offset="60%" stop-color="#9db1b6" />
+      <stop offset="28%" stop-color="#5b6b74" />
+      <stop offset="58%" stop-color="#9db1b6" />
       <stop offset="100%" stop-color="#d9f2ec" />
     </linearGradient>
     <linearGradient id="ribbonHighlight" x1="0" y1="0" x2="1" y2="0">
@@ -14,27 +14,27 @@
     </linearGradient>
   </defs>
   <path
-    d="M 260 70
-       C 150 60, 55 110, 60 190
-       C 65 265, 175 250, 245 275
-       C 330 305, 320 400, 225 420
-       C 140 438, 55 475, 90 555
-       C 115 615, 200 640, 175 690"
+    d="M 380 -20
+       C 220 -20, -20 60, -10 170
+       C 0 270, 200 250, 320 280
+       C 460 315, 450 440, 280 460
+       C 150 476, -20 520, 40 610
+       C 75 670, 220 700, 190 760"
     stroke="url(#ribbonBase)"
-    stroke-width="110"
+    stroke-width="160"
     stroke-linecap="round"
     stroke-linejoin="round"
     fill="none"
   />
   <path
-    d="M 260 70
-       C 150 60, 55 110, 60 190
-       C 65 265, 175 250, 245 275
-       C 330 305, 320 400, 225 420
-       C 140 438, 55 475, 90 555
-       C 115 615, 200 640, 175 690"
+    d="M 380 -20
+       C 220 -20, -20 60, -10 170
+       C 0 270, 200 250, 320 280
+       C 460 315, 450 440, 280 460
+       C 150 476, -20 520, 40 610
+       C 75 670, 220 700, 190 760"
     stroke="url(#ribbonHighlight)"
-    stroke-width="110"
+    stroke-width="160"
     stroke-linecap="round"
     stroke-linejoin="round"
     fill="none"
