@@ -53,7 +53,7 @@ export function RevenueTrendChart({ incomeData, expenseData, forecastAmount, for
 
   if (chartData.length === 0) {
     return (
-      <Card className="lg:col-span-2">
+      <Card className="min-w-0 lg:col-span-2">
         <CardHeader className="p-4 sm:p-6">
           <CardTitle className="text-base sm:text-lg">Tendencia Financiera</CardTitle>
           <CardDescription className="text-xs sm:text-sm">Ingresos, gastos y utilidad mensual</CardDescription>
@@ -66,7 +66,7 @@ export function RevenueTrendChart({ incomeData, expenseData, forecastAmount, for
   }
 
   return (
-    <Card className="lg:col-span-2">
+    <Card className="min-w-0 lg:col-span-2">
       <CardHeader className="p-4 sm:p-6">
         <CardTitle className="text-base sm:text-lg">Tendencia Financiera</CardTitle>
         <CardDescription className="text-xs sm:text-sm">

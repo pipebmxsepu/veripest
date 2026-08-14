@@ -71,7 +71,7 @@ export async function DashboardAnalytics({ companyId }: DashboardAnalyticsProps)
 
   return (
     <div className="space-y-4 lg:space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0">
         <KpiTrendCard
           label="Ingresos del Mes"
           value={`$${income.current.toLocaleString("es-CL")}`}
@@ -100,7 +100,7 @@ export async function DashboardAnalytics({ companyId }: DashboardAnalyticsProps)
         <RevenueForecastCard forecast={forecast} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
+      <div className="grid gap-4 lg:grid-cols-3 lg:gap-6 [&>*]:min-w-0">
         <RevenueTrendChart
           incomeData={incomeByMonth}
           expenseData={expensesByMonth}
@@ -110,7 +110,7 @@ export async function DashboardAnalytics({ companyId }: DashboardAnalyticsProps)
         <ServiceStatusChart data={statusDistribution} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
+      <div className="grid gap-4 lg:grid-cols-2 lg:gap-6 [&>*]:min-w-0">
         <ClientRanking clients={summary?.incomeByClient || []} />
         <TechnicianPerformanceChart data={technicianStats} />
       </div>
