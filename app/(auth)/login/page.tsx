@@ -81,24 +81,28 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
         {/* Mitad izquierda -- formulario */}
         <div className="flex w-full flex-col items-center justify-center px-6 py-10 lg:w-[58%] lg:px-14">
           <div className="w-full max-w-sm">
-            <div className="mb-7 flex items-center justify-center gap-2.5 lg:justify-start">
+            <div className="mb-6 flex justify-center lg:justify-start">
               {!logoError ? (
-                <Image
-                  src="/images/logo-icon.png"
-                  alt="VeriPest"
-                  width={44}
-                  height={44}
-                  className="h-11 w-11 rounded-xl object-contain"
-                  onError={handleLogoError}
-                />
+                <div className="relative h-14 w-44 overflow-hidden">
+                  <Image
+                    src="/images/logo-horizontal.png"
+                    alt="VeriPest"
+                    fill
+                    className="object-cover object-center"
+                    onError={handleLogoError}
+                    priority
+                  />
+                </div>
               ) : (
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#2c3e50]">
-                  <BugIcon className="h-5 w-5 text-white" />
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#2c3e50]">
+                    <BugIcon className="h-5 w-5 text-white" />
+                  </div>
+                  <span className="text-lg font-bold text-[#2c3e50]">
+                    Veri<span className="text-emerald-500">Pest</span>
+                  </span>
                 </div>
               )}
-              <span className="text-lg font-bold text-[#2c3e50]">
-                Veri<span className="text-emerald-500">Pest</span>
-              </span>
             </div>
             <LoginForm
               idSuffix="form"
