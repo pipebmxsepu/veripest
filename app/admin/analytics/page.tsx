@@ -22,7 +22,6 @@ import {
   LineChartIcon,
   InfoIcon,
   WrenchIcon,
-  StarIcon,
   CheckCircleIcon,
   ActivityIcon,
 } from "lucide-react"
@@ -461,17 +460,12 @@ export default function AnalyticsPage() {
                     <CardContent className="p-4">
                       <div className="flex items-center justify-between">
                         <div>
-                          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Satisfacción Cliente</p>
-                          <div className="flex items-center gap-1">
-                            <p className="text-2xl font-bold text-foreground">
-                              {servicesMetrics.clientSatisfaction.toFixed(1)}
-                            </p>
-                            <StarIcon className="h-5 w-5 text-yellow-500 fill-current" />
-                          </div>
+                          <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Empresas Activas</p>
+                          <p className="text-2xl font-bold text-foreground">{servicesMetrics.activeCompanies}</p>
                           <p className="text-xs text-orange-600 mt-1">{servicesMetrics.activeTechnicians} técnicos</p>
                         </div>
                         <div className="p-3 rounded-xl bg-yellow-500/20 dark:bg-yellow-500/10">
-                          <StarIcon className="h-6 w-6 text-yellow-600" />
+                          <BuildingIcon className="h-6 w-6 text-yellow-600" />
                         </div>
                       </div>
                     </CardContent>
@@ -524,7 +518,7 @@ export default function AnalyticsPage() {
                         Tendencia de Servicios
                       </CardTitle>
                       <CardDescription className="text-slate-600 dark:text-slate-400">
-                        Evolución mensual de servicios y satisfacción
+                        Evolución mensual de servicios
                       </CardDescription>
                     </CardHeader>
                     <CardContent>
@@ -586,8 +580,6 @@ export default function AnalyticsPage() {
                                   <p className="font-medium text-foreground">{company.name}</p>
                                   <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
                                     <span>{company.totalServices} servicios</span>
-                                    <span>•</span>
-                                    <span>{company.averageSatisfaction.toFixed(1)} ⭐</span>
                                   </div>
                                 </div>
                               </div>
@@ -637,18 +629,15 @@ export default function AnalyticsPage() {
                                 <div>
                                   <p className="font-medium text-foreground">{technician.name}</p>
                                   <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-                                    <span>{technician.completedServices} servicios</span>
+                                    <span>{technician.completedServices}/{technician.totalServices} servicios</span>
                                     <span>•</span>
-                                    <span>{technician.averageSatisfaction.toFixed(1)} ⭐</span>
+                                    <span>{technician.companyName}</span>
                                   </div>
                                 </div>
                               </div>
                               <div className="text-right">
                                 <p className="font-bold text-purple-600">
                                   ${technician.totalRevenue.toLocaleString("es-CL")}
-                                </p>
-                                <p className="text-xs text-slate-500 dark:text-slate-400">
-                                  {technician.efficiency.toFixed(1)} serv/h
                                 </p>
                               </div>
                             </div>

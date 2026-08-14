@@ -2,14 +2,45 @@
 
 import type React from "react"
 
-import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
-import { AdminSidebar } from "./admin-sidebar"
-import { Button } from "@/components/ui/button"
-import { createClient } from "@/lib/supabase/client"
-import { useRouter } from "next/navigation"
 import { useState } from "react"
+import { usePathname, useRouter } from "next/navigation"
+import Link from "next/link"
+import Image from "next/image"
+import { useTheme } from "next-themes"
+import { Button } from "@/components/ui/button"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import { createClient } from "@/lib/supabase/client"
 import { useToast } from "@/components/ui/use-toast"
-import { LogOut } from "lucide-react"
+import {
+  LayoutDashboard,
+  BarChart3,
+  PieChart,
+  Building2,
+  Users,
+  Package,
+  Boxes,
+  CreditCard,
+  FileText,
+  MessageSquare,
+  Settings,
+  Menu,
+  LogOut,
+  ChevronLeft,
+  ChevronRight,
+  Sun,
+  Moon,
+  ShieldCheck,
+  User,
+} from "lucide-react"
 
 interface AdminLayoutClientProps {
   children: React.ReactNode
@@ -17,17 +48,66 @@ interface AdminLayoutClientProps {
   profile: any
 }
 
+interface NavItem {
+  name: string
+  href: string
+  icon: React.ElementType
+}
+
+interface NavSection {
+  title: string
+  items: NavItem[]
+}
+
+// Mismo layout de panel flotante que el portal de empresa
+// (dashboard-layout-client.tsx) -- antes el admin global usaba el
+// componente generico de shadcn (Sidebar/SidebarProvider), con una
+// identidad visual completamente distinta al resto del sistema.
 export function AdminLayoutClient({ children, user, profile }: AdminLayoutClientProps) {
-  const [isSigningOut, setIsSigningOut] = useState(false)
+  const pathname = usePathname()
   const router = useRouter()
   const { toast } = useToast()
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const [isSigningOut, setIsSigningOut] = useState(false)
+  const { theme, setTheme } = useTheme()
+
+  const collapsed = isSidebarCollapsed
+  const isDark = theme === "dark"
+
+  const navigationSections: NavSection[] = [
+    {
+      title: "Principal",
+      items: [
+        { name: "Dashboard", href: "/admin", icon: LayoutDashboard },
+        { name: "Analytics", href: "/admin/analytics", icon: BarChart3 },
+        { name: "Estadísticas", href: "/admin/stats", icon: PieChart },
+      ],
+    },
+    {
+      title: "Gestión",
+      items: [
+        { name: "Empresas", href: "/admin/companies", icon: Building2 },
+        { name: "Recursos Humanos", href: "/admin/hr", icon: Users },
+        { name: "Planes", href: "/admin/plans", icon: Package },
+        { name: "Dispositivos", href: "/admin/device-types", icon: Boxes },
+        { name: "Facturación", href: "/admin/billing", icon: CreditCard },
+      ],
+    },
+    {
+      title: "Sistema",
+      items: [
+        { name: "Reportes", href: "/admin/reports", icon: FileText },
+        { name: "Soporte", href: "/admin/support", icon: MessageSquare },
+        { name: "Configuración", href: "/admin/settings", icon: Settings },
+      ],
+    },
+  ]
 
   const handleSignOut = async () => {
     setIsSigningOut(true)
     try {
       const supabase = await createClient()
-
-      // Limpiar completamente la sesión
       const { error } = await supabase.auth.signOut()
 
       if (error) {
@@ -42,17 +122,8 @@ export function AdminLayoutClient({ children, user, profile }: AdminLayoutClient
         return
       }
 
-      // Limpiar cualquier dato local
       localStorage.clear()
       sessionStorage.clear()
-
-      toast({
-        title: "Sesión cerrada",
-        description: "Has cerrado sesión correctamente.",
-        duration: 2000,
-      })
-
-      // Redirigir al login
       router.push("/login?message=Sesión cerrada correctamente")
     } catch (error) {
       console.error("Unexpected sign out error:", error)
@@ -66,27 +137,233 @@ export function AdminLayoutClient({ children, user, profile }: AdminLayoutClient
     }
   }
 
-  return (
-    <SidebarProvider>
-      <AdminSidebar user={user} profile={profile} />
-      <SidebarInset>
-        <header className="flex h-16 shrink-0 items-center justify-between border-b px-4">
-          <div className="flex items-center gap-2">
-            <h1 className="text-lg font-semibold">Panel de Administración Global</h1>
+  const getInitials = (name: string) => {
+    return (name || "Admin")
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .toUpperCase()
+      .slice(0, 2)
+  }
+
+  const SidebarInner = ({ isCollapsed = false }: { isCollapsed?: boolean }) => (
+    <div className="flex h-full flex-col">
+      {/* Logo */}
+      <div className={`flex items-center shrink-0 ${isCollapsed ? "justify-center px-2 pt-4 pb-2" : "px-5 pt-4 pb-2"}`}>
+        <Link href="/admin" className="flex items-center gap-2.5">
+          <div className="w-8 h-8 overflow-hidden rounded-lg shrink-0">
+            <Image
+              src="/images/logo-icon.png"
+              alt="VeriPest"
+              width={32}
+              height={32}
+              className="w-8 h-8 object-cover object-center"
+              priority
+            />
           </div>
-          <Button
-            onClick={handleSignOut}
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground hover:text-foreground"
-            disabled={isSigningOut}
+          {!isCollapsed && (
+            <Image
+              src={isDark ? "/images/veripest-wordmark-navy.png" : "/images/veripest-wordmark-white.png"}
+              alt="VeriPest"
+              width={456}
+              height={169}
+              className="h-4 w-auto object-contain"
+              priority
+            />
+          )}
+        </Link>
+      </div>
+
+      {/* Indicador de Admin Global (equivalente al pill de empresa en el portal de empresa) */}
+      <div className={`shrink-0 ${isCollapsed ? "px-2 pb-3" : "px-4 pb-3"}`}>
+        {isCollapsed ? (
+          <div
+            className={`flex items-center justify-center rounded-xl p-2 ${isDark ? "bg-gray-100" : "bg-white/[0.06]"}`}
+            title="Admin Global"
           >
-            <LogOut className="h-4 w-4 mr-2" />
-            {isSigningOut ? "Cerrando..." : "Cerrar Sesión"}
+            <ShieldCheck className={`h-4 w-4 ${isDark ? "text-gray-400" : "text-white/40"}`} />
+          </div>
+        ) : (
+          <div className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 ${isDark ? "bg-gray-100" : "bg-white/[0.06]"}`}>
+            <ShieldCheck className={`h-4 w-4 shrink-0 ${isDark ? "text-gray-400" : "text-white/40"}`} />
+            <div className="flex-1 min-w-0">
+              <p className={`text-xs font-semibold truncate ${isDark ? "text-gray-800" : "text-white/90"}`}>
+                VeriPest
+              </p>
+              <p className={`text-[10px] ${isDark ? "text-gray-400" : "text-white/30"}`}>Admin Global</p>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 overflow-y-auto px-2 py-1 space-y-1">
+        {navigationSections.map((section, sIdx) => (
+          <div key={section.title}>
+            {!isCollapsed && (
+              <p
+                className={`px-3 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider ${
+                  isDark ? "text-gray-400" : "text-white/20"
+                }`}
+              >
+                {section.title}
+              </p>
+            )}
+            {isCollapsed && sIdx > 0 && (
+              <div className="flex justify-center py-2">
+                <div className={`h-px w-5 ${isDark ? "bg-gray-200" : "bg-white/10"}`} />
+              </div>
+            )}
+            <div className="space-y-0.5">
+              {section.items.map((item) => {
+                const isActive = item.href === "/admin" ? pathname === "/admin" : pathname.startsWith(item.href)
+                return (
+                  <Link
+                    key={item.name}
+                    href={item.href}
+                    className={`group relative flex items-center gap-2.5 text-[13px] font-medium transition-all duration-200 ease-out ${
+                      isCollapsed ? "justify-center px-0 py-2.5 mx-1 rounded-xl" : "px-3 py-2"
+                    } ${
+                      isActive
+                        ? isCollapsed
+                          ? isDark
+                            ? "bg-[#2c3e50] text-white shadow-sm"
+                            : "bg-white text-gray-900 shadow-sm"
+                          : isDark
+                            ? "bg-[#2c3e50] text-white shadow-sm rounded-l-xl rounded-r-none -mr-2 pl-4"
+                            : "bg-white text-gray-900 shadow-sm rounded-l-xl rounded-r-none -mr-2 pl-4"
+                        : isCollapsed
+                          ? isDark
+                            ? "text-gray-500 hover:bg-gray-100 hover:text-gray-700 mx-1 rounded-xl"
+                            : "text-white/50 hover:bg-white/[0.07] hover:text-white/80 mx-1 rounded-xl"
+                          : isDark
+                            ? "text-gray-500 hover:bg-gray-100 hover:text-gray-700 mx-1 rounded-xl"
+                            : "text-white/50 hover:bg-white/[0.07] hover:text-white/80 mx-1 rounded-xl"
+                    }`}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    title={isCollapsed ? item.name : undefined}
+                  >
+                    <item.icon
+                      className={`h-[18px] w-[18px] shrink-0 transition-colors duration-200 ${
+                        isActive ? "text-emerald-500" : ""
+                      }`}
+                    />
+                    {!isCollapsed && <span className="flex-1">{item.name}</span>}
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* Bottom section */}
+      <div className="shrink-0 px-2 py-2 space-y-0.5">
+        <button
+          onClick={() => setTheme(isDark ? "light" : "dark")}
+          className={`flex w-full items-center gap-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 ease-out ${
+            isCollapsed ? "justify-center px-0 py-2.5" : "px-3 py-2 mx-1"
+          } ${isDark ? "text-gray-500 hover:bg-gray-100 hover:text-gray-700" : "text-white/50 hover:bg-white/[0.07] hover:text-white/80"}`}
+          title={isCollapsed ? (isDark ? "Modo Claro" : "Modo Oscuro") : undefined}
+        >
+          {isDark ? <Sun className="h-[18px] w-[18px] shrink-0" /> : <Moon className="h-[18px] w-[18px] shrink-0" />}
+          {!isCollapsed && <span>{isDark ? "Modo Claro" : "Modo Oscuro"}</span>}
+        </button>
+
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              className={`flex w-full items-center gap-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 ease-out ${
+                isCollapsed ? "justify-center px-0 py-2" : "px-3 py-2 mx-1"
+              } ${isDark ? "text-gray-500 hover:bg-gray-100 hover:text-gray-700" : "text-white/50 hover:bg-white/[0.07] hover:text-white/80"}`}
+            >
+              <Avatar className="h-8 w-8 shrink-0">
+                <AvatarImage src={user?.user_metadata?.avatar_url || "/placeholder-user.jpg"} />
+                <AvatarFallback
+                  className={`text-[10px] font-bold ${isDark ? "bg-gray-200 text-gray-600" : "bg-white/10 text-white/70"}`}
+                >
+                  {getInitials(profile?.full_name)}
+                </AvatarFallback>
+              </Avatar>
+              {!isCollapsed && (
+                <div className="flex flex-col items-start text-left min-w-0">
+                  <span className={`text-xs font-semibold truncate w-full ${isDark ? "text-gray-800" : "text-white/80"}`}>
+                    {profile?.full_name || "Admin"}
+                  </span>
+                  <span className={`text-[10px] ${isDark ? "text-gray-400" : "text-white/30"}`}>Admin Global</span>
+                </div>
+              )}
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56 rounded-xl z-[100]">
+            <DropdownMenuLabel className="text-xs">Mi Cuenta</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild className="rounded-lg text-xs cursor-pointer">
+              <Link href="/admin/profile">
+                <User className="mr-2 h-4 w-4" />
+                Perfil
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={handleSignOut}
+              disabled={isSigningOut}
+              className="rounded-lg text-xs cursor-pointer text-red-600 focus:text-red-600"
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              {isSigningOut ? "Cerrando..." : "Cerrar Sesión"}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </div>
+  )
+
+  return (
+    <div className={`flex h-screen overflow-hidden p-2 ${isDark ? "bg-[#0f0f17]" : "bg-gray-100"}`}>
+      {/* Sidebar Desktop — floating panel */}
+      <aside
+        className={`hidden lg:flex flex-col shrink-0 rounded-2xl transition-all duration-300 ease-in-out relative overflow-visible ${
+          isDark ? "bg-white" : "bg-[#2c3e50]"
+        } ${collapsed ? "w-[68px]" : "w-[240px]"}`}
+      >
+        <SidebarInner isCollapsed={collapsed} />
+
+        {/* Collapse toggle */}
+        <button
+          onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
+          className={`absolute -right-3.5 top-20 z-50 flex h-7 w-7 items-center justify-center rounded-full shadow-md transition-all duration-200 ease-out hover:scale-110 ${
+            isDark ? "bg-[#2c3e50] border border-gray-200" : "bg-white border border-gray-200"
+          }`}
+        >
+          {collapsed ? (
+            <ChevronRight className={`h-4 w-4 ${isDark ? "text-gray-400" : "text-gray-600"}`} />
+          ) : (
+            <ChevronLeft className={`h-4 w-4 ${isDark ? "text-gray-400" : "text-gray-600"}`} />
+          )}
+        </button>
+      </aside>
+
+      {/* Mobile Menu */}
+      <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+        <SheetTrigger asChild className="lg:hidden">
+          <Button
+            variant="ghost"
+            size="icon"
+            className={`fixed left-4 top-4 z-40 h-9 w-9 rounded-xl shadow-md ${isDark ? "bg-white text-gray-700" : "bg-[#2c3e50] text-white"}`}
+          >
+            <Menu className="h-5 w-5" />
           </Button>
-        </header>
-        <div className="flex flex-1 flex-col gap-4 p-4 pt-0">{children}</div>
-      </SidebarInset>
-    </SidebarProvider>
+        </SheetTrigger>
+        <SheetContent side="left" className={`w-[240px] p-0 border-0 rounded-r-2xl ${isDark ? "bg-white" : "bg-[#2c3e50]"}`}>
+          <SidebarInner />
+        </SheetContent>
+      </Sheet>
+
+      {/* Main Content */}
+      <main className={`flex-1 overflow-y-auto rounded-2xl ${isDark ? "bg-[#141420]" : "bg-white"}`}>
+        <div className="p-4 sm:p-6 lg:p-6">{children}</div>
+      </main>
+    </div>
   )
 }
