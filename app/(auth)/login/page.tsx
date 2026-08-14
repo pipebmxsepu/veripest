@@ -11,21 +11,24 @@ import {
   LoaderIcon,
   AlertCircleIcon,
   BugIcon,
-  FileCheckIcon,
-  MapPinIcon,
-  CameraIcon,
   CheckIcon,
+  WalletIcon,
+  ReceiptIcon,
+  BarChart3Icon,
+  BoxesIcon,
+  ZapIcon,
 } from "lucide-react"
 import Image from "next/image"
-import { useState, useCallback, useEffect } from "react"
+import { useState, useCallback, useEffect, use } from "react"
 import { useAuthForm } from "@/hooks/use-auth-form"
 import { useToast } from "@/components/ui/use-toast"
 
 interface LoginPageProps {
-  searchParams: { message?: string }
+  searchParams: Promise<{ message?: string }>
 }
 
-export default function LoginPage({ searchParams }: LoginPageProps) {
+export default function LoginPage({ searchParams: searchParamsPromise }: LoginPageProps) {
+  const searchParams = use(searchParamsPromise)
   const [showPassword, setShowPassword] = useState(false)
   const [logoError, setLogoError] = useState(false)
   const router = useRouter()
@@ -90,71 +93,69 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
         <div className="absolute top-0 -left-24 w-[420px] h-[420px] rounded-full bg-[#2c3e50]/[0.07] blur-3xl" />
         <div className="absolute bottom-0 -right-24 w-[420px] h-[420px] rounded-full bg-emerald-400/[0.12] blur-3xl" />
 
-        <div className="flex flex-col items-center justify-center w-full h-full p-8 xl:p-12">
-          <div className="relative z-10 text-center max-w-lg w-full">
+        <div className="flex flex-col items-center justify-center w-full h-full p-5 xl:p-8">
+          <div className="relative z-10 text-center max-w-md w-full">
             {/* Logo protagonista */}
-            <div className="relative inline-block mb-10">
-              <div className="absolute -inset-8 rounded-full bg-gradient-to-br from-[#2c3e50]/10 via-emerald-400/10 to-transparent blur-2xl" />
-              <div className="relative bg-white rounded-3xl shadow-2xl shadow-[#2c3e50]/10 ring-1 ring-black/[0.04] p-7">
+            <div className="relative inline-block mb-5">
+              <div className="absolute -inset-6 rounded-full bg-gradient-to-br from-[#2c3e50]/10 via-emerald-400/10 to-transparent blur-2xl" />
+              <div className="relative bg-white rounded-2xl shadow-2xl shadow-[#2c3e50]/10 ring-1 ring-black/[0.04] p-4">
                 <Image
                   src="/images/logo-full.png"
                   alt="VeriPest - Control Inteligente"
-                  width={320}
-                  height={160}
-                  className="w-72 h-auto mx-auto object-contain"
+                  width={260}
+                  height={130}
+                  className="w-48 h-auto mx-auto object-contain"
                   priority
                 />
               </div>
             </div>
 
-            <div className="mb-10">
-              <h2 className="text-3xl xl:text-4xl font-bold text-gray-900 leading-tight mb-3">
-                Bienvenido a
-                <br />
+            <div className="mb-5">
+              <h2 className="text-xl xl:text-2xl font-bold text-gray-900 leading-tight mb-1.5">
+                Bienvenido a{" "}
                 <span className="text-[#2c3e50]">
                   Veri<span className="text-emerald-500">Pest</span>
                 </span>
               </h2>
-              <p className="text-gray-600 text-base xl:text-lg leading-relaxed max-w-sm mx-auto">
-                La plataforma que acompaña a tu equipo desde la visita en terreno hasta el certificado firmado.
+              <p className="text-gray-600 text-xs xl:text-sm leading-relaxed max-w-sm mx-auto">
+                El software todo-en-uno para empresas de control de plagas: operación, finanzas y datos en un solo
+                lugar.
               </p>
             </div>
 
-            {/* Flujo del servicio -- narra el copy de arriba en vez de una
-                lista generica de features desconectada del producto real */}
-            <div className="relative max-w-xs mx-auto text-left">
-              <div className="absolute left-[19px] top-3 bottom-3 w-px bg-gradient-to-b from-[#2c3e50]/15 via-emerald-400/50 to-[#2c3e50]/15" />
-              <div className="space-y-5">
-                {[
-                  {
-                    icon: MapPinIcon,
-                    title: "Visita en terreno",
-                    desc: "El técnico llega y registra la inspección desde el celular",
-                  },
-                  {
-                    icon: CameraIcon,
-                    title: "Evidencia y GPS",
-                    desc: "Fotos, ubicación y productos aplicados quedan documentados",
-                  },
-                  {
-                    icon: FileCheckIcon,
-                    title: "Certificado firmado",
-                    desc: "Tu cliente recibe el reporte listo, al instante",
-                  },
-                ].map((step) => (
-                  <div key={step.title} className="relative flex items-start gap-4">
-                    <div className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-[#2c3e50]/10">
-                      <step.icon className="h-4 w-4 text-[#2c3e50]" />
-                      <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 ring-2 ring-white">
-                        <CheckIcon className="h-2.5 w-2.5 text-white" strokeWidth={3} />
-                      </span>
-                    </div>
-                    <div className="pt-1.5">
-                      <p className="text-sm font-semibold text-gray-800">{step.title}</p>
-                      <p className="text-xs text-gray-500 mt-0.5">{step.desc}</p>
-                    </div>
+            {/* Grilla de capacidades -- reemplaza el flujo lineal de una sola
+                tarea (visita a terreno) por un vistazo compacto a todo lo que
+                cubre el producto, sin forzar scroll en el panel. */}
+            <div className="grid grid-cols-2 gap-2 text-left">
+              {[
+                { icon: WalletIcon, title: "Finanzas", desc: "Ingresos y gastos al día" },
+                { icon: ReceiptIcon, title: "Cobranza", desc: "Alertas de pagos pendientes" },
+                { icon: BarChart3Icon, title: "Analítica", desc: "Métricas del negocio en vivo" },
+                { icon: BoxesIcon, title: "Inventario", desc: "Stock en tiempo real" },
+              ].map((item) => (
+                <div
+                  key={item.title}
+                  className="flex items-start gap-2 rounded-xl bg-white p-2.5 shadow-sm ring-1 ring-[#2c3e50]/[0.06]"
+                >
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#2c3e50]/[0.06]">
+                    <item.icon className="h-3.5 w-3.5 text-[#2c3e50]" />
                   </div>
-                ))}
+                  <div>
+                    <p className="text-xs font-semibold text-gray-800">{item.title}</p>
+                    <p className="text-[10.5px] text-gray-500 leading-snug mt-0.5">{item.desc}</p>
+                  </div>
+                </div>
+              ))}
+              <div className="col-span-2 flex items-center gap-2 rounded-xl bg-white p-2.5 shadow-sm ring-1 ring-[#2c3e50]/[0.06]">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10">
+                  <ZapIcon className="h-3.5 w-3.5 text-emerald-600" />
+                </div>
+                <div>
+                  <p className="text-xs font-semibold text-gray-800">Automatización</p>
+                  <p className="text-[10.5px] text-gray-500 leading-snug mt-0.5">
+                    Reportes, recordatorios y certificados sin trabajo manual
+                  </p>
+                </div>
               </div>
             </div>
           </div>
