@@ -5,7 +5,17 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { EyeIcon, EyeOffIcon, LoaderIcon, AlertCircleIcon, ShieldCheckIcon, BugIcon, FileCheckIcon } from "lucide-react"
+import {
+  EyeIcon,
+  EyeOffIcon,
+  LoaderIcon,
+  AlertCircleIcon,
+  BugIcon,
+  FileCheckIcon,
+  MapPinIcon,
+  CameraIcon,
+  CheckIcon,
+} from "lucide-react"
 import Image from "next/image"
 import { useState, useCallback, useEffect } from "react"
 import { useAuthForm } from "@/hooks/use-auth-form"
@@ -72,79 +82,109 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
 
   return (
     <div className="min-h-screen flex overflow-hidden">
-      {/* Lado izquierdo - Branding (BLANCO) - Solo desktop */}
-      <div className="hidden lg:flex flex-1 bg-white relative overflow-hidden">
-        <div className="absolute inset-0 opacity-[0.04]">
+      {/* Lado izquierdo - Branding - Solo desktop */}
+      <div className="hidden lg:flex flex-1 relative overflow-hidden bg-gradient-to-br from-white via-white to-slate-50">
+        <div className="absolute inset-0 opacity-[0.05]">
           <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_1px_1px,#1b263b_1px,transparent_0)] bg-[length:28px_28px]" />
         </div>
-        <div className="absolute top-1/3 -left-16 w-72 h-72 rounded-full bg-[#2c3e50]/[0.06] blur-3xl" />
-        <div className="absolute bottom-0 right-0 w-96 h-96 rounded-full bg-[#2c3e50]/[0.04] blur-3xl" />
+        <div className="absolute top-0 -left-24 w-[420px] h-[420px] rounded-full bg-[#2c3e50]/[0.07] blur-3xl" />
+        <div className="absolute bottom-0 -right-24 w-[420px] h-[420px] rounded-full bg-emerald-400/[0.12] blur-3xl" />
 
         <div className="flex flex-col items-center justify-center w-full h-full p-8 xl:p-12">
           <div className="relative z-10 text-center max-w-lg w-full">
-            <div className="mb-8">
-              <Image
-                src="/images/logo-full.png"
-                alt="VeriPest - Control Inteligente"
-                width={280}
-                height={140}
-                className="w-64 h-auto mx-auto object-contain"
-                priority
-              />
+            {/* Logo protagonista */}
+            <div className="relative inline-block mb-10">
+              <div className="absolute -inset-8 rounded-full bg-gradient-to-br from-[#2c3e50]/10 via-emerald-400/10 to-transparent blur-2xl" />
+              <div className="relative bg-white rounded-3xl shadow-2xl shadow-[#2c3e50]/10 ring-1 ring-black/[0.04] p-7">
+                <Image
+                  src="/images/logo-full.png"
+                  alt="VeriPest - Control Inteligente"
+                  width={320}
+                  height={160}
+                  className="w-72 h-auto mx-auto object-contain"
+                  priority
+                />
+              </div>
             </div>
 
-            <div className="mb-8">
+            <div className="mb-10">
               <h2 className="text-3xl xl:text-4xl font-bold text-gray-900 leading-tight mb-3">
                 Bienvenido a
                 <br />
-                <span className="text-[#2c3e50]">VeriPest</span>
+                <span className="text-[#2c3e50]">
+                  Veri<span className="text-emerald-500">Pest</span>
+                </span>
               </h2>
               <p className="text-gray-600 text-base xl:text-lg leading-relaxed max-w-sm mx-auto">
                 La plataforma que acompaña a tu equipo desde la visita en terreno hasta el certificado firmado.
               </p>
             </div>
 
-            <div className="space-y-3 text-left max-w-xs mx-auto">
-              <div className="flex items-center gap-3 text-gray-700">
-                <div className="p-2.5 bg-[#2c3e50]/5 rounded-xl shrink-0">
-                  <ShieldCheckIcon className="h-5 w-5 text-[#2c3e50]" />
-                </div>
-                <span className="text-sm font-medium">Gestión completa de servicios y clientes</span>
-              </div>
-              <div className="flex items-center gap-3 text-gray-700">
-                <div className="p-2.5 bg-[#2c3e50]/5 rounded-xl shrink-0">
-                  <BugIcon className="h-5 w-5 text-[#2c3e50]" />
-                </div>
-                <span className="text-sm font-medium">Control de plagas en terreno, desde el celular</span>
-              </div>
-              <div className="flex items-center gap-3 text-gray-700">
-                <div className="p-2.5 bg-[#2c3e50]/5 rounded-xl shrink-0">
-                  <FileCheckIcon className="h-5 w-5 text-[#2c3e50]" />
-                </div>
-                <span className="text-sm font-medium">Certificados y reportes listos para el cliente</span>
+            {/* Flujo del servicio -- narra el copy de arriba en vez de una
+                lista generica de features desconectada del producto real */}
+            <div className="relative max-w-xs mx-auto text-left">
+              <div className="absolute left-[19px] top-3 bottom-3 w-px bg-gradient-to-b from-[#2c3e50]/15 via-emerald-400/50 to-[#2c3e50]/15" />
+              <div className="space-y-5">
+                {[
+                  {
+                    icon: MapPinIcon,
+                    title: "Visita en terreno",
+                    desc: "El técnico llega y registra la inspección desde el celular",
+                  },
+                  {
+                    icon: CameraIcon,
+                    title: "Evidencia y GPS",
+                    desc: "Fotos, ubicación y productos aplicados quedan documentados",
+                  },
+                  {
+                    icon: FileCheckIcon,
+                    title: "Certificado firmado",
+                    desc: "Tu cliente recibe el reporte listo, al instante",
+                  },
+                ].map((step) => (
+                  <div key={step.title} className="relative flex items-start gap-4">
+                    <div className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white shadow-md ring-1 ring-[#2c3e50]/10">
+                      <step.icon className="h-4 w-4 text-[#2c3e50]" />
+                      <span className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-500 ring-2 ring-white">
+                        <CheckIcon className="h-2.5 w-2.5 text-white" strokeWidth={3} />
+                      </span>
+                    </div>
+                    <div className="pt-1.5">
+                      <p className="text-sm font-semibold text-gray-800">{step.title}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">{step.desc}</p>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Lado derecho - Formulario (AZUL) */}
-      <div className="flex-1 flex flex-col lg:items-center lg:justify-center bg-[#2c3e50]">
+      {/* Lado derecho - Formulario */}
+      <div className="flex-1 flex flex-col lg:items-center lg:justify-center relative overflow-hidden bg-gradient-to-br from-[#141b28] via-[#1b263b] to-[#2c3e50]">
+        <div className="hidden lg:block absolute top-[15%] right-0 w-[420px] h-[420px] rounded-full bg-emerald-400/[0.08] blur-3xl pointer-events-none" />
+        <div className="hidden lg:block absolute bottom-0 left-0 w-[380px] h-[380px] rounded-full bg-white/[0.04] blur-3xl pointer-events-none" />
+
         {/* MÓVIL */}
         <div className="lg:hidden h-screen flex flex-col bg-white">
-          <div className="h-[35vh] bg-white flex items-center justify-center px-4 flex-shrink-0">
-            <div className="text-center w-full">
+          <div className="h-[35vh] bg-gradient-to-br from-white via-white to-slate-50 flex items-center justify-center px-4 flex-shrink-0 relative overflow-hidden">
+            <div className="absolute top-0 -left-16 w-56 h-56 rounded-full bg-[#2c3e50]/[0.06] blur-3xl" />
+            <div className="absolute bottom-0 -right-16 w-56 h-56 rounded-full bg-emerald-400/[0.12] blur-3xl" />
+            <div className="text-center w-full relative z-10">
               {!logoError ? (
-                <Image
-                  src="/images/logo-full.png"
-                  alt="VeriPest"
-                  width={400}
-                  height={200}
-                  className="h-auto mx-auto object-contain"
-                  priority
-                  style={{ maxWidth: "80vw", height: "auto" }}
-                  onError={handleLogoError}
-                />
+                <div className="inline-block bg-white rounded-3xl shadow-xl shadow-[#2c3e50]/10 ring-1 ring-black/[0.04] p-5">
+                  <Image
+                    src="/images/logo-full.png"
+                    alt="VeriPest"
+                    width={400}
+                    height={200}
+                    className="h-auto mx-auto object-contain"
+                    priority
+                    style={{ maxWidth: "60vw", height: "auto" }}
+                    onError={handleLogoError}
+                  />
+                </div>
               ) : (
                 <div className="flex flex-col items-center space-y-4">
                   <div className="w-32 h-32 bg-gradient-to-br from-[#2c3e50] to-blue-600 rounded-3xl flex items-center justify-center shadow-xl">
@@ -159,8 +199,8 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
             </div>
           </div>
 
-          <div className="flex-1 bg-[#2c3e50] relative">
-            <div className="bg-[#2c3e50] rounded-t-3xl shadow-lg shadow-[#2c3e50]/30 h-full flex items-center justify-center py-8 px-6 relative -mt-6">
+          <div className="flex-1 bg-gradient-to-br from-[#141b28] via-[#1b263b] to-[#2c3e50] relative">
+            <div className="rounded-t-3xl shadow-lg shadow-[#2c3e50]/30 h-full flex items-center justify-center py-8 px-6 relative -mt-6 before:absolute before:top-0 before:left-1/2 before:-translate-x-1/2 before:h-1 before:w-12 before:rounded-full before:bg-emerald-400/40">
               <div className="w-full max-w-sm">
                 <LoginForm
                   idSuffix="mobile"
@@ -180,8 +220,8 @@ export default function LoginPage({ searchParams }: LoginPageProps) {
         </div>
 
         {/* DESKTOP */}
-        <div className="hidden lg:block p-4 sm:p-6 lg:p-8">
-          <div className="w-full max-w-sm">
+        <div className="hidden lg:block relative z-10 p-4 sm:p-6 lg:p-8">
+          <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-8 shadow-2xl shadow-black/20">
             <LoginForm
               idSuffix="desktop"
               formData={formData}
@@ -234,6 +274,9 @@ function LoginForm({
   return (
     <>
       <div className="space-y-2 mb-8 text-center lg:text-left">
+        <div className="mx-auto lg:mx-0 mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-400/10 ring-1 ring-emerald-400/20">
+          <CheckIcon className="h-4 w-4 text-emerald-400" strokeWidth={3} />
+        </div>
         <h1 className="text-2xl font-semibold text-white">Iniciar Sesión</h1>
         <p className="text-gray-300 text-sm">Ingresa tus credenciales para acceder</p>
       </div>
