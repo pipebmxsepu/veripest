@@ -79,9 +79,9 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
           interna. */}
       <div className="relative flex h-screen w-full overflow-hidden bg-white lg:h-full lg:max-h-[760px] lg:max-w-5xl lg:rounded-[2.5rem] lg:border-[3px] lg:border-[#1b263b] lg:shadow-2xl lg:shadow-[#1b263b]/10">
         {/* Mitad izquierda -- formulario */}
-        <div className="flex w-full flex-col items-center justify-center px-6 py-10 lg:w-1/2 lg:px-14">
+        <div className="flex w-full flex-col items-center justify-center px-6 py-10 lg:w-[58%] lg:px-14">
           <div className="w-full max-w-sm">
-            <div className="mb-7 flex justify-center lg:justify-start">
+            <div className="mb-7 flex items-center justify-center gap-2.5 lg:justify-start">
               {!logoError ? (
                 <Image
                   src="/images/logo-icon.png"
@@ -96,6 +96,9 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
                   <BugIcon className="h-5 w-5 text-white" />
                 </div>
               )}
+              <span className="text-lg font-bold text-[#2c3e50]">
+                Veri<span className="text-emerald-500">Pest</span>
+              </span>
             </div>
             <LoginForm
               idSuffix="form"
@@ -115,15 +118,18 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
         {/* Linea divisoria interna */}
         <div className="hidden lg:block w-[3px] bg-[#1b263b] flex-shrink-0" />
 
-        {/* Mitad derecha -- pieza de arte a sangre completa, igual que la
-            referencia (sin overlay de texto ni logo encima). */}
-        <div className="hidden lg:block lg:w-1/2 relative overflow-hidden bg-[#0a0a0c]">
-          <Image
-            src="/images/login-art.jpg"
-            alt=""
-            fill
-            className="object-cover"
-            priority
+        {/* Mitad derecha -- video a sangre completa. El video es vertical
+            (720x1280, ratio 0.5625) y el panel se angosta a ~42% del ancho
+            de la tarjeta (en vez de 50/50) para acercarse a esa proporcion
+            y que object-cover recorte lo minimo posible. */}
+        <div className="hidden lg:block lg:w-[42%] relative overflow-hidden bg-[#0a0a0c]">
+          <video
+            src="/videos/login-video.mp4"
+            autoPlay
+            loop
+            muted
+            playsInline
+            className="absolute inset-0 h-full w-full object-cover"
           />
         </div>
       </div>
