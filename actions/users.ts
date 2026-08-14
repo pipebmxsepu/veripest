@@ -753,6 +753,20 @@ export async function getTechnicians() {
       return { success: false, error: error.message }
     }
 
+    // user_profiles no tiene columna email (vive en auth.users) -- sin este
+    // merge, la tabla de tecnicos y el dialogo de edicion siempre mostraban
+    // el email en blanco, y como el campo es "required" en el formulario de
+    // edicion, no se podia guardar ningun cambio sin re-escribir el email a mano.
+    const adminClient = createAdminClient()
+    if (adminClient && data.length > 0) {
+      const { data: authUsers } = await adminClient.auth.admin.listUsers()
+      const dataWithEmail = data.map((technician) => ({
+        ...technician,
+        email: authUsers?.users.find((u) => u.id === technician.id)?.email || "",
+      }))
+      return { success: true, data: dataWithEmail }
+    }
+
     return { success: true, data }
   } catch (error) {
     console.error("Error in getTechnicians:", error)
