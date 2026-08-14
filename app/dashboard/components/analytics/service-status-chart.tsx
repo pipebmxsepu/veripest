@@ -57,7 +57,7 @@ export function ServiceStatusChart({ data }: ServiceStatusChartProps) {
               </PieChart>
             </ResponsiveContainer>
           </div>
-          <div className="w-full flex-1 space-y-1.5">
+          <div className="min-w-0 flex-1 space-y-1.5">
             {data.map((entry) => (
               <div key={entry.status} className="flex items-center justify-between text-sm">
                 <div className="flex min-w-0 items-center gap-2">

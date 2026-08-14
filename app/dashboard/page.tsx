@@ -49,9 +49,9 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        <DashboardMetrics companyId={profile.company_id} />
-
         <DashboardAnalytics companyId={profile.company_id} />
+
+        <DashboardMetrics companyId={profile.company_id} />
 
         <ActiveRoutes companyId={profile.company_id} />
 
