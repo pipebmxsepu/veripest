@@ -91,11 +91,11 @@ export async function getAdvancedMetrics(): Promise<{ success: boolean; data?: A
         .select("id, company_id", { count: "exact", head: true })
         .eq("role", "technician"),
 
-      // Servicios completados
-      supabase
-        .from("service_executions")
-        .select("id, scheduled_service_id", { count: "exact", head: true })
-        .eq("execution_status", "completado"),
+      // Total de servicios (el label es "Servicios Totales", no
+      // "completados" -- ademas el valor "completado" no existe en
+      // execution_status, los reales son "completed"/"in_progress", asi
+      // que esta consulta nunca encontraba nada).
+      supabase.from("scheduled_services").select("id", { count: "exact", head: true }),
     ])
 
     if (invoicesResult.error) throw invoicesResult.error
@@ -251,16 +251,16 @@ export async function getCompanyUsageStats(): Promise<{
       techCountByCompany.set(t.company_id, (techCountByCompany.get(t.company_id) || 0) + 1)
     })
 
-    // Obtener conteo de servicios por empresa (a través de scheduled_services)
-    const { data: serviceCounts } = await supabase
-      .from("scheduled_services")
-      .select("company_id, service_executions(id)")
-      .not("service_executions", "is", null)
+    // Conteo de servicios por empresa -- antes esto contaba filas de
+    // service_executions (ejecuciones), no servicios, asi que una empresa
+    // con 9 servicios programados y solo 3 ejecuciones registradas mostraba
+    // "3 servicios".
+    const { data: serviceCounts } = await supabase.from("scheduled_services").select("company_id")
 
     const serviceCountByCompany = new Map<string, number>()
-    serviceCounts?.forEach((s: any) => {
+    serviceCounts?.forEach((s) => {
       if (s.company_id) {
-        serviceCountByCompany.set(s.company_id, (serviceCountByCompany.get(s.company_id) || 0) + (s.service_executions?.length || 0))
+        serviceCountByCompany.set(s.company_id, (serviceCountByCompany.get(s.company_id) || 0) + 1)
       }
     })
 
