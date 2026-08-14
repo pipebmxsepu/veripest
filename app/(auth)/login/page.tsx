@@ -5,15 +5,7 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  EyeIcon,
-  EyeOffIcon,
-  LoaderIcon,
-  AlertCircleIcon,
-  BugIcon,
-  ShieldCheckIcon,
-  SparklesIcon,
-} from "lucide-react"
+import { EyeIcon, EyeOffIcon, LoaderIcon, AlertCircleIcon, BugIcon } from "lucide-react"
 import Image from "next/image"
 import { useState, useCallback, useEffect, use } from "react"
 import { useAuthForm } from "@/hooks/use-auth-form"
@@ -123,47 +115,16 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
         {/* Linea divisoria interna */}
         <div className="hidden lg:block w-[3px] bg-[#1b263b] flex-shrink-0" />
 
-        {/* Mitad derecha -- el logo es el protagonista visual, a sangre
-            completa dentro de su mitad, color solido sin degradados. */}
-        <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-[#1b263b] items-center justify-center p-10 xl:p-12">
-          <div className="absolute top-0 right-0 w-72 h-72 rounded-full bg-white/[0.03] blur-3xl pointer-events-none" />
-          <div className="absolute bottom-0 left-0 w-72 h-72 rounded-full bg-emerald-400/[0.06] blur-3xl pointer-events-none" />
-
-          <div className="relative z-10 flex h-full w-full flex-col">
-            {/* Pills superiores */}
-            <div className="flex flex-wrap gap-2">
-              <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white/90 ring-1 ring-white/10">
-                <ShieldCheckIcon className="h-3.5 w-3.5 text-emerald-400" />
-                Control de Plagas
-              </span>
-              <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white/90 ring-1 ring-white/10">
-                <SparklesIcon className="h-3.5 w-3.5 text-emerald-400" />
-                Gestión Inteligente
-              </span>
-            </div>
-
-            {/* Logo protagonista, centrado */}
-            <div className="flex flex-1 flex-col items-center justify-center text-center">
-              <div className="rounded-3xl bg-white p-7 shadow-xl">
-                <Image
-                  src="/images/logo-full.png"
-                  alt="VeriPest - Control Inteligente"
-                  width={280}
-                  height={140}
-                  className="w-56 h-auto object-contain"
-                  priority
-                />
-              </div>
-            </div>
-
-            {/* Tarjeta translúcida inferior */}
-            <div className="rounded-2xl bg-white/[0.08] backdrop-blur-sm ring-1 ring-white/10 p-5">
-              <p className="text-white text-sm leading-relaxed">
-                Finanzas, cobranza, inventario y automatización, además de la operación en terreno: todo en un solo
-                lugar.
-              </p>
-            </div>
-          </div>
+        {/* Mitad derecha -- pieza de arte a sangre completa, igual que la
+            referencia (sin overlay de texto ni logo encima). */}
+        <div className="hidden lg:block lg:w-1/2 relative overflow-hidden bg-[#0a0a0c]">
+          <Image
+            src="/images/login-ribbon.svg"
+            alt=""
+            fill
+            className="object-cover"
+            priority
+          />
         </div>
       </div>
     </div>
