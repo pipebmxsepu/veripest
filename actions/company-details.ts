@@ -112,8 +112,13 @@ export async function getCompanyDetails(companyId: string) {
       operationalStats.active_technicians = technicians.length
     }
 
-    // Intentar obtener certificados y servicios
-    const { data: services } = await supabase.from("services").select("id, status").eq("company_id", companyId)
+    // Intentar obtener certificados y servicios -- la tabla real es
+    // scheduled_services (la tabla "services" es de un esquema anterior y
+    // ya no existe, asi que esta consulta siempre volvia vacia en silencio).
+    const { data: services } = await supabase
+      .from("scheduled_services")
+      .select("id, status")
+      .eq("company_id", companyId)
 
     if (services) {
       operationalStats.total_services = services.length

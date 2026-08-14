@@ -13,14 +13,11 @@ export interface CompanyMetrics {
   cancelled_services: number
   completion_rate: number
 
-  // Métricas financieras
+  // Métricas financieras -- ingresos reales cobrados (financial_incomes),
+  // no el precio cotizado del servicio
   total_revenue: number
   monthly_revenue: number
   average_service_value: number
-
-  // Métricas de satisfacción
-  average_rating: number
-  total_ratings: number
 
   // Métricas de técnicos
   active_technicians: number
@@ -31,7 +28,6 @@ export interface CompanyMetrics {
     month: string
     services: number
     revenue: number
-    satisfaction: number
   }[]
 
   // Top servicios
@@ -45,86 +41,84 @@ export interface CompanyMetrics {
   top_technicians: {
     technician_name: string
     services_completed: number
-    average_rating: number
+    revenue: number
   }[]
+}
+
+async function checkGlobalAdmin(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser()
+  if (userError || !user) throw new Error("Usuario no autenticado")
+
+  const { data: profile } = await supabase.from("user_profiles").select("role").eq("id", user.id).single()
+  if (!profile || profile.role !== "global_admin") throw new Error("Sin permisos para ver métricas de empresa")
 }
 
 export async function getCompanyMetrics(companyId: string): Promise<CompanyMetrics | null> {
   try {
     const supabase = await createClient()
+    await checkGlobalAdmin(supabase)
 
-    // Verificar permisos
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser()
-    if (userError || !user) {
-      throw new Error("Usuario no autenticado")
-    }
-
-    const { data: profile } = await supabase.from("user_profiles").select("role, company_id").eq("id", user.id).single()
-
-    if (!profile || profile.role !== "global_admin") {
-      throw new Error("Sin permisos para ver métricas de empresa")
-    }
-
-    // Obtener información básica de la empresa
     const { data: company } = await supabase.from("companies").select("id, name").eq("id", companyId).single()
+    if (!company) return null
 
-    if (!company) {
-      return null
-    }
+    // La tabla real es scheduled_services (con service_type_id, no un texto
+    // "service_type"), y los ingresos reales cobrados viven en
+    // financial_incomes -- "services"/"service_cost"/"client_satisfaction_rating"
+    // son de un esquema anterior que ya no existe.
+    const [
+      { data: services },
+      { data: incomes },
+      { data: serviceTypes },
+      { data: techniciansData },
+    ] = await Promise.all([
+      supabase
+        .from("scheduled_services")
+        .select("id, status, service_type_id, technician_id, created_at")
+        .eq("company_id", companyId),
+      supabase
+        .from("financial_incomes")
+        .select("amount, payment_status, payment_date, work_order_id")
+        .eq("company_id", companyId),
+      supabase.from("service_types").select("id, name"),
+      supabase
+        .from("user_profiles")
+        .select("id, full_name, is_active")
+        .eq("company_id", companyId)
+        .eq("role", "technician"),
+    ])
 
-    // Métricas de servicios
-    const { data: servicesData } = await supabase
-      .from("services")
-      .select(`
-        id,
-        status,
-        service_cost,
-        created_at,
-        service_type,
-        technician_id,
-        client_satisfaction_rating
-      `)
-      .eq("company_id", companyId)
-
-    const totalServices = servicesData?.length || 0
-    const completedServices = servicesData?.filter((s) => s.status === "completed").length || 0
-    const pendingServices =
-      servicesData?.filter((s) => s.status === "scheduled" || s.status === "in_progress").length || 0
-    const cancelledServices = servicesData?.filter((s) => s.status === "cancelled").length || 0
+    const allServices = services || []
+    const totalServices = allServices.length
+    const completedServices = allServices.filter((s) => s.status === "completed").length
+    const pendingServices = allServices.filter((s) => s.status === "scheduled" || s.status === "confirmed").length
+    const cancelledServices = allServices.filter((s) => s.status === "cancelled").length
     const completionRate = totalServices > 0 ? (completedServices / totalServices) * 100 : 0
 
-    // Métricas financieras
-    const completedServicesData = servicesData?.filter((s) => s.status === "completed") || []
-    const totalRevenue = completedServicesData.reduce((sum, s) => sum + (s.service_cost || 0), 0)
-    const averageServiceValue = completedServicesData.length > 0 ? totalRevenue / completedServicesData.length : 0
+    const paidIncomes = (incomes || []).filter((i) => i.payment_status === "paid")
+    const totalRevenue = paidIncomes.reduce((sum, i) => sum + Number(i.amount || 0), 0)
+    const averageServiceValue = completedServices > 0 ? totalRevenue / completedServices : 0
 
-    // Revenue mensual (últimos 30 días)
     const thirtyDaysAgo = new Date()
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
-    const monthlyRevenue = completedServicesData
-      .filter((s) => new Date(s.created_at) >= thirtyDaysAgo)
-      .reduce((sum, s) => sum + (s.service_cost || 0), 0)
-
-    // Métricas de satisfacción
-    const ratingsData = servicesData?.filter((s) => s.client_satisfaction_rating !== null) || []
-    const averageRating =
-      ratingsData.length > 0
-        ? ratingsData.reduce((sum, s) => sum + (s.client_satisfaction_rating || 0), 0) / ratingsData.length
-        : 0
-    const totalRatings = ratingsData.length
-
-    // Métricas de técnicos
-    const { data: techniciansData } = await supabase
-      .from("user_profiles")
-      .select("id, full_name, is_active")
-      .eq("company_id", companyId)
-      .eq("role", "technician")
+    const monthlyRevenue = paidIncomes
+      .filter((i) => i.payment_date && new Date(i.payment_date) >= thirtyDaysAgo)
+      .reduce((sum, i) => sum + Number(i.amount || 0), 0)
 
     const totalTechnicians = techniciansData?.length || 0
     const activeTechnicians = techniciansData?.filter((t) => t.is_active === true).length || 0
+
+    // Ingreso pagado por servicio (work_order_id -> scheduled_services.id)
+    const revenueByServiceId = new Map<string, number>()
+    for (const income of paidIncomes) {
+      if (!income.work_order_id) continue
+      revenueByServiceId.set(
+        income.work_order_id,
+        (revenueByServiceId.get(income.work_order_id) || 0) + Number(income.amount || 0),
+      )
+    }
 
     // Tendencias mensuales (últimos 6 meses)
     const monthlyTrends = []
@@ -134,96 +128,53 @@ export async function getCompanyMetrics(companyId: string): Promise<CompanyMetri
       const monthStart = new Date(date.getFullYear(), date.getMonth(), 1)
       const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0)
 
-      const monthServices =
-        servicesData?.filter((s) => {
-          const serviceDate = new Date(s.created_at)
-          return serviceDate >= monthStart && serviceDate <= monthEnd
-        }) || []
+      const monthServices = allServices.filter((s) => {
+        const serviceDate = new Date(s.created_at)
+        return serviceDate >= monthStart && serviceDate <= monthEnd
+      })
 
-      const monthCompletedServices = monthServices.filter((s) => s.status === "completed")
-      const monthRevenue = monthCompletedServices.reduce((sum, s) => sum + (s.service_cost || 0), 0)
-      const monthRatings = monthServices.filter((s) => s.client_satisfaction_rating !== null)
-      const monthSatisfaction =
-        monthRatings.length > 0
-          ? monthRatings.reduce((sum, s) => sum + (s.client_satisfaction_rating || 0), 0) / monthRatings.length
-          : 0
+      const monthRevenue = paidIncomes
+        .filter((inc) => inc.payment_date && new Date(inc.payment_date) >= monthStart && new Date(inc.payment_date) <= monthEnd)
+        .reduce((sum, inc) => sum + Number(inc.amount || 0), 0)
 
       monthlyTrends.push({
         month: date.toLocaleDateString("es-ES", { month: "short", year: "numeric" }),
         services: monthServices.length,
         revenue: monthRevenue,
-        satisfaction: monthSatisfaction,
       })
     }
 
-    // Top servicios
-    const serviceTypes =
-      servicesData?.reduce(
-        (acc, service) => {
-          const type = service.service_type || "Otros"
-          if (!acc[type]) {
-            acc[type] = { count: 0, revenue: 0 }
-          }
-          acc[type].count++
-          if (service.status === "completed") {
-            acc[type].revenue += service.service_cost || 0
-          }
-          return acc
-        },
-        {} as Record<string, { count: number; revenue: number }>,
-      ) || {}
-
-    const topServices = Object.entries(serviceTypes)
-      .map(([service_type, data]) => ({
-        service_type,
-        count: data.count,
-        revenue: data.revenue,
-      }))
+    // Top tipos de servicio
+    const serviceTypeNameById = new Map((serviceTypes || []).map((t) => [t.id, t.name]))
+    const serviceTypeStats: Record<string, { count: number; revenue: number }> = {}
+    for (const service of allServices) {
+      const typeName = (service.service_type_id && serviceTypeNameById.get(service.service_type_id)) || "Otros"
+      if (!serviceTypeStats[typeName]) serviceTypeStats[typeName] = { count: 0, revenue: 0 }
+      serviceTypeStats[typeName].count++
+      serviceTypeStats[typeName].revenue += revenueByServiceId.get(service.id) || 0
+    }
+    const topServices = Object.entries(serviceTypeStats)
+      .map(([service_type, data]) => ({ service_type, count: data.count, revenue: data.revenue }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 5)
 
     // Top técnicos
-    const technicianStats =
-      servicesData?.reduce(
-        (acc, service) => {
-          if (!service.technician_id) return acc
-
-          if (!acc[service.technician_id]) {
-            acc[service.technician_id] = {
-              services_completed: 0,
-              ratings: [],
-            }
-          }
-
-          if (service.status === "completed") {
-            acc[service.technician_id].services_completed++
-          }
-
-          if (service.client_satisfaction_rating !== null) {
-            acc[service.technician_id].ratings.push(service.client_satisfaction_rating)
-          }
-
-          return acc
-        },
-        {} as Record<string, { services_completed: number; ratings: number[] }>,
-      ) || {}
-
-    const topTechnicians = await Promise.all(
-      Object.entries(technicianStats).map(async ([techId, stats]) => {
-        const { data: tech } = await supabase.from("user_profiles").select("full_name").eq("id", techId).single()
-
-        const averageRating =
-          stats.ratings.length > 0 ? stats.ratings.reduce((sum, r) => sum + r, 0) / stats.ratings.length : 0
-
-        return {
-          technician_name: tech?.full_name || "Técnico Desconocido",
-          services_completed: stats.services_completed,
-          average_rating: averageRating,
-        }
-      }),
-    )
-
-    const sortedTopTechnicians = topTechnicians.sort((a, b) => b.services_completed - a.services_completed).slice(0, 5)
+    const technicianStats: Record<string, { completed: number; revenue: number }> = {}
+    for (const service of allServices) {
+      if (!service.technician_id) continue
+      if (!technicianStats[service.technician_id]) technicianStats[service.technician_id] = { completed: 0, revenue: 0 }
+      if (service.status === "completed") technicianStats[service.technician_id].completed++
+      technicianStats[service.technician_id].revenue += revenueByServiceId.get(service.id) || 0
+    }
+    const technicianNameById = new Map((techniciansData || []).map((t) => [t.id, t.full_name]))
+    const topTechnicians = Object.entries(technicianStats)
+      .map(([techId, stats]) => ({
+        technician_name: technicianNameById.get(techId) || "Técnico Desconocido",
+        services_completed: stats.completed,
+        revenue: stats.revenue,
+      }))
+      .sort((a, b) => b.services_completed - a.services_completed)
+      .slice(0, 5)
 
     return {
       company_id: companyId,
@@ -236,13 +187,11 @@ export async function getCompanyMetrics(companyId: string): Promise<CompanyMetri
       total_revenue: totalRevenue,
       monthly_revenue: monthlyRevenue,
       average_service_value: averageServiceValue,
-      average_rating: averageRating,
-      total_ratings: totalRatings,
       active_technicians: activeTechnicians,
       total_technicians: totalTechnicians,
       monthly_trends: monthlyTrends,
       top_services: topServices,
-      top_technicians: sortedTopTechnicians,
+      top_technicians: topTechnicians,
     }
   } catch (error) {
     console.error("Error getting company metrics:", error)
@@ -253,61 +202,43 @@ export async function getCompanyMetrics(companyId: string): Promise<CompanyMetri
 export async function getAllCompaniesMetrics() {
   try {
     const supabase = await createClient()
+    await checkGlobalAdmin(supabase)
 
-    // Verificar permisos
-    const {
-      data: { user },
-      error: userError,
-    } = await supabase.auth.getUser()
-    if (userError || !user) {
-      throw new Error("Usuario no autenticado")
-    }
-
-    const { data: profile } = await supabase.from("user_profiles").select("role, company_id").eq("id", user.id).single()
-
-    if (!profile || profile.role !== "global_admin") {
-      throw new Error("Sin permisos para ver métricas")
-    }
-
-    // Obtener todas las empresas
     const { data: companies } = await supabase.from("companies").select("id, name").eq("status", "active")
+    if (!companies) return []
 
-    if (!companies) {
-      return []
+    const companyIds = companies.map((c) => c.id)
+    const [{ data: allServices }, { data: allIncomes }] = await Promise.all([
+      supabase.from("scheduled_services").select("id, company_id, status").in("company_id", companyIds),
+      supabase.from("financial_incomes").select("company_id, amount, payment_status").in("company_id", companyIds),
+    ])
+
+    const servicesByCompany = new Map<string, { total: number; completed: number }>()
+    for (const s of allServices || []) {
+      const entry = servicesByCompany.get(s.company_id) || { total: 0, completed: 0 }
+      entry.total++
+      if (s.status === "completed") entry.completed++
+      servicesByCompany.set(s.company_id, entry)
     }
 
-    // Obtener métricas básicas para cada empresa
-    const companiesWithMetrics = await Promise.all(
-      companies.map(async (company) => {
-        const { data: servicesData } = await supabase
-          .from("services")
-          .select("id, status, service_cost, client_satisfaction_rating")
-          .eq("company_id", company.id)
+    const revenueByCompany = new Map<string, number>()
+    for (const inc of allIncomes || []) {
+      if (inc.payment_status !== "paid") continue
+      revenueByCompany.set(inc.company_id, (revenueByCompany.get(inc.company_id) || 0) + Number(inc.amount || 0))
+    }
 
-        const totalServices = servicesData?.length || 0
-        const completedServices = servicesData?.filter((s) => s.status === "completed").length || 0
-        const completionRate = totalServices > 0 ? (completedServices / totalServices) * 100 : 0
-
-        const completedServicesData = servicesData?.filter((s) => s.status === "completed") || []
-        const totalRevenue = completedServicesData.reduce((sum, s) => sum + (s.service_cost || 0), 0)
-
-        const ratingsData = servicesData?.filter((s) => s.client_satisfaction_rating !== null) || []
-        const averageRating =
-          ratingsData.length > 0
-            ? ratingsData.reduce((sum, s) => sum + (s.client_satisfaction_rating || 0), 0) / ratingsData.length
-            : 0
-
-        return {
-          id: company.id,
-          name: company.name,
-          total_services: totalServices,
-          completed_services: completedServices,
-          completion_rate: completionRate,
-          total_revenue: totalRevenue,
-          average_rating: averageRating,
-        }
-      }),
-    )
+    const companiesWithMetrics = companies.map((company) => {
+      const stats = servicesByCompany.get(company.id) || { total: 0, completed: 0 }
+      const completionRate = stats.total > 0 ? (stats.completed / stats.total) * 100 : 0
+      return {
+        id: company.id,
+        name: company.name,
+        total_services: stats.total,
+        completed_services: stats.completed,
+        completion_rate: completionRate,
+        total_revenue: revenueByCompany.get(company.id) || 0,
+      }
+    })
 
     return companiesWithMetrics.sort((a, b) => b.total_revenue - a.total_revenue)
   } catch (error) {

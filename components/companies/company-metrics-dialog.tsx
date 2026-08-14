@@ -3,7 +3,7 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Card, CardContent } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
-import { DollarSignIcon, ActivityIcon, StarIcon, UsersIcon, TrendingUpIcon, CheckCircleIcon } from "lucide-react"
+import { DollarSignIcon, ActivityIcon, UsersIcon, TrendingUpIcon, CheckCircleIcon } from "lucide-react"
 import type { CompanyMetrics } from "@/actions/company-metrics"
 
 interface CompanyMetricsDialogProps {
@@ -59,11 +59,11 @@ export function CompanyMetricsDialog({ open, onOpenChange, metrics, loading }: C
                 <Card className="bg-gradient-to-br from-yellow-50 to-yellow-100 dark:from-yellow-950/50 dark:to-yellow-900/50 border-yellow-200 dark:border-yellow-800">
                   <CardContent className="p-3">
                     <div className="flex items-center justify-between mb-1">
-                      <p className="text-xs font-medium text-yellow-700 dark:text-yellow-200">Satisfacción</p>
-                      <StarIcon className="h-4 w-4 text-yellow-600" />
+                      <p className="text-xs font-medium text-yellow-700 dark:text-yellow-200">Valor Promedio</p>
+                      <TrendingUpIcon className="h-4 w-4 text-yellow-600" />
                     </div>
                     <p className="text-lg font-bold text-yellow-900 dark:text-yellow-100">
-                      {metrics.average_rating > 0 ? metrics.average_rating.toFixed(1) : "N/A"}
+                      {formatCurrency(metrics.average_service_value)}
                     </p>
                   </CardContent>
                 </Card>
@@ -119,10 +119,7 @@ export function CompanyMetricsDialog({ open, onOpenChange, metrics, loading }: C
                           <span className="font-medium">{tech.technician_name}</span>
                           <div className="flex items-center gap-3 text-muted-foreground">
                             <span>{tech.services_completed} servicios</span>
-                            <span className="flex items-center gap-1">
-                              <StarIcon className="h-3 w-3 text-yellow-500" />
-                              {tech.average_rating > 0 ? tech.average_rating.toFixed(1) : "N/A"}
-                            </span>
+                            <span className="font-medium text-foreground">{formatCurrency(tech.revenue)}</span>
                           </div>
                         </div>
                       ))}
