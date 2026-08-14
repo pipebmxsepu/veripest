@@ -197,7 +197,7 @@ export function AdminLayoutClient({ children, user, profile }: AdminLayoutClient
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto px-2 py-1 space-y-1">
+      <nav className="flex-1 overflow-y-auto scrollbar-none px-2 py-1 space-y-1">
         {navigationSections.map((section, sIdx) => (
           <div key={section.title}>
             {!isCollapsed && (
