@@ -421,7 +421,7 @@ export function EditExpenseDialog({ expenseId, open, onOpenChange, onSuccess }: 
                                     {item.product_name || "Buscar producto..."}
                                   </Button>
                                 </PopoverTrigger>
-                                <PopoverContent className="w-80 p-0" align="start">
+                                <PopoverContent className="w-80 p-0 z-[110]" align="start">
                                   <Command>
                                     <CommandInput placeholder="Buscar producto..." />
                                     <CommandList>
