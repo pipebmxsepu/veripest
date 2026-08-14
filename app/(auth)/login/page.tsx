@@ -119,7 +119,7 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
             referencia (sin overlay de texto ni logo encima). */}
         <div className="hidden lg:block lg:w-1/2 relative overflow-hidden bg-[#0a0a0c]">
           <Image
-            src="/images/login-ribbon.svg"
+            src="/images/login-art.jpg"
             alt=""
             fill
             className="object-cover"
