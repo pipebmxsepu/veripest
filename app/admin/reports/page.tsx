@@ -89,6 +89,8 @@ export default function ReportsPage() {
   const [editingReport, setEditingReport] = useState<CustomReport | null>(null)
   const [createScheduleOpen, setCreateScheduleOpen] = useState(false)
   const [createReportOpen, setCreateReportOpen] = useState(false)
+  const [executionResult, setExecutionResult] = useState<any>(null)
+  const [isExecutionOpen, setIsExecutionOpen] = useState(false)
 
   // Estados de formularios
   const [newReport, setNewReport] = useState<CreateReportData>({
@@ -238,11 +240,12 @@ export default function ReportsPage() {
     try {
       const result = await ejecutarReporte(reportId)
       if (result.success) {
+        setExecutionResult(result.data)
+        setIsExecutionOpen(true)
         toast({
           title: "Éxito",
           description: "Reporte ejecutado exitosamente",
         })
-        // Aquí podrías mostrar los resultados en un modal o nueva página
       } else {
         toast({
           title: "Error",
@@ -1207,6 +1210,45 @@ export default function ReportsPage() {
           </Tabs>
         </div>
       </div>
+
+      <Dialog open={isExecutionOpen} onOpenChange={setIsExecutionOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{executionResult?.reportName || "Resultado del reporte"}</DialogTitle>
+            <DialogDescription>
+              Ejecutado el{" "}
+              {executionResult?.executedAt
+                ? new Date(executionResult.executedAt).toLocaleString("es-CL")
+                : ""}
+              {executionResult?.summary?.executionTime && ` · ${executionResult.summary.executionTime}`}
+            </DialogDescription>
+          </DialogHeader>
+
+          {executionResult && (
+            <Table>
+              <TableBody>
+                {(executionResult.data as Array<Record<string, any>>).map((row, idx) => {
+                  const entries = Object.entries(row).filter(([key]) => key !== "tipo")
+                  const [label, value] = entries
+                  const isCurrency = row.tipo === "ingreso" || row.tipo === "gasto" || row.tipo === "positivo" || row.tipo === "negativo"
+                  return (
+                    <TableRow key={idx}>
+                      <TableCell className="text-muted-foreground">{String(label?.[1])}</TableCell>
+                      <TableCell className="text-right font-medium">
+                        {typeof value?.[1] === "number"
+                          ? isCurrency
+                            ? value[1].toLocaleString("es-CL", { style: "currency", currency: "CLP" })
+                            : value[1].toLocaleString("es-CL")
+                          : String(value?.[1])}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

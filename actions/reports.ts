@@ -440,14 +440,16 @@ export async function ejecutarReporte(reporteId: string): Promise<{ success: boo
 
     // Generar datos reales según tipo de reporte
     if (reportType === "financial") {
-      // Reporte financiero: ingresos, gastos, margen
+      // Reporte financiero: ingresos, gastos, margen -- la columna de monto
+      // en "expenses" es total_amount, no amount (esa consulta siempre
+      // devolvia "columna inexistente" y Gastos totales quedaba en $0).
       const [{ data: incomes }, { data: expenses }] = await Promise.all([
         supabase.from("financial_incomes").select("amount, payment_status, created_at").eq("payment_status", "paid"),
-        supabase.from("expenses").select("amount, payment_status, created_at").eq("payment_status", "paid"),
+        supabase.from("expenses").select("total_amount, payment_status, created_at").eq("payment_status", "paid"),
       ])
 
       const totalIngresos = incomes?.reduce((sum, i) => sum + (i.amount || 0), 0) || 0
-      const totalGastos = expenses?.reduce((sum, e) => sum + (e.amount || 0), 0) || 0
+      const totalGastos = expenses?.reduce((sum, e) => sum + (e.total_amount || 0), 0) || 0
       const margen = totalIngresos - totalGastos
       const margenPorcentaje = totalIngresos > 0 ? ((margen / totalIngresos) * 100).toFixed(1) : "0"
 
@@ -466,11 +468,14 @@ export async function ejecutarReporte(reporteId: string): Promise<{ success: boo
         lastUpdated: new Date().toISOString(),
       }
     } else if (reportType === "services") {
-      // Reporte de servicios
+      // Reporte de servicios -- "pending" no es un status real de
+      // scheduled_services (los valores reales son scheduled/confirmed/
+      // in_progress/pending_validation/completed/cancelled), asi que
+      // "Pendientes" siempre mostraba 0.
       const [{ count: totalServices }, { count: completed }, { count: pending }, { count: inProgress }] = await Promise.all([
         supabase.from("scheduled_services").select("*", { count: "exact", head: true }),
         supabase.from("scheduled_services").select("*", { count: "exact", head: true }).eq("status", "completed"),
-        supabase.from("scheduled_services").select("*", { count: "exact", head: true }).eq("status", "pending"),
+        supabase.from("scheduled_services").select("*", { count: "exact", head: true }).in("status", ["scheduled", "confirmed"]),
         supabase.from("scheduled_services").select("*", { count: "exact", head: true }).eq("status", "in_progress"),
       ])
 
@@ -506,8 +511,8 @@ export async function ejecutarReporte(reporteId: string): Promise<{ success: boo
     } else {
       // Reporte genérico: contar registros de tablas principales
       const [{ count: companies }, { count: technicians }, { count: executions }] = await Promise.all([
-        supabase.from("companies").select("*", { count: "exact", head: true }),
-        supabase.from("technicians").select("*", { count: "exact", head: true }),
+        supabase.from("companies").select("*", { count: "exact", head: true }).eq("status", "active"),
+        supabase.from("user_profiles").select("*", { count: "exact", head: true }).eq("role", "technician").eq("is_active", true),
         supabase.from("service_executions").select("*", { count: "exact", head: true }),
       ])
 
