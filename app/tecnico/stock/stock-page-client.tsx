@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   Dialog,
   DialogContent,
@@ -16,6 +15,8 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Package,
@@ -29,11 +30,14 @@ import {
   PackageOpen,
   Search,
   RefreshCw,
+  Check,
+  ChevronsUpDown,
 } from "lucide-react"
 import Link from "next/link"
 import { formatDistanceToNow } from "date-fns"
 import { es } from "date-fns/locale"
 import { toast } from "sonner"
+import { cn } from "@/lib/utils"
 import { createStockRequest } from "@/actions/stock-requests"
 import type { StockRequest, InventoryProduct } from "@/types/operational"
 
@@ -77,10 +81,12 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [productPickerOpen, setProductPickerOpen] = useState(false)
   const [search, setSearch] = useState("")
   const [refreshing, setRefreshing] = useState(false)
   const [pullDistance, setPullDistance] = useState(0)
   const touchStart = useRef<number | null>(null)
+  const [seenRejectedIds, setSeenRejectedIds] = useState<Set<string>>(new Set())
 
   const [formData, setFormData] = useState({
     product_id: "",
@@ -90,6 +96,27 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
 
   const selectedProduct = allProducts.find((p) => p.id === formData.product_id)
   const selectedProductStock = stock.find((s) => s.product.id === formData.product_id)
+  const sortedProducts = [...allProducts].sort((a, b) => a.name.localeCompare(b.name, "es"))
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem("veripest_seen_rejected_stock_requests")
+      if (raw) setSeenRejectedIds(new Set(JSON.parse(raw)))
+    } catch {}
+  }, [])
+
+  const markRejectedAsSeen = useCallback(() => {
+    const rejectedIds = requests.filter((r) => r.status === "rejected").map((r) => r.id)
+    if (rejectedIds.length === 0) return
+    setSeenRejectedIds((prev) => {
+      const next = new Set(prev)
+      rejectedIds.forEach((id) => next.add(id))
+      try {
+        localStorage.setItem("veripest_seen_rejected_stock_requests", JSON.stringify([...next]))
+      } catch {}
+      return next
+    })
+  }, [requests])
 
   // Hide bottom nav when dialog is open
   useEffect(() => {
@@ -99,7 +126,7 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
   }, [dialogOpen])
 
   const pendingCount = requests.filter((r) => r.status === "pending").length
-  const rejectedCount = requests.filter((r) => r.status === "rejected").length
+  const unseenRejectedCount = requests.filter((r) => r.status === "rejected" && !seenRejectedIds.has(r.id)).length
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     if (window.scrollY === 0) {
@@ -241,31 +268,63 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
             <div className="space-y-4 pt-2">
               <div>
                 <Label>Producto *</Label>
-                <Select
-                  value={formData.product_id}
-                  onValueChange={(v) => setFormData({ ...formData, product_id: v })}
-                >
-                  <SelectTrigger className="mt-1">
-                    <SelectValue placeholder="Seleccionar producto" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {allProducts.map((p) => {
-                      const stockItem = stock.find((s) => s.product.id === p.id)
-                      return (
-                        <SelectItem key={p.id} value={p.id}>
-                          <div className="flex flex-col">
-                            <span>{p.name}{p.brand ? ` — ${p.brand}` : ""}</span>
-                            {stockItem && (
-                              <span className="text-xs text-muted-foreground">
-                                Stock actual: {stockItem.current_stock} {p.storage_unit}
-                              </span>
-                            )}
-                          </div>
-                        </SelectItem>
-                      )
-                    })}
-                  </SelectContent>
-                </Select>
+                <Popover open={productPickerOpen} onOpenChange={setProductPickerOpen}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={productPickerOpen}
+                      className="w-full justify-between mt-1 font-normal bg-transparent"
+                    >
+                      {selectedProduct ? (
+                        <span className="truncate">
+                          {selectedProduct.name}{selectedProduct.brand ? ` — ${selectedProduct.brand}` : ""}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">Seleccionar producto</span>
+                      )}
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-full p-0 z-[110]">
+                    <Command>
+                      <CommandInput placeholder="Buscar producto..." />
+                      <CommandList>
+                        <CommandEmpty>No se encontraron productos</CommandEmpty>
+                        <CommandGroup>
+                          {sortedProducts.map((p) => {
+                            const stockItem = stock.find((s) => s.product.id === p.id)
+                            return (
+                              <CommandItem
+                                key={p.id}
+                                value={`${p.name} ${p.brand || ""}`}
+                                onSelect={() => {
+                                  setFormData({ ...formData, product_id: p.id })
+                                  setProductPickerOpen(false)
+                                }}
+                              >
+                                <Check
+                                  className={cn(
+                                    "mr-2 h-4 w-4",
+                                    formData.product_id === p.id ? "opacity-100" : "opacity-0",
+                                  )}
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <p className="truncate">{p.name}{p.brand ? ` — ${p.brand}` : ""}</p>
+                                  {stockItem && (
+                                    <p className="text-xs text-muted-foreground">
+                                      Stock actual: {stockItem.current_stock} {p.storage_unit}
+                                    </p>
+                                  )}
+                                </div>
+                              </CommandItem>
+                            )
+                          })}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
                 {selectedProductStock && (
                   <p className="text-xs text-muted-foreground mt-1">
                     Tienes {selectedProductStock.current_stock} {selectedProduct?.storage_unit} actualmente
@@ -319,7 +378,11 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
           </DialogContent>
         </Dialog>
 
-        <Tabs defaultValue="stock" className="w-full">
+        <Tabs
+          defaultValue="stock"
+          className="w-full"
+          onValueChange={(v) => { if (v === "requests") markRejectedAsSeen() }}
+        >
           <TabsList className="grid w-full grid-cols-2 mb-3">
             <TabsTrigger value="stock">Mi inventario</TabsTrigger>
             <TabsTrigger value="requests" className="relative">
@@ -329,9 +392,9 @@ export function StockPageClient({ warehouse, stock, requests, allProducts }: Sto
                   {pendingCount}
                 </span>
               )}
-              {rejectedCount > 0 && (
+              {unseenRejectedCount > 0 && (
                 <span className="ml-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white px-1">
-                  {rejectedCount}
+                  {unseenRejectedCount}
                 </span>
               )}
             </TabsTrigger>
