@@ -397,7 +397,7 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <Button variant="outline" onClick={cargarDatos}>
                 <RefreshCwIcon className="mr-2 h-4 w-4" />
                 Actualizar

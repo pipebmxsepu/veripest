@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -78,9 +78,16 @@ export function DashboardLayoutClient({
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const { theme, setTheme } = useTheme()
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
 
   const collapsed = isSidebarCollapsed
-  const isDark = theme === "dark"
+  // Antes del mount, next-themes ya resolvio el tema real desde localStorage
+  // pero el HTML del servidor se genero sin saberlo -- usar ese valor aqui
+  // hace que el primer render del cliente no coincida con el del servidor
+  // (hydration mismatch). Se fuerza "no oscuro" hasta que el componente
+  // este montado, igual que hace el propio next-themes internamente.
+  const isDark = mounted && theme === "dark"
 
   const navigationSections: NavSection[] = [
     {

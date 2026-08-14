@@ -354,7 +354,7 @@ export default function SettingsPage() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <div className="max-w-7xl mx-auto px-6 pt-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center space-x-4">
             <div className="p-3 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg">
               <Settings className="h-8 w-8 text-white" />
@@ -364,7 +364,7 @@ export default function SettingsPage() {
               <p className="text-slate-600 dark:text-slate-300">Gestiona las configuraciones globales y plantillas de notificación</p>
             </div>
           </div>
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Button variant="outline" onClick={handleTestEmail} disabled={testingEmail}>
               {testingEmail ? (
                 <Loader2 className="h-4 w-4 animate-spin mr-2" />
