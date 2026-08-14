@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { DashboardMetrics } from "./components/dashboard-metrics"
+import { DashboardAnalytics } from "./components/dashboard-analytics"
 import { RecentActivity } from "./components/recent-activity"
 import { UpcomingServices } from "./components/upcoming-services"
 import { ActiveRoutes } from "./components/active-routes"
@@ -49,6 +50,8 @@ export default async function DashboardPage() {
         </div>
 
         <DashboardMetrics companyId={profile.company_id} />
+
+        <DashboardAnalytics companyId={profile.company_id} />
 
         <ActiveRoutes companyId={profile.company_id} />
 
