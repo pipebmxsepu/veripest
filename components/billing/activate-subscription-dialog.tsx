@@ -50,7 +50,13 @@ export function ActivateSubscriptionDialog({ companies, plans, children }: Activ
   // Filtrar empresas que pueden tener suscripción activada (trial o sin suscripción activa)
   const eligibleCompanies = companies.filter((company) => company.status === "trial" || company.status === "inactive")
 
-  const handleSubmit = async (formData: FormData) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    // <form action={fn}> resetea los campos no controlados apenas la accion
+    // termina, incluso si activateCompanySubscription devuelve un error --
+    // el usuario perdia precios/notas ya escritos. Se usa onSubmit +
+    // preventDefault para evitar el reset automatico de React 19.
+    e.preventDefault()
+    const formData = new FormData(e.currentTarget)
     setLoading(true)
     try {
       const result = await activateCompanySubscription(formData)
@@ -102,7 +108,7 @@ export function ActivateSubscriptionDialog({ companies, plans, children }: Activ
           </DialogHeader>
 
           <div className="px-6 pb-6">
-            <form action={handleSubmit} className="space-y-6 mt-6">
+            <form onSubmit={handleSubmit} className="space-y-6 mt-6">
               {/* Selección de Empresa */}
               <div className="space-y-2">
                 <Label htmlFor="company_id">Empresa *</Label>

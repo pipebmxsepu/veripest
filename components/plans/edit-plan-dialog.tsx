@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, type FormEvent } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -56,8 +56,14 @@ export function EditPlanDialog({ open, onOpenChange, plan, onSuccess }: EditPlan
     }
   }, [open, plan])
 
-  const handleSubmit = async (formData: FormData) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    // <form action={fn}> resetea los campos no controlados apenas la accion
+    // termina, incluso si updatePlan devuelve un error -- el usuario perdia
+    // los cambios sin guardar. Se usa onSubmit + preventDefault para evitar
+    // el reset automatico de React 19.
+    e.preventDefault()
     if (!plan) return
+    const formData = new FormData(e.currentTarget)
     setIsUpdating(true)
     try {
       formData.append("plan_id", plan.id)
@@ -106,7 +112,7 @@ export function EditPlanDialog({ open, onOpenChange, plan, onSuccess }: EditPlan
           </Card>
         )}
 
-        <form action={handleSubmit} className="space-y-5 mt-2">
+        <form onSubmit={handleSubmit} className="space-y-5 mt-2">
           {/* Básico */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">

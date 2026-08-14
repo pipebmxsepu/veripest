@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -36,8 +36,14 @@ export function EditCompanyDialog({ open, onOpenChange, company, onSuccess }: Ed
     setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }))
   }
 
-  const handleSubmit = async (formData: FormData) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    // <form action={fn}> resetea los campos no controlados apenas la accion
+    // termina (aunque updateCompany devuelva un error), asi que cualquier
+    // fallo de validacion borraba los cambios sin guardar del usuario. Se
+    // usa onSubmit + preventDefault para evitar el reset automatico de React 19.
+    e.preventDefault()
     if (!company) return
+    const formData = new FormData(e.currentTarget)
     setIsUpdating(true)
     formData.append("id", company.id)
 
@@ -76,7 +82,7 @@ export function EditCompanyDialog({ open, onOpenChange, company, onSuccess }: Ed
           <DialogDescription>Modifica los datos de {company.name}</DialogDescription>
         </DialogHeader>
 
-        <form action={handleSubmit} className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
           {sections.map((section) => {
             const Icon = section.icon
             return (

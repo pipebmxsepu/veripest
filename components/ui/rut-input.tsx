@@ -12,9 +12,19 @@ export interface RutInputProps extends Omit<InputHTMLAttributes<HTMLInputElement
 }
 
 const RutInput = forwardRef<HTMLInputElement, RutInputProps>(
-  ({ className, onChange, onValidChange, value: propValue, ...props }, ref) => {
-    const [displayValue, setDisplayValue] = useState<string>("")
-    const [isValid, setIsValid] = useState<boolean | null>(null)
+  ({ className, onChange, onValidChange, value: propValue, defaultValue, ...props }, ref) => {
+    // Los dialogos de edicion pasan defaultValue (patron de formulario no
+    // controlado), pero solo se leia "value" -- el campo RUT siempre
+    // aparecia vacio al editar, con riesgo de borrar el RUT guardado al
+    // enviar el formulario. Se usa defaultValue como valor inicial cuando
+    // no viene "value" (controlado).
+    const [displayValue, setDisplayValue] = useState<string>(() =>
+      defaultValue ? formatRut(String(defaultValue)) : "",
+    )
+    const [isValid, setIsValid] = useState<boolean | null>(() => {
+      const initial = defaultValue ? String(defaultValue) : ""
+      return initial.includes("-") ? validateRut(initial) : null
+    })
     const [touched, setTouched] = useState(false)
 
     useEffect(() => {

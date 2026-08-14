@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -23,7 +23,13 @@ export function CreatePlanDialog({ open, onOpenChange, onSuccess }: CreatePlanDi
   const [isActive, setIsActive] = useState(true)
   const { toast } = useToast()
 
-  const handleSubmit = async (formData: FormData) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    // <form action={fn}> resetea los campos no controlados apenas la accion
+    // termina, incluso si createPlan devuelve un error de validacion -- el
+    // usuario perdia todo lo escrito. Se usa onSubmit + preventDefault para
+    // evitar el reset automatico de React 19.
+    e.preventDefault()
+    const formData = new FormData(e.currentTarget)
     setIsCreating(true)
     try {
       formData.append("is_active", isActive.toString())
@@ -53,7 +59,7 @@ export function CreatePlanDialog({ open, onOpenChange, onSuccess }: CreatePlanDi
           </DialogDescription>
         </DialogHeader>
 
-        <form action={handleSubmit} className="space-y-5 mt-4">
+        <form onSubmit={handleSubmit} className="space-y-5 mt-4">
           {/* Básico */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">

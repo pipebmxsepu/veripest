@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, type FormEvent } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -35,7 +35,13 @@ export function CreateCompanyDialog({ open, onOpenChange, onSuccess }: CreateCom
     setOpenSections((prev) => ({ ...prev, [section]: !prev[section] }))
   }
 
-  const handleSubmit = async (formData: FormData) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    // <form action={fn}> resetea los campos no controlados apenas la accion
+    // termina, incluso si handleSubmit solo seteo un error -- el usuario
+    // perdia todo lo escrito con cualquier error de validacion. Se usa
+    // onSubmit + preventDefault para evitar ese reset automatico de React 19.
+    e.preventDefault()
+    const formData = new FormData(e.currentTarget)
     setIsCreating(true)
     setError("")
 
@@ -86,7 +92,7 @@ export function CreateCompanyDialog({ open, onOpenChange, onSuccess }: CreateCom
           </div>
         )}
 
-        <form action={handleSubmit} className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
+        <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto px-6 py-4 space-y-3">
           {sections.map((section) => {
             const Icon = section.icon
             return (
@@ -210,7 +216,10 @@ export function CreateCompanyDialog({ open, onOpenChange, onSuccess }: CreateCom
               </Collapsible>
             )
           })}
-          <input type="hidden" name="status" value="trial" />
+          {/* createCompany() decide el status leyendo "plan_type", no "status" --
+              este campo debe llamarse asi para que las empresas nuevas
+              efectivamente entren en periodo de prueba. */}
+          <input type="hidden" name="plan_type" value="trial" />
         </form>
 
         <div className="flex justify-end gap-2 px-6 py-4 border-t border-border">
