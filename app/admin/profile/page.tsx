@@ -58,11 +58,14 @@ export default function ProfilePage() {
         return
       }
 
-      // Obtener datos del perfil desde user_profiles
+      // Obtener datos del perfil desde user_profiles -- la columna que
+      // identifica la fila es "id" (= auth.users.id), no "user_id" (esa
+      // columna no existe en user_profiles). Con el nombre equivocado esta
+      // consulta siempre fallaba y el perfil quedaba en blanco.
       const { data: profileData, error } = await supabase
         .from("user_profiles")
         .select("*")
-        .eq("user_id", user.id)
+        .eq("id", user.id)
         .single()
 
       if (error) {
@@ -116,9 +119,13 @@ export default function ProfilePage() {
     try {
       setSaving(true)
 
-      // Actualizar en user_profiles
+      // Actualizar en user_profiles -- mismo problema que la carga: la
+      // columna es "id", no "user_id". Sin el id correcto el upsert
+      // fallaba (columna inexistente) y ademas, aun corrigiendo el nombre,
+      // faltaba pasar el id para que actualizara la fila existente en vez
+      // de intentar crear una nueva.
       const { error } = await supabase.from("user_profiles").upsert({
-        user_id: profile.id,
+        id: profile.id,
         full_name: formData.full_name || null,
         phone: formData.phone || null,
         role: profile.role,
