@@ -242,7 +242,7 @@ export function ManageFormFieldsDialog({ open, onOpenChange, deviceType }: Manag
                     </div>
                   )}
 
-                  <Button onClick={handleAddField} className="w-full bg-gradient-to-r from-violet-500 to-violet-600 hover:from-violet-600 hover:to-violet-700 text-white rounded-xl">
+                  <Button onClick={handleAddField} className="w-full bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl">
                     <Plus className="h-4 w-4 mr-2" />
                     Agregar Campo
                   </Button>

@@ -36,7 +36,7 @@ export function BillingMetrics({ metrics }: BillingMetricsProps) {
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
       {/* Ingresos Recurrentes */}
-      <Card className="bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-950/50 dark:to-purple-900/50 border border-purple-200 dark:border-purple-800 shadow-lg rounded-2xl">
+      <Card className="bg-card border border-purple-200 dark:border-purple-800 shadow-lg rounded-2xl">
         <CardContent className="p-3 sm:p-4 lg:p-5">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
@@ -58,7 +58,7 @@ export function BillingMetrics({ metrics }: BillingMetricsProps) {
       </Card>
 
       {/* Pendiente de Cobro */}
-      <Card className="bg-gradient-to-br from-yellow-50 to-yellow-100 dark:from-yellow-950/50 dark:to-yellow-900/50 border border-yellow-200 dark:border-yellow-800 shadow-lg rounded-2xl">
+      <Card className="bg-card border border-yellow-200 dark:border-yellow-800 shadow-lg rounded-2xl">
         <CardContent className="p-3 sm:p-4 lg:p-5">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
@@ -80,7 +80,7 @@ export function BillingMetrics({ metrics }: BillingMetricsProps) {
       </Card>
 
       {/* Facturas Vencidas */}
-      <Card className="bg-gradient-to-br from-red-50 to-red-100 dark:from-red-950/50 dark:to-red-900/50 border border-red-200 dark:border-red-800 shadow-lg rounded-2xl">
+      <Card className="bg-card border border-red-200 dark:border-red-800 shadow-lg rounded-2xl">
         <CardContent className="p-3 sm:p-4 lg:p-5">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
@@ -102,7 +102,7 @@ export function BillingMetrics({ metrics }: BillingMetricsProps) {
       </Card>
 
       {/* Ingresos Totales Cobrados */}
-      <Card className="bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-950/50 dark:to-emerald-900/50 border border-emerald-200 dark:border-emerald-800 shadow-lg rounded-2xl">
+      <Card className="bg-card border border-emerald-200 dark:border-emerald-800 shadow-lg rounded-2xl">
         <CardContent className="p-3 sm:p-4 lg:p-5">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">

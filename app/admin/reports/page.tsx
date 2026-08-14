@@ -383,37 +383,29 @@ export default function ReportsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header con gradiente */}
-      <div className="relative bg-gradient-to-br from-foreground via-muted to-card text-white">
-        <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 via-purple-600/10 to-emerald-600/10" />
-        <div className="relative px-6 py-8">
+      {/* Header */}
+      <div>
+        <div className="max-w-7xl mx-auto px-6 pt-6">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="p-3 rounded-xl bg-gradient-to-br from-foreground to-muted shadow-lg">
+              <div className="p-3 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg">
                 <BarChart3Icon className="h-6 w-6 text-white" />
               </div>
               <div>
-                <h1 className="text-2xl font-bold text-white">Reportes y Analytics</h1>
-                <p className="text-slate-300">Generación y análisis de reportes avanzados del sistema</p>
+                <h1 className="text-2xl font-bold text-foreground">Reportes y Analytics</h1>
+                <p className="text-slate-600 dark:text-slate-300">Generación y análisis de reportes avanzados del sistema</p>
               </div>
             </div>
 
             <div className="flex items-center gap-3">
-              <Button
-                variant="outline"
-                onClick={cargarDatos}
-                className="bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm"
-              >
+              <Button variant="outline" onClick={cargarDatos}>
                 <RefreshCwIcon className="mr-2 h-4 w-4" />
                 Actualizar
               </Button>
 
               <Dialog open={createScheduleOpen} onOpenChange={setCreateScheduleOpen}>
                 <DialogTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className="bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm"
-                  >
+                  <Button variant="outline">
                     <ClockIcon className="mr-2 h-4 w-4" />
                     Programar
                   </Button>

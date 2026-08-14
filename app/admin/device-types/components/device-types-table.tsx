@@ -78,7 +78,7 @@ export function DeviceTypesTable({ deviceTypes }: DeviceTypesTableProps) {
                   puede tener su propio formulario de inspección personalizado.
                 </p>
               </div>
-              <Button onClick={() => setIsCreateDialogOpen(true)} className="bg-gradient-to-r from-violet-500 to-violet-600 hover:from-violet-600 hover:to-violet-700 text-white rounded-xl">
+              <Button onClick={() => setIsCreateDialogOpen(true)} className="bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl">
                 <Plus className="mr-2 h-4 w-4" />
                 Crear Primer Tipo
               </Button>

@@ -298,18 +298,16 @@ export default function SupportPage() {
 
   return (
     <div className="space-y-6 p-6">
-      {/* Header con gradiente */}
+      {/* Header */}
       <div className="space-y-4">
         <div className="flex flex-col space-y-4 lg:flex-row lg:items-center lg:justify-between lg:space-y-0">
           <div className="space-y-2">
             <div className="flex items-center space-x-3">
-              <div className="p-2 bg-gradient-to-br from-blue-500 to-purple-600 rounded-lg">
+              <div className="p-2 bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg">
                 <Headphones className="h-6 w-6 text-white" />
               </div>
               <div>
-                <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-                  Soporte Técnico
-                </h1>
+                <h1 className="text-3xl font-bold text-foreground">Soporte Técnico</h1>
                 <p className="text-muted-foreground">Gestiona tickets de soporte y asistencia al cliente</p>
               </div>
             </div>
@@ -321,14 +319,14 @@ export default function SupportPage() {
             </Button>
             <Dialog open={showNewTicketDialog} onOpenChange={setShowNewTicketDialog}>
               <DialogTrigger asChild>
-                <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700">
+                <Button className="bg-primary text-primary-foreground hover:bg-primary/90">
                   <Plus className="mr-2 h-4 w-4" />
                   Nuevo Ticket
                 </Button>
               </DialogTrigger>
               <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto bg-background border-border">
                 <DialogHeader className="space-y-3 pb-6 border-b border-border">
-                  <DialogTitle className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+                  <DialogTitle className="text-2xl font-bold text-foreground">
                     Crear Nuevo Ticket
                   </DialogTitle>
                   <DialogDescription className="text-muted-foreground">
@@ -470,7 +468,7 @@ export default function SupportPage() {
                     </Button>
                     <Button
                       onClick={handleCreateTicket}
-                      className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
+                      className="bg-primary text-primary-foreground hover:bg-primary/90"
                     >
                       Crear Ticket
                     </Button>
@@ -693,7 +691,7 @@ export default function SupportPage() {
             <>
               <DialogHeader className="space-y-3 pb-6 border-b border-border">
                 <DialogTitle className="flex flex-col items-start gap-3 lg:flex-row lg:items-center">
-                  <span className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+                  <span className="text-2xl font-bold text-foreground">
                     {selectedTicket.ticket_number}
                   </span>
                   <div className="flex flex-wrap gap-2">
@@ -837,7 +835,7 @@ export default function SupportPage() {
                       <Button
                         onClick={handleAddResponse}
                         disabled={!responseMessage.trim()}
-                        className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700"
+                        className="bg-primary text-primary-foreground hover:bg-primary/90"
                       >
                         Enviar Respuesta
                       </Button>

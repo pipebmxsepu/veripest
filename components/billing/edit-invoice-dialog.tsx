@@ -334,7 +334,7 @@ export function EditInvoiceDialog({
             <Button
               type="submit"
               disabled={isUpdating}
-              className="flex-1 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl"
+              className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl"
             >
               {isUpdating ? (
                 <>

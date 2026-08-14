@@ -31,7 +31,7 @@ export function AttendancePageClient({ companyId, today }: AttendancePageClientP
         {/* Header */}
         <div className="w-full">
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-clock-500 to-clock-600 bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg relative flex-shrink-0">
+            <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg relative flex-shrink-0">
               <Clock className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
             </div>
             <div className="min-w-0 flex-1">

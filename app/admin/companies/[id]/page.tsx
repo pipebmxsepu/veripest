@@ -20,11 +20,11 @@ import { useToast } from "@/components/ui/use-toast"
 interface Plan { id: string; name: string; description?: string; max_users?: number; max_technicians?: number; max_clients?: number; features?: string; suggested_price?: number; billing_cycle?: string }
 
 const colorMap: Record<string, { bg: string; text: string; textSub: string; border: string; icon: string; iconSub: string; sectionBg: string; sectionIcon: string }> = {
-  blue: { bg: "bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950/50 dark:to-blue-900/50", text: "text-blue-700 dark:text-blue-200", textSub: "text-blue-900 dark:text-blue-100", border: "border-blue-200 dark:border-blue-800", icon: "text-blue-600", iconSub: "text-blue-400", sectionBg: "bg-blue-500/10", sectionIcon: "text-blue-600" },
-  emerald: { bg: "bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-950/50 dark:to-emerald-900/50", text: "text-emerald-700 dark:text-emerald-200", textSub: "text-emerald-900 dark:text-emerald-100", border: "border-emerald-200 dark:border-emerald-800", icon: "text-emerald-600", iconSub: "text-emerald-400", sectionBg: "bg-emerald-500/10", sectionIcon: "text-emerald-600" },
-  purple: { bg: "bg-gradient-to-br from-purple-50 to-purple-100 dark:from-purple-950/50 dark:to-purple-900/50", text: "text-purple-700 dark:text-purple-200", textSub: "text-purple-900 dark:text-purple-100", border: "border-purple-200 dark:border-purple-800", icon: "text-purple-600", iconSub: "text-purple-400", sectionBg: "bg-purple-500/10", sectionIcon: "text-purple-600" },
-  amber: { bg: "bg-gradient-to-br from-amber-50 to-amber-100 dark:from-amber-950/50 dark:to-amber-900/50", text: "text-amber-700 dark:text-amber-200", textSub: "text-amber-900 dark:text-amber-100", border: "border-amber-200 dark:border-amber-800", icon: "text-amber-600", iconSub: "text-amber-400", sectionBg: "bg-amber-500/10", sectionIcon: "text-amber-600" },
-  green: { bg: "bg-gradient-to-br from-green-50 to-green-100 dark:from-green-950/50 dark:to-green-900/50", text: "text-green-700 dark:text-green-200", textSub: "text-green-900 dark:text-green-100", border: "border-green-200 dark:border-green-800", icon: "text-green-600", iconSub: "text-green-400", sectionBg: "bg-green-500/10", sectionIcon: "text-green-600" },
+  blue: { bg: "bg-card", text: "text-blue-700 dark:text-blue-200", textSub: "text-blue-900 dark:text-blue-100", border: "border-blue-200 dark:border-blue-800", icon: "text-blue-600", iconSub: "text-blue-400", sectionBg: "bg-blue-500/10", sectionIcon: "text-blue-600" },
+  emerald: { bg: "bg-card", text: "text-emerald-700 dark:text-emerald-200", textSub: "text-emerald-900 dark:text-emerald-100", border: "border-emerald-200 dark:border-emerald-800", icon: "text-emerald-600", iconSub: "text-emerald-400", sectionBg: "bg-emerald-500/10", sectionIcon: "text-emerald-600" },
+  purple: { bg: "bg-card", text: "text-purple-700 dark:text-purple-200", textSub: "text-purple-900 dark:text-purple-100", border: "border-purple-200 dark:border-purple-800", icon: "text-purple-600", iconSub: "text-purple-400", sectionBg: "bg-purple-500/10", sectionIcon: "text-purple-600" },
+  amber: { bg: "bg-card", text: "text-amber-700 dark:text-amber-200", textSub: "text-amber-900 dark:text-amber-100", border: "border-amber-200 dark:border-amber-800", icon: "text-amber-600", iconSub: "text-amber-400", sectionBg: "bg-amber-500/10", sectionIcon: "text-amber-600" },
+  green: { bg: "bg-card", text: "text-green-700 dark:text-green-200", textSub: "text-green-900 dark:text-green-100", border: "border-green-200 dark:border-green-800", icon: "text-green-600", iconSub: "text-green-400", sectionBg: "bg-green-500/10", sectionIcon: "text-green-600" },
 }
 interface Subscription { id: string; company_id: string; plan_id: string; monthly_price: number; yearly_price?: number; discount_percentage: number; discount_reason?: string; status: string; start_date?: string; end_date?: string; next_billing_date: string; created_at: string; notes?: string; plan: Plan }
 interface CompanyDetailsData { company: Company; subscription: Subscription | null; invoices: Invoice[]; operationalStats: { total_technicians: number; active_technicians: number; total_certificates: number; total_services: number } }
@@ -92,19 +92,19 @@ export default function CompanyDetailsPage({ params }: { params: Promise<{ id: s
   return (
     <div className="w-full min-h-screen">
       <div className="w-full max-w-none p-4 lg:p-6 space-y-4 lg:space-y-6">
-        {/* Hero Header */}
-        <div className="bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-950/50 dark:to-emerald-900/50 rounded-2xl border border-emerald-200 dark:border-emerald-800 p-4 lg:p-6">
+        {/* Header */}
+        <div className="rounded-2xl border border-border bg-card p-4 lg:p-6">
           <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
             <div className="flex items-start gap-3">
               <Button variant="ghost" size="icon" onClick={() => router.push("/admin/companies")} className="rounded-xl flex-shrink-0 mt-0.5">
                 <ArrowLeftIcon className="h-5 w-5" />
               </Button>
-              <div className="p-2.5 rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg flex-shrink-0">
+              <div className="p-2.5 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg flex-shrink-0">
                 <Building2Icon className="h-5 w-5 text-white" />
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-xl lg:text-2xl font-bold">{company.name}</h1>
+                  <h1 className="text-xl lg:text-2xl font-bold text-foreground">{company.name}</h1>
                   <CompanyStatusBadge status={company.status} />
                 </div>
                 <p className="text-sm text-muted-foreground mt-0.5">{company.razon_social}</p>
@@ -112,7 +112,7 @@ export default function CompanyDetailsPage({ params }: { params: Promise<{ id: s
               </div>
             </div>
             <div className="flex gap-2 flex-shrink-0">
-              <Button onClick={() => setIsEditOpen(true)} variant="outline" size="sm" className="bg-white/50 dark:bg-background/50">
+              <Button onClick={() => setIsEditOpen(true)} variant="outline" size="sm">
                 <EditIcon className="h-4 w-4 mr-2" /> Editar
               </Button>
               <Button onClick={handleToggle} disabled={isToggling} size="sm" variant={company.status === "active" ? "destructive" : "default"}>
@@ -275,7 +275,7 @@ export default function CompanyDetailsPage({ params }: { params: Promise<{ id: s
                     <PackageIcon className="mx-auto h-10 w-10 text-muted-foreground/40 mb-3" />
                     <p className="text-sm font-medium mb-1">Sin plan asignado</p>
                     <p className="text-xs text-muted-foreground mb-4">Asigna un plan para que esta empresa pueda operar</p>
-                    <Button onClick={() => router.push("/admin/plans")} size="sm" className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white">
+                    <Button onClick={() => router.push("/admin/plans")} size="sm" className="bg-primary text-primary-foreground hover:bg-primary/90">
                       <PlusIcon className="h-4 w-4 mr-2" /> Asignar Plan
                     </Button>
                   </div>

@@ -280,7 +280,7 @@ export function ActivateSubscriptionDialog({ companies, plans, children }: Activ
               </div>
 
               {/* Información Importante */}
-              <div className="p-4 bg-gradient-to-r from-emerald-50 to-green-50 dark:from-emerald-950/30 dark:to-green-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl">
+              <div className="p-4 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl">
                 <div className="flex items-start gap-3">
                   <CheckCircleIcon className="h-5 w-5 text-emerald-600 mt-0.5 flex-shrink-0" />
                   <div className="space-y-2">
@@ -300,7 +300,7 @@ export function ActivateSubscriptionDialog({ companies, plans, children }: Activ
 
               <Button
                 type="submit"
-                className="w-full bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl py-3 text-lg font-medium"
+                className="w-full bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl py-3 text-lg font-medium"
                 disabled={loading || !selectedCompany || !selectedPlan}
               >
                 {loading ? (

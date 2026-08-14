@@ -254,7 +254,7 @@ export function ActivateSubscriptionFromPlans({
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="flex-1" disabled={loading}>
               Cancelar
             </Button>
-            <Button type="submit" className="flex-1 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white" disabled={loading || !selectedCompany || !selectedPlanId || !monthlyPrice}>
+            <Button type="submit" className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90" disabled={loading || !selectedCompany || !selectedPlanId || !monthlyPrice}>
               {loading ? <><Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> Procesando...</> :
                 isChange ? <><ArrowRightIcon className="mr-2 h-4 w-4" /> Confirmar Cambio</> :
                 <><PlayIcon className="mr-2 h-4 w-4" /> Activar</>}

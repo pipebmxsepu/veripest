@@ -186,7 +186,7 @@ export function CreateInvoiceDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl">
+        <Button className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl">
           <PlusIcon className="mr-2 h-4 w-4" />
           <span className="hidden sm:inline">Nueva Factura</span>
           <span className="sm:hidden">Nueva</span>
@@ -461,7 +461,7 @@ export function CreateInvoiceDialog({
             <Button
               type="submit"
               disabled={isCreating || !!validationError}
-              className="flex-1 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl"
+              className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl"
             >
               {isCreating ? (
                 <>

@@ -136,7 +136,7 @@ export default function StatsPage() {
           <AlertCircleIcon className="h-16 w-16 text-destructive mx-auto mb-4" />
           <h2 className="text-xl font-bold text-destructive mb-2">Error al cargar</h2>
           <p className="text-muted-foreground mb-4">No se pudieron cargar las estadísticas globales.</p>
-          <button onClick={() => fetchData(true)} className="bg-gradient-to-r from-fuchsia-500 to-fuchsia-600 text-white px-4 py-2 rounded-xl">
+          <button onClick={() => fetchData(true)} className="bg-primary text-primary-foreground px-4 py-2 rounded-xl">
             Reintentar
           </button>
         </div>
@@ -219,7 +219,7 @@ export default function StatsPage() {
         <div className="w-full">
           <div className="flex flex-col space-y-3 lg:space-y-0 lg:flex-row lg:items-start lg:justify-between lg:gap-4">
             <div className="flex items-start gap-3 min-w-0 flex-1">
-              <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-fuchsia-500 to-fuchsia-600 shadow-lg relative flex-shrink-0">
+              <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg relative flex-shrink-0">
                 <PieChartIcon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
               </div>
               <div className="min-w-0 flex-1">
@@ -241,7 +241,7 @@ export default function StatsPage() {
         {/* Stat Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 lg:gap-4">
           {statCards.map((card) => (
-            <Card key={card.title} className={`bg-gradient-to-br ${card.bg} ${card.border} shadow-lg rounded-2xl`}>
+            <Card key={card.title} className={`bg-card ${card.border} shadow-lg rounded-2xl`}>
               <CardContent className="p-3 sm:p-4 lg:p-5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="min-w-0 flex-1">

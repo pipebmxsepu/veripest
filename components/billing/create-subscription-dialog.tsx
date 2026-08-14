@@ -46,7 +46,7 @@ export function CreateSubscriptionDialog({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button className="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl">
+        <Button className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl">
           <CreditCardIcon className="mr-2 h-4 w-4" />
           <span className="hidden sm:inline">Nueva Suscripción</span>
           <span className="sm:hidden">Nueva</span>
@@ -143,7 +143,7 @@ export function CreateSubscriptionDialog({
             <Button type="button" variant="outline" onClick={() => setOpen(false)} className="flex-1 rounded-xl border-input hover:bg-muted bg-transparent" disabled={isCreating}>
               Cancelar
             </Button>
-            <Button type="submit" disabled={isCreating || !selectedCompany || !selectedPlan} className="flex-1 bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white rounded-xl">
+            <Button type="submit" disabled={isCreating || !selectedCompany || !selectedPlan} className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl">
               {isCreating ? (
                 <>
                   <Loader2Icon className="mr-2 h-4 w-4 animate-spin" />

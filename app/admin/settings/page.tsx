@@ -352,79 +352,60 @@ export default function SettingsPage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header con gradiente */}
-      <div className="relative bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900">
-        <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 via-purple-600/10 to-emerald-600/10" />
-        <div className="relative px-6 py-8">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <div className="p-3 bg-white/10 rounded-xl backdrop-blur-sm">
-                <Settings className="h-8 w-8 text-white" />
-              </div>
-              <div className="space-y-2">
-                <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-400 via-purple-400 to-emerald-400 bg-clip-text text-transparent">
-                  Configuraciones del Sistema
-                </h1>
-                <p className="text-slate-300">Gestiona las configuraciones globales y plantillas de notificación</p>
-              </div>
+      {/* Header */}
+      <div className="max-w-7xl mx-auto px-6 pt-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <div className="p-3 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg">
+              <Settings className="h-8 w-8 text-white" />
             </div>
-            <div className="flex items-center space-x-3">
-              <Button
-                variant="outline"
-                onClick={handleTestEmail}
-                disabled={testingEmail}
-                className="bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm transition-all duration-200"
-              >
-                {testingEmail ? (
-                  <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                ) : (
-                  <TestTube className="h-4 w-4 mr-2" />
-                )}
-                Probar Email
-              </Button>
-              <Button
-                variant="outline"
-                onClick={handleExport}
-                disabled={exporting}
-                className="bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm transition-all duration-200"
-              >
-                {exporting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Download className="h-4 w-4 mr-2" />}
-                Exportar
-              </Button>
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <Button
-                    variant="outline"
-                    disabled={resetting}
-                    className="bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm transition-all duration-200"
-                  >
-                    {resetting ? (
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                    ) : (
-                      <RefreshCw className="h-4 w-4 mr-2" />
-                    )}
+            <div className="space-y-2">
+              <h1 className="text-3xl font-bold text-foreground">Configuraciones del Sistema</h1>
+              <p className="text-slate-600 dark:text-slate-300">Gestiona las configuraciones globales y plantillas de notificación</p>
+            </div>
+          </div>
+          <div className="flex items-center space-x-3">
+            <Button variant="outline" onClick={handleTestEmail} disabled={testingEmail}>
+              {testingEmail ? (
+                <Loader2 className="h-4 w-4 animate-spin mr-2" />
+              ) : (
+                <TestTube className="h-4 w-4 mr-2" />
+              )}
+              Probar Email
+            </Button>
+            <Button variant="outline" onClick={handleExport} disabled={exporting}>
+              {exporting ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Download className="h-4 w-4 mr-2" />}
+              Exportar
+            </Button>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" disabled={resetting}>
+                  {resetting ? (
+                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                  ) : (
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                  )}
+                  Resetear
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="bg-background border-border">
+                <AlertDialogHeader>
+                  <AlertDialogTitle className="text-foreground">¿Resetear configuraciones?</AlertDialogTitle>
+                  <AlertDialogDescription className="text-muted-foreground">
+                    Esta acción restaurará todas las configuraciones a sus valores por defecto. Esta acción no se
+                    puede deshacer.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel className="bg-background border-border text-foreground hover:bg-muted">
+                    Cancelar
+                  </AlertDialogCancel>
+                  <AlertDialogAction onClick={handleReset} className="bg-red-600 hover:bg-red-700 text-white">
                     Resetear
-                  </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent className="bg-background border-border">
-                  <AlertDialogHeader>
-                    <AlertDialogTitle className="text-foreground">¿Resetear configuraciones?</AlertDialogTitle>
-                    <AlertDialogDescription className="text-muted-foreground">
-                      Esta acción restaurará todas las configuraciones a sus valores por defecto. Esta acción no se
-                      puede deshacer.
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel className="bg-background border-border text-foreground hover:bg-muted">
-                      Cancelar
-                    </AlertDialogCancel>
-                    <AlertDialogAction onClick={handleReset} className="bg-red-600 hover:bg-red-700 text-white">
-                      Resetear
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </div>
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           </div>
         </div>
       </div>
@@ -500,7 +481,7 @@ export default function SettingsPage() {
                     <DialogTrigger asChild>
                       <Button
                         onClick={() => setEditingTemplate(null)}
-                        className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-lg transition-all duration-200"
+                        className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg transition-all duration-200"
                       >
                         <Plus className="h-4 w-4 mr-2" />
                         Nueva Plantilla
@@ -601,7 +582,7 @@ export default function SettingsPage() {
                           setEditingTemplate(null)
                           setIsTemplateDialogOpen(true)
                         }}
-                        className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-lg transition-all duration-200"
+                        className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg transition-all duration-200"
                       >
                         <Plus className="h-4 w-4 mr-2" />
                         Nueva Plantilla
@@ -652,7 +633,7 @@ function TemplateDialog({
   return (
     <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-background border-border">
       <DialogHeader className="pb-4">
-        <DialogTitle className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+        <DialogTitle className="text-2xl font-bold text-foreground">
           {template ? "Editar Plantilla" : "Nueva Plantilla"}
         </DialogTitle>
         <DialogDescription className="text-muted-foreground">
@@ -813,7 +794,7 @@ function TemplateDialog({
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white shadow-lg transition-all duration-200"
+            className="bg-primary text-primary-foreground hover:bg-primary/90 shadow-lg transition-all duration-200"
           >
             {isSubmitting ? (
               <>

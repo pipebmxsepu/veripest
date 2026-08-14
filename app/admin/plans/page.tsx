@@ -197,7 +197,7 @@ export default function PlansPage() {
                 {plans.map((plan) => {
                   const color = getPlanColor(plan.name)
                   return (
-                    <Card key={plan.id} className={`relative overflow-hidden bg-gradient-to-br ${color.bg} ${color.border} transition-all hover:shadow-lg ${!plan.is_active ? "opacity-60" : ""}`}>
+                    <Card key={plan.id} className={`relative overflow-hidden bg-card ${color.border} transition-all hover:shadow-lg ${!plan.is_active ? "opacity-60" : ""}`}>
                       <CardHeader className="pb-3">
                         <div className="flex items-start justify-between">
                           <div>
@@ -268,7 +268,7 @@ export default function PlansPage() {
                 <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input placeholder="Buscar empresa..." value={companySearch} onChange={(e) => setCompanySearch(e.target.value)} className="pl-9 h-10" />
               </div>
-              <Button onClick={() => { setPreSelectedCompanyId(undefined); setActivateMode("activate"); setActivateCurrentPlan(undefined); setIsActivateDialogOpen(true) }} className="bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white" disabled={subscribableCompanies.length === 0}>
+              <Button onClick={() => { setPreSelectedCompanyId(undefined); setActivateMode("activate"); setActivateCurrentPlan(undefined); setIsActivateDialogOpen(true) }} className="bg-primary text-primary-foreground hover:bg-primary/90" disabled={subscribableCompanies.length === 0}>
                 <RocketIcon className="mr-2 h-4 w-4" /> Activar Suscripción
               </Button>
             </div>
@@ -279,7 +279,7 @@ export default function PlansPage() {
                 <h3 className="text-sm font-semibold text-muted-foreground">Con Suscripción ({filteredWithSub.length})</h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                   {filteredWithSub.map((company) => (
-                    <Card key={company.id} className="bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-950/50 dark:to-emerald-900/50 border-emerald-200 dark:border-emerald-800">
+                    <Card key={company.id} className="bg-card border-emerald-200 dark:border-emerald-800">
                       <CardContent className="p-3">
                         <div className="flex items-start justify-between mb-2">
                           <div className="min-w-0 flex-1">
@@ -346,7 +346,7 @@ export default function PlansPage() {
                             {company.statusMessage}
                           </Badge>
                         </div>
-                        <Button onClick={() => { setPreSelectedCompanyId(company.id); setActivateMode("activate"); setActivateCurrentPlan(undefined); setIsActivateDialogOpen(true) }} size="sm" className="w-full bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white mt-2">
+                        <Button onClick={() => { setPreSelectedCompanyId(company.id); setActivateMode("activate"); setActivateCurrentPlan(undefined); setIsActivateDialogOpen(true) }} size="sm" className="w-full bg-primary text-primary-foreground hover:bg-primary/90 mt-2">
                           <RocketIcon className="h-3 w-3 mr-2" /> Activar
                         </Button>
                       </CardContent>

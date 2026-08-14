@@ -118,62 +118,62 @@ export function AttendanceDashboard({ companyId, date: initialDate }: Attendance
 
       {/* Metrics */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <Card className="bg-gradient-to-br from-blue-500 to-blue-600 text-white border-0">
+        <Card className="bg-card border-border">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-white/80 text-xs">Técnicos</p>
-                <p className="text-2xl font-bold">{metrics.total}</p>
+                <p className="text-muted-foreground text-xs">Técnicos</p>
+                <p className="text-2xl font-bold text-foreground">{metrics.total}</p>
               </div>
-              <Users className="h-8 w-8 text-white/60" />
+              <Users className="h-8 w-8 text-blue-600 dark:text-blue-400" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-emerald-500 to-emerald-600 text-white border-0">
+        <Card className="bg-card border-border">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-white/80 text-xs">Presentes</p>
-                <p className="text-2xl font-bold">{metrics.present}</p>
+                <p className="text-muted-foreground text-xs">Presentes</p>
+                <p className="text-2xl font-bold text-foreground">{metrics.present}</p>
               </div>
-              <Clock className="h-8 w-8 text-white/60" />
+              <Clock className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-red-500 to-red-600 text-white border-0">
+        <Card className="bg-card border-border">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-white/80 text-xs">Ausentes</p>
-                <p className="text-2xl font-bold">{metrics.absent}</p>
+                <p className="text-muted-foreground text-xs">Ausentes</p>
+                <p className="text-2xl font-bold text-foreground">{metrics.absent}</p>
               </div>
-              <AlertTriangle className="h-8 w-8 text-white/60" />
+              <AlertTriangle className="h-8 w-8 text-red-600 dark:text-red-400" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-amber-500 to-amber-600 text-white border-0">
+        <Card className="bg-card border-border">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-white/80 text-xs">Horas totales</p>
-                <p className="text-2xl font-bold">{metrics.totalHours.toFixed(1)}</p>
+                <p className="text-muted-foreground text-xs">Horas totales</p>
+                <p className="text-2xl font-bold text-foreground">{metrics.totalHours.toFixed(1)}</p>
               </div>
-              <Coffee className="h-8 w-8 text-white/60" />
+              <Coffee className="h-8 w-8 text-amber-600 dark:text-amber-400" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="bg-gradient-to-br from-purple-500 to-purple-600 text-white border-0">
+        <Card className="bg-card border-border">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-white/80 text-xs">Extras</p>
-                <p className="text-2xl font-bold">{metrics.totalOvertime.toFixed(1)}</p>
+                <p className="text-muted-foreground text-xs">Extras</p>
+                <p className="text-2xl font-bold text-foreground">{metrics.totalOvertime.toFixed(1)}</p>
               </div>
-              <FileCheck className="h-8 w-8 text-white/60" />
+              <FileCheck className="h-8 w-8 text-purple-600 dark:text-purple-400" />
             </div>
           </CardContent>
         </Card>

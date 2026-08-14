@@ -131,7 +131,7 @@ export function CreatePlanDialog({ open, onOpenChange, onSuccess }: CreatePlanDi
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} className="flex-1" disabled={isCreating}>
               Cancelar
             </Button>
-            <Button type="submit" className="flex-1 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white" disabled={isCreating}>
+            <Button type="submit" className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90" disabled={isCreating}>
               {isCreating ? <><Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> Creando...</> : <><PlusIcon className="mr-2 h-4 w-4" /> Crear Plan</>}
             </Button>
           </div>

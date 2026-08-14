@@ -172,7 +172,7 @@ export default function AnalyticsPage() {
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-3 rounded-xl bg-gradient-to-br from-foreground via-muted to-card shadow-lg">
+            <div className="p-3 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg">
               <BarChart3Icon className="h-6 w-6 text-white" />
             </div>
             <div>
@@ -573,7 +573,7 @@ export default function AnalyticsPage() {
                               className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                             >
                               <div className="flex items-center gap-3">
-                                <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-foreground via-muted to-card text-primary-foreground text-sm font-bold">
+                                <div className="flex items-center justify-center w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 text-white text-sm font-bold">
                                   {index + 1}
                                 </div>
                                 <div>

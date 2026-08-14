@@ -224,7 +224,7 @@ export function CreateCompanyDialog({ open, onOpenChange, onSuccess }: CreateCom
 
         <div className="flex justify-end gap-2 px-6 py-4 border-t border-border">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={isCreating}>Cancelar</Button>
-          <Button onClick={() => document.querySelector("form")?.requestSubmit()} disabled={isCreating} className="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white">
+          <Button onClick={() => document.querySelector("form")?.requestSubmit()} disabled={isCreating} className="bg-primary text-primary-foreground hover:bg-primary/90">
             {isCreating ? <><Loader2Icon className="h-4 w-4 mr-2 animate-spin" /> Creando...</> : <><CheckCircleIcon className="h-4 w-4 mr-2" /> Crear Empresa</>}
           </Button>
         </div>

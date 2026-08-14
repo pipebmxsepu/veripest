@@ -282,24 +282,21 @@ export default function ProfilePage() {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header con gradiente */}
-      <div className="relative bg-gradient-to-r from-foreground via-muted to-card text-white">
-        <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 via-purple-600/10 to-teal-600/10" />
-        <div className="relative px-6 py-12">
-          <div className="flex items-center gap-6">
-            <Avatar className="h-24 w-24 border-4 border-white/20">
-              <AvatarImage src="/placeholder-user.jpg" alt={profile.full_name || "Usuario"} />
-              <AvatarFallback className="text-2xl font-bold bg-gradient-to-br from-blue-500 to-purple-600 text-white">
-                {getInitials(profile.full_name, profile.email)}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex-1">
-              <h1 className="text-3xl font-bold mb-2">{profile.full_name || "Usuario sin nombre"}</h1>
-              <p className="text-lg text-white/80 mb-3">{profile.email}</p>
-              <Badge variant={getRoleBadgeVariant(profile.role)} className="text-sm">
-                {getRoleLabel(profile.role)}
-              </Badge>
-            </div>
+      {/* Header */}
+      <div className="max-w-7xl mx-auto px-6 pt-6 pb-2">
+        <div className="flex items-center gap-6">
+          <Avatar className="h-24 w-24 border-4 border-border">
+            <AvatarImage src="/placeholder-user.jpg" alt={profile.full_name || "Usuario"} />
+            <AvatarFallback className="text-2xl font-bold bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+              {getInitials(profile.full_name, profile.email)}
+            </AvatarFallback>
+          </Avatar>
+          <div className="flex-1">
+            <h1 className="text-3xl font-bold mb-2 text-foreground">{profile.full_name || "Usuario sin nombre"}</h1>
+            <p className="text-lg text-muted-foreground mb-3">{profile.email}</p>
+            <Badge variant={getRoleBadgeVariant(profile.role)} className="text-sm">
+              {getRoleLabel(profile.role)}
+            </Badge>
           </div>
         </div>
       </div>

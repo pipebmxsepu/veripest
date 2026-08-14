@@ -176,7 +176,7 @@ export function ManageSubscriptionDialog({
             <Button type="button" variant="outline" onClick={() => { onOpenChange(false); setNotes(""); setConfirmName("") }} className="flex-1" disabled={loading}>
               Cancelar
             </Button>
-            <Button type="submit" className={`flex-1 text-white ${isPause ? "bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700" : "bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700"}`} disabled={loading || !canSubmit}>
+            <Button type="submit" className={`flex-1 text-white ${isPause ? "bg-orange-600 hover:bg-orange-700" : "bg-red-600 hover:bg-red-700"}`} disabled={loading || !canSubmit}>
               {loading ? <><Loader2Icon className="mr-2 h-4 w-4 animate-spin" /> Procesando...</> :
                 isPause ? <><PauseIcon className="mr-2 h-4 w-4" /> Pausar Suscripción</> :
                 <><XCircleIcon className="mr-2 h-4 w-4" /> Cancelar Suscripción</>}
