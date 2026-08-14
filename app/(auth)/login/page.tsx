@@ -80,34 +80,33 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
   }, [toast])
 
   return (
-    <div className="min-h-screen flex overflow-hidden bg-white">
-      {/* MÓVIL -- todo en blanco, sin secciones oscuras */}
-      <div className="lg:hidden flex h-screen w-full flex-col">
-        <div className="flex items-center justify-center gap-2.5 pt-8 pb-4 flex-shrink-0">
-          {!logoError ? (
-            <Image
-              src="/images/logo-full.png"
-              alt="VeriPest"
-              width={220}
-              height={110}
-              className="h-auto w-40 object-contain"
-              priority
-              onError={handleLogoError}
-            />
-          ) : (
-            <div className="flex items-center gap-2">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#2c3e50]">
-                <BugIcon className="h-5 w-5 text-white" />
-              </div>
-              <span className="text-xl font-bold text-[#2c3e50]">VeriPest</span>
-            </div>
-          )}
-        </div>
-
-        <div className="flex-1 flex items-start justify-center px-6 pt-4 overflow-y-auto">
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-0 lg:p-6 xl:p-10">
+      {/* Tarjeta unica con borde grueso continuo envolviendo ambas mitades
+          -- antes eran dos piezas flotantes separadas; la referencia usa
+          un solo modulo con un borde compartido y una linea divisoria
+          interna. */}
+      <div className="relative flex h-screen w-full overflow-hidden bg-white lg:h-full lg:max-h-[760px] lg:max-w-5xl lg:rounded-[2.5rem] lg:border-[3px] lg:border-[#1b263b] lg:shadow-2xl lg:shadow-[#1b263b]/10">
+        {/* Mitad izquierda -- formulario */}
+        <div className="flex w-full flex-col items-center justify-center px-6 py-10 lg:w-1/2 lg:px-14">
           <div className="w-full max-w-sm">
+            <div className="mb-7 flex justify-center lg:justify-start">
+              {!logoError ? (
+                <Image
+                  src="/images/logo-icon.png"
+                  alt="VeriPest"
+                  width={44}
+                  height={44}
+                  className="h-11 w-11 rounded-xl object-contain"
+                  onError={handleLogoError}
+                />
+              ) : (
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#2c3e50]">
+                  <BugIcon className="h-5 w-5 text-white" />
+                </div>
+              )}
+            </div>
             <LoginForm
-              idSuffix="mobile"
+              idSuffix="form"
               formData={formData}
               errors={errors}
               isLoading={isLoading}
@@ -120,51 +119,17 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
             />
           </div>
         </div>
-      </div>
 
-      {/* DESKTOP -- formulario a la izquierda, tarjeta flotante a la derecha */}
-      <div className="hidden lg:flex flex-1 relative overflow-hidden items-center justify-center p-10 xl:p-16">
-        <div className="absolute inset-0 opacity-[0.04] pointer-events-none">
-          <div className="absolute top-0 left-0 w-full h-full bg-[radial-gradient(circle_at_1px_1px,#1b263b_1px,transparent_0)] bg-[length:28px_28px]" />
-        </div>
+        {/* Linea divisoria interna */}
+        <div className="hidden lg:block w-[3px] bg-[#1b263b] flex-shrink-0" />
 
-        <div className="relative z-10 w-full max-w-sm">
-          <div className="mb-8 flex items-center gap-2">
-            <Image
-              src="/images/logo-icon.png"
-              alt="VeriPest"
-              width={32}
-              height={32}
-              className="h-8 w-8 object-contain"
-            />
-            <span className="text-lg font-bold text-[#2c3e50]">
-              Veri<span className="text-emerald-500">Pest</span>
-            </span>
-          </div>
-          <LoginForm
-            idSuffix="desktop"
-            formData={formData}
-            errors={errors}
-            isLoading={isLoading}
-            showPassword={showPassword}
-            updateField={updateField}
-            onFieldBlur={onFieldBlur}
-            togglePasswordVisibility={togglePasswordVisibility}
-            onSubmit={onSubmit}
-            onContactAdmin={handleContactAdmin}
-          />
-        </div>
-      </div>
-
-      {/* Tarjeta flotante con el logo como protagonista -- color solido,
-          sin degradados, replicando la composicion de referencia (panel
-          oscuro con margen, no a sangre completa). */}
-      <div className="hidden lg:flex flex-1 relative overflow-hidden bg-slate-50 items-center justify-center p-6 xl:p-10">
-        <div className="relative w-full h-full max-h-[720px] rounded-[2rem] bg-[#1b263b] shadow-2xl shadow-[#1b263b]/30 overflow-hidden">
+        {/* Mitad derecha -- el logo es el protagonista visual, a sangre
+            completa dentro de su mitad, color solido sin degradados. */}
+        <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-[#1b263b] items-center justify-center p-10 xl:p-12">
           <div className="absolute top-0 right-0 w-72 h-72 rounded-full bg-white/[0.03] blur-3xl pointer-events-none" />
           <div className="absolute bottom-0 left-0 w-72 h-72 rounded-full bg-emerald-400/[0.06] blur-3xl pointer-events-none" />
 
-          <div className="relative z-10 flex h-full flex-col p-8 xl:p-10">
+          <div className="relative z-10 flex h-full w-full flex-col">
             {/* Pills superiores */}
             <div className="flex flex-wrap gap-2">
               <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-xs font-medium text-white/90 ring-1 ring-white/10">
@@ -268,7 +233,7 @@ function LoginForm({
             onBlur={() => onFieldBlur("email")}
             placeholder="admin@veripest.cl"
             autoComplete="email"
-            className={`h-11 bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 rounded-lg transition-colors ${
+            className={`h-12 bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 rounded-full px-5 transition-colors ${
               errors.email
                 ? "border-red-400 focus-visible:border-red-400 focus-visible:ring-red-400/20"
                 : "focus-visible:border-[#2c3e50] focus-visible:ring-[#2c3e50]/10"
@@ -298,7 +263,7 @@ function LoginForm({
               onBlur={() => onFieldBlur("password")}
               placeholder="••••••••"
               autoComplete="current-password"
-              className={`h-11 bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 rounded-lg pr-12 transition-colors ${
+              className={`h-12 bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 rounded-full px-5 pr-12 transition-colors ${
                 errors.password
                   ? "border-red-400 focus-visible:border-red-400 focus-visible:ring-red-400/20"
                   : "focus-visible:border-[#2c3e50] focus-visible:ring-[#2c3e50]/10"
@@ -329,7 +294,7 @@ function LoginForm({
 
         <Button
           type="submit"
-          className="w-full h-11 bg-[#2c3e50] text-white hover:bg-[#243342] disabled:opacity-50 font-medium rounded-lg transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#2c3e50]/30 focus-visible:ring-offset-2"
+          className="w-full h-12 bg-[#2c3e50] text-white hover:bg-[#243342] disabled:opacity-50 font-medium rounded-full transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#2c3e50]/30 focus-visible:ring-offset-2"
           disabled={isLoading}
           aria-describedby={isLoading ? `loading-status-${idSuffix}` : undefined}
         >
