@@ -31,9 +31,15 @@ export function ServiceStatusChart({ data }: ServiceStatusChartProps) {
         <CardTitle className="text-base sm:text-lg">Servicios por Estado</CardTitle>
         <CardDescription className="text-xs sm:text-sm">{total} servicios en total</CardDescription>
       </CardHeader>
-      <CardContent className="p-2 sm:p-6">
-        <div className="flex flex-col items-center gap-4 sm:flex-row">
-          <div className="h-[180px] w-full shrink-0 sm:h-[220px] sm:w-[220px]">
+      <CardContent className="p-3 sm:p-6">
+        {/* Antes el layout pasaba a fila desde sm (640px), pero esta tarjeta
+            vive en una columna de 1/3 del grid (lg:grid-cols-3), asi que a
+            esos anchos el donut de 220px dejaba casi sin espacio a la
+            leyenda y el texto se truncaba a "Pla...6". Se apila siempre en
+            columna: el donut arriba, la leyenda abajo con el ancho completo
+            de la tarjeta disponible. */}
+        <div className="flex flex-col items-center gap-4">
+          <div className="h-[160px] w-[160px] shrink-0 sm:h-[200px] sm:w-[200px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -57,14 +63,14 @@ export function ServiceStatusChart({ data }: ServiceStatusChartProps) {
               </PieChart>
             </ResponsiveContainer>
           </div>
-          <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="w-full min-w-0 space-y-1.5">
             {data.map((entry) => (
-              <div key={entry.status} className="flex items-center justify-between text-sm">
+              <div key={entry.status} className="flex items-center justify-between gap-3 text-sm">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: entry.color }} />
                   <span className="truncate">{entry.label}</span>
                 </div>
-                <span className="font-semibold tabular-nums">{entry.count}</span>
+                <span className="shrink-0 font-semibold tabular-nums">{entry.count}</span>
               </div>
             ))}
           </div>
