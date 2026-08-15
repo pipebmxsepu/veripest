@@ -5,7 +5,17 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { EyeIcon, EyeOffIcon, LoaderIcon, AlertCircleIcon, BugIcon } from "lucide-react"
+import {
+  EyeIcon,
+  EyeOffIcon,
+  LoaderIcon,
+  AlertCircleIcon,
+  BugIcon,
+  DollarSignIcon,
+  FileTextIcon,
+  PackageIcon,
+  RouteIcon,
+} from "lucide-react"
 import Image from "next/image"
 import { useState, useCallback, useEffect, use } from "react"
 import { useAuthForm } from "@/hooks/use-auth-form"
@@ -79,9 +89,9 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
           interna. */}
       <div className="relative flex h-screen w-full overflow-hidden bg-white lg:h-full lg:max-h-[760px] lg:max-w-5xl lg:rounded-[2.5rem] lg:border-[3px] lg:border-[#1b263b] lg:shadow-2xl lg:shadow-[#1b263b]/10">
         {/* Mitad izquierda -- formulario */}
-        <div className="flex w-full flex-col items-center justify-center px-6 py-10 lg:w-[58%] lg:px-14">
+        <div className="flex w-full flex-col items-center justify-center px-6 py-6 lg:w-[58%] lg:px-14 lg:py-8">
           <div className="w-full max-w-sm">
-            <div className="mb-6 flex justify-center lg:justify-start">
+            <div className="mb-4 flex justify-center lg:justify-start">
               {!logoError ? (
                 <div className="relative h-14 w-44 overflow-hidden">
                   <Image
@@ -135,6 +145,11 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
             playsInline
             className="absolute inset-0 h-full w-full object-cover"
           />
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1.5 backdrop-blur-sm">
+            <span className="text-[11px] font-medium text-white whitespace-nowrap">
+              Un sistema. Toda tu operación.
+            </span>
+          </div>
         </div>
       </div>
     </div>
@@ -173,12 +188,12 @@ function LoginForm({
 
   return (
     <>
-      <div className="space-y-1.5 mb-7">
+      <div className="space-y-1.5 mb-5">
         <h1 className="text-2xl font-bold text-gray-900">Iniciar Sesión</h1>
         <p className="text-gray-500 text-sm">Ingresa tus credenciales para acceder</p>
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-5" noValidate>
+      <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {errors.general && (
           <div
             className="flex items-start gap-3 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700"
@@ -280,7 +295,41 @@ function LoginForm({
         </Button>
       </form>
 
-      <div className="pt-6">
+      {/* Franja discreta que refleja que VeriPest centraliza finanzas,
+          cobranza, inventario y operacion -- en vez de estar repartido
+          en varias herramientas. Intencionalmente chica y muted, no
+          compite con el formulario. */}
+      <div className="mt-4 border-t border-gray-100 pt-3">
+        <p className="text-center text-[11px] text-gray-400 mb-2">Gestiona todo desde un solo lugar</p>
+        <div className="flex justify-center gap-4">
+          <div className="flex flex-col items-center gap-1">
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-50">
+              <DollarSignIcon className="h-3 w-3 text-emerald-600" />
+            </div>
+            <span className="text-[10px] text-gray-400">Finanzas</span>
+          </div>
+          <div className="flex flex-col items-center gap-1">
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-50">
+              <FileTextIcon className="h-3 w-3 text-blue-600" />
+            </div>
+            <span className="text-[10px] text-gray-400">Cobranza</span>
+          </div>
+          <div className="flex flex-col items-center gap-1">
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-50">
+              <PackageIcon className="h-3 w-3 text-amber-600" />
+            </div>
+            <span className="text-[10px] text-gray-400">Inventario</span>
+          </div>
+          <div className="flex flex-col items-center gap-1">
+            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-purple-50">
+              <RouteIcon className="h-3 w-3 text-purple-600" />
+            </div>
+            <span className="text-[10px] text-gray-400">Operación</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="pt-3">
         <p className="text-sm text-gray-500">
           ¿Problemas para acceder?{" "}
           <button
