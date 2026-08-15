@@ -198,15 +198,25 @@ export function calculateDailySummary(
     }
   }
 
+  // startMin/endMin son minutos-del-dia (0-1439) -- sirven para comparar
+  // contra el horario ("¿llego despues de las 08:00?"), pero NO sirven para
+  // calcular horas trabajadas: si un work_start quedo abierto (sin
+  // work_end) de un dia anterior, restar minutos-del-dia contra "ahora" en
+  // un dia distinto puede dar negativo (ej. entro a las 20:50 y "ahora" son
+  // las 01:24 del dia siguiente -> 84 - 1250 = -1166 min = -19.4h). Las
+  // horas trabajadas se calculan aparte con la diferencia real de timestamps.
   const startMin = toChileMinutesOfDay(workStart.recorded_at)
   const endMin = workEnd ? toChileMinutesOfDay(workEnd.recorded_at) : toChileMinutesOfDay(new Date().toISOString())
 
-  const lunchStartMin = lunchStart ? toChileMinutesOfDay(lunchStart.recorded_at) : null
-  const lunchEndMin = lunchEnd ? toChileMinutesOfDay(lunchEnd.recorded_at) : null
+  const startInstant = new Date(workStart.recorded_at).getTime()
+  const endInstant = workEnd ? new Date(workEnd.recorded_at).getTime() : Date.now()
+  const totalMinutes = Math.max(0, (endInstant - startInstant) / 60000)
 
-  const totalMinutes = endMin - startMin
-  const lunchMinutes = lunchStartMin && lunchEndMin ? lunchEndMin - lunchStartMin : 0
-  const workMinutes = totalMinutes - lunchMinutes
+  const lunchStartInstant = lunchStart ? new Date(lunchStart.recorded_at).getTime() : null
+  const lunchEndInstant = lunchEnd ? new Date(lunchEnd.recorded_at).getTime() : null
+  const lunchMinutes =
+    lunchStartInstant && lunchEndInstant ? Math.max(0, (lunchEndInstant - lunchStartInstant) / 60000) : 0
+  const workMinutes = Math.max(0, totalMinutes - lunchMinutes)
 
   const daySchedule = schedule ? getDaySchedule(schedule, date) : null
   const scheduleStart = daySchedule ? parseTimeToMinutes(daySchedule.start) : 480
