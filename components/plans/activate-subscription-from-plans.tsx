@@ -15,7 +15,7 @@ interface Company {
   id: string
   name: string
   status: string
-  plan_id?: string
+  plan_id?: string | null
   contact_email: string
 }
 
@@ -24,6 +24,7 @@ interface Plan {
   name: string
   suggested_price: number | null
   billing_cycle: string
+  is_active?: boolean
   limits?: { max_admins: number | null; max_technicians: number | null } | null
 }
 
@@ -104,6 +105,7 @@ export function ActivateSubscriptionFromPlans({
       formData.append("monthly_price", monthlyPrice)
       formData.append("yearly_price", yearlyPrice || monthlyPrice)
       formData.append("subscription_months", subscriptionMonths)
+      formData.append("replace_existing", isChange ? "true" : "false")
       formData.append("discount_percentage", "0")
       formData.append("discount_reason", "")
       formData.append("notes", "")

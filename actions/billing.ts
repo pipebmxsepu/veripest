@@ -319,6 +319,7 @@ export async function activateCompanySubscription(formData: FormData) {
       ? Number.parseInt(formData.get("subscription_months") as string)
       : 12 // Por defecto 12 meses
     const notes = formData.get("notes") as string
+    const replace_existing = formData.get("replace_existing") === "true"
 
     if (!company_id || !plan_id || !monthly_price) {
       return { success: false, message: "Todos los campos obligatorios deben ser completados." }
@@ -373,10 +374,27 @@ export async function activateCompanySubscription(formData: FormData) {
       .single()
 
     if (existingSubscription) {
-      return {
-        success: false,
-        message:
-          "❌ La empresa ya tiene una suscripción activa. Cancela o pausa la suscripción actual antes de crear una nueva.",
+      if (!replace_existing) {
+        return {
+          success: false,
+          message:
+            "❌ La empresa ya tiene una suscripción activa. Cancela o pausa la suscripción actual antes de crear una nueva.",
+        }
+      }
+
+      // "Cambiar Plan" (replace_existing=true): la suscripcion activa actual
+      // se marca cancelada antes de crear la nueva -- sin esto, el dialogo de
+      // Cambiar Plan siempre fallaba con el mensaje de arriba, porque
+      // cualquier empresa a la que tuviera sentido cambiarle el plan, por
+      // definicion, ya tenia una suscripcion activa.
+      const { error: cancelError } = await supabase
+        .from("company_subscriptions")
+        .update({ status: "cancelled" })
+        .eq("id", existingSubscription.id)
+
+      if (cancelError) {
+        console.error("Error cancelling previous subscription:", cancelError)
+        return { success: false, message: "Error al reemplazar la suscripción anterior: " + cancelError.message }
       }
     }
 
@@ -431,29 +449,33 @@ export async function activateCompanySubscription(formData: FormData) {
     revalidatePath("/admin/companies")
     revalidatePath("/admin/plans")
 
-    // Enviar email de bienvenida cuando se activa suscripción
-    try {
-      const { data: fullCompany } = await supabase
-        .from("companies")
-        .select("name, contact_email, contact_name")
-        .eq("id", company_id)
-        .single()
+    // Enviar email de bienvenida solo cuando se activa una suscripcion nueva
+    // -- un cambio de plan (replace_existing) no es un alta nueva, no
+    // corresponde reenviar el correo de "Bienvenido a VeriPest".
+    if (!replace_existing) {
+      try {
+        const { data: fullCompany } = await supabase
+          .from("companies")
+          .select("name, contact_email, contact_name")
+          .eq("id", company_id)
+          .single()
 
-      if (fullCompany?.contact_email) {
-        const { sendEmail, buildWelcomeEmail } = await import("@/lib/email")
-        await sendEmail({
-          to: fullCompany.contact_email,
-          subject: "Bienvenido a VeriPest",
-          html: buildWelcomeEmail({
-            companyName: fullCompany.name,
-            planName: plan.name,
-            contactName: fullCompany.contact_name || "Administrador",
-            adminUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://veripest.cl"}/login`,
-          }),
-        })
+        if (fullCompany?.contact_email) {
+          const { sendEmail, buildWelcomeEmail } = await import("@/lib/email")
+          await sendEmail({
+            to: fullCompany.contact_email,
+            subject: "Bienvenido a VeriPest",
+            html: buildWelcomeEmail({
+              companyName: fullCompany.name,
+              planName: plan.name,
+              contactName: fullCompany.contact_name || "Administrador",
+              adminUrl: `${process.env.NEXT_PUBLIC_APP_URL || "https://veripest.cl"}/login`,
+            }),
+          })
+        }
+      } catch {
+        // No fallar la operación si el email falla
       }
-    } catch {
-      // No fallar la operación si el email falla
     }
 
     // Audit trail
@@ -464,7 +486,9 @@ export async function activateCompanySubscription(formData: FormData) {
 
     return {
       success: true,
-      message: `🎉 Suscripción activada exitosamente para ${company.name}. La empresa ahora tiene una suscripción activa y puede ser facturada.`,
+      message: replace_existing
+        ? `✅ Plan de ${company.name} cambiado a "${plan.name}" exitosamente.`
+        : `🎉 Suscripción activada exitosamente para ${company.name}. La empresa ahora tiene una suscripción activa y puede ser facturada.`,
       data: {
         subscription,
         company_updated: true,
