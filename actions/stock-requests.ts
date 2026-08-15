@@ -289,7 +289,6 @@ export async function reviewStockRequest(
   if (fetchError || !request) return { success: false, error: "Solicitud no encontrada" }
   if (request.status !== "pending") return { success: false, error: "La solicitud ya fue procesada" }
 
-  // Si se aprueba: verificar stock y ejecutar transferencia
   if (action === "approved") {
     const mainStock = (request.product as any)?.main_warehouse_stock || 0
     if (mainStock < request.quantity_requested) {
@@ -298,35 +297,18 @@ export async function reviewStockRequest(
         error: `Stock insuficiente. Disponible: ${mainStock} ${request.product ? (request.product as any).storage_unit || "" : ""}`,
       }
     }
-
-    // Obtener bodega del técnico
-    const { data: warehouse } = await supabase
-      .from("technician_warehouses")
-      .select("id")
-      .eq("technician_id", request.technician_id)
-      .eq("is_active", true)
-      .single()
-
-    if (!warehouse) {
-      return { success: false, error: "No se encontró la bodega del técnico" }
-    }
-
-    // Crear la transferencia (esto actualiza el stock automáticamente)
-    const transferResult = await createWarehouseTransfer({
-      product_id: request.product_id,
-      transfer_type: "main_to_technician",
-      to_warehouse_id: warehouse.id,
-      quantity: request.quantity_requested,
-      reason: `Solicitud aprobada: ${request.reason || "Sin motivo especificado"}`,
-    })
-
-    if (!transferResult.success) {
-      return { success: false, error: transferResult.error }
-    }
   }
 
-  // Actualizar estado de la solicitud
-  const { error: updateError } = await supabase
+  // "Reclamar" la solicitud de forma atomica ANTES de tocar stock -- el
+  // check de arriba (status !== "pending") es un SELECT separado del
+  // UPDATE final, dejando una ventana de carrera: dos aprobaciones
+  // concurrentes (doble click, reintento de red) podian pasar ambas esa
+  // validacion y ejecutar la transferencia dos veces, descontando el doble
+  // del stock del almacen principal aunque la solicitud solo quedara
+  // "approved" una vez. Al condicionar este UPDATE a status="pending" y
+  // revisar cuantas filas afecto, solo una de las llamadas concurrentes
+  // puede ganar la carrera.
+  const { data: claimed, error: claimError } = await supabase
     .from("stock_requests")
     .update({
       status: action,
@@ -336,8 +318,42 @@ export async function reviewStockRequest(
       updated_at: new Date().toISOString(),
     })
     .eq("id", requestId)
+    .eq("status", "pending")
+    .select()
+    .single()
 
-  if (updateError) return { success: false, error: updateError.message }
+  if (claimError || !claimed) {
+    return { success: false, error: "La solicitud ya fue procesada" }
+  }
+
+  // Si se aprueba: ejecutar la transferencia. Si falla, revertir el estado
+  // para que la solicitud vuelva a quedar pendiente y se pueda reintentar.
+  if (action === "approved") {
+    const { data: warehouse } = await supabase
+      .from("technician_warehouses")
+      .select("id")
+      .eq("technician_id", request.technician_id)
+      .eq("is_active", true)
+      .single()
+
+    if (!warehouse) {
+      await supabase.from("stock_requests").update({ status: "pending" }).eq("id", requestId)
+      return { success: false, error: "No se encontró la bodega del técnico" }
+    }
+
+    const transferResult = await createWarehouseTransfer({
+      product_id: request.product_id,
+      transfer_type: "main_to_technician",
+      to_warehouse_id: warehouse.id,
+      quantity: request.quantity_requested,
+      reason: `Solicitud aprobada: ${request.reason || "Sin motivo especificado"}`,
+    })
+
+    if (!transferResult.success) {
+      await supabase.from("stock_requests").update({ status: "pending" }).eq("id", requestId)
+      return { success: false, error: transferResult.error }
+    }
+  }
 
   revalidatePath("/dashboard/inventory")
   revalidatePath("/tecnico/stock")
