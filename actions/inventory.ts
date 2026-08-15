@@ -282,6 +282,14 @@ export async function createInventoryMovement(movementData: {
   reference_type?: string
   reference_id?: string
   notes?: string
+  // true cuando quien llama (ej. createWarehouseTransfer para
+  // main_to_technician/technician_to_main) ya dejo que el trigger de BD
+  // process_warehouse_transfer ajustara main_warehouse_stock -- en ese caso
+  // esta funcion solo debe insertar el registro de auditoria en
+  // inventory_movements, sin volver a restar/sumar sobre inventory_products
+  // (si no, cada transferencia se descontaba dos veces: una por el trigger
+  // y otra por este UPDATE manual).
+  skipStockUpdate?: boolean
 }): Promise<{ success: boolean; error?: string }> {
   const auth = await checkAuth()
   if (!auth.success) return { success: false, error: "No autenticado" }
@@ -314,9 +322,16 @@ export async function createInventoryMovement(movementData: {
 
   const currentStock = product.main_warehouse_stock || 0
   const isAddition = ["purchase", "transfer_in", "return_to_supplier"].includes(movementData.movement_type)
-  const newStock = isAddition ? currentStock + movementData.quantity : currentStock - movementData.quantity
+  // Cuando el trigger ya aplico el movimiento, currentStock ya refleja el
+  // valor post-transferencia -- se usa tal cual como stock_after de
+  // auditoria, sin recalcular ni volver a validar contra la cantidad.
+  const newStock = movementData.skipStockUpdate
+    ? currentStock
+    : isAddition
+      ? currentStock + movementData.quantity
+      : currentStock - movementData.quantity
 
-  if (newStock < 0) {
+  if (!movementData.skipStockUpdate && newStock < 0) {
     return { success: false, error: "Stock insuficiente" }
   }
 
@@ -339,18 +354,20 @@ export async function createInventoryMovement(movementData: {
     return { success: false, error: movementError.message }
   }
 
-  // Update product stock
-  const { error: updateError } = await supabase
-    .from("inventory_products")
-    .update({
-      main_warehouse_stock: newStock,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", movementData.product_id)
+  // Update product stock (el trigger ya lo hizo si skipStockUpdate=true)
+  if (!movementData.skipStockUpdate) {
+    const { error: updateError } = await supabase
+      .from("inventory_products")
+      .update({
+        main_warehouse_stock: newStock,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", movementData.product_id)
 
-  if (updateError) {
-    console.error("Error updating product stock:", updateError)
-    return { success: false, error: updateError.message }
+    if (updateError) {
+      console.error("Error updating product stock:", updateError)
+      return { success: false, error: updateError.message }
+    }
   }
 
   // Check for low stock alert
@@ -761,12 +778,14 @@ export async function createWarehouseTransfer(transferData: {
   // main_to_technician y technician_to_main: el trigger de BD
   // (process_warehouse_transfer, disparado por el INSERT en warehouse_transfers
   // de arriba) ya hace TODO el movimiento de stock para estos dos tipos --
-  // tanto main_warehouse_stock como technician_warehouse_stock. Este codigo
-  // volvia a aplicar el mismo movimiento manualmente, duplicando cada
-  // transferencia (ej. aprobar una solicitud de 100 unidades restaba 200 de
-  // la bodega principal). Solo se deja el registro de movimiento (auditoria)
-  // y, para technician_to_technician, el manejo manual sigue siendo
-  // necesario porque el trigger no cubre ese caso.
+  // tanto main_warehouse_stock como technician_warehouse_stock. createInventoryMovement
+  // se llama solo para dejar el registro de auditoria en inventory_movements,
+  // con skipStockUpdate=true -- de lo contrario esa misma llamada volvia a
+  // restar la cantidad de main_warehouse_stock (que el trigger ya habia
+  // ajustado), duplicando el descuento en cada transferencia (ej. aprobar
+  // una solicitud de 5 unidades restaba 10 de la bodega principal, verificado
+  // en vivo: 200 -> 190 en vez de 195). Para technician_to_technician el
+  // manejo manual sigue siendo necesario porque el trigger no cubre ese caso.
   if (transferData.transfer_type === "main_to_technician") {
     await createInventoryMovement({
       product_id: transferData.product_id,
@@ -774,6 +793,7 @@ export async function createWarehouseTransfer(transferData: {
       quantity: transferData.quantity,
       reference_type: "warehouse_transfer",
       notes: `Transferencia a bodega de técnico`,
+      skipStockUpdate: true,
     })
   } else if (transferData.transfer_type === "technician_to_main") {
     await createInventoryMovement({
@@ -782,6 +802,7 @@ export async function createWarehouseTransfer(transferData: {
       quantity: transferData.quantity,
       reference_type: "warehouse_transfer",
       notes: `Devolución desde bodega de técnico`,
+      skipStockUpdate: true,
     })
   } else if (transferData.transfer_type === "technician_to_technician") {
     // Decrease from source technician
