@@ -1,9 +1,10 @@
+import Link from "next/link"
 import { getAllClients, getClientStats } from "@/actions/clients"
 import { ClientMetrics } from "./components/client-metrics"
 import { ClientList } from "./components/client-list"
 import { CreateClientDialog } from "./components/create-client-dialog"
 import { Button } from "@/components/ui/button"
-import { RefreshCwIcon, PlusIcon } from "lucide-react"
+import { RefreshCwIcon, PlusIcon, UploadIcon } from "lucide-react"
 
 export const dynamic = "force-dynamic"
 
@@ -36,6 +37,13 @@ export default async function ClientsPage() {
                   Actualizar
                 </Button>
               </form>
+              <Button asChild variant="outline" className="rounded-xl">
+                <Link href="/dashboard/clients/import">
+                  <UploadIcon className="h-4 w-4 mr-2" />
+                  <span className="hidden sm:inline">Importar Clientes</span>
+                  <span className="sm:hidden">Importar</span>
+                </Link>
+              </Button>
               <CreateClientDialog>
                 <Button className="bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white shadow-md hover:shadow-lg transition-all duration-300 rounded-xl">
                   <PlusIcon className="h-4 w-4 mr-2" />
