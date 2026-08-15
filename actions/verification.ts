@@ -122,11 +122,11 @@ export async function createAnomaly(
   // Get technician from execution
   const { data: execution } = await supabase
     .from("service_executions")
-    .select("executed_by, scheduled_services(technician_id)")
+    .select("technician_id")
     .eq("id", executionId)
     .single()
 
-  const technicianId = execution?.scheduled_services?.technician_id || execution?.executed_by
+  const technicianId = execution?.technician_id
 
   const { error } = await supabase.from("service_anomalies").insert({
     service_execution_id: executionId,

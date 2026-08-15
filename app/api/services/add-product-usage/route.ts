@@ -18,11 +18,11 @@ export async function POST(request: Request) {
     // Look up technician's active warehouse
     const { data: execution } = await supabase
       .from("service_executions")
-      .select("executed_by, scheduled_services(assigned_technician_id)")
+      .select("technician_id")
       .eq("id", execution_id)
       .single()
 
-    const technicianId = (execution?.scheduled_services as any)?.assigned_technician_id || execution?.executed_by
+    const technicianId = execution?.technician_id
 
     if (!technicianId) {
       return NextResponse.json(

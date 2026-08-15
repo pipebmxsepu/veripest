@@ -88,8 +88,8 @@ export async function getSuggestedTechnicians(params: {
         .eq("is_active", true),
       supabase
         .from("service_executions")
-        .select("executed_by, client_satisfaction_rating")
-        .in("executed_by", techIds)
+        .select("technician_id, client_satisfaction_rating")
+        .in("technician_id", techIds)
         .not("client_satisfaction_rating", "is", null)
         .order("completed_at", { ascending: false })
         .limit(10 * techIds.length),
@@ -108,9 +108,9 @@ export async function getSuggestedTechnicians(params: {
 
     const perfMap = new Map<string, number[]>()
     for (const row of performanceResults.data || []) {
-      const arr = perfMap.get(row.executed_by) || []
+      const arr = perfMap.get(row.technician_id) || []
       arr.push(row.client_satisfaction_rating)
-      perfMap.set(row.executed_by, arr)
+      perfMap.set(row.technician_id, arr)
     }
 
     const scores: TechnicianScore[] = []

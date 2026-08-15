@@ -1151,6 +1151,6 @@ export async function getServiceProductConsumption(): Promise<
     quantity_unit: row.quantity_unit,
     material_type: row.application_method || "manual",
     stock_deficit: row.stock_deficit || false,
-    created_at: row.applied_at,
+    applied_at: row.applied_at,
   }))
 }

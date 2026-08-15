@@ -264,11 +264,11 @@ export async function validateServiceWithInventory(
   // Get service to find assigned technician
   const { data: service } = await supabase
     .from("scheduled_services")
-    .select("assigned_technician_id")
+    .select("technician_id")
     .eq("id", service_id)
     .single()
 
-  if (!service?.assigned_technician_id) {
+  if (!service?.technician_id) {
     blockers.push({
       type: "blocker",
       category: "technician",
@@ -285,7 +285,7 @@ export async function validateServiceWithInventory(
   const { data: warehouse } = await supabase
     .from("technician_warehouses")
     .select("id")
-    .eq("technician_id", service.assigned_technician_id)
+    .eq("technician_id", service.technician_id)
     .eq("is_active", true)
     .single()
 

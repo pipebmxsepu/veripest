@@ -1090,13 +1090,7 @@ export async function addProductApplication(
   // Get service execution to find technician
   const { data: execution, error: execError } = await supabase
     .from("service_executions")
-    .select(`
-      id,
-      executed_by,
-      scheduled_services!inner (
-        assigned_technician_id
-      )
-    `)
+    .select("id, technician_id")
     .eq("id", executionId)
     .single()
 
@@ -1104,7 +1098,7 @@ export async function addProductApplication(
     return { success: false, error: "Ejecución no encontrada" }
   }
 
-  const technicianId = execution.scheduled_services?.assigned_technician_id || execution.executed_by
+  const technicianId = execution.technician_id
 
   // Get technician's warehouse
   const { data: warehouse } = await supabase

@@ -1780,7 +1780,7 @@ export function ServiceSummaryStep({
                                 const stock = p.current_stock ?? p.technician_stock ?? 0
                                 const isOutOfStock = stock <= 0
                                 return (
-                                  <SelectItem key={p.id} value={p.id} className="text-sm">
+                                  <SelectItem key={p.id} value={p.product_id} className="text-sm">
                                     <div className="flex items-center justify-between w-full gap-4">
                                       <span className="truncate">{p.product?.name ?? p.name}</span>
                                       <span className={`text-[11px] tabular-nums whitespace-nowrap ${isOutOfStock ? "text-amber-600 font-medium" : "text-muted-foreground"}`}>
@@ -1795,7 +1795,7 @@ export function ServiceSummaryStep({
                         </div>
 
                         {(() => {
-                          const selectedProduct = filteredProducts.find((p) => p.id === assignment.product_id)
+                          const selectedProduct = filteredProducts.find((p) => p.product_id === assignment.product_id)
                           const stock = selectedProduct?.current_stock ?? selectedProduct?.technician_stock ?? 0
                           if (selectedProduct && stock <= 0) {
                             return (
@@ -1840,7 +1840,7 @@ export function ServiceSummaryStep({
                                     const stock = p.current_stock ?? p.technician_stock ?? 0
                                     const isOutOfStock = stock <= 0
                                     return (
-                                      <SelectItem key={p.id} value={p.id} className="text-sm">
+                                      <SelectItem key={p.id} value={p.product_id} className="text-sm">
                                         <div className="flex items-center justify-between w-full gap-4">
                                           <span className="truncate">{p.product?.name ?? p.name}</span>
                                           <span className={`text-[11px] tabular-nums whitespace-nowrap ${isOutOfStock ? "text-amber-600 font-medium" : "text-muted-foreground"}`}>
@@ -1870,7 +1870,7 @@ export function ServiceSummaryStep({
                               />
                             </div>
                             {(() => {
-                              const selectedProduct2 = filteredProducts.find((p) => p.id === assignment.product_id_2)
+                              const selectedProduct2 = filteredProducts.find((p) => p.product_id === assignment.product_id_2)
                               const stock2 = selectedProduct2?.current_stock ?? selectedProduct2?.technician_stock ?? 0
                               if (selectedProduct2 && stock2 <= 0) {
                                 return (

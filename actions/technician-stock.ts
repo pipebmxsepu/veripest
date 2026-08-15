@@ -184,7 +184,7 @@ export async function predictTechnicianStockNeeds(
         location_id,
         services
       `)
-      .eq("assigned_technician_id", technicianId)
+      .eq("technician_id", technicianId)
       .eq("status", "programado")
       .gte("scheduled_date", new Date().toISOString())
       .lte("scheduled_date", futureDate.toISOString())
