@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -43,7 +43,7 @@ export function ReportsPage({ companyId }: ReportsPageProps) {
     }
   }, [])
 
-  useState(() => { fetchTechnicians() })
+  useEffect(() => { fetchTechnicians() }, [fetchTechnicians])
 
   const handleReportTypeChange = (type: string) => {
     setReportType(type)
