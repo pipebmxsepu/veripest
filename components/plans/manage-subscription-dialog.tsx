@@ -21,7 +21,6 @@ interface Company {
 
 interface Subscription {
   id: string
-  company_id: string
   plan_id: string
   plan_name: string
   monthly_price: number

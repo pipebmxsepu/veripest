@@ -52,7 +52,7 @@ export function EditPlanDialog({ open, onOpenChange, plan, onSuccess }: EditPlan
         .select("id", { count: "exact", head: true })
         .eq("plan_id", plan.id)
         .eq("status", "active")
-        .then(({ count }) => setActiveSubscriptions(count ?? 0))
+        .then(({ count }: { count: number | null }) => setActiveSubscriptions(count ?? 0))
     }
   }, [open, plan])
 
