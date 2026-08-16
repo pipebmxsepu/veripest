@@ -62,14 +62,35 @@ export default async function ClientDetailPage({
         .then(({ data }) => (data || []).map((s) => s.id)),
     )
 
-  const { count: pendingRemindersCount } = await supabase
+  // Mismo criterio que getServicesNeedingReminders (actions/services.ts):
+  // sin la ventana de 14 dias ni el filtro de status, este contador incluia
+  // cualquier servicio futuro con recordatorio pendiente sin importar cuan
+  // lejos estuviera, mostrando "6 pendientes" en la sede aunque la pagina
+  // central de Recordatorios (que si aplica la ventana) mostrara 0.
+  const remindersToday = new Date()
+  const remindersMaxDate = new Date()
+  remindersMaxDate.setDate(remindersMaxDate.getDate() + 14)
+
+  const { data: reminderCandidates } = await supabase
     .from("scheduled_services")
-    .select("*", { count: "exact", head: true })
+    .select("scheduled_date, requires_reminder, reminder_days_before, client_locations!inner(reminder_enabled, reminder_days_before)")
     .in(
       "location_id",
       locations.map((l) => l.id),
     )
-    .in("reminder_status", ["pending", "sent"])
+    .not("reminder_status", "in", '("confirmed","not_needed")')
+    .gte("scheduled_date", remindersToday.toISOString().split("T")[0])
+    .lte("scheduled_date", remindersMaxDate.toISOString().split("T")[0])
+    .in("status", ["scheduled", "confirmed"])
+
+  const pendingRemindersCount = (reminderCandidates || []).filter((s: any) => {
+    const daysUntil = Math.ceil((new Date(s.scheduled_date).getTime() - remindersToday.getTime()) / (1000 * 60 * 60 * 24))
+    const locationReminderEnabled = s.client_locations?.reminder_enabled
+    const locationReminderDays = s.client_locations?.reminder_days_before ?? 3
+    const effectiveEnabled = s.requires_reminder || locationReminderEnabled
+    const effectiveDays = s.requires_reminder ? (s.reminder_days_before ?? 3) : locationReminderDays
+    return effectiveEnabled && daysUntil <= effectiveDays
+  }).length
 
   return (
     <div className="space-y-6">
