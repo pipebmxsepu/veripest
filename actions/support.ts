@@ -94,9 +94,9 @@ export async function getSupportTickets(filters?: SupportFilters): Promise<Suppo
           id,
           file_name,
           file_size,
-          file_type,
-          file_url,
-          uploaded_at
+          mime_type,
+          file_path,
+          created_at
         )
       `)
       .order("created_at", { ascending: false })
@@ -220,9 +220,9 @@ export async function getSupportTicketById(id: string): Promise<SupportTicket | 
           id,
           file_name,
           file_size,
-          file_type,
-          file_url,
-          uploaded_at
+          mime_type,
+          file_path,
+          created_at
         )
       `)
       .eq("id", id)
@@ -293,8 +293,8 @@ export async function createSupportTicket(data: CreateSupportTicketData) {
           ticket_id: ticket.id,
           file_name: attachment.file_name,
           file_size: attachment.file_size,
-          file_type: attachment.file_type,
-          file_url: attachment.file_url,
+          mime_type: attachment.file_type,
+          file_path: attachment.file_url,
           uploaded_by: user.id,
         })
       })
@@ -703,13 +703,13 @@ export async function deleteSupportTicketCascade(id: string) {
     // Eliminar archivos adjuntos
     const { data: attachments } = await supabase
       .from("support_attachments")
-      .select("file_url")
+      .select("file_path")
       .eq("ticket_id", id)
 
     if (attachments) {
       for (const att of attachments) {
-        if (att.file_url) {
-          const path = att.file_url.split("/").slice(-2).join("/")
+        if (att.file_path) {
+          const path = att.file_path.split("/").slice(-2).join("/")
           await supabase.storage.from("support-attachments").remove([path])
         }
       }
@@ -765,8 +765,8 @@ export async function uploadSupportAttachment(formData: FormData) {
       response_id: responseId || null,
       file_name: file.name,
       file_size: file.size,
-      file_type: file.type,
-      file_url: publicUrl,
+      mime_type: file.type,
+      file_path: publicUrl,
       uploaded_by: user?.id,
     }
 

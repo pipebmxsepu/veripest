@@ -82,10 +82,10 @@ export interface SupportAttachment {
   response_id?: string
   file_name: string
   file_size: number
-  file_type: string
-  file_url: string
+  mime_type: string
+  file_path: string
   uploaded_by?: string
-  uploaded_at: string
+  created_at: string
 
   // Relaciones
   uploaded_by_user?: {

@@ -122,8 +122,8 @@ export default function SupportPage() {
           attachments.push({
             file_name: uploadResult.data.file_name,
             file_size: uploadResult.data.file_size,
-            file_type: uploadResult.data.file_type,
-            file_url: uploadResult.data.file_url,
+            file_type: uploadResult.data.mime_type,
+            file_url: uploadResult.data.file_path,
           })
         }
       }
@@ -862,7 +862,7 @@ export default function SupportPage() {
                                 </div>
                               </div>
                               <Button variant="outline" size="sm" asChild className="bg-background">
-                                <a href={attachment.file_url} target="_blank" rel="noopener noreferrer">
+                                <a href={attachment.file_path} target="_blank" rel="noopener noreferrer">
                                   Ver
                                 </a>
                               </Button>
