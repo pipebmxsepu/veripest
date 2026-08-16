@@ -54,16 +54,31 @@ export async function updateCompanySettings(formData: FormData) {
 
   const updates: Record<string, any> = {}
 
-  const fields = ["name", "rut", "razon_social", "contact_name", "contact_phone",
-    "contact_email", "region", "city", "address", "legal_representative",
-    "legal_representative_rut", "website", "logo_url",
+  // Campos obligatorios en la tabla (NOT NULL): si llegan vacios se ignoran
+  // en vez de mandar null, para no romper la fila por un campo requerido
+  // que el usuario borro por error -- el formulario ya los marca required,
+  // esto es solo defensa en profundidad.
+  const requiredFields = ["name", "contact_name", "contact_phone", "region", "city",
+    "legal_representative", "legal_representative_rut"]
+
+  // Campos opcionales (nullable): un valor vacio es una limpieza intencional
+  // del campo y debe guardarse como null, no ignorarse -- de lo contrario un
+  // campo ya lleno (ej. resolucion sanitaria) queda imposible de vaciar.
+  const optionalFields = ["rut", "razon_social", "contact_email", "address", "website", "logo_url",
     "sanitary_resolution_number", "sanitary_resolution_authority",
     "technical_manager_name", "technical_manager_rut", "technical_manager_title"]
 
-  for (const field of fields) {
+  for (const field of requiredFields) {
     const val = formData.get(field)
     if (val && typeof val === "string") {
       updates[field] = val.trim()
+    }
+  }
+
+  for (const field of optionalFields) {
+    const val = formData.get(field)
+    if (typeof val === "string") {
+      updates[field] = val.trim() || null
     }
   }
 
