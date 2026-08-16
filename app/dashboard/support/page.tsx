@@ -104,8 +104,9 @@ export default function DashboardSupportPage() {
     if (result.success) {
       toast.success("Respuesta enviada")
       setReplyText("")
-      loadTickets()
-      setShowDetail(null)
+      const data = await getSupportTickets()
+      setTickets(data)
+      setShowDetail((prev) => data.find((t) => t.id === prev?.id) || null)
     } else {
       toast.error("Error al enviar respuesta")
     }
