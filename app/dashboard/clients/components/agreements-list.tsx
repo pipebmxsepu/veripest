@@ -20,6 +20,14 @@ const SERVICE_LABELS: Record<string, string> = {
   sanitizacion: "Sanitización",
 }
 
+// new Date("YYYY-MM-DD") parsea como medianoche UTC; en un timezone detras
+// de UTC (Chile) toLocaleDateString mostraba el dia anterior. Se construye
+// la fecha con los componentes locales para evitar el corrimiento.
+function formatLocalDate(dateStr: string) {
+  const [y, m, d] = dateStr.split("-").map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString("es-CL")
+}
+
 export function AgreementsList({ agreements }: AgreementsListProps) {
   const router = useRouter()
 
@@ -57,8 +65,8 @@ export function AgreementsList({ agreements }: AgreementsListProps) {
               <div className="flex items-center gap-4 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Calendar className="h-3.5 w-3.5" />
-                  {new Date(agreement.start_date).toLocaleDateString("es-CL")}
-                  {agreement.end_date && ` - ${new Date(agreement.end_date).toLocaleDateString("es-CL")}`}
+                  {formatLocalDate(agreement.start_date)}
+                  {agreement.end_date && ` - ${formatLocalDate(agreement.end_date)}`}
                 </span>
                 {agreement.monthly_value > 0 && (
                   <span className="flex items-center gap-1">
