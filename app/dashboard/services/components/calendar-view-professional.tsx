@@ -428,7 +428,10 @@ export function CalendarViewProfessional({ highlightDate, onReady }: { highlight
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="default" size="sm" className="h-8 gap-1 text-xs shrink-0">
+                <Button
+                  size="sm"
+                  className="h-8 gap-1 text-xs shrink-0 bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white shadow-sm hover:shadow-md transition-all duration-300"
+                >
                   {VIEW_LABELS[viewMode]}
                   <ChevronDown className="h-3 w-3" />
                 </Button>

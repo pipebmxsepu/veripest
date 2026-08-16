@@ -161,7 +161,11 @@ export function RouteDetail({ id }: { id: string }) {
           {optimizing ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <RefreshCw className="h-4 w-4 mr-2" />}
           Optimizar
         </Button>
-        <Button variant="default" size="sm" onClick={handleViewInCalendar}>
+        <Button
+          size="sm"
+          onClick={handleViewInCalendar}
+          className="bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white shadow-sm hover:shadow-md transition-all duration-300"
+        >
           <CalendarDays className="h-4 w-4 mr-2" />
           Ver en calendario
         </Button>
