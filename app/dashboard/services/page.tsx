@@ -1,6 +1,7 @@
 "use client"
 
 import { Suspense, useState, useCallback, useEffect } from "react"
+import { useSearchParams } from "next/navigation"
 import { Plus, Loader2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { CreateServiceDialog } from "./components/create-service-dialog"
@@ -9,6 +10,9 @@ import { ReminderAlerts } from "./components/reminder-alerts"
 import { getServicesNeedingReminders } from "@/actions/services"
 
 export default function ServicesPage() {
+  const searchParams = useSearchParams()
+  const highlightDate = searchParams.get("date") ?? undefined
+  const routeId = searchParams.get("routeId") ?? undefined
   const [calendarLoadData, setCalendarLoadData] = useState<(() => void) | null>(null)
   const [remindersCount, setRemindersCount] = useState(0)
 
@@ -75,7 +79,7 @@ export default function ServicesPage() {
             </div>
           }
         >
-          <ServicesContent onCalendarLoadData={handleCalendarReady} />
+          <ServicesContent highlightDate={highlightDate} routeId={routeId} onCalendarLoadData={handleCalendarReady} />
         </Suspense>
       </div>
     </div>

@@ -136,6 +136,8 @@ export function RouteDetail({ id }: { id: string }) {
     const date = getRouteDate()
     if (date) {
       router.push(`/dashboard/services?date=${date}&routeId=${id}`)
+    } else {
+      toast.error("Esta ruta aún no tiene día ni servicios programados")
     }
   }
 
