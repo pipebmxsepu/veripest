@@ -50,7 +50,7 @@ export async function createStockRequest(data: {
     type: "stock_request_created",
     title: "Nueva solicitud de stock",
     body: `${technician?.full_name || "Técnico"} solicitó ${data.quantity_requested} × ${product?.name || "producto"}`,
-    link: "/dashboard/inventory",
+    link: "/dashboard/inventory?tab=requests",
   })
 
   revalidatePath("/tecnico/stock")

@@ -16,7 +16,16 @@ import { TechnicianSpendingPanel } from "./components/technician-spending-panel"
 import { PackageSearch, Package, Users, Activity, DollarSign, AlertTriangle, ClipboardList } from "lucide-react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
-export default async function InventoryPage() {
+const VALID_TABS = new Set(["main", "technicians", "consumption", "spending", "alerts", "requests"])
+
+export default async function InventoryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>
+}) {
+  const { tab } = await searchParams
+  const activeTab = tab && VALID_TABS.has(tab) ? tab : "main"
+
   const [products, stats, alerts, stockRequests, consumptionRecords, spendingRecords] = await Promise.all([
     getInventoryProducts(),
     getInventoryStats(),
@@ -51,7 +60,7 @@ export default async function InventoryPage() {
         <InventoryStats stats={stats} />
       </Suspense>
 
-      <Tabs defaultValue="main" className="w-full">
+      <Tabs defaultValue={activeTab} className="w-full">
         <TabsList className="grid w-full max-w-2xl grid-cols-3 sm:grid-cols-6">
           <TabsTrigger value="main" className="gap-1.5"><Package className="h-3.5 w-3.5" /><span className="text-xs sm:text-sm">Principal</span></TabsTrigger>
           <TabsTrigger value="technicians" className="gap-1.5"><Users className="h-3.5 w-3.5" /><span className="text-xs sm:text-sm">Técnicos</span></TabsTrigger>
