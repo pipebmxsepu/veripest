@@ -123,8 +123,18 @@ export function RouteMap({ locations }: RouteMapProps) {
       markers.push(marker)
     })
 
-    if (markers.length > 0) {
-      map.fitBounds(bounds, { padding: [50, 50] })
+    // markers.length > 0 no garantiza bounds validos: el mapa puede quedar
+    // referenciando una instancia de Leaflet ya removida (route.locations
+    // pasa por un ciclo null -> datos durante el reload post-optimizar,
+    // que desmonta y remonta este componente) y fitBounds lanza
+    // "Bounds are not valid" en ese momento. bounds.isValid() ademas cubre
+    // el caso borde de que todas las coordenadas hayan sido descartadas.
+    if (markers.length > 0 && bounds.isValid()) {
+      try {
+        map.fitBounds(bounds, { padding: [50, 50] })
+      } catch {
+        // mapa ya desmontado durante un reload concurrente -- ignorar
+      }
     }
 
     return () => {
