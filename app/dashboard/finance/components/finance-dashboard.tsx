@@ -172,7 +172,7 @@ export function FinanceDashboard({ initialSummary }: FinanceDashboardProps) {
           </CardHeader>
           <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
             <div className={`text-lg font-bold sm:text-2xl ${profitColor}`}>
-              ${Math.abs(summary.netProfit).toLocaleString("es-CL")}
+              {summary.netProfit < 0 ? "-" : ""}${Math.abs(summary.netProfit).toLocaleString("es-CL")}
             </div>
             <p className="text-[10px] text-muted-foreground sm:text-xs">Margen: {summary.profitMargin.toFixed(1)}%</p>
           </CardContent>

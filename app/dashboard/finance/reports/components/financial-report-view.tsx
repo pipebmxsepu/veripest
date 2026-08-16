@@ -112,7 +112,7 @@ export function FinancialReportView({ initialReport }: FinancialReportViewProps)
                 <p
                   className={`text-lg font-bold sm:text-2xl ${report.summary.netProfit >= 0 ? "text-green-600" : "text-red-600"}`}
                 >
-                  ${Math.abs(report.summary.netProfit).toLocaleString("es-CL")}
+                  {report.summary.netProfit < 0 ? "-" : ""}${Math.abs(report.summary.netProfit).toLocaleString("es-CL")}
                 </p>
               </div>
               <div className="text-center">
@@ -271,7 +271,7 @@ export function FinancialReportView({ initialReport }: FinancialReportViewProps)
                     report.cashFlow.netCashFlow >= 0 ? "text-green-600" : "text-red-600"
                   }`}
                 >
-                  ${Math.abs(report.cashFlow.netCashFlow).toLocaleString("es-CL")}
+                  {report.cashFlow.netCashFlow < 0 ? "-" : ""}${Math.abs(report.cashFlow.netCashFlow).toLocaleString("es-CL")}
                 </span>
               </div>
             </div>

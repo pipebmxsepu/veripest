@@ -58,7 +58,7 @@ export function CashFlowCard({ summary }: CashFlowCardProps) {
               <span className="font-medium">Flujo Neto</span>
             </div>
             <span className={`font-mono text-lg font-bold ${netCashFlow >= 0 ? "text-green-600" : "text-red-600"}`}>
-              ${Math.abs(netCashFlow).toLocaleString("es-CL")}
+              {netCashFlow < 0 ? "-" : ""}${Math.abs(netCashFlow).toLocaleString("es-CL")}
             </span>
           </div>
         </div>
