@@ -81,6 +81,14 @@ export function ManageWarehousesDialog() {
       const [warehousesData, techniciansResult] = await Promise.all([getTechnicianWarehouses(), getTechnicians()])
       setWarehouses(warehousesData)
       setTechnicians(techniciansResult.success ? techniciansResult.data || [] : [])
+
+      // El stock de cada bodega antes solo se cargaba al expandirla, asi que
+      // toda bodega sin abrir mostraba "Vacia" aunque tuviera stock real --
+      // se precarga aca para que el badge sea correcto desde el principio.
+      const stockEntries = await Promise.all(
+        warehousesData.map(async (w) => [w.id, await getTechnicianWarehouseStock(w.id)] as const),
+      )
+      setWarehouseStock(Object.fromEntries(stockEntries))
     } catch (error) {
       console.error("Error loading data:", error)
     } finally {
@@ -238,7 +246,7 @@ export function ManageWarehousesDialog() {
                         <p className="text-[11px] text-muted-foreground truncate">{warehouse.warehouse_name}</p>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        {totalProducts > 0 ? (
+                        {stock === undefined ? null : totalProducts > 0 ? (
                           <Badge variant="outline" className="text-[11px]">
                             {totalProducts} producto{totalProducts !== 1 ? "s" : ""}
                           </Badge>

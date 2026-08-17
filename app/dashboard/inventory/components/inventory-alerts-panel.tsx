@@ -224,13 +224,15 @@ export function InventoryAlertsPanel({ onTransferRequest }: { onTransferRequest?
                                     {item.unit}
                                   </span>
                                 </span>
-                                <span className="text-emerald-600 dark:text-emerald-400">
-                                  Recargar:{" "}
-                                  <span className="font-semibold">
-                                    +{item.recommendedQuantity}
-                                    {item.unit}
+                                {item.recommendedQuantity !== null && (
+                                  <span className="text-emerald-600 dark:text-emerald-400">
+                                    Recargar:{" "}
+                                    <span className="font-semibold">
+                                      +{item.recommendedQuantity}
+                                      {item.unit}
+                                    </span>
                                   </span>
-                                </span>
+                                )}
                               </div>
                             </div>
                           </div>

@@ -149,7 +149,7 @@ export async function getRechargeRecommendations(): Promise<
       productId: string
       productName: string
       currentStock: number
-      recommendedQuantity: number
+      recommendedQuantity: number | null
       unit: string
       priority: "high" | "medium" | "low"
       reason: string
@@ -179,17 +179,22 @@ export async function getRechargeRecommendations(): Promise<
         })
       }
 
-      // Low stock items
+      // Low stock items -- low_stock en la bodega de un tecnico solo se
+      // marca cuando current_stock es exactamente 0 (no hay un "minimo"
+      // propio de esa escala, ver comentario en getTechnicianStock), asi
+      // que "50% mas del stock actual" siempre calculaba 0 * 0.5 = 0: esta
+      // rama nunca pudo sugerir una cantidad real. Sin un nivel objetivo
+      // valido para bodegas de tecnico, se avisa sin inventar una cifra.
       for (const item of tech.items) {
         if (item.low_stock && !techRecommendations.find((r) => r.productId === item.product_id)) {
           techRecommendations.push({
             productId: item.product_id,
             productName: item.product_name,
             currentStock: item.current_stock,
-            recommendedQuantity: Math.ceil(item.current_stock * 0.5), // Suggest 50% more
+            recommendedQuantity: null,
             unit: item.application_unit,
-            priority: "low",
-            reason: "Stock bajo, recarga preventiva recomendada",
+            priority: "high",
+            reason: "Sin stock — coordinar transferencia con bodega principal",
           })
         }
       }

@@ -185,11 +185,19 @@ export function CreateProductDialog() {
             <p className="text-[11px] text-muted-foreground">Selecciona los servicios en los que se puede utilizar este producto.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {SERVICE_CATEGORIES.map((cat) => (
-                <button
+                <div
                   key={cat.value}
-                  type="button"
+                  role="checkbox"
+                  aria-checked={formData.service_categories.includes(cat.value)}
+                  tabIndex={0}
                   onClick={() => toggleService(cat.value)}
-                  className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
+                  onKeyDown={(e) => {
+                    if (e.key === " " || e.key === "Enter") {
+                      e.preventDefault()
+                      toggleService(cat.value)
+                    }
+                  }}
+                  className={`flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
                     formData.service_categories.includes(cat.value)
                       ? "border-primary bg-primary/5 shadow-sm ring-1 ring-primary/20"
                       : "border-border hover:border-border/80 hover:bg-muted/30"
@@ -203,7 +211,7 @@ export function CreateProductDialog() {
                   <span className={`text-xs font-medium ${formData.service_categories.includes(cat.value) ? "text-primary" : "text-foreground"}`}>
                     {cat.label}
                   </span>
-                </button>
+                </div>
               ))}
             </div>
           </div>
