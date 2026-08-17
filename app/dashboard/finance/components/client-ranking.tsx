@@ -59,7 +59,9 @@ export function ClientRanking({ clients }: ClientRankingProps) {
                     ${client.totalIncome.toLocaleString("es-CL")}
                   </p>
                   <div className="mt-1 hidden sm:block">
-                    {client.pendingIncome > 0 ? (
+                    {client.totalIncome === 0 ? (
+                      <Badge variant="outline" className="text-xs">Sin facturar</Badge>
+                    ) : client.pendingIncome > 0 ? (
                       <Badge variant="secondary" className="text-xs">
                         ${client.pendingIncome.toLocaleString("es-CL")} pendiente
                       </Badge>
@@ -68,7 +70,9 @@ export function ClientRanking({ clients }: ClientRankingProps) {
                     )}
                   </div>
                   <div className="mt-1 sm:hidden">
-                    {client.pendingIncome > 0 ? (
+                    {client.totalIncome === 0 ? (
+                      <span className="text-[10px] text-muted-foreground">Sin facturar</span>
+                    ) : client.pendingIncome > 0 ? (
                       <span className="text-[10px] text-amber-600">Pendiente</span>
                     ) : (
                       <span className="text-[10px] text-green-600">Cobrado</span>

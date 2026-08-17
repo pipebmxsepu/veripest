@@ -342,10 +342,17 @@ export async function getFinancialSummary(filter: DateFilter = { range: "month" 
           servicesCount: 0,
         }
       }
-      incomeByClient[r.clientId].totalIncome += r.amount
       incomeByClient[r.clientId].servicesCount++
-      incomeByClient[r.clientId].paidIncome += r.amountPaid
-      incomeByClient[r.clientId].pendingIncome += r.amountDue
+      // Mismo criterio que el resumen general (totalIncome/pendingIncome
+      // arriba): un servicio sin boleta emitida ("unbilled") no es ingreso
+      // reconocido ni saldo pendiente de cobro todavia, asi que se excluye
+      // de estos totales por cliente -- de lo contrario "Ingresos por
+      // Cliente" mostraba montos que no cuadraban con el resumen impreso.
+      if (r.paymentStatus !== "unbilled") {
+        incomeByClient[r.clientId].totalIncome += r.amount
+        incomeByClient[r.clientId].paidIncome += r.amountPaid
+        incomeByClient[r.clientId].pendingIncome += r.amountDue
+      }
 
       // Ingreso por tecnico: cuanto representa el trabajo de cada uno,
       // facturado o no -- util para medir productividad, no solo cobranza.

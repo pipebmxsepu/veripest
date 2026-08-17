@@ -25,6 +25,15 @@ interface IncomeTableEnhancedProps {
   initialData: IncomeRecord[]
 }
 
+// new Date("YYYY-MM-DD") parsea como medianoche UTC; format() la muestra en
+// hora local del navegador, asi que en un timezone detras de UTC (Chile) la
+// fecha se corria un dia hacia atras (serviceDate, dueDate y paymentDate son
+// columnas "date", sin hora). Se construye con componentes locales.
+function parseLocalDate(dateStr: string) {
+  const [y, m, d] = dateStr.split("-").map(Number)
+  return new Date(y, m - 1, d)
+}
+
 const STATUS_CONFIG: Record<IncomeRecord["paymentStatus"], { label: string; className: string }> = {
   unbilled: { label: "Sin facturar", className: "bg-slate-100 text-slate-700 border-slate-200" },
   pending: { label: "Pendiente", className: "bg-amber-100 text-amber-800 border-amber-200" },
@@ -204,7 +213,7 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
                         <TableCell className="font-medium">{record.clientName}</TableCell>
                         <TableCell>{record.locationName}</TableCell>
                         <TableCell className="text-muted-foreground">{record.technicianName}</TableCell>
-                        <TableCell>{format(new Date(record.serviceDate), "dd MMM yyyy", { locale: es })}</TableCell>
+                        <TableCell>{format(parseLocalDate(record.serviceDate), "dd MMM yyyy", { locale: es })}</TableCell>
                         <TableCell className="text-right font-mono">${record.amount.toLocaleString("es-CL")}</TableCell>
                         <TableCell><StatusBadge record={record} /></TableCell>
                         <TableCell className="text-right">
@@ -251,7 +260,7 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
                       <div className="mt-3 flex items-center justify-between">
                         <div>
                           <p className="text-xs text-muted-foreground">
-                            {format(new Date(record.serviceDate), "dd MMM yyyy", { locale: es })}
+                            {format(parseLocalDate(record.serviceDate), "dd MMM yyyy", { locale: es })}
                           </p>
                           <p className="font-mono font-bold">${record.amount.toLocaleString("es-CL")}</p>
                         </div>
@@ -431,7 +440,7 @@ function IncomeDetailSheet({
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Fecha del servicio</p>
-              <p className="font-medium">{format(new Date(record.serviceDate), "dd MMM yyyy", { locale: es })}</p>
+              <p className="font-medium">{format(parseLocalDate(record.serviceDate), "dd MMM yyyy", { locale: es })}</p>
             </div>
             <div>
               <p className="text-xs text-muted-foreground">Monto</p>
@@ -458,13 +467,13 @@ function IncomeDetailSheet({
             {record.dueDate && (
               <div>
                 <p className="text-xs text-muted-foreground">Vencimiento</p>
-                <p className="font-medium">{format(new Date(record.dueDate), "dd MMM yyyy", { locale: es })}</p>
+                <p className="font-medium">{format(parseLocalDate(record.dueDate), "dd MMM yyyy", { locale: es })}</p>
               </div>
             )}
             {record.paymentDate && (
               <div>
                 <p className="text-xs text-muted-foreground">Fecha de pago</p>
-                <p className="font-medium">{format(new Date(record.paymentDate), "dd MMM yyyy", { locale: es })}</p>
+                <p className="font-medium">{format(parseLocalDate(record.paymentDate), "dd MMM yyyy", { locale: es })}</p>
               </div>
             )}
             {record.paymentMethod && (

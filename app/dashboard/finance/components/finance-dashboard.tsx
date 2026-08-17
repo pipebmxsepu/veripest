@@ -116,7 +116,7 @@ export function FinanceDashboard({ initialSummary }: FinanceDashboardProps) {
             ) : (
               <Download className="h-4 w-4 sm:mr-2" />
             )}
-            <span className="hidden sm:inline">Exportar CSV</span>
+            <span className="hidden sm:inline">Exportar Ingresos</span>
           </Button>
           <Button variant="outline" size="sm" asChild className="text-xs sm:text-sm bg-transparent">
             <Link href="/dashboard/finance/reports">
