@@ -550,8 +550,25 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
 
     const occurrences: Date[] = []
     const firstVisitDate = new Date(date)
-    const monthStep = Math.round(selectedFrequency.days_interval / 30) || 1
     occurrences.push(new Date(firstVisitDate))
+
+    // Semanal/Quincenal (menos de 28 dias de intervalo): sumar dias
+    // directamente. "Semana del mes"/"Dia del mes" solo tienen sentido para
+    // frecuencias mensuales o mas largas -- monthStep = Math.round(7/30) y
+    // Math.round(14/30) redondean a 0, y el "|| 1" de mas abajo lo forzaba a
+    // 1 mes completo, convirtiendo en silencio cualquier recurrencia semanal
+    // o quincenal en mensual (ej: 17-ago, 24-ago, 31-ago pasaba a ser
+    // 17-ago, 7-sep, 5-oct).
+    if (selectedFrequency.days_interval < 28) {
+      for (let i = 1; i < formValues.occurrenceCount; i++) {
+        const nextDate = new Date(firstVisitDate)
+        nextDate.setDate(nextDate.getDate() + i * selectedFrequency.days_interval)
+        occurrences.push(nextDate)
+      }
+      return occurrences
+    }
+
+    const monthStep = Math.round(selectedFrequency.days_interval / 30) || 1
 
     if (formValues.schedulingType === "weekday") {
       for (let i = 1; i < formValues.occurrenceCount; i++) {
