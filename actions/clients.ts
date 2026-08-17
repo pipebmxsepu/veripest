@@ -41,6 +41,13 @@ export interface Client {
   created_by: string | null
   created_at: string
   updated_at: string
+  // Suma de client_service_agreements.monthly_value activos -- no es una
+  // columna real, se calcula en getAllClients(). monthly_contract_value es
+  // un campo manual que se llena solo al crear el cliente y nunca se
+  // actualiza al crear/editar/eliminar Acuerdos de Servicio, asi que ya no
+  // se usa para mostrar el "Valor Mensual" (quedaba desincronizado apenas
+  // el cliente empezaba a usar Acuerdos).
+  agreements_monthly_value?: number
 }
 
 export interface ClientStats {
@@ -62,7 +69,27 @@ export async function getAllClients() {
 
     if (error) throw error
 
-    return { success: true, data: clients as Client[] }
+    const clientIds = (clients || []).map((c) => c.id)
+    const agreementsByClient = new Map<string, number>()
+
+    if (clientIds.length > 0) {
+      const { data: agreements } = await supabase
+        .from("client_service_agreements")
+        .select("client_id, monthly_value")
+        .in("client_id", clientIds)
+        .eq("is_active", true)
+
+      for (const a of agreements || []) {
+        agreementsByClient.set(a.client_id, (agreementsByClient.get(a.client_id) || 0) + (a.monthly_value || 0))
+      }
+    }
+
+    const clientsWithAgreements = (clients || []).map((c) => ({
+      ...c,
+      agreements_monthly_value: agreementsByClient.get(c.id) || 0,
+    }))
+
+    return { success: true, data: clientsWithAgreements as Client[] }
   } catch (error) {
     console.error("Error in getAllClients:", error)
     return { success: false, error: "Error al obtener clientes" }
@@ -75,7 +102,7 @@ export async function getClientStats() {
 
     const { data: clients, error: clientsError } = await supabase
       .from("clients")
-      .select("id, is_active, monthly_contract_value")
+      .select("id, is_active")
 
     if (clientsError) throw clientsError
 
@@ -86,12 +113,25 @@ export async function getClientStats() {
 
     if (locationsError) throw locationsError
 
+    const clientIds = (clients || []).map((c) => c.id)
+    let totalAgreementsValue = 0
+
+    if (clientIds.length > 0) {
+      const { data: agreements } = await supabase
+        .from("client_service_agreements")
+        .select("monthly_value")
+        .in("client_id", clientIds)
+        .eq("is_active", true)
+
+      totalAgreementsValue = (agreements || []).reduce((sum, a) => sum + (a.monthly_value || 0), 0)
+    }
+
     const stats: ClientStats = {
       total_clients: clients?.length || 0,
       active_clients: clients?.filter((c) => c.is_active).length || 0,
       inactive_clients: clients?.filter((c) => !c.is_active).length || 0,
       total_locations: locations?.length || 0,
-      total_monthly_value: clients?.reduce((sum, c) => sum + (c.monthly_contract_value || 0), 0) || 0,
+      total_monthly_value: totalAgreementsValue,
     }
 
     return { success: true, data: stats }

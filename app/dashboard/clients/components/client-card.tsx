@@ -158,10 +158,10 @@ export function ClientCard({ client }: ClientCardProps) {
             </div>
           )}
 
-          {client.monthly_contract_value > 0 && (
+          {(client.agreements_monthly_value || 0) > 0 && (
             <div className="mt-3 pt-3 border-t border-border">
               <p className="text-muted-foreground mb-1">Valor Mensual</p>
-              <p className="font-mono font-bold text-foreground">${client.monthly_contract_value.toLocaleString()}</p>
+              <p className="font-mono font-bold text-foreground">${(client.agreements_monthly_value || 0).toLocaleString()}</p>
             </div>
           )}
         </div>

@@ -40,6 +40,7 @@ export interface ParsedLocationRow {
   region: string
   contact_person: string
   contact_phone: string
+  existingLocationId?: string
 }
 
 export interface ParsedDeviceRow {
@@ -51,6 +52,7 @@ export interface ParsedDeviceRow {
   service_category: string
   device_type_name: string
   location_detail: string
+  existingDeviceId?: string
 }
 
 export interface ImportError {
@@ -316,6 +318,60 @@ export async function parseImportFile(formData: FormData): Promise<{ success: bo
       })
     })
 
+    // --- Duplicados de sedes/dispositivos contra los que ya existen en
+    // clientes reutilizados -- el bloque de arriba solo evita duplicar el
+    // CLIENTE cuando ya existia por RUT/nombre, pero insertaba igual todas
+    // sus sedes y dispositivos sin revisar si ya estaban cargados. Re-subir
+    // el mismo archivo (o un archivo que agrega sedes a un cliente ya
+    // cargado a mano) duplicaba cada sede y cada dispositivo existente.
+    const reusedClientIds = clients
+      .filter((c) => c.existingClientId)
+      .map((c) => c.existingClientId as string)
+
+    if (reusedClientIds.length > 0) {
+      const { data: existingLocations } = await supabaseForLookup
+        .from("client_locations")
+        .select("id, client_id, location_name")
+        .in("client_id", reusedClientIds)
+
+      const existingLocationByKey = new Map<string, string>()
+      for (const loc of existingLocations || []) {
+        existingLocationByKey.set(`${loc.client_id}::${loc.location_name.trim().toLowerCase()}`, loc.id)
+      }
+
+      for (const row of locations) {
+        const client = clients[row.clientIndex]
+        if (!client.existingClientId) continue
+        const matchId = existingLocationByKey.get(
+          `${client.existingClientId}::${row.location_name.trim().toLowerCase()}`,
+        )
+        if (matchId) row.existingLocationId = matchId
+      }
+
+      const reusedLocationIds = locations.filter((l) => l.existingLocationId).map((l) => l.existingLocationId as string)
+
+      if (reusedLocationIds.length > 0) {
+        const { data: existingDevices } = await supabaseForLookup
+          .from("client_location_devices")
+          .select("id, location_id, device_number")
+          .in("location_id", reusedLocationIds)
+
+        const existingDeviceByKey = new Map<string, string>()
+        for (const dev of existingDevices || []) {
+          existingDeviceByKey.set(`${dev.location_id}::${dev.device_number.trim().toLowerCase()}`, dev.id)
+        }
+
+        for (const row of devices) {
+          const location = locations[row.locationIndex]
+          if (!location.existingLocationId) continue
+          const matchId = existingDeviceByKey.get(
+            `${location.existingLocationId}::${row.device_number.trim().toLowerCase()}`,
+          )
+          if (matchId) row.existingDeviceId = matchId
+        }
+      }
+    }
+
     return { success: true, data: { clients, locations, devices, errors, duplicates } }
   } catch (error) {
     console.error("Error in parseImportFile:", error)
@@ -382,6 +438,7 @@ export async function confirmImport(parsed: ParsedImport) {
 
     // 2. Sedes
     const locationIdByIndex = new Map<number, string>()
+    let locationsCreatedCount = 0
     for (const [index, row] of parsed.locations.entries()) {
       const clientId = clientIdByIndex.get(row.clientIndex)
       if (!clientId) {
@@ -390,6 +447,14 @@ export async function confirmImport(parsed: ParsedImport) {
           row: row.rowNumber,
           message: "No se creó porque el cliente asociado falló",
         })
+        continue
+      }
+
+      // Ya existia esta sede para el cliente reutilizado (detectado en el
+      // parseo) -- se reutiliza en vez de duplicarla.
+      if (row.existingLocationId) {
+        locationIdByIndex.set(index, row.existingLocationId)
+        locationIndexToClientIndex.set(index, row.clientIndex)
         continue
       }
 
@@ -414,6 +479,7 @@ export async function confirmImport(parsed: ParsedImport) {
       locationIdByIndex.set(index, data.id)
       locationIndexToClientIndex.set(index, row.clientIndex)
       locationsPerClient.set(row.clientIndex, (locationsPerClient.get(row.clientIndex) || 0) + 1)
+      locationsCreatedCount++
     }
 
     // 3. Tipos de dispositivo -- resolver existentes y crear los que falten
@@ -439,6 +505,9 @@ export async function confirmImport(parsed: ParsedImport) {
         })
         continue
       }
+
+      // Ya existia este dispositivo (mismo numero) en la sede reutilizada.
+      if (row.existingDeviceId) continue
 
       const typeKey = `${row.service_category}::${row.device_type_name.trim().toLowerCase()}`
       let deviceTypeId = deviceTypeIdByKey.get(typeKey)
@@ -500,7 +569,7 @@ export async function confirmImport(parsed: ParsedImport) {
       summary: {
         clientsCreated: clientIdByIndex.size - matchedExistingByIndex.size,
         clientsMatched: matchedExistingByIndex.size,
-        locationsCreated: locationIdByIndex.size,
+        locationsCreated: locationsCreatedCount,
         devicesCreated,
       },
       breakdown,
