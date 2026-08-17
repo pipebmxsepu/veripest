@@ -5,17 +5,7 @@ import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  EyeIcon,
-  EyeOffIcon,
-  LoaderIcon,
-  AlertCircleIcon,
-  BugIcon,
-  DollarSignIcon,
-  FileTextIcon,
-  PackageIcon,
-  RouteIcon,
-} from "lucide-react"
+import { EyeIcon, EyeOffIcon, LoaderIcon, AlertCircleIcon } from "lucide-react"
 import Image from "next/image"
 import { useState, useCallback, useEffect, use } from "react"
 import { useAuthForm } from "@/hooks/use-auth-form"
@@ -28,7 +18,6 @@ interface LoginPageProps {
 export default function LoginPage({ searchParams: searchParamsPromise }: LoginPageProps) {
   const searchParams = use(searchParamsPromise)
   const [showPassword, setShowPassword] = useState(false)
-  const [logoError, setLogoError] = useState(false)
   const router = useRouter()
   const { toast } = useToast()
 
@@ -69,10 +58,6 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
     [validateField],
   )
 
-  const handleLogoError = useCallback(() => {
-    setLogoError(true)
-  }, [])
-
   const handleContactAdmin = useCallback(() => {
     toast({
       title: "¿Problemas para acceder?",
@@ -88,32 +73,14 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
           un solo modulo con un borde compartido y una linea divisoria
           interna. */}
       <div className="relative flex h-screen w-full overflow-hidden bg-white lg:h-full lg:max-h-[760px] lg:max-w-5xl lg:rounded-[2.5rem] lg:border-[3px] lg:border-[#1b263b] lg:shadow-2xl lg:shadow-[#1b263b]/10">
-        {/* Mitad izquierda -- formulario */}
-        <div className="flex w-full flex-col items-center justify-center px-6 py-6 lg:w-[58%] lg:px-14 lg:py-8">
+        {/* Mitad izquierda -- formulario. Ancho fijo (no %) y flex-shrink-0:
+            el formulario tiene un tamaño comodo natural y no necesita mas
+            espacio que ese, asi que le cede todo el espacio restante al
+            diagrama en vez de competir por un porcentaje fijo del ancho
+            total (el reparto anterior 58%/46% sumaba 104% y podia comprimir
+            el panel del diagrama en pantallas justo en el breakpoint lg). */}
+        <div className="flex w-full flex-shrink-0 flex-col items-center justify-center px-6 py-10 lg:w-auto lg:px-16 lg:py-10">
           <div className="w-full max-w-sm">
-            <div className="mb-4 flex justify-center lg:justify-start">
-              {!logoError ? (
-                <div className="relative h-14 w-44 overflow-hidden">
-                  <Image
-                    src="/images/logo-horizontal.png"
-                    alt="VeriPest"
-                    fill
-                    className="object-cover object-center"
-                    onError={handleLogoError}
-                    priority
-                  />
-                </div>
-              ) : (
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#2c3e50]">
-                    <BugIcon className="h-5 w-5 text-white" />
-                  </div>
-                  <span className="text-lg font-bold text-[#2c3e50]">
-                    Veri<span className="text-emerald-500">Pest</span>
-                  </span>
-                </div>
-              )}
-            </div>
             <LoginForm
               idSuffix="form"
               formData={formData}
@@ -132,23 +99,23 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
         {/* Linea divisoria interna */}
         <div className="hidden lg:block w-[3px] bg-[#1b263b] flex-shrink-0" />
 
-        {/* Mitad derecha -- video a sangre completa. El video es vertical
-            (720x1280, ratio 0.5625) y el panel se angosta a ~42% del ancho
-            de la tarjeta (en vez de 50/50) para acercarse a esa proporcion
-            y que object-cover recorte lo minimo posible. */}
-        <div className="hidden lg:block lg:w-[42%] relative overflow-hidden bg-[#0a0a0c]">
-          <video
-            src="/videos/login-video.mp4"
-            autoPlay
-            loop
-            muted
-            playsInline
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1.5 backdrop-blur-sm">
-            <span className="text-[11px] font-medium text-white whitespace-nowrap">
-              Un sistema. Toda tu operación.
-            </span>
+        {/* Mitad derecha -- diagrama de convergencia (diseñado en Canva,
+            logo VeriPest ya integrado en el punto de origen). flex-1 +
+            min-w-0: toma todo el espacio que el formulario no usa. La
+            imagen es cuadrada (1024x1024); con aspect-square + object-contain
+            el cuadrado completo SIEMPRE es visible sin recortarse, sea cual
+            sea el espacio disponible -- el fondo del panel usa el mismo gris
+            carbon (#232323) que el fondo de la imagen para que el
+            "letterbox" sea practicamente invisible. */}
+        <div className="hidden lg:flex lg:flex-1 lg:min-w-0 relative overflow-hidden bg-[#232323] items-center justify-center">
+          <div className="relative h-full max-h-full aspect-square max-w-full">
+            <Image
+              src="/images/login-network.jpg"
+              alt="VeriPest centraliza Finanzas, Cobranza, Inventario, Operación y Trazabilidad"
+              fill
+              className="object-contain"
+              priority
+            />
           </div>
         </div>
       </div>
@@ -188,8 +155,8 @@ function LoginForm({
 
   return (
     <>
-      <div className="space-y-1.5 mb-5">
-        <h1 className="text-2xl font-bold text-gray-900">Iniciar Sesión</h1>
+      <div className="space-y-1.5 mb-6">
+        <h1 className="text-3xl font-bold text-gray-900">Iniciar Sesión</h1>
         <p className="text-gray-500 text-sm">Ingresa tus credenciales para acceder</p>
       </div>
 
@@ -294,40 +261,6 @@ function LoginForm({
           )}
         </Button>
       </form>
-
-      {/* Franja discreta que refleja que VeriPest centraliza finanzas,
-          cobranza, inventario y operacion -- en vez de estar repartido
-          en varias herramientas. Intencionalmente chica y muted, no
-          compite con el formulario. */}
-      <div className="mt-4 border-t border-gray-100 pt-3">
-        <p className="text-center text-[11px] text-gray-400 mb-2">Gestiona todo desde un solo lugar</p>
-        <div className="flex justify-center gap-4">
-          <div className="flex flex-col items-center gap-1">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-50">
-              <DollarSignIcon className="h-3 w-3 text-emerald-600" />
-            </div>
-            <span className="text-[10px] text-gray-400">Finanzas</span>
-          </div>
-          <div className="flex flex-col items-center gap-1">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-50">
-              <FileTextIcon className="h-3 w-3 text-blue-600" />
-            </div>
-            <span className="text-[10px] text-gray-400">Cobranza</span>
-          </div>
-          <div className="flex flex-col items-center gap-1">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-50">
-              <PackageIcon className="h-3 w-3 text-amber-600" />
-            </div>
-            <span className="text-[10px] text-gray-400">Inventario</span>
-          </div>
-          <div className="flex flex-col items-center gap-1">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-purple-50">
-              <RouteIcon className="h-3 w-3 text-purple-600" />
-            </div>
-            <span className="text-[10px] text-gray-400">Operación</span>
-          </div>
-        </div>
-      </div>
 
       <div className="pt-3">
         <p className="text-sm text-gray-500">
