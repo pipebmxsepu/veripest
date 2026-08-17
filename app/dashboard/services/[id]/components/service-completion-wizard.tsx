@@ -36,6 +36,14 @@ import { es } from "date-fns/locale"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 
+// new Date("YYYY-MM-DD") parsea como medianoche UTC; en un timezone detras
+// de UTC format() la muestra un dia antes. Se construye con componentes
+// locales para evitar el corrimiento.
+function parseLocalDate(dateStr: string) {
+  const [y, m, d] = dateStr.split("-").map(Number)
+  return new Date(y, m - 1, d)
+}
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 type WizardStep = "revisar" | "certificado" | "boleta" | "enviar"
@@ -248,7 +256,7 @@ export function ServiceCompletionWizard({
           <p className="text-sm text-muted-foreground mt-0.5">
             {service.clients?.client_name || service.client_name}
             {service.location_name ? ` · ${service.location_name}` : ""}
-            {service.scheduled_date ? ` · ${format(new Date(service.scheduled_date), "d MMM yyyy", { locale: es })}` : ""}
+            {service.scheduled_date ? ` · ${format(parseLocalDate(service.scheduled_date), "d MMM yyyy", { locale: es })}` : ""}
           </p>
         </div>
         <Badge variant="outline" className="hidden sm:flex items-center gap-1.5 border-[#2c3e50]/30 text-[#2c3e50]">
@@ -276,7 +284,7 @@ export function ServiceCompletionWizard({
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Información del servicio</p>
               <InfoRow icon={Building2} label="Cliente"      value={service.client_name || service.clients?.client_name} />
               <InfoRow icon={MapPin}    label="Sede"         value={service.location_name} />
-              <InfoRow icon={Calendar}  label="Fecha"        value={service.scheduled_date ? format(new Date(service.scheduled_date), "EEEE d 'de' MMMM yyyy", { locale: es }) : undefined} />
+              <InfoRow icon={Calendar}  label="Fecha"        value={service.scheduled_date ? format(parseLocalDate(service.scheduled_date), "EEEE d 'de' MMMM yyyy", { locale: es }) : undefined} />
               <InfoRow icon={Wrench}    label="Tipo"         value={
                 service.service_category_names?.length > 0
                   ? service.service_category_names.join(" + ")

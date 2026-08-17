@@ -40,7 +40,10 @@ export function ServiceInfoCard({ service }: ServiceInfoCardProps) {
           <div>
             <p className="text-xs text-muted-foreground">Fecha</p>
             <p className="font-medium">
-              {format(new Date(service.scheduled_date), "PPP", { locale: es })}
+              {(() => {
+                const [y, m, d] = service.scheduled_date.split("-").map(Number)
+                return format(new Date(y, m - 1, d), "PPP", { locale: es })
+              })()}
             </p>
           </div>
         </div>
