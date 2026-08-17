@@ -150,8 +150,8 @@ export function CreateExpenseDialog() {
       {
         product_name: "",
         purchase_unit: "caja",
-        content_per_unit: 1,
-        quantity_purchased: 1,
+        content_per_unit: 0,
+        quantity_purchased: 0,
         unit_price: 0,
         subtotal: 0,
         total_to_inventory: 0,
@@ -164,14 +164,21 @@ export function CreateExpenseDialog() {
   }
 
   const updateItem = (index: number, field: keyof ExpenseItem, value: any) => {
-    const newItems = [...items]
-    newItems[index] = { ...newItems[index], [field]: value }
-    const qty = newItems[index].quantity_purchased || 0
-    const price = newItems[index].unit_price || 0
-    const content = newItems[index].content_per_unit || 0
-    newItems[index].subtotal = qty * price
-    newItems[index].total_to_inventory = qty * content
-    setItems(newItems)
+    // Forma funcional: algunos handlers (ej. el de "Cantidad" mas abajo)
+    // llaman updateItem dos veces seguidas en el mismo tick para dos campos
+    // distintos. Con `[...items]` capturado del closure, la segunda llamada
+    // partia del mismo `items` desactualizado y pisaba por completo el
+    // cambio de la primera -- el campo "Cantidad" nunca quedaba guardado.
+    setItems((prev) => {
+      const newItems = [...prev]
+      newItems[index] = { ...newItems[index], [field]: value }
+      const qty = newItems[index].quantity_purchased || 0
+      const price = newItems[index].unit_price || 0
+      const content = newItems[index].content_per_unit || 0
+      newItems[index].subtotal = qty * price
+      newItems[index].total_to_inventory = qty * content
+      return newItems
+    })
   }
 
   const selectProduct = (index: number, productId: string) => {

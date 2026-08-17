@@ -285,13 +285,13 @@ export function ManageSuppliersDialog({ initialIncompleteCount = 0 }: ManageSupp
                 </div>
                 <div className="p-3 sm:p-4 border rounded-lg">
                   <p className="text-xs sm:text-sm text-muted-foreground">Monto Total</p>
-                  <p className="text-lg sm:text-2xl font-bold text-primary truncate">
+                  <p className="text-base sm:text-2xl font-bold text-primary">
                     {formatCurrency(supplierStats.totalAmount)}
                   </p>
                 </div>
                 <div className="p-3 sm:p-4 border rounded-lg">
                   <p className="text-xs sm:text-sm text-muted-foreground">Pendiente</p>
-                  <p className="text-lg sm:text-2xl font-bold text-orange-500 truncate">
+                  <p className="text-base sm:text-2xl font-bold text-orange-500">
                     {formatCurrency(supplierStats.pendingAmount)}
                   </p>
                 </div>
