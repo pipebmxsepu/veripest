@@ -1,0 +1,79 @@
+"use client"
+
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react"
+import type { TourStep } from "./tour-types"
+import { markTourSeen, type TourId } from "@/actions/onboarding"
+import { TourOverlay } from "./tour-overlay"
+
+interface ActiveTour {
+  tourId: TourId
+  steps: TourStep[]
+  stepIndex: number
+}
+
+interface TourContextValue {
+  activeTourId: TourId | null
+  startTour: (tourId: TourId, steps: TourStep[]) => void
+  next: () => void
+  back: () => void
+  skip: () => void
+}
+
+const TourContext = createContext<TourContextValue | null>(null)
+
+export function useTour() {
+  const ctx = useContext(TourContext)
+  if (!ctx) throw new Error("useTour debe usarse dentro de un TourProvider")
+  return ctx
+}
+
+export function TourProvider({ children }: { children: ReactNode }) {
+  const [activeTour, setActiveTour] = useState<ActiveTour | null>(null)
+
+  const startTour = useCallback((tourId: TourId, steps: TourStep[]) => {
+    if (steps.length === 0) return
+    setActiveTour({ tourId, steps, stepIndex: 0 })
+  }, [])
+
+  const next = useCallback(() => {
+    if (!activeTour) return
+    if (activeTour.stepIndex >= activeTour.steps.length - 1) {
+      setActiveTour(null)
+      markTourSeen(activeTour.tourId)
+      return
+    }
+    setActiveTour({ ...activeTour, stepIndex: activeTour.stepIndex + 1 })
+  }, [activeTour])
+
+  const back = useCallback(() => {
+    if (!activeTour || activeTour.stepIndex === 0) return
+    setActiveTour({ ...activeTour, stepIndex: activeTour.stepIndex - 1 })
+  }, [activeTour])
+
+  const skip = useCallback(() => {
+    if (!activeTour) return
+    setActiveTour(null)
+    markTourSeen(activeTour.tourId)
+  }, [activeTour])
+
+  const value = useMemo(
+    () => ({ activeTourId: activeTour?.tourId ?? null, startTour, next, back, skip }),
+    [activeTour, startTour, next, back, skip],
+  )
+
+  return (
+    <TourContext.Provider value={value}>
+      {children}
+      {activeTour && (
+        <TourOverlay
+          step={activeTour.steps[activeTour.stepIndex]}
+          stepIndex={activeTour.stepIndex}
+          totalSteps={activeTour.steps.length}
+          onNext={next}
+          onBack={back}
+          onSkip={skip}
+        />
+      )}
+    </TourContext.Provider>
+  )
+}

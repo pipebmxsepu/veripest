@@ -26,7 +26,7 @@ export default async function DashboardLayout({
   // Verificar que el usuario tenga perfil y sea company_admin
   const { data: profile, error: profileError } = await supabase
     .from("user_profiles")
-    .select("role, full_name, company_id")
+    .select("role, full_name, company_id, has_seen_dashboard_tour")
     .eq("id", user.id)
     .single()
 

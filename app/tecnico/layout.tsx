@@ -20,6 +20,7 @@ export const viewport = {
 
 export default async function TechnicianLayout({ children }: { children: React.ReactNode }) {
   let attendanceEnabled = false
+  let hasSeenTecnicoTour = false
 
   try {
     const supabase = await createClient()
@@ -27,14 +28,19 @@ export default async function TechnicianLayout({ children }: { children: React.R
     if (user) {
       const { data: profile } = await supabase
         .from("user_profiles")
-        .select("company_id")
+        .select("company_id, has_seen_tecnico_tour")
         .eq("id", user.id)
         .single()
       if (profile?.company_id) {
         attendanceEnabled = await isAttendanceEnabled(profile.company_id)
       }
+      hasSeenTecnicoTour = profile?.has_seen_tecnico_tour ?? false
     }
   } catch {}
 
-  return <TechnicianLayoutContent attendanceEnabled={attendanceEnabled}>{children}</TechnicianLayoutContent>
+  return (
+    <TechnicianLayoutContent attendanceEnabled={attendanceEnabled} hasSeenTecnicoTour={hasSeenTecnicoTour}>
+      {children}
+    </TechnicianLayoutContent>
+  )
 }

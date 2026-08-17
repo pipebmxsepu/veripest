@@ -1,26 +1,51 @@
 "use client"
 
 import type React from "react"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { createBrowserClient } from "@supabase/ssr"
 import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
 import Image from "next/image"
 import { Home, Package, User } from "lucide-react"
 import { ClockControlButton } from "./components/clock-control-button"
+import { TourProvider, useTour } from "@/components/onboarding/tour-provider"
+import { TourHelpButton } from "@/components/onboarding/tour-help-button"
+import { tecnicoTourSteps } from "@/lib/onboarding/tour-steps"
 
-export default function TechnicianLayoutContent({
+export default function TechnicianLayoutContent(props: {
+  children: React.ReactNode
+  attendanceEnabled?: boolean
+  hasSeenTecnicoTour?: boolean
+}) {
+  return (
+    <TourProvider>
+      <TechnicianLayoutInner {...props} />
+    </TourProvider>
+  )
+}
+
+function TechnicianLayoutInner({
   children,
   attendanceEnabled = false,
+  hasSeenTecnicoTour = false,
 }: {
   children: React.ReactNode
   attendanceEnabled?: boolean
+  hasSeenTecnicoTour?: boolean
 }) {
   const router = useRouter()
   const pathname = usePathname()
   const [isLoading, setIsLoading] = useState(true)
   const [isAuthorized, setIsAuthorized] = useState(false)
   const [stockBadge, setStockBadge] = useState<{ pending: number; rejected: number }>({ pending: 0, rejected: 0 })
+  const { startTour } = useTour()
+  const autoStartedRef = useRef(false)
+
+  useEffect(() => {
+    if (isLoading || !isAuthorized || autoStartedRef.current || hasSeenTecnicoTour) return
+    autoStartedRef.current = true
+    startTour("tecnico", tecnicoTourSteps)
+  }, [isLoading, isAuthorized, hasSeenTecnicoTour, startTour])
 
   useEffect(() => {
     const cachedRole = localStorage.getItem("__techRole")
@@ -136,13 +161,18 @@ export default function TechnicianLayoutContent({
         </div>
       )}
 
+      {/* ── Botón de ayuda -- reabre el tour de bienvenida ──────────────── */}
+      <div className="fixed bottom-20 left-3 sm:left-4 z-50">
+        <TourHelpButton tourId="tecnico" steps={tecnicoTourSteps} className="h-10 w-10" />
+      </div>
+
       {/* ── Bottom Navigation ────────────────────────────────────────────── */}
       <nav data-nav-bottom className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#1b263b]/10 px-6 py-2 flex justify-around items-center z-50">
         {tabs.map(({ href, icon: Icon, label }) => {
           const active = isActive(href)
           const badgeCount = href === "/tecnico/stock" ? stockBadge.pending + stockBadge.rejected : 0
           return (
-            <Link key={href} href={href} className="flex flex-col items-center gap-0.5 py-1 relative">
+            <Link key={href} href={href} data-tour={href} className="flex flex-col items-center gap-0.5 py-1 relative">
               <div className={`p-1.5 rounded-full transition-colors ${active ? "bg-[#3b82f6]" : ""}`}>
                 <Icon className={`h-5 w-5 ${active ? "text-white" : "text-[#1b263b]/40"}`} />
                 {badgeCount > 0 && (

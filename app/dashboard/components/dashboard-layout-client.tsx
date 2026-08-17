@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
@@ -39,6 +39,9 @@ import { createClient } from "@/lib/supabase/client"
 import Image from "next/image"
 import { useTheme } from "next-themes"
 import { NotificationBell } from "./notification-bell"
+import { TourProvider, useTour } from "@/components/onboarding/tour-provider"
+import { TourHelpButton } from "@/components/onboarding/tour-help-button"
+import { dashboardTourSteps } from "@/lib/onboarding/tour-steps"
 
 interface DashboardLayoutClientProps {
   children: React.ReactNode
@@ -63,7 +66,15 @@ interface NavSection {
   items: NavItem[]
 }
 
-export function DashboardLayoutClient({
+export function DashboardLayoutClient(props: DashboardLayoutClientProps) {
+  return (
+    <TourProvider>
+      <DashboardLayoutInner {...props} />
+    </TourProvider>
+  )
+}
+
+function DashboardLayoutInner({
   children,
   user,
   profile,
@@ -75,6 +86,14 @@ export function DashboardLayoutClient({
 }: DashboardLayoutClientProps) {
   const pathname = usePathname()
   const router = useRouter()
+  const { startTour } = useTour()
+  const autoStartedRef = useRef(false)
+
+  useEffect(() => {
+    if (autoStartedRef.current || profile?.has_seen_dashboard_tour) return
+    autoStartedRef.current = true
+    startTour("dashboard", dashboardTourSteps)
+  }, [profile?.has_seen_dashboard_tour, startTour])
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const { theme, setTheme } = useTheme()
@@ -206,6 +225,7 @@ export function DashboardLayoutClient({
                   <Link
                     key={item.name}
                     href={item.href}
+                    data-tour={item.href}
                     className={`group relative flex items-center gap-2.5 text-[13px] font-medium transition-all duration-200 ease-out ${
                       isCollapsed ? "justify-center px-0 py-2.5 mx-1 rounded-xl" : "px-3 py-2"
                     } ${
@@ -370,8 +390,13 @@ export function DashboardLayoutClient({
       </Sheet>
 
       {/* Notification Bell — floating, visible on every dashboard page */}
-      <div className="fixed right-4 top-4 z-40">
+      <div className="fixed right-4 top-4 z-40" data-tour="notifications">
         <NotificationBell userId={user.id} isDark={isDark} />
+      </div>
+
+      {/* Botón de ayuda -- reabre el tour de bienvenida cuando el usuario quiera */}
+      <div className="fixed right-4 bottom-4 z-40">
+        <TourHelpButton tourId="dashboard" steps={dashboardTourSteps} />
       </div>
 
       {/* Main Content */}

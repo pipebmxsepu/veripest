@@ -9,6 +9,8 @@ export interface UserProfile {
   role: UserRole
   company_id: string | null
   is_active: boolean
+  has_seen_dashboard_tour: boolean
+  has_seen_tecnico_tour: boolean
   created_at: string
   updated_at: string
 }
