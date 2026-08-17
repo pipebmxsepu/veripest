@@ -22,7 +22,7 @@ export function CreateTechnicianDialog({
 }: {
   children: React.ReactNode
   currentTechnicianCount: number
-  maxTechnicians: number
+  maxTechnicians: number | null
 }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
@@ -95,7 +95,7 @@ export function CreateTechnicianDialog({
     setLoading(false)
   }
 
-  const limitReached = currentTechnicianCount >= maxTechnicians
+  const limitReached = maxTechnicians !== null && currentTechnicianCount >= maxTechnicians
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -105,7 +105,7 @@ export function CreateTechnicianDialog({
           <DialogTitle>Crear Nuevo Técnico</DialogTitle>
         </DialogHeader>
 
-        {currentTechnicianCount >= maxTechnicians - 1 && !limitReached && (
+        {maxTechnicians !== null && currentTechnicianCount >= maxTechnicians - 1 && !limitReached && (
           <Alert>
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>

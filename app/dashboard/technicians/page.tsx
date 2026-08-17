@@ -15,7 +15,7 @@ export default async function TechniciansPage() {
   const result = await getTechnicians()
   const technicians = result.success ? result.data : []
 
-  let maxTechnicians = 3
+  let maxTechnicians: number | null = null
   let currentTechnicianCount = 0
 
   try {
@@ -30,7 +30,7 @@ export default async function TechniciansPage() {
 
       if (profile?.company_id) {
         const limits = await getPlanLimits(profile.company_id)
-        maxTechnicians = limits.maxTechnicians ?? 3
+        maxTechnicians = limits.maxTechnicians
 
         const { count } = await supabase
           .from("user_profiles")

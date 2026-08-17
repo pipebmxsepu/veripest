@@ -1055,6 +1055,12 @@ export async function deleteTechnician(technicianId: string): Promise<UserAction
       }
     }
 
+    // La fila de "technicians" (user_profile_id -> user_profiles) no tiene
+    // ON DELETE CASCADE, asi que hay que borrarla antes de eliminar el
+    // usuario de auth o el cascade hacia user_profiles queda bloqueado por
+    // esa FK y auth.admin.deleteUser falla para cualquier tecnico.
+    await adminClient.from("technicians").delete().eq("user_profile_id", technicianId)
+
     // Delete user from auth (this will cascade delete the profile)
     const { error: deleteError } = await adminClient.auth.admin.deleteUser(technicianId)
 
@@ -1123,10 +1129,11 @@ export async function createTechnicianWithValidation(data: {
       .eq("company_id", profile.company_id)
       .eq("role", "technician")
 
-    const maxTechnicians = planLimits.maxTechnicians ?? 3
+    const maxTechnicians = planLimits.maxTechnicians
 
-    // Check if limit is reached
-    if (currentCount !== null && currentCount >= maxTechnicians) {
+    // maxTechnicians === null significa plan sin limite (ej: Corporativo);
+    // solo se aplica el tope cuando el plan realmente define uno.
+    if (maxTechnicians !== null && currentCount !== null && currentCount >= maxTechnicians) {
       // Create support ticket
       await supabase.from("support_tickets").insert({
         company_id: profile.company_id,
