@@ -108,7 +108,13 @@ export async function getCertificateData(executionId: string): Promise<{
   const folioNumber = service.id.slice(-5).toUpperCase()
 
   // Calculate expiration date (3 months from service date)
-  const serviceDate = new Date(service.scheduled_date)
+  // scheduled_date es un "date" de Postgres (sin hora) -- new Date(string)
+  // lo parsea como medianoche UTC, y toLocaleDateString("es-CL") lo vuelve a
+  // mostrar en la zona horaria local (Chile, UTC-4/-5), corriendo la fecha
+  // un dia hacia atras en el certificado. Se parsean los componentes y se
+  // construye la fecha en hora local para evitar el corrimiento.
+  const [serviceYear, serviceMonth, serviceDay] = service.scheduled_date.split("-").map(Number)
+  const serviceDate = new Date(serviceYear, serviceMonth - 1, serviceDay)
   const expirationDate = new Date(serviceDate)
   expirationDate.setMonth(expirationDate.getMonth() + 3)
 
@@ -206,7 +212,12 @@ export async function getCertificateData(executionId: string): Promise<{
     requestedByName: client.requester_name || client.client_name,
     propertyAddress: location.address,
     propertyOwner: client.client_name,
-    propertyOwnerAddress: client.address || location.address,
+    // La direccion del certificado debe ser la de la sede tratada
+    // (location.address), no la casa matriz del cliente -- antes
+    // client.address (nivel empresa) tenia prioridad y el certificado
+    // mostraba la direccion equivocada cuando el cliente tiene mas de una
+    // sede.
+    propertyOwnerAddress: location.address || client.address,
     propertyType: location.location_type || "Comercial",
 
     // Diagnóstico previo -- se ingresa por servicio (EditServiceModal)
@@ -649,7 +660,10 @@ export async function sendServiceEmail(opts: {
     const html = buildCertificateEmail({
       clientName: svc.clients?.client_name || "Cliente",
       serviceName: svc.service_types?.name || "Servicio",
-      serviceDate: new Date(svc.scheduled_date).toLocaleDateString("es-CL"),
+      serviceDate: (() => {
+        const [y, m, d] = svc.scheduled_date.split("-").map(Number)
+        return new Date(y, m - 1, d).toLocaleDateString("es-CL")
+      })(),
       locationName: svc.client_locations?.location_name || "",
       certificateNumber: execution.certificate_number || "N/A",
       certificateUrl: execution.certificate_url || "#",

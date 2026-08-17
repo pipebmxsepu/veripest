@@ -657,6 +657,34 @@ export async function createCompanyTicket(data: {
   }
 }
 
+// Crea un ticket de soporte a partir de un crash capturado por un error
+// boundary (app/dashboard/error.tsx, app/tecnico/error.tsx). Se distingue
+// de createCompanyTicket en que arma el asunto/descripcion/categoria a
+// partir del error tecnico -- el usuario no llena ningun formulario.
+export async function reportSystemError(details: {
+  message: string
+  stack?: string
+  digest?: string
+  url: string
+}) {
+  const description = [
+    `Error automatico reportado desde: ${details.url}`,
+    ``,
+    `Mensaje: ${details.message}`,
+    details.digest ? `Digest: ${details.digest}` : null,
+    details.stack ? `\nStack:\n${details.stack.slice(0, 2000)}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n")
+
+  return createCompanyTicket({
+    subject: `Error del sistema: ${details.message.slice(0, 80)}`,
+    description,
+    priority: "high",
+    category: "bug_report",
+  })
+}
+
 // ASIGNAR TICKET (admin global)
 export async function assignTicket(ticketId: string, assignedTo: string | null) {
   const supabase = await createClient()
