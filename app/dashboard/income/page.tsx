@@ -12,24 +12,12 @@ export const metadata = {
   description: "Gestión de ingresos y pagos de servicios",
 }
 
-export default async function IncomePage() {
-  const [{ data: incomeRecords, error }, { data: summary, error: summaryError }] = await Promise.all([
-    getIncomeRecords({ range: "month" }),
-    getFinancialSummary({ range: "month" }),
-  ])
-
-  if (error || summaryError) {
-    return (
-      <div className="w-full min-h-screen">
-        <div className="w-full max-w-none p-3 sm:p-4 lg:p-6">
-          <div className="rounded-2xl border border-destructive/50 bg-destructive/10 p-4">
-            <p className="text-sm text-destructive font-medium">Error al cargar los ingresos: {error || summaryError}</p>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
+// El shell (encabezado) ya no espera a Supabase -- antes toda la pagina
+// quedaba bloqueada detras de este await, asi que el titulo y el boton
+// principal (lo que el tour de bienvenida resalta) tardaban lo mismo que
+// la consulta mas lenta. Ahora el shell se renderiza al instante y los
+// datos entran en streaming detras via Suspense.
+export default function IncomePage() {
   return (
     <div className="w-full min-h-screen">
       <div className="w-full max-w-none p-3 sm:p-4 lg:p-6 space-y-4 lg:space-y-6">
@@ -47,22 +35,38 @@ export default async function IncomePage() {
           </div>
         </div>
 
-        <div data-tour="income-stats">
-          <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
-            {summary && <IncomeStatsEnhanced summary={summary} />}
-          </Suspense>
-        </div>
+        <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
+          <IncomeData />
+        </Suspense>
 
         <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
           <CollectionAlerts />
         </Suspense>
-
-        <div data-tour="income-table">
-          <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
-            <IncomeTableEnhanced initialData={incomeRecords || []} />
-          </Suspense>
-        </div>
       </div>
     </div>
+  )
+}
+
+async function IncomeData() {
+  const [{ data: incomeRecords, error }, { data: summary, error: summaryError }] = await Promise.all([
+    getIncomeRecords({ range: "month" }),
+    getFinancialSummary({ range: "month" }),
+  ])
+
+  if (error || summaryError) {
+    return (
+      <div className="rounded-2xl border border-destructive/50 bg-destructive/10 p-4">
+        <p className="text-sm text-destructive font-medium">Error al cargar los ingresos: {error || summaryError}</p>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <div data-tour="income-stats">{summary && <IncomeStatsEnhanced summary={summary} />}</div>
+      <div data-tour="income-table">
+        <IncomeTableEnhanced initialData={incomeRecords || []} />
+      </div>
+    </>
   )
 }

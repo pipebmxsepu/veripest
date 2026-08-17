@@ -1,19 +1,20 @@
+import { Suspense } from "react"
 import Link from "next/link"
 import { getAllClients, getClientStats } from "@/actions/clients"
 import { ClientMetrics } from "./components/client-metrics"
 import { ClientList } from "./components/client-list"
 import { CreateClientDialog } from "./components/create-client-dialog"
 import { Button } from "@/components/ui/button"
-import { RefreshCwIcon, PlusIcon, UploadIcon } from "lucide-react"
+import { RefreshCwIcon, PlusIcon, UploadIcon, Loader2Icon } from "lucide-react"
 
 export const dynamic = "force-dynamic"
 
-export default async function ClientsPage() {
-  const [clientsResult, statsResult] = await Promise.all([getAllClients(), getClientStats()])
-
-  const clients = clientsResult.success ? clientsResult.data : []
-  const stats = statsResult.success ? statsResult.data : null
-
+// El shell (encabezado + boton "Nuevo Cliente") ya no espera a Supabase --
+// antes toda la pagina quedaba bloqueada detras del await de abajo, asi que
+// el boton que el tour de bienvenida resalta tardaba lo mismo que la
+// consulta mas lenta. Ahora el shell se renderiza al instante y la lista
+// entra en streaming detras via Suspense.
+export default function ClientsPage() {
   return (
     <div className="w-full min-h-screen">
       <div className="w-full max-w-none p-3 sm:p-4 lg:p-6 space-y-4 lg:space-y-6">
@@ -58,12 +59,31 @@ export default async function ClientsPage() {
           </div>
         </div>
 
-        {stats && <ClientMetrics stats={stats} />}
-
-        <div data-tour="clients-table">
-          <ClientList clients={clients} />
-        </div>
+        <Suspense
+          fallback={
+            <div className="flex items-center justify-center py-12">
+              <Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" />
+            </div>
+          }
+        >
+          <ClientsData />
+        </Suspense>
       </div>
     </div>
+  )
+}
+
+async function ClientsData() {
+  const [clientsResult, statsResult] = await Promise.all([getAllClients(), getClientStats()])
+  const clients = clientsResult.success ? clientsResult.data : []
+  const stats = statsResult.success ? statsResult.data : null
+
+  return (
+    <>
+      {stats && <ClientMetrics stats={stats} />}
+      <div data-tour="clients-table">
+        <ClientList clients={clients} />
+      </div>
+    </>
   )
 }

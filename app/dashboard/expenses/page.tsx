@@ -8,16 +8,13 @@ import { ManageSuppliersDialog } from "./components/manage-suppliers-dialog"
 import { UpcomingPaymentsAlert } from "./components/upcoming-payments-alert"
 import { Receipt } from "lucide-react"
 
-export default async function ExpensesPage() {
-  const [expenses, upcomingPayments, incompleteSuppliersCount] = await Promise.all([
-    getExpenses(),
-    getUpcomingPayments(),
-    getIncompleteSuppliersCount(),
-  ])
-
-  const safeExpenses = expenses || []
-  const safeUpcomingPayments = upcomingPayments || []
-
+// El encabezado (titulo + botones de accion, incluido "Registrar Gasto" que
+// el tour de bienvenida resalta) ya no espera a Supabase -- antes las 3
+// consultas de abajo bloqueaban toda la pagina. "ManageSuppliersDialog" es
+// el unico control del encabezado que depende de datos (el contador de
+// proveedores incompletos), asi que se aisla en su propio Suspense chico;
+// el resto del cuerpo entra en streaming detras via ExpensesBody.
+export default function ExpensesPage() {
   return (
     <div className="flex flex-col gap-5 p-4 sm:p-6">
       {/* Header */}
@@ -33,16 +30,14 @@ export default async function ExpensesPage() {
           <p className="text-sm text-muted-foreground">Gestiona y registra todos los gastos de la empresa</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <ManageSuppliersDialog initialIncompleteCount={incompleteSuppliersCount} />
+          <Suspense fallback={<ManageSuppliersDialog initialIncompleteCount={0} />}>
+            <ManageSuppliersDialogData />
+          </Suspense>
           <ManageCategoriesDialog />
           <CreateExpenseDialog />
         </div>
       </div>
 
-      {/* Upcoming payments alert */}
-      {safeUpcomingPayments.length > 0 && <UpcomingPaymentsAlert payments={safeUpcomingPayments} />}
-
-      {/* Stats */}
       <Suspense
         fallback={
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -52,24 +47,34 @@ export default async function ExpensesPage() {
           </div>
         }
       >
-        <ExpensesStats expenses={safeExpenses} />
+        <ExpensesBody />
       </Suspense>
+    </div>
+  )
+}
+
+async function ManageSuppliersDialogData() {
+  const incompleteSuppliersCount = await getIncompleteSuppliersCount()
+  return <ManageSuppliersDialog initialIncompleteCount={incompleteSuppliersCount} />
+}
+
+async function ExpensesBody() {
+  const [expenses, upcomingPayments] = await Promise.all([getExpenses(), getUpcomingPayments()])
+  const safeExpenses = expenses || []
+  const safeUpcomingPayments = upcomingPayments || []
+
+  return (
+    <>
+      {/* Upcoming payments alert */}
+      {safeUpcomingPayments.length > 0 && <UpcomingPaymentsAlert payments={safeUpcomingPayments} />}
+
+      {/* Stats */}
+      <ExpensesStats expenses={safeExpenses} />
 
       {/* Table */}
       <div data-tour="expenses-table" className="rounded-xl border bg-card shadow-sm">
-        <Suspense
-          fallback={
-            <div className="flex items-center justify-center p-16">
-              <div className="flex flex-col items-center gap-3">
-                <Receipt className="h-8 w-8 animate-pulse text-muted-foreground" />
-                <p className="text-sm text-muted-foreground">Cargando gastos...</p>
-              </div>
-            </div>
-          }
-        >
-          <ExpensesTable expenses={safeExpenses} />
-        </Suspense>
+        <ExpensesTable expenses={safeExpenses} />
       </div>
-    </div>
+    </>
   )
 }

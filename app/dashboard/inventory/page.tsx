@@ -1,4 +1,4 @@
-import { Suspense } from "react"
+import { Suspense, cache } from "react"
 import { getInventoryProducts, getInventoryStats, getInventoryAlerts, getServiceProductConsumption, getTechnicianSpendingReport } from "@/actions/inventory"
 import { getCompanyStockRequests } from "@/actions/stock-requests"
 import { InventoryStats } from "./components/inventory-stats"
@@ -18,25 +18,22 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 const VALID_TABS = new Set(["main", "technicians", "consumption", "spending", "alerts", "requests"])
 
-export default async function InventoryPage({
+// cache() (de React, no next/cache) dedupea la consulta a nivel de request:
+// tanto el boton de transferencias del encabezado como el cuerpo la piden,
+// pero al estar envuelta en cache() solo pega a Supabase una vez.
+const getProductsCached = cache(getInventoryProducts)
+
+// El encabezado (titulo + los 3 botones de accion, incluido "Agregar
+// Producto" que el tour de bienvenida resalta) ya no espera a Supabase --
+// antes las 6 consultas de abajo bloqueaban toda la pagina. Solo
+// "TransfersDialog" depende de datos (la lista de productos), asi que se
+// aisla en su propio Suspense chico; el resto del cuerpo (alertas,
+// estadisticas, las 6 pestañas) entra en streaming detras via InventoryBody.
+export default function InventoryPage({
   searchParams,
 }: {
   searchParams: Promise<{ tab?: string }>
 }) {
-  const { tab } = await searchParams
-  const activeTab = tab && VALID_TABS.has(tab) ? tab : "main"
-
-  const [products, stats, alerts, stockRequests, consumptionRecords, spendingRecords] = await Promise.all([
-    getInventoryProducts(),
-    getInventoryStats(),
-    getInventoryAlerts(),
-    getCompanyStockRequests(),
-    getServiceProductConsumption(),
-    getTechnicianSpendingReport(),
-  ])
-
-  const pendingRequestsCount = stockRequests.filter((r) => r.status === "pending").length
-
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6">
       <div className="flex flex-col gap-4">
@@ -49,11 +46,50 @@ export default async function InventoryPage({
 
         <div className="flex flex-col sm:flex-row gap-2">
           <ManageWarehousesDialog />
-          <TransfersDialog products={products} />
+          <Suspense fallback={<TransfersDialog products={[]} />}>
+            <TransfersDialogData />
+          </Suspense>
           <CreateProductDialog />
         </div>
       </div>
 
+      <Suspense
+        fallback={
+          <div className="grid gap-3 md:gap-4 grid-cols-2 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-24 rounded-lg bg-muted animate-pulse" />
+            ))}
+          </div>
+        }
+      >
+        <InventoryBody searchParams={searchParams} />
+      </Suspense>
+    </div>
+  )
+}
+
+async function TransfersDialogData() {
+  const products = await getProductsCached()
+  return <TransfersDialog products={products} />
+}
+
+async function InventoryBody({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+  const { tab } = await searchParams
+  const activeTab = tab && VALID_TABS.has(tab) ? tab : "main"
+
+  const [products, stats, alerts, stockRequests, consumptionRecords, spendingRecords] = await Promise.all([
+    getProductsCached(),
+    getInventoryStats(),
+    getInventoryAlerts(),
+    getCompanyStockRequests(),
+    getServiceProductConsumption(),
+    getTechnicianSpendingReport(),
+  ])
+
+  const pendingRequestsCount = stockRequests.filter((r) => r.status === "pending").length
+
+  return (
+    <>
       {alerts.length > 0 && <InventoryAlertsCard alerts={alerts} />}
 
       <Suspense fallback={<div className="grid gap-3 md:gap-4 grid-cols-2 lg:grid-cols-4">{[1,2,3,4].map(i => <div key={i} className="h-24 rounded-lg bg-muted animate-pulse" />)}</div>}>
@@ -138,6 +174,6 @@ export default async function InventoryPage({
           </div>
         </TabsContent>
       </Tabs>
-    </div>
+    </>
   )
 }
