@@ -1,6 +1,7 @@
 "use client"
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
+import { usePathname, useRouter } from "next/navigation"
 import type { TourStep } from "./tour-types"
 import { markTourSeen, type TourId } from "@/actions/onboarding"
 import { TourOverlay } from "./tour-overlay"
@@ -29,11 +30,26 @@ export function useTour() {
 
 export function TourProvider({ children }: { children: ReactNode }) {
   const [activeTour, setActiveTour] = useState<ActiveTour | null>(null)
+  const router = useRouter()
+  const pathname = usePathname()
 
   const startTour = useCallback((tourId: TourId, steps: TourStep[]) => {
     if (steps.length === 0) return
     setActiveTour({ tourId, steps, stepIndex: 0 })
   }, [])
+
+  // Navega de verdad al modulo que corresponde al paso actual -- el tour ya
+  // no solo resalta el sidebar, entra a cada pantalla real. Corre en cada
+  // cambio de paso o de ruta: si el paso pide una ruta distinta a la actual
+  // la navega, y una vez que Next termina la transicion (pathname coincide)
+  // no hace nada mas.
+  useEffect(() => {
+    if (!activeTour) return
+    const step = activeTour.steps[activeTour.stepIndex]
+    if (step.route && step.route !== pathname) {
+      router.push(step.route)
+    }
+  }, [activeTour, pathname, router])
 
   const next = useCallback(() => {
     if (!activeTour) return

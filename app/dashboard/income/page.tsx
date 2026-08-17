@@ -47,17 +47,21 @@ export default async function IncomePage() {
           </div>
         </div>
 
-        <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
-          {summary && <IncomeStatsEnhanced summary={summary} />}
-        </Suspense>
+        <div data-tour="income-stats">
+          <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
+            {summary && <IncomeStatsEnhanced summary={summary} />}
+          </Suspense>
+        </div>
 
         <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
           <CollectionAlerts />
         </Suspense>
 
-        <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
-          <IncomeTableEnhanced initialData={incomeRecords || []} />
-        </Suspense>
+        <div data-tour="income-table">
+          <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
+            <IncomeTableEnhanced initialData={incomeRecords || []} />
+          </Suspense>
+        </div>
       </div>
     </div>
   )

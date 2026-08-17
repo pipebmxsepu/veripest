@@ -137,7 +137,7 @@ export function CreateProductDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>
+        <Button data-tour="inventory-new-button">
           <Plus className="mr-2 h-4 w-4" />
           Agregar Producto
         </Button>

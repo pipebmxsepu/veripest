@@ -45,7 +45,10 @@ export default async function ClientsPage() {
                 </Link>
               </Button>
               <CreateClientDialog>
-                <Button className="bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white shadow-md hover:shadow-lg transition-all duration-300 rounded-xl">
+                <Button
+                  data-tour="clients-new-button"
+                  className="bg-[#2c3e50] dark:bg-[#e2e8f0] dark:text-[#2c3e50] text-white shadow-md hover:shadow-lg transition-all duration-300 rounded-xl"
+                >
                   <PlusIcon className="h-4 w-4 mr-2" />
                   <span className="hidden sm:inline">Nuevo Cliente</span>
                   <span className="sm:hidden">Nuevo</span>
@@ -57,7 +60,9 @@ export default async function ClientsPage() {
 
         {stats && <ClientMetrics stats={stats} />}
 
-        <ClientList clients={clients} />
+        <div data-tour="clients-table">
+          <ClientList clients={clients} />
+        </div>
       </div>
     </div>
   )

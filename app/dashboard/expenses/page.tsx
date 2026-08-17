@@ -56,7 +56,7 @@ export default async function ExpensesPage() {
       </Suspense>
 
       {/* Table */}
-      <div className="rounded-xl border bg-card shadow-sm">
+      <div data-tour="expenses-table" className="rounded-xl border bg-card shadow-sm">
         <Suspense
           fallback={
             <div className="flex items-center justify-center p-16">

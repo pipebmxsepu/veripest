@@ -79,7 +79,7 @@ export default async function InventoryPage({
         </TabsList>
 
         <TabsContent value="main" className="space-y-6">
-          <div className="rounded-lg border bg-card">
+          <div data-tour="inventory-table" className="rounded-lg border bg-card">
             <div className="border-b p-4 md:p-6">
               <h2 className="text-lg md:text-xl font-semibold">Productos en Inventario</h2>
             </div>

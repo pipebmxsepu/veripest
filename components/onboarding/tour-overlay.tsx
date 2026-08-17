@@ -35,19 +35,38 @@ export function TourOverlay({ step, stepIndex, totalSteps, onNext, onBack, onSki
     }
   }, [])
 
-  // Localiza el elemento resaltado y recalcula su posicion si la ventana cambia de tamaño.
+  // Localiza el elemento resaltado y recalcula su posicion si la ventana
+  // cambia de tamaño. Cuando el paso navega a otro modulo (step.route), el
+  // elemento no existe todavia en el primer render tras la navegacion --
+  // reintenta en cada frame hasta encontrarlo (o hasta que cambie el paso).
   useLayoutEffect(() => {
     if (!step.target) {
       setTargetRect(null)
       return
     }
-    const update = () => {
+    let cancelled = false
+    let rafId: number | null = null
+    const tryFind = () => {
+      if (cancelled) return
       const el = document.querySelector(`[data-tour="${step.target}"]`)
-      setTargetRect(el ? el.getBoundingClientRect() : null)
+      if (el) {
+        setTargetRect(el.getBoundingClientRect())
+      } else {
+        setTargetRect(null)
+        rafId = requestAnimationFrame(tryFind)
+      }
     }
-    update()
-    window.addEventListener("resize", update)
-    return () => window.removeEventListener("resize", update)
+    tryFind()
+    const onResize = () => {
+      const el = document.querySelector(`[data-tour="${step.target}"]`)
+      if (el) setTargetRect(el.getBoundingClientRect())
+    }
+    window.addEventListener("resize", onResize)
+    return () => {
+      cancelled = true
+      if (rafId !== null) cancelAnimationFrame(rafId)
+      window.removeEventListener("resize", onResize)
+    }
   }, [step.target])
 
   // Posiciona la tarjeta del paso relativa al elemento resaltado, con
