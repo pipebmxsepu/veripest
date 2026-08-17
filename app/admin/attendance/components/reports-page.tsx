@@ -19,7 +19,7 @@ import {
   FileSpreadsheet,
 } from "lucide-react"
 import { toast } from "sonner"
-import { getTechnicianAttendance, getAllTechniciansAttendance } from "@/actions/attendance"
+import { getTechnicianAttendance } from "@/actions/attendance"
 import { getCompanySchedules } from "@/actions/work-schedules"
 import { exportAttendanceToExcel } from "@/lib/export-attendance"
 import { format, subDays, startOfWeek, endOfWeek, startOfMonth, endOfMonth } from "date-fns"
@@ -71,9 +71,15 @@ export function ReportsPage({ companyId }: ReportsPageProps) {
       let data: { technician: any; summary: any }[] = []
 
       if (selectedTech === "all") {
-        const result = await getAllTechniciansAttendance(startDate)
-        if (result.success && result.data) {
-          data = result.data
+        // getAllTechniciansAttendance solo trae un dia puntual (pensada
+        // para la vista "hoy" del dashboard) -- para reportes semanales,
+        // mensuales o de rango personalizado hay que traer el rango
+        // completo por tecnico, igual que en la rama de un solo tecnico.
+        for (const tech of technicians) {
+          const result = await getTechnicianAttendance(tech.id, startDate, endDate)
+          if (result.success && result.data) {
+            data.push(...result.data.map((summary) => ({ technician: tech, summary })))
+          }
         }
       } else {
         const result = await getTechnicianAttendance(selectedTech, startDate, endDate)

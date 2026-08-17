@@ -32,10 +32,15 @@ export default async function AdminLayout({
   }
 
   if (profile.role !== "global_admin") {
+    // Los roles reales de este esquema son "company_admin", "technician" y
+    // "global_admin" -- "admin"/"manager" no existen (quedaban de una
+    // version anterior y apuntaban a /company-dashboard, una pagina
+    // "Proximamente" abandonada). Con esos casos muertos, cualquier
+    // company_admin caia siempre al default y rebotaba /login -> /tecnico
+    // -> /dashboard en vez de ir directo a /dashboard.
     switch (profile.role) {
-      case "admin":
-      case "manager":
-        redirect("/company-dashboard")
+      case "company_admin":
+        redirect("/dashboard")
       case "technician":
         redirect("/tecnico")
       default:
