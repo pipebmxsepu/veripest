@@ -120,6 +120,11 @@ export function TourOverlay({ step, stepIndex, totalSteps, onNext, onBack, onSki
   if (!mounted) return null
 
   const isLast = stepIndex === totalSteps - 1
+  // El paso pide resaltar un elemento pero todavia no aparecio en el DOM --
+  // normalmente porque estamos a mitad de una navegacion a otro modulo. Sin
+  // esta señal la tarjeta se queda centrada y muda mientras carga, lo que se
+  // siente como que el tour se cortó en vez de que sigue trabajando.
+  const isWaitingForTarget = !!step.target && !targetRect
 
   return createPortal(
     <div className="fixed inset-0 z-[200]" role="dialog" aria-modal="true" aria-label={step.title}>
@@ -156,6 +161,12 @@ export function TourOverlay({ step, stepIndex, totalSteps, onNext, onBack, onSki
         </p>
         <h2 className="text-xl font-bold text-gray-900 mb-2">{step.title}</h2>
         <p className="text-sm text-gray-600 leading-relaxed mb-5">{step.content}</p>
+        {isWaitingForTarget && (
+          <div className="flex items-center gap-2 -mt-3 mb-5 text-xs text-gray-400">
+            <span className="h-3 w-3 animate-spin rounded-full border-2 border-gray-300 border-t-[#2c3e50]" />
+            Cargando módulo…
+          </div>
+        )}
 
         <div className="flex items-center justify-between">
           <button

@@ -33,10 +33,20 @@ export function TourProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
 
-  const startTour = useCallback((tourId: TourId, steps: TourStep[]) => {
-    if (steps.length === 0) return
-    setActiveTour({ tourId, steps, stepIndex: 0 })
-  }, [])
+  const startTour = useCallback(
+    (tourId: TourId, steps: TourStep[]) => {
+      if (steps.length === 0) return
+      setActiveTour({ tourId, steps, stepIndex: 0 })
+      // Precarga todas las rutas del recorrido apenas arranca -- sin esto,
+      // cada "Siguiente" que navega a un modulo nuevo espera la carga real
+      // de esa pagina (datos + JS), lo que se siente como que el tour se
+      // corta o tarda. Con router.prefetch la mayoria de esa carga ya
+      // termino de antemano mientras el usuario lee los primeros pasos.
+      const uniqueRoutes = Array.from(new Set(steps.map((s) => s.route).filter((r): r is string => !!r)))
+      uniqueRoutes.forEach((route) => router.prefetch(route))
+    },
+    [router],
+  )
 
   // Navega de verdad al modulo que corresponde al paso actual -- el tour ya
   // no solo resalta el sidebar, entra a cada pantalla real. Corre en cada
