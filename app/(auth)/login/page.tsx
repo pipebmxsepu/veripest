@@ -79,8 +79,8 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
             diagrama en vez de competir por un porcentaje fijo del ancho
             total (el reparto anterior 58%/46% sumaba 104% y podia comprimir
             el panel del diagrama en pantallas justo en el breakpoint lg). */}
-        <div className="flex w-full flex-shrink-0 flex-col items-center justify-center px-6 py-10 lg:w-auto lg:px-16 lg:py-10">
-          <div className="w-full max-w-sm">
+        <div className="flex w-full flex-shrink-0 flex-col items-center justify-center px-6 py-10 lg:w-auto lg:px-16 lg:py-12">
+          <div className="w-full max-w-md">
             <LoginForm
               idSuffix="form"
               formData={formData}
@@ -108,7 +108,7 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
             carbon (#232323) que el fondo de la imagen para que el
             "letterbox" sea practicamente invisible. */}
         <div className="hidden lg:flex lg:flex-1 lg:min-w-0 relative overflow-hidden bg-[#232323] items-center justify-center">
-          <div className="relative h-full max-h-full aspect-square max-w-full">
+          <div className="relative w-full h-full">
             <Image
               src="/images/login-network.jpg"
               alt="VeriPest centraliza Finanzas, Cobranza, Inventario, Operación y Trazabilidad"
@@ -155,12 +155,12 @@ function LoginForm({
 
   return (
     <>
-      <div className="space-y-1.5 mb-6">
-        <h1 className="text-3xl font-bold text-gray-900">Iniciar Sesión</h1>
-        <p className="text-gray-500 text-sm">Ingresa tus credenciales para acceder</p>
+      <div className="space-y-2 mb-7">
+        <h1 className="text-4xl font-bold text-gray-900">Iniciar Sesión</h1>
+        <p className="text-gray-500 text-base">Ingresa tus credenciales para acceder</p>
       </div>
 
-      <form onSubmit={onSubmit} className="space-y-4" noValidate>
+      <form onSubmit={onSubmit} className="space-y-5" noValidate>
         {errors.general && (
           <div
             className="flex items-start gap-3 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700"
@@ -174,8 +174,8 @@ function LoginForm({
           </div>
         )}
 
-        <div className="space-y-1.5">
-          <Label htmlFor={emailId} className="text-gray-700 text-sm font-medium">
+        <div className="space-y-2">
+          <Label htmlFor={emailId} className="text-gray-700 text-base font-medium">
             Correo Electrónico
           </Label>
           <Input
@@ -186,7 +186,7 @@ function LoginForm({
             onBlur={() => onFieldBlur("email")}
             placeholder="admin@veripest.cl"
             autoComplete="email"
-            className={`h-12 bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 rounded-full px-5 transition-colors ${
+            className={`h-14 text-base bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 rounded-full px-6 transition-colors ${
               errors.email
                 ? "border-red-400 focus-visible:border-red-400 focus-visible:ring-red-400/20"
                 : "focus-visible:border-[#2c3e50] focus-visible:ring-[#2c3e50]/10"
@@ -203,8 +203,8 @@ function LoginForm({
           )}
         </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor={passwordId} className="text-gray-700 text-sm font-medium">
+        <div className="space-y-2">
+          <Label htmlFor={passwordId} className="text-gray-700 text-base font-medium">
             Contraseña
           </Label>
           <div className="relative">
@@ -216,7 +216,7 @@ function LoginForm({
               onBlur={() => onFieldBlur("password")}
               placeholder="••••••••"
               autoComplete="current-password"
-              className={`h-12 bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 rounded-full px-5 pr-12 transition-colors ${
+              className={`h-14 text-base bg-white border-gray-200 text-gray-900 placeholder:text-gray-400 rounded-full px-6 pr-14 transition-colors ${
                 errors.password
                   ? "border-red-400 focus-visible:border-red-400 focus-visible:ring-red-400/20"
                   : "focus-visible:border-[#2c3e50] focus-visible:ring-[#2c3e50]/10"
@@ -230,12 +230,12 @@ function LoginForm({
               type="button"
               variant="ghost"
               size="icon"
-              className="absolute right-2 top-1/2 -translate-y-1/2 h-8 w-8 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md"
+              className="absolute right-3 top-1/2 -translate-y-1/2 h-9 w-9 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded-md"
               onClick={togglePasswordVisibility}
               disabled={isLoading}
               aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
             >
-              {showPassword ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+              {showPassword ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
             </Button>
           </div>
           {errors.password && (
@@ -247,7 +247,7 @@ function LoginForm({
 
         <Button
           type="submit"
-          className="w-full h-12 bg-[#2c3e50] text-white hover:bg-[#243342] disabled:opacity-50 font-medium rounded-full transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#2c3e50]/30 focus-visible:ring-offset-2"
+          className="w-full h-14 text-base bg-[#2c3e50] text-white hover:bg-[#243342] disabled:opacity-50 font-medium rounded-full transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#2c3e50]/30 focus-visible:ring-offset-2"
           disabled={isLoading}
           aria-describedby={isLoading ? `loading-status-${idSuffix}` : undefined}
         >
@@ -262,8 +262,8 @@ function LoginForm({
         </Button>
       </form>
 
-      <div className="pt-3">
-        <p className="text-sm text-gray-500">
+      <div className="pt-4">
+        <p className="text-base text-gray-500">
           ¿Problemas para acceder?{" "}
           <button
             type="button"
