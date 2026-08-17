@@ -27,6 +27,11 @@ import {
 } from "lucide-react"
 import { updateDeviceInspectionAdmin, createDeviceInspectionForDevice } from "@/actions/service-execution"
 import { toast } from "sonner"
+import { ScrollArea } from "@/components/ui/scroll-area"
+import { SERVICE_CATEGORIES } from "@/lib/import-template"
+
+const CATEGORY_LABEL_BY_VALUE = Object.fromEntries(SERVICE_CATEGORIES.map((c) => [c.value, c.label]))
+const UNCATEGORIZED = "sin_categoria"
 
 interface DeviceInspectionDetailProps {
   inspections: any[]
@@ -94,6 +99,7 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
   const [editData, setEditData] = useState<Record<string, unknown>>({})
   const [editStatus, setEditStatus] = useState<string>("ok")
   const [saving, setSaving] = useState(false)
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
 
   const showAllUnits = !!allDevices
   const title = showAllUnits ? "Todas las Unidades" : "Unidades Inspeccionadas"
@@ -119,6 +125,34 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
       </Card>
     )
   }
+
+  // Categoria de servicio de una inspeccion (dispositivo fisico o
+  // tratamiento de area) o de un dispositivo sin inspeccionar -- se usa
+  // para agrupar la lista de unidades por servicio (Desratizacion,
+  // Higienizado, Desinsectacion, etc.) en vez de mostrarlas todas mezcladas.
+  function categoryOf(item: any, isUninspectedDevice = false): string {
+    if (isUninspectedDevice) return item.device_types?.service_category || UNCATEGORIZED
+    if (item.area_service_type_id) return item.service_types?.category || UNCATEGORIZED
+    return item.client_location_devices?.device_types?.service_category || UNCATEGORIZED
+  }
+
+  const categoryCounts = new Map<string, number>()
+  for (const insp of inspections) {
+    const cat = categoryOf(insp)
+    categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1)
+  }
+  for (const device of uninspectedDevices) {
+    const cat = categoryOf(device, true)
+    categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1)
+  }
+  const categories = Array.from(categoryCounts.entries()).sort((a, b) => b[1] - a[1])
+
+  const visibleInspections = selectedCategory
+    ? inspections.filter((insp) => categoryOf(insp) === selectedCategory)
+    : inspections
+  const visibleUninspectedDevices = selectedCategory
+    ? uninspectedDevices.filter((d) => categoryOf(d, true) === selectedCategory)
+    : uninspectedDevices
 
   function toggleExpand(id: string) {
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
@@ -191,9 +225,39 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
         </div>
       </div>
 
+      {/* Filtro por servicio -- separa la lista mezclada de unidades en
+          botones por categoria (Desratizacion, Higienizado, etc.) cuando
+          hay mas de un servicio contratado en la orden. */}
+      {categories.length > 1 && (
+        <div className="flex flex-wrap gap-1.5 mb-3">
+          <Button
+            type="button"
+            size="sm"
+            variant={selectedCategory === null ? "default" : "outline"}
+            className={selectedCategory === null ? "bg-[#2c3e50] hover:bg-[#1e293b] text-white h-7 text-xs" : "h-7 text-xs"}
+            onClick={() => setSelectedCategory(null)}
+          >
+            Todas ({inspections.length + uninspectedDevices.length})
+          </Button>
+          {categories.map(([cat, count]) => (
+            <Button
+              key={cat}
+              type="button"
+              size="sm"
+              variant={selectedCategory === cat ? "default" : "outline"}
+              className={selectedCategory === cat ? "bg-[#2c3e50] hover:bg-[#1e293b] text-white h-7 text-xs" : "h-7 text-xs"}
+              onClick={() => setSelectedCategory(cat)}
+            >
+              {CATEGORY_LABEL_BY_VALUE[cat] || "Sin categoría"} ({count})
+            </Button>
+          ))}
+        </div>
+      )}
+
       {/* Inspection rows */}
+      <ScrollArea className={visibleInspections.length + visibleUninspectedDevices.length > 8 ? "h-[520px] pr-3" : ""}>
       <div className="space-y-2">
-        {inspections.map((insp) => {
+        {visibleInspections.map((insp) => {
           const device = insp.client_location_devices
           // Tratamientos de area (Desinsectación química / Higienizado /
           // Sanitizado) no tienen client_location_devices -- se guardan con
@@ -279,7 +343,7 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
           )
         })}
 
-        {uninspectedDevices.map((device) => (
+        {visibleUninspectedDevices.map((device) => (
           <div key={device.id} className="border border-dashed rounded-lg overflow-hidden">
             <div className="flex items-center gap-3 px-3 py-2.5">
               <AlertCircle className="h-4 w-4 shrink-0 text-gray-400" />
@@ -307,6 +371,7 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
           </div>
         ))}
       </div>
+      </ScrollArea>
 
       {/* Edit Modal */}
       <Dialog open={!!editingId || !!editingDeviceId} onOpenChange={(open) => { if (!open) { setEditingId(null); setEditingDeviceId(null) } }}>
