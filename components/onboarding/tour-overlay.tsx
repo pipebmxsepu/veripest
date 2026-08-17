@@ -38,33 +38,36 @@ export function TourOverlay({ step, stepIndex, totalSteps, onNext, onBack, onSki
   // Localiza el elemento resaltado y recalcula su posicion si la ventana
   // cambia de tamaño. Cuando el paso navega a otro modulo (step.route), el
   // elemento no existe todavia en el primer render tras la navegacion --
-  // reintenta en cada frame hasta encontrarlo (o hasta que cambie el paso).
+  // se observa el DOM con MutationObserver hasta que aparece (o hasta que
+  // cambie el paso). Se usa MutationObserver en vez de requestAnimationFrame
+  // porque rAF se pausa por completo en pestañas en segundo plano; si el
+  // usuario cambia de pestaña justo cuando el tour navega, un polling
+  // basado en rAF se queda esperando un frame que nunca llega.
   useLayoutEffect(() => {
     if (!step.target) {
       setTargetRect(null)
       return
     }
-    let cancelled = false
-    let rafId: number | null = null
     const tryFind = () => {
-      if (cancelled) return
       const el = document.querySelector(`[data-tour="${step.target}"]`)
-      if (el) {
-        setTargetRect(el.getBoundingClientRect())
-      } else {
-        setTargetRect(null)
-        rafId = requestAnimationFrame(tryFind)
-      }
+      if (el) setTargetRect(el.getBoundingClientRect())
+      return el
     }
-    tryFind()
+    if (tryFind()) return
+
+    setTargetRect(null)
+    const observer = new MutationObserver(() => {
+      if (tryFind()) observer.disconnect()
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+
     const onResize = () => {
       const el = document.querySelector(`[data-tour="${step.target}"]`)
       if (el) setTargetRect(el.getBoundingClientRect())
     }
     window.addEventListener("resize", onResize)
     return () => {
-      cancelled = true
-      if (rafId !== null) cancelAnimationFrame(rafId)
+      observer.disconnect()
       window.removeEventListener("resize", onResize)
     }
   }, [step.target])
