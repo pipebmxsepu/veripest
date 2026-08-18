@@ -66,7 +66,7 @@ export async function updateCompanySettings(formData: FormData) {
   // campo ya lleno (ej. resolucion sanitaria) queda imposible de vaciar.
   const optionalFields = ["rut", "razon_social", "contact_email", "address", "website", "logo_url",
     "sanitary_resolution_number", "sanitary_resolution_authority", "sanitary_resolution_document_url",
-    "technical_manager_name", "technical_manager_rut", "technical_manager_title"]
+    "technical_manager_name", "technical_manager_rut", "technical_manager_title", "technical_manager_signature_url"]
 
   for (const field of requiredFields) {
     const val = formData.get(field)

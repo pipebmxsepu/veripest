@@ -1137,13 +1137,15 @@ export class CertificateGenerator {
         x: this.MARGIN + colWidth / 2,
         name: data.technicianName,
         subtitle: data.technicianTitle,
+        rut: data.technicianRUT,
         signature: data.technicianSignature,
       },
       {
         x: this.MARGIN + colWidth + colWidth / 2,
         name: data.technicalManager?.name || "",
         subtitle: data.technicalManager?.title || "",
-        signature: undefined,
+        rut: data.technicalManager?.rut,
+        signature: data.technicalManager?.signature,
       },
       {
         x: this.MARGIN + 2 * colWidth + colWidth / 2,
@@ -1153,6 +1155,7 @@ export class CertificateGenerator {
         // hacia parecer que la EMPRESA firmo en vez de la persona.
         name: data.clientSignerName,
         subtitle: `${data.clientPosition} · Recibe`,
+        rut: data.clientRUT,
         signature: data.clientSignature,
       },
     ]
@@ -1168,9 +1171,12 @@ export class CertificateGenerator {
       this.doc.setFontSize(7.5)
       this.doc.setFont("helvetica", "normal")
       this.doc.text(col.subtitle, col.x, signatureY + 24, { align: "center" })
+      if (col.rut) {
+        this.doc.text(`RUT: ${col.rut}`, col.x, signatureY + 28, { align: "center" })
+      }
     }
 
-    this.currentY = signatureY + 32
+    this.currentY = signatureY + 36
 
     if (data.qrCodeUrl) {
       this.doc.addImage(data.qrCodeUrl, "PNG", this.MARGIN, this.currentY, 20, 20)

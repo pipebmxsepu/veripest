@@ -19,6 +19,7 @@ export interface CertificateData {
     name: string
     rut: string
     title: string
+    signature?: string
   }
   legalRepresentative?: {
     name: string
@@ -83,6 +84,7 @@ export interface CertificateData {
   // Signatures
   technicianName: string
   technicianTitle: string
+  technicianRUT?: string
   technicianSignature?: string
   // Nombre de la persona que firmo por el cliente (execution.client_name_signed)
   // -- distinto de clientName, que es la razon social/nombre de fantasia

@@ -35,6 +35,7 @@ interface CompanyData {
   technical_manager_name: string | null
   technical_manager_rut: string | null
   technical_manager_title: string | null
+  technical_manager_signature_url: string | null
 }
 
 export function SettingsForm({ company }: { company: CompanyData }) {
@@ -43,6 +44,8 @@ export function SettingsForm({ company }: { company: CompanyData }) {
   const [logoUrl, setLogoUrl] = useState(company.logo_url || "")
   const [uploadingResolutionDoc, setUploadingResolutionDoc] = useState(false)
   const [resolutionDocUrl, setResolutionDocUrl] = useState(company.sanitary_resolution_document_url || "")
+  const [uploadingTechManagerSignature, setUploadingTechManagerSignature] = useState(false)
+  const [techManagerSignatureUrl, setTechManagerSignatureUrl] = useState(company.technical_manager_signature_url || "")
   const { toast } = useToast()
   const router = useRouter()
 
@@ -74,6 +77,22 @@ export function SettingsForm({ company }: { company: CompanyData }) {
       toast({ title: "Documento cargado", description: "Se guardará al hacer clic en Guardar cambios" })
     } else {
       toast({ title: "Error", description: "No se pudo subir el documento", variant: "destructive" })
+    }
+  }
+
+  // Firma del responsable tecnico -- va en el certificado junto a su nombre
+  // y RUT, hoy solo se mostraban esos dos datos sin ninguna firma real.
+  async function handleTechManagerSignatureChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingTechManagerSignature(true)
+    const url = await uploadCompanyDocument(company.id, "firma-responsable-tecnico", file)
+    setUploadingTechManagerSignature(false)
+    if (url) {
+      setTechManagerSignatureUrl(url)
+      toast({ title: "Firma cargada", description: "Se guardará al hacer clic en Guardar cambios" })
+    } else {
+      toast({ title: "Error", description: "No se pudo subir la firma", variant: "destructive" })
     }
   }
 
@@ -254,6 +273,34 @@ export function SettingsForm({ company }: { company: CompanyData }) {
             <Label htmlFor="technical_manager_title">Título profesional</Label>
             <Input id="technical_manager_title" name="technical_manager_title"
               defaultValue={company.technical_manager_title || ""} placeholder="Ej: Ingeniero Agrónomo" />
+          </div>
+
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="tech_manager_signature_upload">Firma del responsable técnico</Label>
+            <input type="hidden" name="technical_manager_signature_url" value={techManagerSignatureUrl} />
+            <div className="flex items-center gap-3">
+              {techManagerSignatureUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={techManagerSignatureUrl} alt="Firma actual" className="h-14 w-28 object-contain border rounded-md bg-white" />
+              ) : (
+                <div className="h-14 w-28 flex items-center justify-center border rounded-md bg-muted text-muted-foreground text-xs">
+                  Sin firma
+                </div>
+              )}
+              <div>
+                <Input
+                  id="tech_manager_signature_upload"
+                  type="file"
+                  accept="image/*"
+                  onChange={handleTechManagerSignatureChange}
+                  disabled={uploadingTechManagerSignature}
+                  className="max-w-xs"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  {uploadingTechManagerSignature ? "Subiendo..." : "Aparece junto a su firma en cada certificado"}
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="space-y-2 sm:col-span-2">

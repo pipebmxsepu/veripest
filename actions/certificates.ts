@@ -64,6 +64,20 @@ export async function getCertificateData(executionId: string): Promise<{
     .eq("id", execution.scheduled_services.company_id)
     .single()
 
+  // Ficha del tecnico (RUT y firma guardada en su perfil de RRHH). La firma
+  // capturada en el momento de la ejecucion (execution.technician_signature_url)
+  // tiene prioridad si existe, pero cuando el tecnico no firmo esa visita en
+  // particular con el lapiz digital, el certificado no debe quedar sin firma
+  // -- se usa la firma que el tecnico ya tiene guardada en su perfil.
+  const { data: technicianProfile } = execution.scheduled_services.technician_id
+    ? await supabase
+        .from("technicians")
+        .select("rut, signature_url")
+        .eq("user_profile_id", execution.scheduled_services.technician_id)
+        .eq("company_id", execution.scheduled_services.company_id)
+        .maybeSingle()
+    : { data: null }
+
   // Get product applications. Antes esto hacia .select("*") sobre
   // service_product_usage, una tabla que NO tiene columnas product_name/
   // active_ingredient/concentration/unit propias -- esos datos viven en
@@ -195,6 +209,7 @@ export async function getCertificateData(executionId: string): Promise<{
           name: company.technical_manager_name,
           rut: company.technical_manager_rut || "",
           title: company.technical_manager_title || "Responsable Técnico",
+          signature: company.technical_manager_signature_url || undefined,
         }
       : undefined,
     legalRepresentative: company?.legal_representative
@@ -284,7 +299,8 @@ export async function getCertificateData(executionId: string): Promise<{
     // ver technicalManager arriba).
     technicianName: service.technician?.full_name || "Técnico Responsable",
     technicianTitle: "Técnico Aplicador",
-    technicianSignature: execution.technician_signature_url,
+    technicianRUT: technicianProfile?.rut || "",
+    technicianSignature: execution.technician_signature_url || technicianProfile?.signature_url || undefined,
     // La firma de "Recibe" mostraba clientName (razon social/nombre de
     // fantasia de la empresa cliente, ej. "Supermercado El Roble") en vez
     // de quien realmente firmo (execution.client_name_signed, ej. "Carlos
