@@ -46,7 +46,12 @@ export function EditUserDialog({ user, companies, isOpen, onOpenChange, onUpdate
     await onUpdateUser(formData)
   }
 
-  const showCompanySelect = role === "company_admin" || role === "technician"
+  // Sin lista de empresas (ej. RRHH de una sola empresa, donde ya se sabe
+  // cual es) no tiene sentido mostrar un selector que nunca puede tener
+  // opciones -- antes quedaba pegado en "Selecciona empresa" sin nada para
+  // elegir. Con una lista real (portal super admin, que administra varias
+  // empresas) si corresponde mostrarlo.
+  const showCompanySelect = (role === "company_admin" || role === "technician") && companies.length > 0
 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
