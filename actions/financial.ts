@@ -29,6 +29,52 @@ async function getCompanyId() {
   return profile?.company_id
 }
 
+// ─── Conecta el editor de "Plantillas de Notificación" de /admin/settings
+// (categoria "payment_reminder") con el correo real que se envia. Antes ese
+// editor no tenia ningun efecto -- un admin podia crear/editar plantillas
+// pero el codigo siempre usaba el HTML fijo de buildPaymentReminderEmail.
+// Si existe una plantilla activa (type=email, category=payment_reminder),
+// se usa su asunto/contenido (con variables {{cliente}}, {{monto}}, etc.
+// reemplazadas) envuelto en el mismo estilo visual que el resto de los
+// correos del sistema. Si no hay ninguna, se cae al diseño fijo de siempre
+// -- asi que una empresa que nunca toca esa pantalla no nota diferencia.
+async function resolveTemplate(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  category: string,
+  variables: Record<string, string>,
+): Promise<{ subject: string; html: string } | null> {
+  const { data: template } = await supabase
+    .from("notification_templates")
+    .select("subject, content")
+    .eq("type", "email")
+    .eq("category", category)
+    .eq("is_active", true)
+    .limit(1)
+    .maybeSingle()
+
+  if (!template) return null
+
+  const substitute = (text: string) => text.replace(/\{\{(\w+)\}\}/g, (_, key) => variables[key] ?? "")
+
+  const subject = substitute(template.subject)
+  const bodyHtml = substitute(template.content).replace(/\n/g, "<br>")
+  const html = `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: #f8f9fa; border-radius: 8px; padding: 24px; border: 1px solid #e9ecef;">
+        ${bodyHtml}
+        <hr style="border: none; border-top: 1px solid #e9ecef; margin: 24px 0;">
+        <p style="color: #666; font-size: 12px;">Correo automático de ${variables.empresa || "VeriPest"}. Si tienes dudas, responde a este correo.</p>
+      </div>
+    </body>
+    </html>
+  `
+
+  return { subject, html }
+}
+
 // Calculate date range based on filter
 function getDateRange(filter: DateFilter): { startDate: string; endDate: string } {
   const now = new Date()
@@ -657,21 +703,41 @@ export async function sendCollectionReminder(incomeId: string) {
 
   const amountDue = Number(income.amount) - (Number(income.amount_paid) || 0)
   const isOverdue = !!income.due_date && new Date(income.due_date) < new Date()
+  const companyName = company?.name || "VeriPest"
+  const dueDateLabel = income.due_date ? new Date(income.due_date).toLocaleDateString("es-CL") : "Sin fecha"
 
-  const html = buildPaymentReminderEmail({
-    companyName: company?.name || "VeriPest",
-    contactName: client?.client_name || "Cliente",
-    invoiceNumber: income.invoice_number || "",
-    amount: amountDue,
-    dueDate: income.due_date ? new Date(income.due_date).toLocaleDateString("es-CL") : "Sin fecha",
-    daysOverdue: isOverdue,
+  // Se ofrecen los nombres en español e ingles para la misma variable --
+  // no sabemos de antemano cual convencion uso el admin al escribir la
+  // plantilla en /admin/settings (el placeholder del formulario ahi usa
+  // ejemplos en ingles, ej. {{user_name}}).
+  const custom = await resolveTemplate(supabase, "payment_reminder", {
+    cliente: client?.client_name || "Cliente",
+    client_name: client?.client_name || "Cliente",
+    empresa: companyName,
+    company_name: companyName,
+    factura: income.invoice_number || "Sin folio",
+    invoice_number: income.invoice_number || "Sin folio",
+    monto: `$${amountDue.toLocaleString("es-CL")}`,
+    amount: amountDue.toLocaleString("es-CL"),
+    vencimiento: dueDateLabel,
+    due_date: dueDateLabel,
+    estado: isOverdue ? "Vencida" : "Pendiente",
+    status: isOverdue ? "Vencida" : "Pendiente",
   })
 
-  const emailResult = await sendEmail({
-    to: recipientEmail,
-    subject: isOverdue ? `Boleta/Factura Vencida — ${company?.name || "VeriPest"}` : `Recordatorio de Pago — ${company?.name || "VeriPest"}`,
-    html,
-  })
+  const { subject, html } = custom ?? {
+    subject: isOverdue ? `Boleta/Factura Vencida — ${companyName}` : `Recordatorio de Pago — ${companyName}`,
+    html: buildPaymentReminderEmail({
+      companyName,
+      contactName: client?.client_name || "Cliente",
+      invoiceNumber: income.invoice_number || "",
+      amount: amountDue,
+      dueDate: dueDateLabel,
+      daysOverdue: isOverdue,
+    }),
+  }
+
+  const emailResult = await sendEmail({ to: recipientEmail, subject, html })
 
   if (!emailResult.success) {
     return { success: false, error: emailResult.error || "No se pudo enviar el correo" }
