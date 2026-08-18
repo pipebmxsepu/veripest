@@ -130,6 +130,65 @@ async function checkGlobalAdminRole() {
   }
 }
 
+// Verifica permisos para editar un usuario via updateUser(). global_admin
+// puede editar a cualquiera y asignar cualquier rol. company_admin solo
+// puede editar usuarios de su propia empresa y nunca puede asignar el rol
+// global_admin (antes, esta funcion exigia global_admin sin excepcion, lo
+// que hacia que "Guardar Cambios" fallara siempre para company_admin en el
+// RRHH de la empresa -- ver actions/users.ts:team-tab.tsx).
+async function checkCanEditUser(
+  targetUserId: string,
+  newRole: string,
+): Promise<{ success: true } | { success: false; message: string }> {
+  const supabase = await createClient()
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser()
+
+  if (userError || !user) {
+    redirect("/login?message=Sesión expirada")
+  }
+
+  const { data: callerProfile } = await supabase
+    .from("user_profiles")
+    .select("role, company_id")
+    .eq("id", user.id)
+    .single()
+
+  if (!callerProfile) {
+    return { success: false, message: "No tienes permisos para realizar esta acción." }
+  }
+
+  if (callerProfile.role === "global_admin") {
+    return { success: true }
+  }
+
+  if (callerProfile.role !== "company_admin") {
+    return { success: false, message: "No tienes permisos para realizar esta acción." }
+  }
+
+  if (newRole === "global_admin") {
+    return { success: false, message: "No tienes permisos para asignar este rol." }
+  }
+
+  if (!callerProfile.company_id) {
+    return { success: false, message: "No se pudo obtener la empresa del usuario" }
+  }
+
+  const { data: target } = await supabase
+    .from("user_profiles")
+    .select("company_id")
+    .eq("id", targetUserId)
+    .single()
+
+  if (!target || target.company_id !== callerProfile.company_id) {
+    return { success: false, message: "No tienes permisos para editar este usuario." }
+  }
+
+  return { success: true }
+}
+
 // OBTENER TODOS LOS USUARIOS CON FILTROS
 export async function getAllUsers(filters?: UserFilters): Promise<UserWithDetails[]> {
   const authCheck = await checkGlobalAdminRole()
@@ -319,11 +378,6 @@ export async function getUserStats(): Promise<UserStats> {
 
 // ACTUALIZAR USUARIO
 export async function updateUser(formData: FormData): Promise<UserActionResult> {
-  const authCheck = await checkGlobalAdminRole()
-  if (!authCheck.success) {
-    return authCheck
-  }
-
   try {
     const userId = formData.get("user_id") as string
     const full_name = formData.get("full_name") as string
@@ -333,6 +387,11 @@ export async function updateUser(formData: FormData): Promise<UserActionResult> 
 
     if (!userId) {
       return { success: false, message: "ID de usuario requerido." }
+    }
+
+    const authCheck = await checkCanEditUser(userId, role)
+    if (!authCheck.success) {
+      return authCheck
     }
 
     const supabase = await createClient()

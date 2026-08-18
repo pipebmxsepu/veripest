@@ -53,6 +53,13 @@ export function EditUserDialog({ user, companies, isOpen, onOpenChange, onUpdate
   // empresas) si corresponde mostrarlo.
   const showCompanySelect = (role === "company_admin" || role === "technician") && companies.length > 0
 
+  // El portal super admin (que pasa una lista real de empresas) administra
+  // cuentas de la plataforma y puede asignar Global Admin. El RRHH de una
+  // empresa (sin lista de empresas) nunca deberia poder crear un admin
+  // global desde ahi -- ademas ahora el servidor lo rechaza igual, esto es
+  // solo para no ofrecer una opcion que siempre va a fallar.
+  const showGlobalAdminOption = companies.length > 0
+
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-lg">
@@ -87,7 +94,7 @@ export function EditUserDialog({ user, companies, isOpen, onOpenChange, onUpdate
                 <Select name="role" value={role} onValueChange={setRole}>
                   <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="global_admin">Global Admin</SelectItem>
+                    {showGlobalAdminOption && <SelectItem value="global_admin">Global Admin</SelectItem>}
                     <SelectItem value="company_admin">Admin Empresa</SelectItem>
                     <SelectItem value="technician">Técnico</SelectItem>
                   </SelectContent>
