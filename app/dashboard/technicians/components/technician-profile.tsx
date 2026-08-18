@@ -32,6 +32,7 @@ import { PerformanceSection } from "./performance-section"
 import { AnalyticsTab } from "./analytics-tab"
 import { AttendanceSummaryTab } from "./attendance-summary-tab"
 import { EditTechnicianDialog } from "./edit-technician-dialog"
+import { EditScheduleDialog } from "@/components/technicians/edit-schedule-dialog"
 import { UpgradePrompt } from "@/components/upgrade-prompt"
 
 const DAY_LABELS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]
@@ -87,6 +88,7 @@ export function TechnicianProfile({
 }: TechnicianProfileProps) {
   const router = useRouter()
   const [editDialogOpen, setEditDialogOpen] = useState(false)
+  const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false)
 
   const activeCertifications = certifications.filter((c) => c.status === "active").length
   const expiringCertifications = certifications.filter((c) => c.status === "pending_renewal").length
@@ -202,45 +204,50 @@ export function TechnicianProfile({
           </div>
         </div>
 
-        {/* Schedule Detail */}
-        {schedule && (
-          <>
-            <Separator />
-            <div className="px-6 py-4">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Calendar className="h-4 w-4" />
-                  <span className="font-medium">Horario semanal:</span>
-                </div>
-                <div className="flex items-center gap-3 flex-1">
-                  <div className="flex gap-1">
-                    {DAY_LABELS.map((label, i) => (
-                      <span
-                        key={i}
-                        className={`w-9 h-9 rounded-lg text-xs font-medium flex items-center justify-center ${
-                          workDays?.[i]
-                            ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
-                            : "bg-muted text-muted-foreground/50"
-                        }`}
-                      >
-                        {label}
-                      </span>
-                    ))}
-                  </div>
-                  <Separator orientation="vertical" className="h-6" />
-                  <div className="text-sm">
-                    <span className="font-medium">{schedule.start_time}</span>
-                    <span className="text-muted-foreground"> — </span>
-                    <span className="font-medium">{schedule.end_time}</span>
-                    <span className="text-muted-foreground ml-2">
-                      (colación {schedule.lunch_start}–{schedule.lunch_end})
+        {/* Schedule Detail -- editable desde aca, antes solo se podia
+            cambiar el horario desde RRHH, no desde la ficha del tecnico. */}
+        <Separator />
+        <div className="px-6 py-4">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground shrink-0">
+              <Calendar className="h-4 w-4" />
+              <span className="font-medium">Horario semanal:</span>
+            </div>
+            {schedule ? (
+              <div className="flex items-center gap-3 flex-1 flex-wrap">
+                <div className="flex gap-1">
+                  {DAY_LABELS.map((label, i) => (
+                    <span
+                      key={i}
+                      className={`w-9 h-9 rounded-lg text-xs font-medium flex items-center justify-center ${
+                        workDays?.[i]
+                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+                          : "bg-muted text-muted-foreground/50"
+                      }`}
+                    >
+                      {label}
                     </span>
-                  </div>
+                  ))}
+                </div>
+                <Separator orientation="vertical" className="h-6" />
+                <div className="text-sm">
+                  <span className="font-medium">{schedule.start_time}</span>
+                  <span className="text-muted-foreground"> — </span>
+                  <span className="font-medium">{schedule.end_time}</span>
+                  <span className="text-muted-foreground ml-2">
+                    (colación {schedule.lunch_start}–{schedule.lunch_end})
+                  </span>
                 </div>
               </div>
-            </div>
-          </>
-        )}
+            ) : (
+              <p className="text-sm text-muted-foreground flex-1">Sin horario asignado</p>
+            )}
+            <Button variant="outline" size="sm" onClick={() => setScheduleDialogOpen(true)} className="rounded-lg shrink-0">
+              <Pencil className="h-3.5 w-3.5 mr-1.5" />
+              Editar Horario
+            </Button>
+          </div>
+        </div>
       </div>
 
       {/* Tabs */}
@@ -308,6 +315,15 @@ export function TechnicianProfile({
       </Tabs>
 
       <EditTechnicianDialog technician={technician} open={editDialogOpen} onOpenChange={setEditDialogOpen} />
+
+      <EditScheduleDialog
+        technicianId={technician.id}
+        technicianName={technician.full_name || ""}
+        open={scheduleDialogOpen}
+        onOpenChange={setScheduleDialogOpen}
+        initialSchedule={schedule}
+        onSaved={() => router.refresh()}
+      />
     </div>
   )
 }

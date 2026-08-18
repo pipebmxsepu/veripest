@@ -3,17 +3,9 @@
 import { useState, useEffect, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { Switch } from "@/components/ui/switch"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog"
 import { useToast } from "@/components/ui/use-toast"
 import {
   Users,
@@ -31,13 +23,14 @@ import {
   Eye,
   Edit,
   CalendarClock,
-  Save,
   Briefcase,
 } from "lucide-react"
 import Link from "next/link"
 import { getCompanyStaff } from "@/actions/users"
-import { getCompanySchedules, upsertWorkSchedule } from "@/actions/work-schedules"
+import { getCompanySchedules } from "@/actions/work-schedules"
 import { EditUserDialog } from "@/components/users/edit-user-dialog"
+import { EditTechnicianDialog } from "@/app/dashboard/technicians/components/edit-technician-dialog"
+import { EditScheduleDialog } from "@/components/technicians/edit-schedule-dialog"
 import { AddTeamMemberDialog } from "./add-team-member-dialog"
 import { updateUser, toggleUserStatus } from "@/actions/users"
 import type { UserWithDetails } from "@/types/users"
@@ -91,27 +84,18 @@ export function TeamTab({ companyId }: TeamTabProps) {
 
   const [currentPage, setCurrentPage] = useState(1)
 
+  // Editar datos: admin empresa usa el dialogo generico (permite cambiar
+  // rol/empresa), tecnico usa el mismo EditTechnicianDialog de la ficha de
+  // detalle (RUT, firma, jornada maxima) -- antes RRHH siempre abria el
+  // generico para ambos roles, asi que editar un tecnico desde RRHH no
+  // dejaba tocar su RUT ni su firma, a diferencia de hacerlo desde su ficha.
   const [editingUser, setEditingUser] = useState<UserWithDetails | null>(null)
   const [isEditUserOpen, setIsEditUserOpen] = useState(false)
   const [isUpdatingUser, setIsUpdatingUser] = useState(false)
+  const [editingTechnician, setEditingTechnician] = useState<UserWithDetails | null>(null)
 
   // Schedule editor state
   const [editingSchedule, setEditingSchedule] = useState<UserWithDetails | null>(null)
-  const [scheduleForm, setScheduleForm] = useState({
-    start_time: "08:00",
-    end_time: "17:00",
-    lunch_start: "12:00",
-    lunch_end: "13:00",
-    work_monday: true,
-    work_tuesday: true,
-    work_wednesday: true,
-    work_thursday: true,
-    work_friday: true,
-    work_saturday: false,
-    work_sunday: false,
-  })
-  const [expandedDays, setExpandedDays] = useState<Set<string>>(new Set())
-  const [isSavingSchedule, setIsSavingSchedule] = useState(false)
 
   const { toast } = useToast()
 
@@ -224,69 +208,6 @@ export function TeamTab({ companyId }: TeamTabProps) {
     } catch {
       toast({ title: "Error", description: "No se pudo cambiar el estado.", variant: "destructive" })
     }
-  }
-
-  const openScheduleEditor = (tech: UserWithDetails) => {
-    setEditingSchedule(tech)
-    setExpandedDays(new Set())
-    const existing = schedules.get(tech.id)
-    if (existing?.schedule) {
-      const s = existing.schedule
-      setScheduleForm({
-        start_time: s.start_time,
-        end_time: s.end_time,
-        lunch_start: s.lunch_start,
-        lunch_end: s.lunch_end,
-        work_monday: s.work_monday,
-        work_tuesday: s.work_tuesday,
-        work_wednesday: s.work_wednesday,
-        work_thursday: s.work_thursday,
-        work_friday: s.work_friday,
-        work_saturday: s.work_saturday,
-        work_sunday: s.work_sunday,
-      })
-    } else {
-      setScheduleForm({
-        start_time: "08:00",
-        end_time: "17:00",
-        lunch_start: "12:00",
-        lunch_end: "13:00",
-        work_monday: true,
-        work_tuesday: true,
-        work_wednesday: true,
-        work_thursday: true,
-        work_friday: true,
-        work_saturday: false,
-        work_sunday: false,
-      })
-    }
-  }
-
-  const handleSaveSchedule = async () => {
-    if (!editingSchedule) return
-    setIsSavingSchedule(true)
-    const result = await upsertWorkSchedule({
-      technician_id: editingSchedule.id,
-      ...scheduleForm,
-    })
-    setIsSavingSchedule(false)
-
-    if (result.success) {
-      toast.success("Horario guardado")
-      setEditingSchedule(null)
-      fetchData()
-    } else {
-      toast.error(result.error || "Error al guardar")
-    }
-  }
-
-  const toggleDayExpand = (dayKey: string) => {
-    setExpandedDays((prev) => {
-      const next = new Set(prev)
-      if (next.has(dayKey)) next.delete(dayKey)
-      else next.add(dayKey)
-      return next
-    })
   }
 
   const getScheduleSummary = (techId: string) => {
@@ -521,7 +442,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
                           variant="ghost"
                           size="icon"
                           className="h-8 w-8"
-                          onClick={() => openScheduleEditor(tech)}
+                          onClick={() => setEditingSchedule(tech)}
                           title="Editar horario"
                         >
                           <CalendarClock className="h-4 w-4" />
@@ -537,7 +458,14 @@ export function TeamTab({ companyId }: TeamTabProps) {
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8"
-                      onClick={() => { setEditingUser(tech); setIsEditUserOpen(true) }}
+                      onClick={() => {
+                        if (tech.role === "technician") {
+                          setEditingTechnician(tech)
+                        } else {
+                          setEditingUser(tech)
+                          setIsEditUserOpen(true)
+                        }
+                      }}
                       title="Editar datos"
                     >
                       <Edit className="h-4 w-4" />
@@ -580,7 +508,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
         </div>
       )}
 
-      {/* Edit User Dialog */}
+      {/* Edit User Dialog (admin empresa) */}
       {editingUser && (
         <EditUserDialog
           user={editingUser}
@@ -592,98 +520,26 @@ export function TeamTab({ companyId }: TeamTabProps) {
         />
       )}
 
+      {/* Edit Technician Dialog (mismo dialogo que la ficha de detalle) */}
+      {editingTechnician && (
+        <EditTechnicianDialog
+          technician={editingTechnician}
+          open={!!editingTechnician}
+          onOpenChange={(open) => { if (!open) setEditingTechnician(null) }}
+        />
+      )}
+
       {/* Schedule Editor Dialog */}
-      <Dialog open={!!editingSchedule} onOpenChange={() => setEditingSchedule(null)}>
-        <DialogContent className="sm:max-w-lg rounded-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <CalendarClock className="h-5 w-5" />
-              Horario — {editingSchedule?.full_name}
-            </DialogTitle>
-            <DialogDescription>
-              Este horario también se usa para la asignación automática de servicios y la
-              optimización de rutas de este técnico, no solo para el módulo de asistencia.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 mt-4">
-            {/* Global schedule */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Inicio jornada</Label>
-                <Input
-                  type="time"
-                  value={scheduleForm.start_time}
-                  onChange={(e) => setScheduleForm({ ...scheduleForm, start_time: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Fin jornada</Label>
-                <Input
-                  type="time"
-                  value={scheduleForm.end_time}
-                  onChange={(e) => setScheduleForm({ ...scheduleForm, end_time: e.target.value })}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Inicio colación</Label>
-                <Input
-                  type="time"
-                  value={scheduleForm.lunch_start}
-                  onChange={(e) => setScheduleForm({ ...scheduleForm, lunch_start: e.target.value })}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Fin colación</Label>
-                <Input
-                  type="time"
-                  value={scheduleForm.lunch_end}
-                  onChange={(e) => setScheduleForm({ ...scheduleForm, lunch_end: e.target.value })}
-                />
-              </div>
-            </div>
-
-            {/* Day toggles */}
-            <div className="space-y-2">
-              <Label className="text-sm font-semibold">Días laborales</Label>
-              <div className="flex gap-1">
-                {["L", "M", "X", "J", "V", "S", "D"].map((label, i) => {
-                  const dayKeys = ["work_monday", "work_tuesday", "work_wednesday", "work_thursday", "work_friday", "work_saturday", "work_sunday"] as const
-                  return (
-                    <button
-                      key={label}
-                      type="button"
-                      onClick={() => setScheduleForm({ ...scheduleForm, [dayKeys[i]]: !scheduleForm[dayKeys[i]] })}
-                      className={`w-9 h-9 rounded-lg text-xs font-medium transition-colors ${
-                        scheduleForm[dayKeys[i]]
-                          ? "bg-emerald-500 text-white"
-                          : "bg-muted text-muted-foreground"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <Button
-              onClick={handleSaveSchedule}
-              disabled={isSavingSchedule}
-              className="w-full rounded-xl"
-            >
-              {isSavingSchedule ? (
-                <Loader2 className="h-4 w-4 animate-spin mr-2" />
-              ) : (
-                <Save className="h-4 w-4 mr-2" />
-              )}
-              Guardar Horario
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {editingSchedule && (
+        <EditScheduleDialog
+          technicianId={editingSchedule.id}
+          technicianName={editingSchedule.full_name || ""}
+          open={!!editingSchedule}
+          onOpenChange={(open) => { if (!open) setEditingSchedule(null) }}
+          initialSchedule={schedules.get(editingSchedule.id)?.schedule || null}
+          onSaved={fetchData}
+        />
+      )}
     </div>
   )
 }
