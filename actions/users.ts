@@ -1394,3 +1394,155 @@ export async function createTechnicianWithValidation(data: {
     return { success: false, message: "Error inesperado al crear el técnico" }
   }
 }
+
+// CREAR ADMIN EMPRESA DESDE RRHH (con validacion de limite de plan). Version
+// company_admin-safe de crear un administrador de empresa -- createUser()
+// (la usada por el portal super admin) exige ser global_admin, asi que un
+// company_admin no puede usarla para agregar otro admin a su propio equipo.
+export async function createCompanyAdminWithValidation(data: {
+  full_name: string
+  email: string
+  password: string
+  phone?: string
+  is_active: boolean
+}): Promise<UserActionResult & { limitReached?: boolean }> {
+  try {
+    const supabase = await createClient()
+    const adminClient = createAdminClient()
+
+    if (!adminClient) {
+      return { success: false, message: "Función no disponible. Configure SUPABASE_SERVICE_ROLE_KEY." }
+    }
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) {
+      return { success: false, message: "Usuario no autenticado" }
+    }
+
+    const { data: profile } = await supabase.from("user_profiles").select("company_id, role, full_name").eq("id", user.id).single()
+
+    if (!profile || !profile.company_id) {
+      return { success: false, message: "No se pudo obtener la empresa del usuario" }
+    }
+    if (profile.role !== "company_admin" && profile.role !== "global_admin") {
+      return { success: false, message: "No tienes permisos para realizar esta acción." }
+    }
+
+    const planLimits = await getPlanLimits(profile.company_id)
+
+    const { count: currentAdmins } = await supabase
+      .from("user_profiles")
+      .select("*", { count: "exact", head: true })
+      .eq("company_id", profile.company_id)
+      .eq("role", "company_admin")
+
+    const maxAdmins = planLimits.maxAdmins
+
+    if (maxAdmins !== null && currentAdmins !== null && currentAdmins >= maxAdmins) {
+      await supabase.from("support_tickets").insert({
+        company_id: profile.company_id,
+        user_name: profile.full_name || "Usuario",
+        user_email: data.email,
+        subject: "Solicitud de ampliación de límite de administradores",
+        description: `La empresa ha alcanzado el límite de ${maxAdmins} administradores permitidos en su plan. Solicita ampliar la capacidad para agregar más administradores.`,
+        category: "billing",
+        priority: "medium",
+        status: "open",
+      })
+
+      return {
+        success: false,
+        limitReached: true,
+        message: `Has alcanzado el límite de administradores permitidos en tu plan (${maxAdmins}). Se ha creado un ticket de soporte automáticamente. Contáctanos para ampliar tu capacidad.`,
+      }
+    }
+
+    const { data: existingUser } = await adminClient.auth.admin.listUsers()
+    const emailExists = existingUser?.users.some((u) => u.email === data.email)
+
+    if (emailExists) {
+      return { success: false, message: "El email ya está registrado en el sistema" }
+    }
+
+    const { data: authUser, error: authError } = await adminClient.auth.admin.createUser({
+      email: data.email,
+      password: data.password,
+      email_confirm: true,
+    })
+
+    if (authError) {
+      console.error("Error creating auth user:", authError)
+      return { success: false, message: "Error al crear el usuario: " + authError.message }
+    }
+
+    const { data: newProfile, error: profileError } = await supabase
+      .from("user_profiles")
+      .insert({
+        id: authUser.user.id,
+        full_name: data.full_name,
+        phone: data.phone || null,
+        role: "company_admin",
+        company_id: profile.company_id,
+        is_active: data.is_active,
+      })
+      .select()
+      .single()
+
+    if (profileError) {
+      console.error("Error creating user profile:", profileError)
+      await adminClient.auth.admin.deleteUser(authUser.user.id)
+      return { success: false, message: "Error al crear el perfil: " + profileError.message }
+    }
+
+    revalidatePath("/dashboard/hr")
+
+    return {
+      success: true,
+      message: `Administrador ${data.full_name} creado exitosamente`,
+      data: newProfile,
+    }
+  } catch (error) {
+    console.error("Error in createCompanyAdminWithValidation:", error)
+    return { success: false, message: "Error inesperado al crear el administrador" }
+  }
+}
+
+// Limites de plan + conteo actual de administradores/tecnicos de la
+// empresa del usuario autenticado -- usado por el boton "Añadir Miembro"
+// de RRHH para mostrar la alerta de limite antes de intentar crear.
+export async function getTeamLimits(): Promise<
+  | { success: true; maxAdmins: number | null; maxTechnicians: number | null; currentAdmins: number; currentTechnicians: number; planName: string | null }
+  | { success: false }
+> {
+  try {
+    const supabase = await createClient()
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) return { success: false }
+
+    const { data: profile } = await supabase.from("user_profiles").select("company_id").eq("id", user.id).single()
+    if (!profile?.company_id) return { success: false }
+
+    const planLimits = await getPlanLimits(profile.company_id)
+
+    const [{ count: currentAdmins }, { count: currentTechnicians }] = await Promise.all([
+      supabase.from("user_profiles").select("*", { count: "exact", head: true }).eq("company_id", profile.company_id).eq("role", "company_admin"),
+      supabase.from("user_profiles").select("*", { count: "exact", head: true }).eq("company_id", profile.company_id).eq("role", "technician"),
+    ])
+
+    return {
+      success: true,
+      maxAdmins: planLimits.maxAdmins,
+      maxTechnicians: planLimits.maxTechnicians,
+      currentAdmins: currentAdmins ?? 0,
+      currentTechnicians: currentTechnicians ?? 0,
+      planName: planLimits.planName,
+    }
+  } catch (error) {
+    console.error("Error in getTeamLimits:", error)
+    return { success: false }
+  }
+}

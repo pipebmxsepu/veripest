@@ -38,6 +38,7 @@ import Link from "next/link"
 import { getCompanyStaff } from "@/actions/users"
 import { getCompanySchedules, upsertWorkSchedule } from "@/actions/work-schedules"
 import { EditUserDialog } from "@/components/users/edit-user-dialog"
+import { AddTeamMemberDialog } from "./add-team-member-dialog"
 import { updateUser, toggleUserStatus } from "@/actions/users"
 import type { UserWithDetails } from "@/types/users"
 import { getRoleLabel, getRoleColor } from "@/types/users"
@@ -385,6 +386,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
           <Button onClick={fetchData} variant="outline" size="sm" className="h-9" disabled={dataLoading}>
             {dataLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
           </Button>
+          <AddTeamMemberDialog onCreated={fetchData} />
         </div>
       </div>
 
