@@ -17,6 +17,7 @@ import { formatRut } from "@/lib/rut-validator"
 import { EditClientDialog } from "../components/edit-client-dialog"
 import { CreateAgreementDialog } from "../components/create-agreement-dialog"
 import { AgreementsList } from "../components/agreements-list"
+import { ClientOutstandingInvoices } from "@/app/dashboard/income/components/client-outstanding-invoices"
 
 export default async function ClientDetailPage({
   params,
@@ -131,10 +132,11 @@ export default async function ClientDetailPage({
       </div>
 
       <Tabs defaultValue="info" className="w-full">
-        <TabsList className="grid w-full max-w-lg grid-cols-3">
+        <TabsList className="grid w-full max-w-xl grid-cols-4">
           <TabsTrigger value="info">Información</TabsTrigger>
           <TabsTrigger value="locations">Sedes</TabsTrigger>
           <TabsTrigger value="agreements">Acuerdos</TabsTrigger>
+          <TabsTrigger value="finance">Finanzas</TabsTrigger>
         </TabsList>
 
         <TabsContent value="info" className="space-y-6">
@@ -292,6 +294,14 @@ export default async function ClientDetailPage({
             <CreateAgreementDialog clientId={id} />
           </div>
           <AgreementsList agreements={agreements} />
+        </TabsContent>
+
+        <TabsContent value="finance" className="space-y-4">
+          <div>
+            <h2 className="text-2xl font-bold">Cuentas por Cobrar</h2>
+            <p className="text-sm text-muted-foreground">Facturas pendientes o con abono parcial de este cliente</p>
+          </div>
+          <ClientOutstandingInvoices clientId={id} clientName={client.fantasy_name || client.client_name} />
         </TabsContent>
       </Tabs>
     </div>

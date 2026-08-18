@@ -222,6 +222,60 @@ export function buildPaymentReminderEmail(opts: {
   `
 }
 
+export function buildBulkPaymentReminderEmail(opts: {
+  companyName: string
+  contactName: string
+  invoices: { invoiceNumber: string; amount: number; dueDate: string; overdue: boolean }[]
+  totalAmount: number
+}): string {
+  const anyOverdue = opts.invoices.some((i) => i.overdue)
+  const color = anyOverdue ? "#dc2626" : "#e67e22"
+  const title = opts.invoices.length > 1 ? "Resumen de Facturas Pendientes" : anyOverdue ? "Factura Vencida" : "Recordatorio de Pago"
+  const rows = opts.invoices
+    .map(
+      (inv) => `
+        <tr>
+          <td style="padding: 10px; border-bottom: 1px solid #e9ecef;">${inv.invoiceNumber}</td>
+          <td style="padding: 10px; border-bottom: 1px solid #e9ecef; ${inv.overdue ? `color: ${color}; font-weight: bold;` : ""}">${inv.dueDate}${inv.overdue ? " (vencida)" : ""}</td>
+          <td style="padding: 10px; border-bottom: 1px solid #e9ecef; text-align: right; font-weight: bold;">$${inv.amount.toLocaleString("es-CL")}</td>
+        </tr>`,
+    )
+    .join("")
+
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: #f8f9fa; border-radius: 8px; padding: 24px; border: 1px solid #e9ecef;">
+        <h2 style="color: ${color}; margin-top: 0;">${title} - ${opts.companyName}</h2>
+        <p>Estimado/a <strong>${opts.contactName}</strong>,</p>
+        <p>${anyOverdue ? "Tienes facturas vencidas. Por favor regulariza tu pago lo antes posible." : "Te recordamos el detalle de tus facturas pendientes."}</p>
+        <table style="width: 100%; border-collapse: collapse; margin: 16px 0; background: white; border-radius: 6px;">
+          <thead>
+            <tr style="text-align: left; color: #666; font-size: 13px;">
+              <th style="padding: 10px; border-bottom: 2px solid #e9ecef;">N° Factura</th>
+              <th style="padding: 10px; border-bottom: 2px solid #e9ecef;">Vencimiento</th>
+              <th style="padding: 10px; border-bottom: 2px solid #e9ecef; text-align: right;">Monto</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+          <tfoot>
+            <tr>
+              <td colspan="2" style="padding: 12px 10px; font-weight: bold;">Total</td>
+              <td style="padding: 12px 10px; text-align: right; font-weight: bold; color: ${color}; font-size: 16px;">$${opts.totalAmount.toLocaleString("es-CL")}</td>
+            </tr>
+          </tfoot>
+        </table>
+        <p>Si ya realizaste el pago, puedes ignorar este mensaje.</p>
+        <hr style="border: none; border-top: 1px solid #e9ecef; margin: 24px 0;">
+        <p style="color: #666; font-size: 12px;">Correo automático de ${opts.companyName}. Si tienes dudas, responde a este correo.</p>
+      </div>
+    </body>
+    </html>
+  `
+}
+
 export function buildTicketResponseEmail(opts: {
   ticketNumber: string
   subject: string

@@ -3,6 +3,7 @@ import { getIncomeRecords, getFinancialSummary } from "@/actions/financial"
 import { IncomeTableEnhanced } from "./components/income-table-enhanced"
 import { IncomeStatsEnhanced } from "./components/income-stats-enhanced"
 import { CollectionAlerts } from "./components/collection-alerts"
+import { TopDebtors } from "./components/top-debtors"
 import { Loader2Icon } from "lucide-react"
 
 export const dynamic = "force-dynamic"
@@ -38,6 +39,8 @@ export default function IncomePage() {
         <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
           <IncomeData />
         </Suspense>
+
+        <TopDebtors />
 
         <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
           <CollectionAlerts />
