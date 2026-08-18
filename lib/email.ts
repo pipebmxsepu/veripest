@@ -1,19 +1,35 @@
 import { Resend } from "resend"
+import nodemailer from "nodemailer"
 
 const resendApiKey = process.env.RESEND_API_KEY
-const fromEmail = process.env.EMAIL_FROM || "VeriPest <noreply@veripest.cl>"
+const gmailUser = process.env.GMAIL_USER
+const gmailAppPassword = process.env.GMAIL_APP_PASSWORD
+const fromEmail = process.env.EMAIL_FROM || (gmailUser ? `VeriPest <${gmailUser}>` : "VeriPest <noreply@veripest.cl>")
 
 let resendClient: Resend | null = null
+let gmailTransport: nodemailer.Transporter | null = null
 
 function getResendClient(): Resend | null {
-  if (!resendApiKey) {
-    console.warn("[email] RESEND_API_KEY not set — emails will be logged only")
-    return null
-  }
-  if (!resendClient) {
-    resendClient = new Resend(resendApiKey)
-  }
+  if (!resendApiKey) return null
+  if (!resendClient) resendClient = new Resend(resendApiKey)
   return resendClient
+}
+
+// Envio por SMTP de Gmail -- alternativa mientras no hay un dominio propio
+// verificado en Resend (Resend exige DNS de un dominio que uno controle;
+// una direccion @gmail.com no se puede verificar ahi). Requiere una
+// "Contraseña de aplicacion" de Google (con verificacion en 2 pasos
+// activada), NO la contraseña normal de la cuenta. Limite de Gmail:
+// ~500 correos/dia, mas que suficiente en esta etapa.
+function getGmailTransport(): nodemailer.Transporter | null {
+  if (!gmailUser || !gmailAppPassword) return null
+  if (!gmailTransport) {
+    gmailTransport = nodemailer.createTransport({
+      service: "gmail",
+      auth: { user: gmailUser, pass: gmailAppPassword },
+    })
+  }
+  return gmailTransport
 }
 
 export interface SendEmailOptions {
@@ -24,37 +40,55 @@ export interface SendEmailOptions {
 }
 
 export async function sendEmail(opts: SendEmailOptions): Promise<{ success: boolean; error?: string }> {
-  const client = getResendClient()
-
-  if (!client) {
-    console.log("[email] Would send email:", {
-      to: opts.to,
-      subject: opts.subject,
-      htmlLength: opts.html.length,
-    })
-    return { success: true }
-  }
-
-  try {
-    const { error } = await client.emails.send({
-      from: fromEmail,
-      to: Array.isArray(opts.to) ? opts.to : [opts.to],
-      subject: opts.subject,
-      html: opts.html,
-      replyTo: opts.replyTo,
-    })
-
-    if (error) {
-      console.error("[email] Resend error:", error)
-      return { success: false, error: error.message }
+  // Prioridad: Resend (cuando haya dominio propio verificado) > Gmail SMTP
+  // (mientras tanto) > solo loguear a consola (sin nada configurado).
+  const resend = getResendClient()
+  if (resend) {
+    try {
+      const { error } = await resend.emails.send({
+        from: fromEmail,
+        to: Array.isArray(opts.to) ? opts.to : [opts.to],
+        subject: opts.subject,
+        html: opts.html,
+        replyTo: opts.replyTo,
+      })
+      if (error) {
+        console.error("[email] Resend error:", error)
+        return { success: false, error: error.message }
+      }
+      console.log("[email] Sent via Resend to:", opts.to)
+      return { success: true }
+    } catch (e: any) {
+      console.error("[email] Resend exception:", e.message)
+      return { success: false, error: e.message }
     }
-
-    console.log("[email] Sent successfully to:", opts.to)
-    return { success: true }
-  } catch (e: any) {
-    console.error("[email] Exception:", e.message)
-    return { success: false, error: e.message }
   }
+
+  const gmail = getGmailTransport()
+  if (gmail) {
+    try {
+      await gmail.sendMail({
+        from: fromEmail,
+        to: opts.to,
+        subject: opts.subject,
+        html: opts.html,
+        replyTo: opts.replyTo,
+      })
+      console.log("[email] Sent via Gmail SMTP to:", opts.to)
+      return { success: true }
+    } catch (e: any) {
+      console.error("[email] Gmail SMTP exception:", e.message)
+      return { success: false, error: e.message }
+    }
+  }
+
+  console.warn("[email] Ni RESEND_API_KEY ni GMAIL_USER/GMAIL_APP_PASSWORD configurados — solo se loguea, no se envia de verdad")
+  console.log("[email] Would send email:", {
+    to: opts.to,
+    subject: opts.subject,
+    htmlLength: opts.html.length,
+  })
+  return { success: true }
 }
 
 export function buildCertificateEmail(opts: {
