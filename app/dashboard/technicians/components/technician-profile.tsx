@@ -138,8 +138,10 @@ export function TechnicianProfile({
               {getInitials(technician.full_name)}
             </div>
             <div className="flex-1 min-w-0">
-              <h2 className="text-xl font-bold truncate">{technician.full_name}</h2>
-              <div className="flex flex-wrap items-center gap-3 mt-1 text-sm text-muted-foreground">
+              {/* El nombre ya se muestra en el encabezado de la pagina justo
+                  arriba -- repetirlo aca era redundante, esta tarjeta solo
+                  necesita mostrar los datos de contacto junto al avatar. */}
+              <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1">
                   <Mail className="h-3.5 w-3.5" />
                   {technician.email}

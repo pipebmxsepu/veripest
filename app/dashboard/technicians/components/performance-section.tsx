@@ -85,14 +85,21 @@ export function PerformanceSection({ technicianId, performance }: PerformanceSec
     },
     {
       label: "Ingresos",
-      value: `$${(performance.total_revenue || 0).toLocaleString("es-CL")}`,
+      // "Sin datos aún" en vez de "$0" pelado -- un $0 sin contexto se lee
+      // como que el tecnico no genera ingresos, cuando en realidad es que
+      // todavia no termina ningun servicio.
+      value: performance.completed_services > 0
+        ? `$${(performance.total_revenue || 0).toLocaleString("es-CL")}`
+        : "Sin datos aún",
       icon: DollarSign,
       color: "from-emerald-500 to-green-600",
       bgLight: "bg-emerald-50 dark:bg-emerald-950/30",
     },
     {
       label: "Tiempo Promedio",
-      value: performance.average_service_time ? `${Math.round(performance.average_service_time)} min` : "—",
+      value: performance.average_service_time
+        ? `${Math.round(performance.average_service_time)} min`
+        : "Sin datos aún",
       icon: Clock,
       color: "from-purple-500 to-purple-600",
       bgLight: "bg-purple-50 dark:bg-purple-950/30",
@@ -101,7 +108,7 @@ export function PerformanceSection({ technicianId, performance }: PerformanceSec
       label: "Último Servicio",
       value: performance.last_service_date
         ? new Date(performance.last_service_date).toLocaleDateString("es-CL", { day: "numeric", month: "short" })
-        : "—",
+        : "Sin datos aún",
       icon: Calendar,
       color: "from-orange-500 to-orange-600",
       bgLight: "bg-orange-50 dark:bg-orange-950/30",
