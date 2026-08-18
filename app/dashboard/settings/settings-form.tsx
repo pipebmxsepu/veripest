@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
+import { SignatureInput } from "@/components/ui/signature-input"
 import { useToast } from "@/components/ui/use-toast"
 import { updateCompanySettings } from "@/actions/company-settings"
 import { uploadCompanyLogo } from "@/lib/upload-company-logo"
@@ -81,10 +82,13 @@ export function SettingsForm({ company }: { company: CompanyData }) {
   }
 
   // Firma del responsable tecnico -- va en el certificado junto a su nombre
-  // y RUT, hoy solo se mostraban esos dos datos sin ninguna firma real.
-  async function handleTechManagerSignatureChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
+  // y RUT. Mismo componente que usan los tecnicos (SignatureInput: dibujar
+  // en el momento o subir una imagen), no un input de archivo plano.
+  async function handleTechManagerSignatureChange(file: File | null) {
+    if (!file) {
+      setTechManagerSignatureUrl("")
+      return
+    }
     setUploadingTechManagerSignature(true)
     const url = await uploadCompanyDocument(company.id, "firma-responsable-tecnico", file)
     setUploadingTechManagerSignature(false)
@@ -276,31 +280,15 @@ export function SettingsForm({ company }: { company: CompanyData }) {
           </div>
 
           <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="tech_manager_signature_upload">Firma del responsable técnico</Label>
             <input type="hidden" name="technical_manager_signature_url" value={techManagerSignatureUrl} />
-            <div className="flex items-center gap-3">
-              {techManagerSignatureUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={techManagerSignatureUrl} alt="Firma actual" className="h-14 w-28 object-contain border rounded-md bg-white" />
-              ) : (
-                <div className="h-14 w-28 flex items-center justify-center border rounded-md bg-muted text-muted-foreground text-xs">
-                  Sin firma
-                </div>
-              )}
-              <div>
-                <Input
-                  id="tech_manager_signature_upload"
-                  type="file"
-                  accept="image/*"
-                  onChange={handleTechManagerSignatureChange}
-                  disabled={uploadingTechManagerSignature}
-                  className="max-w-xs"
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  {uploadingTechManagerSignature ? "Subiendo..." : "Aparece junto a su firma en cada certificado"}
-                </p>
-              </div>
-            </div>
+            <SignatureInput
+              label="Firma del responsable técnico"
+              value={techManagerSignatureUrl || null}
+              onChange={handleTechManagerSignatureChange}
+            />
+            <p className="text-xs text-muted-foreground">
+              {uploadingTechManagerSignature ? "Subiendo..." : "Aparece junto a su firma en cada certificado"}
+            </p>
           </div>
 
           <div className="space-y-2 sm:col-span-2">
