@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
+import { Separator } from "@/components/ui/separator"
 import { RutInput } from "@/components/ui/rut-input"
 import { SignatureInput } from "@/components/ui/signature-input"
 import { updateTechnician } from "@/actions/users"
@@ -100,97 +101,121 @@ export function EditTechnicianDialog({ technician, open, onOpenChange }: EditTec
           <DialogTitle>Editar Técnico</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="edit_full_name">Nombre Completo *</Label>
-            <Input
-              id="edit_full_name"
-              required
-              value={formData.full_name}
-              onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="edit_rut">RUT *</Label>
-            <RutInput
-              id="edit_rut"
-              value={formData.rut}
-              onChange={(value) => setFormData({ ...formData, rut: value })}
-              required
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="edit_email">Correo Electrónico *</Label>
-            <Input
-              id="edit_email"
-              type="email"
-              required
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              placeholder="tecnico@ejemplo.com"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="edit_password">Nueva Contraseña (opcional)</Label>
-            <div className="relative">
-              <Input
-                id="edit_password"
-                type={showPassword ? "text" : "password"}
-                value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                placeholder="Dejar vacío para mantener la actual"
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
-                onClick={() => setShowPassword(!showPassword)}
-              >
-                {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-              </Button>
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Datos personales */}
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Datos personales</p>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2 col-span-2">
+                <Label htmlFor="edit_full_name">Nombre Completo *</Label>
+                <Input
+                  id="edit_full_name"
+                  required
+                  value={formData.full_name}
+                  onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit_rut">RUT *</Label>
+                <RutInput
+                  id="edit_rut"
+                  value={formData.rut}
+                  onChange={(value) => setFormData({ ...formData, rut: value })}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit_phone">Teléfono</Label>
+                <Input
+                  id="edit_phone"
+                  value={formData.phone}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  placeholder="+56 9 1234 5678"
+                />
+              </div>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Mínimo 6 caracteres. Dejar vacío para mantener la contraseña actual.
-            </p>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="edit_phone">Teléfono</Label>
-            <Input
-              id="edit_phone"
-              value={formData.phone}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              placeholder="+56 9 1234 5678"
-            />
+          <Separator />
+
+          {/* Acceso al sistema */}
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Acceso al sistema</p>
+            <div className="space-y-2">
+              <Label htmlFor="edit_email">Correo Electrónico *</Label>
+              <Input
+                id="edit_email"
+                type="email"
+                required
+                value={formData.email}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                placeholder="tecnico@ejemplo.com"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="edit_password">Nueva Contraseña (opcional)</Label>
+              <div className="relative">
+                <Input
+                  id="edit_password"
+                  type={showPassword ? "text" : "password"}
+                  value={formData.password}
+                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                  placeholder="Dejar vacío para mantener la actual"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="absolute right-0 top-0 h-full px-3 hover:bg-transparent"
+                  onClick={() => setShowPassword(!showPassword)}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </Button>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Mínimo 6 caracteres. Dejar vacío para mantener la contraseña actual.
+              </p>
+            </div>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="edit_max_daily">Jornada Máxima (minutos)</Label>
-            <Input
-              id="edit_max_daily"
-              type="number"
-              min={60}
-              max={600}
-              value={formData.max_daily_minutes}
-              onChange={(e) => setFormData({ ...formData, max_daily_minutes: parseInt(e.target.value) || 420 })}
-            />
-            <p className="text-xs text-muted-foreground">
-              Tiempo máximo de trabajo en terreno por día (ej: 420 = 7 horas)
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Se usa para la asignación automática de servicios y la optimización de rutas,
-              independiente del plan de tu empresa — no solo para el módulo de Recursos Humanos.
-            </p>
+          <Separator />
+
+          {/* Jornada laboral */}
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Jornada laboral</p>
+            <div className="space-y-2">
+              <Label htmlFor="edit_max_daily">Jornada Máxima (minutos)</Label>
+              <Input
+                id="edit_max_daily"
+                type="number"
+                min={60}
+                max={600}
+                value={formData.max_daily_minutes}
+                onChange={(e) => setFormData({ ...formData, max_daily_minutes: parseInt(e.target.value) || 420 })}
+                className="max-w-[160px]"
+              />
+              <p className="text-xs text-muted-foreground">
+                Tiempo máximo de trabajo en terreno por día (ej: 420 = 7 horas). Se usa para la
+                asignación automática de servicios y la optimización de rutas.
+              </p>
+            </div>
+            <div className="flex items-center justify-between rounded-lg border px-4 py-3">
+              <Label htmlFor="edit_is_active" className="cursor-pointer">Técnico activo</Label>
+              <Switch
+                id="edit_is_active"
+                checked={formData.is_active}
+                onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
+              />
+            </div>
           </div>
 
-          <div className="space-y-2">
-            <Label>Firma Digital</Label>
+          <Separator />
+
+          {/* Firma digital */}
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Firma digital</p>
             {technician?.signature_url && (
-              <div className="mb-2 p-4 border rounded-lg bg-muted/50">
+              <div className="p-4 border rounded-lg bg-muted/50">
                 <p className="text-sm text-muted-foreground mb-2">Firma actual:</p>
                 <img
                   src={`${technician.signature_url}?t=${Date.now()}`}
@@ -201,7 +226,6 @@ export function EditTechnicianDialog({ technician, open, onOpenChange }: EditTec
                     e.currentTarget.src = "/placeholder.svg"
                   }}
                 />
-                <p className="text-xs text-muted-foreground mt-1">URL: {technician.signature_url}</p>
               </div>
             )}
             <SignatureInput
@@ -218,16 +242,7 @@ export function EditTechnicianDialog({ technician, open, onOpenChange }: EditTec
             </p>
           </div>
 
-          <div className="flex items-center justify-between">
-            <Label htmlFor="edit_is_active">Técnico activo</Label>
-            <Switch
-              id="edit_is_active"
-              checked={formData.is_active}
-              onCheckedChange={(checked) => setFormData({ ...formData, is_active: checked })}
-            />
-          </div>
-
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
               Cancelar
             </Button>
