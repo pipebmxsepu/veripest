@@ -32,7 +32,6 @@ import { PerformanceSection } from "./performance-section"
 import { AnalyticsTab } from "./analytics-tab"
 import { AttendanceSummaryTab } from "./attendance-summary-tab"
 import { EditTechnicianDialog } from "./edit-technician-dialog"
-import { EditScheduleDialog } from "@/components/technicians/edit-schedule-dialog"
 import { UpgradePrompt } from "@/components/upgrade-prompt"
 
 const DAY_LABELS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"]
@@ -88,7 +87,6 @@ export function TechnicianProfile({
 }: TechnicianProfileProps) {
   const router = useRouter()
   const [editDialogOpen, setEditDialogOpen] = useState(false)
-  const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false)
 
   const activeCertifications = certifications.filter((c) => c.status === "active").length
   const expiringCertifications = certifications.filter((c) => c.status === "pending_renewal").length
@@ -204,8 +202,8 @@ export function TechnicianProfile({
           </div>
         </div>
 
-        {/* Schedule Detail -- editable desde aca, antes solo se podia
-            cambiar el horario desde RRHH, no desde la ficha del tecnico. */}
+        {/* Schedule Detail -- de solo lectura, se edita junto con el resto
+            de los datos del tecnico en el boton "Editar" de arriba. */}
         <Separator />
         <div className="px-6 py-4">
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -242,10 +240,6 @@ export function TechnicianProfile({
             ) : (
               <p className="text-sm text-muted-foreground flex-1">Sin horario asignado</p>
             )}
-            <Button variant="outline" size="sm" onClick={() => setScheduleDialogOpen(true)} className="rounded-lg shrink-0">
-              <Pencil className="h-3.5 w-3.5 mr-1.5" />
-              Editar Horario
-            </Button>
           </div>
         </div>
       </div>
@@ -315,15 +309,6 @@ export function TechnicianProfile({
       </Tabs>
 
       <EditTechnicianDialog technician={technician} open={editDialogOpen} onOpenChange={setEditDialogOpen} />
-
-      <EditScheduleDialog
-        technicianId={technician.id}
-        technicianName={technician.full_name || ""}
-        open={scheduleDialogOpen}
-        onOpenChange={setScheduleDialogOpen}
-        initialSchedule={schedule}
-        onSaved={() => router.refresh()}
-      />
     </div>
   )
 }

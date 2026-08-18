@@ -11,6 +11,8 @@ import { Separator } from "@/components/ui/separator"
 import { RutInput } from "@/components/ui/rut-input"
 import { SignatureInput } from "@/components/ui/signature-input"
 import { updateTechnician } from "@/actions/users"
+import { getTechnicianSchedule, upsertWorkSchedule } from "@/actions/work-schedules"
+import { ScheduleFields, DEFAULT_SCHEDULE, calculateDailyMinutes, type ScheduleFormState } from "@/components/technicians/schedule-fields"
 import { toast } from "sonner"
 import { useRouter } from "next/navigation"
 import { Loader2, Eye, EyeOff } from "lucide-react"
@@ -33,16 +35,11 @@ export function EditTechnicianDialog({ technician, open, onOpenChange }: EditTec
     phone: "",
     signature: null as File | null,
     is_active: true,
-    max_daily_minutes: 420,
   })
+  const [schedule, setSchedule] = useState<ScheduleFormState>(DEFAULT_SCHEDULE)
 
   useEffect(() => {
-    if (technician) {
-      console.log("[v0] EditTechnicianDialog - Loading technician:", {
-        id: technician.id,
-        name: technician.full_name,
-        signature_url: technician.signature_url,
-      })
+    if (technician && open) {
       setFormData({
         full_name: technician.full_name || "",
         rut: technician.rut || "",
@@ -51,16 +48,36 @@ export function EditTechnicianDialog({ technician, open, onOpenChange }: EditTec
         phone: technician.phone || "",
         signature: null,
         is_active: technician.is_active ?? true,
-        max_daily_minutes: technician.max_daily_minutes ?? 420,
+      })
+      // El horario se edita en este mismo formulario -- antes vivia en un
+      // dialogo aparte ("Editar Horario"), y ademas coexistia con un campo
+      // de "Jornada Maxima" desconectado del horario real. Se trae el
+      // horario guardado del tecnico (si existe) para precargar el form.
+      getTechnicianSchedule(technician.id).then((res) => {
+        if (res.success && res.data) {
+          setSchedule({
+            start_time: res.data.start_time,
+            end_time: res.data.end_time,
+            lunch_start: res.data.lunch_start,
+            lunch_end: res.data.lunch_end,
+            work_monday: res.data.work_monday,
+            work_tuesday: res.data.work_tuesday,
+            work_wednesday: res.data.work_wednesday,
+            work_thursday: res.data.work_thursday,
+            work_friday: res.data.work_friday,
+            work_saturday: res.data.work_saturday,
+            work_sunday: res.data.work_sunday,
+          })
+        } else {
+          setSchedule(DEFAULT_SCHEDULE)
+        }
       })
     }
-  }, [technician])
+  }, [technician, open])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
-
-    console.log("[v0] EditTechnicianDialog - Submitting with signature:", !!formData.signature)
 
     const updateData: any = {
       full_name: formData.full_name,
@@ -68,27 +85,30 @@ export function EditTechnicianDialog({ technician, open, onOpenChange }: EditTec
       email: formData.email,
       phone: formData.phone,
       is_active: formData.is_active,
-      max_daily_minutes: formData.max_daily_minutes,
+      // Se calcula desde el horario en vez de pedirlo aparte -- una sola
+      // fuente de verdad para "cuanto trabaja por dia".
+      max_daily_minutes: calculateDailyMinutes(schedule),
     }
 
-    // Only include password if provided
     if (formData.password) {
       updateData.password = formData.password
     }
 
-    // Only include signature if provided
     if (formData.signature) {
       updateData.signature = formData.signature
     }
 
-    const result = await updateTechnician(technician.id, updateData)
+    const [userResult, scheduleResult] = await Promise.all([
+      updateTechnician(technician.id, updateData),
+      upsertWorkSchedule({ technician_id: technician.id, ...schedule }),
+    ])
 
-    if (result.success) {
+    if (userResult.success && scheduleResult.success) {
       toast.success("Técnico actualizado correctamente")
       onOpenChange(false)
       window.location.reload()
     } else {
-      toast.error(result.message || "Error al actualizar técnico")
+      toast.error(userResult.message || scheduleResult.error || "Error al actualizar técnico")
     }
 
     setLoading(false)
@@ -180,25 +200,10 @@ export function EditTechnicianDialog({ technician, open, onOpenChange }: EditTec
 
           <Separator />
 
-          {/* Jornada laboral */}
+          {/* Horario laboral */}
           <div className="space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Jornada laboral</p>
-            <div className="space-y-2">
-              <Label htmlFor="edit_max_daily">Jornada Máxima (minutos)</Label>
-              <Input
-                id="edit_max_daily"
-                type="number"
-                min={60}
-                max={600}
-                value={formData.max_daily_minutes}
-                onChange={(e) => setFormData({ ...formData, max_daily_minutes: parseInt(e.target.value) || 420 })}
-                className="max-w-[160px]"
-              />
-              <p className="text-xs text-muted-foreground">
-                Tiempo máximo de trabajo en terreno por día (ej: 420 = 7 horas). Se usa para la
-                asignación automática de servicios y la optimización de rutas.
-              </p>
-            </div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Horario laboral</p>
+            <ScheduleFields value={schedule} onChange={setSchedule} />
             <div className="flex items-center justify-between rounded-lg border px-4 py-3">
               <Label htmlFor="edit_is_active" className="cursor-pointer">Técnico activo</Label>
               <Switch
@@ -222,7 +227,6 @@ export function EditTechnicianDialog({ technician, open, onOpenChange }: EditTec
                   alt="Firma actual"
                   className="max-h-24 border rounded"
                   onError={(e) => {
-                    console.error("[v0] Error loading signature image:", technician.signature_url)
                     e.currentTarget.src = "/placeholder.svg"
                   }}
                 />
@@ -230,10 +234,7 @@ export function EditTechnicianDialog({ technician, open, onOpenChange }: EditTec
             )}
             <SignatureInput
               value={formData.signature}
-              onChange={(file) => {
-                console.log("[v0] Signature file selected:", file?.name)
-                setFormData({ ...formData, signature: file })
-              }}
+              onChange={(file) => setFormData({ ...formData, signature: file })}
             />
             <p className="text-xs text-muted-foreground">
               {technician?.signature_url

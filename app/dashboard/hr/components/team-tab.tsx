@@ -30,7 +30,6 @@ import { getCompanyStaff } from "@/actions/users"
 import { getCompanySchedules } from "@/actions/work-schedules"
 import { EditUserDialog } from "@/components/users/edit-user-dialog"
 import { EditTechnicianDialog } from "@/app/dashboard/technicians/components/edit-technician-dialog"
-import { EditScheduleDialog } from "@/components/technicians/edit-schedule-dialog"
 import { AddTeamMemberDialog } from "./add-team-member-dialog"
 import { updateUser, toggleUserStatus } from "@/actions/users"
 import type { UserWithDetails } from "@/types/users"
@@ -93,9 +92,6 @@ export function TeamTab({ companyId }: TeamTabProps) {
   const [isEditUserOpen, setIsEditUserOpen] = useState(false)
   const [isUpdatingUser, setIsUpdatingUser] = useState(false)
   const [editingTechnician, setEditingTechnician] = useState<UserWithDetails | null>(null)
-
-  // Schedule editor state
-  const [editingSchedule, setEditingSchedule] = useState<UserWithDetails | null>(null)
 
   const { toast } = useToast()
 
@@ -437,22 +433,11 @@ export function TeamTab({ companyId }: TeamTabProps) {
                   </div>
                   <div className="flex items-center gap-1">
                     {tech.role === "technician" && (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8"
-                          onClick={() => setEditingSchedule(tech)}
-                          title="Editar horario"
-                        >
-                          <CalendarClock className="h-4 w-4" />
+                      <Link href={`/dashboard/technicians/${tech.id}`}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" title="Ver ficha">
+                          <Eye className="h-4 w-4" />
                         </Button>
-                        <Link href={`/dashboard/technicians/${tech.id}`}>
-                          <Button variant="ghost" size="icon" className="h-8 w-8" title="Ver ficha">
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                        </Link>
-                      </>
+                      </Link>
                     )}
                     <Button
                       variant="ghost"
@@ -529,17 +514,6 @@ export function TeamTab({ companyId }: TeamTabProps) {
         />
       )}
 
-      {/* Schedule Editor Dialog */}
-      {editingSchedule && (
-        <EditScheduleDialog
-          technicianId={editingSchedule.id}
-          technicianName={editingSchedule.full_name || ""}
-          open={!!editingSchedule}
-          onOpenChange={(open) => { if (!open) setEditingSchedule(null) }}
-          initialSchedule={schedules.get(editingSchedule.id)?.schedule || null}
-          onSaved={fetchData}
-        />
-      )}
     </div>
   )
 }
