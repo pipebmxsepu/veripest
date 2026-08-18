@@ -10,7 +10,8 @@ import { Button } from "@/components/ui/button"
 import { useToast } from "@/components/ui/use-toast"
 import { updateCompanySettings } from "@/actions/company-settings"
 import { uploadCompanyLogo } from "@/lib/upload-company-logo"
-import { SaveIcon, Loader2Icon, BuildingIcon, PhoneIcon, MailIcon, MapPinIcon, FileTextIcon, UserIcon, ShieldCheckIcon, ImageIcon } from "lucide-react"
+import { uploadCompanyDocument } from "@/lib/upload-company-document"
+import { SaveIcon, Loader2Icon, BuildingIcon, PhoneIcon, MailIcon, MapPinIcon, FileTextIcon, UserIcon, ShieldCheckIcon, ImageIcon, PaperclipIcon, ExternalLinkIcon } from "lucide-react"
 
 interface CompanyData {
   id: string
@@ -30,6 +31,7 @@ interface CompanyData {
   sanitary_resolution_number: string | null
   sanitary_resolution_authority: string | null
   sanitary_resolution_date: string | null
+  sanitary_resolution_document_url: string | null
   technical_manager_name: string | null
   technical_manager_rut: string | null
   technical_manager_title: string | null
@@ -39,6 +41,8 @@ export function SettingsForm({ company }: { company: CompanyData }) {
   const [saving, setSaving] = useState(false)
   const [uploadingLogo, setUploadingLogo] = useState(false)
   const [logoUrl, setLogoUrl] = useState(company.logo_url || "")
+  const [uploadingResolutionDoc, setUploadingResolutionDoc] = useState(false)
+  const [resolutionDocUrl, setResolutionDocUrl] = useState(company.sanitary_resolution_document_url || "")
   const { toast } = useToast()
   const router = useRouter()
 
@@ -53,6 +57,23 @@ export function SettingsForm({ company }: { company: CompanyData }) {
       toast({ title: "Logo cargado", description: "Se guardará al hacer clic en Guardar cambios" })
     } else {
       toast({ title: "Error", description: "No se pudo subir el logo", variant: "destructive" })
+    }
+  }
+
+  // Sube el documento real de la resolucion sanitaria (PDF o foto escaneada)
+  // -- distinto de los campos de texto de arriba (numero/fecha/autoridad),
+  // esto es el archivo en si, para poder mostrarlo si una autoridad lo pide.
+  async function handleResolutionDocChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    if (!file) return
+    setUploadingResolutionDoc(true)
+    const url = await uploadCompanyDocument(company.id, "resolucion-sanitaria", file)
+    setUploadingResolutionDoc(false)
+    if (url) {
+      setResolutionDocUrl(url)
+      toast({ title: "Documento cargado", description: "Se guardará al hacer clic en Guardar cambios" })
+    } else {
+      toast({ title: "Error", description: "No se pudo subir el documento", variant: "destructive" })
     }
   }
 
@@ -233,6 +254,38 @@ export function SettingsForm({ company }: { company: CompanyData }) {
             <Label htmlFor="technical_manager_title">Título profesional</Label>
             <Input id="technical_manager_title" name="technical_manager_title"
               defaultValue={company.technical_manager_title || ""} placeholder="Ej: Ingeniero Agrónomo" />
+          </div>
+
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="resolution_doc_upload">Documento de la resolución sanitaria</Label>
+            <input type="hidden" name="sanitary_resolution_document_url" value={resolutionDocUrl} />
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              {resolutionDocUrl && (
+                <a
+                  href={resolutionDocUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1.5 rounded-md border bg-muted/40 px-3 py-2 text-sm font-medium hover:bg-muted"
+                >
+                  <PaperclipIcon className="h-4 w-4" />
+                  Ver documento actual
+                  <ExternalLinkIcon className="h-3.5 w-3.5" />
+                </a>
+              )}
+              <Input
+                id="resolution_doc_upload"
+                type="file"
+                accept="application/pdf,image/*"
+                onChange={handleResolutionDocChange}
+                disabled={uploadingResolutionDoc}
+                className="max-w-xs"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {uploadingResolutionDoc
+                ? "Subiendo..."
+                : "Guarda el PDF o foto de la resolución para trazabilidad — queda disponible para mostrarla cuando la pidan"}
+            </p>
           </div>
         </CardContent>
       </Card>

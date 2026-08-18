@@ -774,6 +774,60 @@ export async function getTechnicians() {
   }
 }
 
+// ─── Equipo completo de la empresa para Recursos Humanos -- a diferencia de
+// getTechnicians() (que se usa para asignar servicios, rutas, bodegas, etc.
+// y por eso debe seguir mostrando SOLO tecnicos reales), esta trae tambien
+// a los administradores de la empresa, y no descarta a los usuarios
+// inactivos -- el filtro "Inactivos" de la pantalla de Equipo nunca podia
+// mostrar nada porque la consulta ya los excluia de raiz.
+export async function getCompanyStaff() {
+  try {
+    const supabase = await createClient()
+
+    const { data: profile } = await supabase
+      .from("user_profiles")
+      .select("company_id, role")
+      .eq("id", (await supabase.auth.getUser()).data.user?.id)
+      .single()
+
+    if (!profile) {
+      return { success: false, error: "No se pudo obtener el perfil del usuario" }
+    }
+
+    let query = supabase
+      .from("user_profiles")
+      .select("id, full_name, phone, is_active, role, rut, signature_url, max_daily_minutes")
+      .in("role", ["technician", "company_admin"])
+      .order("full_name", { ascending: true })
+
+    if (profile.role !== "global_admin") {
+      query = query.eq("company_id", profile.company_id)
+    }
+
+    const { data, error } = await query
+
+    if (error) {
+      console.error("Error fetching company staff:", error)
+      return { success: false, error: error.message }
+    }
+
+    const adminClient = createAdminClient()
+    if (adminClient && data.length > 0) {
+      const { data: authUsers } = await adminClient.auth.admin.listUsers()
+      const dataWithEmail = data.map((member) => ({
+        ...member,
+        email: authUsers?.users.find((u) => u.id === member.id)?.email || "",
+      }))
+      return { success: true, data: dataWithEmail }
+    }
+
+    return { success: true, data }
+  } catch (error) {
+    console.error("Error in getCompanyStaff:", error)
+    return { success: false, error: "Error inesperado al obtener el equipo" }
+  }
+}
+
 export async function getTechnicianById(id: string) {
   try {
     const supabase = await createClient()

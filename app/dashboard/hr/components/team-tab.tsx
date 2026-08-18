@@ -35,11 +35,12 @@ import {
   Briefcase,
 } from "lucide-react"
 import Link from "next/link"
-import { getTechnicians } from "@/actions/users"
+import { getCompanyStaff } from "@/actions/users"
 import { getCompanySchedules, upsertWorkSchedule } from "@/actions/work-schedules"
 import { EditUserDialog } from "@/components/users/edit-user-dialog"
 import { updateUser, toggleUserStatus } from "@/actions/users"
 import type { UserWithDetails } from "@/types/users"
+import { getRoleLabel, getRoleColor } from "@/types/users"
 
 interface TeamTabProps {
   companyId: string
@@ -122,7 +123,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
     setError(null)
     try {
       const [techResult, schedulesResult] = await Promise.all([
-        getTechnicians(),
+        getCompanyStaff(),
         getCompanySchedules(),
       ])
 
@@ -335,20 +336,20 @@ export function TeamTab({ companyId }: TeamTabProps) {
         </div>
         <div className="rounded-xl border border-border bg-card p-3">
           <div className="flex items-center justify-between mb-1">
-            <p className="text-xs font-medium text-muted-foreground">Con horario</p>
+            <p className="text-xs font-medium text-muted-foreground">Técnicos con horario</p>
             <CalendarClock className="h-4 w-4 text-blue-500" />
           </div>
           <p className="text-xl font-bold text-blue-600">
-            {technicians.filter((t) => schedules.get(t.id)?.schedule).length}
+            {technicians.filter((t) => t.role === "technician" && schedules.get(t.id)?.schedule).length}
           </p>
         </div>
         <div className="rounded-xl border border-border bg-card p-3">
           <div className="flex items-center justify-between mb-1">
-            <p className="text-xs font-medium text-muted-foreground">Sin horario</p>
+            <p className="text-xs font-medium text-muted-foreground">Técnicos sin horario</p>
             <CalendarClock className="h-4 w-4 text-orange-500" />
           </div>
           <p className="text-xl font-bold text-orange-600">
-            {technicians.filter((t) => !schedules.get(t.id)?.schedule).length}
+            {technicians.filter((t) => t.role === "technician" && !schedules.get(t.id)?.schedule).length}
           </p>
         </div>
       </div>
@@ -392,7 +393,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
         <p className="text-xs text-muted-foreground">
           {debouncedSearch || statusFilter !== "all"
             ? `${technicians.length} resultados`
-            : `${technicians.length} técnicos`}
+            : `${technicians.length} miembros del equipo`}
         </p>
       </div>
 
@@ -402,8 +403,8 @@ export function TeamTab({ companyId }: TeamTabProps) {
           <Users className="mx-auto h-12 w-12 text-muted-foreground/40 mb-3" />
           <p className="text-sm font-medium text-muted-foreground">
             {debouncedSearch || statusFilter !== "all"
-              ? "No se encontraron técnicos con los filtros aplicados"
-              : "No hay técnicos registrados"}
+              ? "No se encontraron miembros del equipo con los filtros aplicados"
+              : "No hay miembros del equipo registrados"}
           </p>
         </div>
       ) : (
@@ -427,6 +428,9 @@ export function TeamTab({ companyId }: TeamTabProps) {
                       >
                         {tech.is_active ? "Activo" : "Inactivo"}
                       </Badge>
+                      <Badge variant="outline" className={`rounded-full text-[10px] px-2 py-0 ${getRoleColor(tech.role)}`}>
+                        {getRoleLabel(tech.role)}
+                      </Badge>
                     </div>
                     <div className="flex items-center gap-3 mt-1 text-xs text-muted-foreground">
                       <span className="flex items-center gap-1">
@@ -440,57 +444,65 @@ export function TeamTab({ companyId }: TeamTabProps) {
                         </span>
                       )}
                     </div>
-                    {/* Schedule summary */}
-                    <div className="flex items-center gap-2 mt-2">
-                      {scheduleSummary ? (
-                        <>
-                          <span className="text-xs text-muted-foreground flex items-center gap-1">
+                    {/* Schedule summary -- solo aplica a tecnicos, el horario
+                        laboral se usa para asignacion de servicios y rutas */}
+                    {tech.role === "technician" && (
+                      <div className="flex items-center gap-2 mt-2">
+                        {scheduleSummary ? (
+                          <>
+                            <span className="text-xs text-muted-foreground flex items-center gap-1">
+                              <CalendarClock className="h-3 w-3" />
+                              {scheduleSummary}
+                            </span>
+                            <div className="flex gap-0.5">
+                              {dayLabels?.map((active, i) => (
+                                <span
+                                  key={i}
+                                  className={`w-4 h-4 rounded text-[8px] flex items-center justify-center ${
+                                    active
+                                      ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
+                                      : "bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-600"
+                                  }`}
+                                >
+                                  {DAY_LABELS[i]}
+                                </span>
+                              ))}
+                            </div>
+                          </>
+                        ) : (
+                          <span className="text-xs text-orange-500 flex items-center gap-1">
                             <CalendarClock className="h-3 w-3" />
-                            {scheduleSummary}
+                            Sin horario asignado
                           </span>
-                          <div className="flex gap-0.5">
-                            {dayLabels?.map((active, i) => (
-                              <span
-                                key={i}
-                                className={`w-4 h-4 rounded text-[8px] flex items-center justify-center ${
-                                  active
-                                    ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300"
-                                    : "bg-gray-100 text-gray-400 dark:bg-gray-800 dark:text-gray-600"
-                                }`}
-                              >
-                                {DAY_LABELS[i]}
-                              </span>
-                            ))}
-                          </div>
-                        </>
-                      ) : (
-                        <span className="text-xs text-orange-500 flex items-center gap-1">
-                          <CalendarClock className="h-3 w-3" />
-                          Sin horario asignado
-                        </span>
-                      )}
-                    </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() => openScheduleEditor(tech)}
-                      title="Editar horario"
-                    >
-                      <CalendarClock className="h-4 w-4" />
-                    </Button>
-                    <Link href={`/dashboard/technicians/${tech.id}`}>
-                      <Button variant="ghost" size="icon" className="h-8 w-8">
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                    </Link>
+                    {tech.role === "technician" && (
+                      <>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8"
+                          onClick={() => openScheduleEditor(tech)}
+                          title="Editar horario"
+                        >
+                          <CalendarClock className="h-4 w-4" />
+                        </Button>
+                        <Link href={`/dashboard/technicians/${tech.id}`}>
+                          <Button variant="ghost" size="icon" className="h-8 w-8" title="Ver ficha">
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        </Link>
+                      </>
+                    )}
                     <Button
                       variant="ghost"
                       size="icon"
                       className="h-8 w-8"
                       onClick={() => { setEditingUser(tech); setIsEditUserOpen(true) }}
+                      title="Editar datos"
                     >
                       <Edit className="h-4 w-4" />
                     </Button>
