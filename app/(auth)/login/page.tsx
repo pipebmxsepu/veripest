@@ -81,12 +81,14 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
             el panel del diagrama en pantallas justo en el breakpoint lg). */}
         <div className="flex w-full flex-shrink-0 flex-col items-center justify-center px-6 py-10 lg:w-auto lg:px-16 lg:py-12">
           <div className="w-full max-w-md">
-            {/* Logo solo en movil -- en desktop el logo ya viene integrado
-                en el diagrama del panel derecho, pero ese panel esta oculto
-                en movil (hidden lg:flex), asi que sin esto la pantalla
-                quedaba con el formulario solo, sin nada de marca. */}
-            <div className="mb-8 flex justify-center lg:hidden">
-              <div className="relative h-11 w-40">
+            {/* Logo tambien en desktop -- el logo del diagrama (panel
+                derecho) no ayuda a quien entra directo a /login con un
+                link guardado sin ver el dashboard antes; sin marca en el
+                panel del formulario esa pantalla no se identifica como
+                VeriPest a primera vista. Chico y arriba del titulo para
+                no competir visualmente con el logo grande del diagrama. */}
+            <div className="mb-8 flex justify-center lg:justify-start">
+              <div className="relative h-11 w-40 lg:h-8 lg:w-28">
                 <Image src="/images/login-mobile-logo.png" alt="VeriPest" fill className="object-contain" priority />
               </div>
             </div>
@@ -256,7 +258,7 @@ function LoginForm({
 
         <Button
           type="submit"
-          className="w-full h-14 text-base bg-[#2c3e50] text-white hover:bg-[#243342] disabled:opacity-50 font-medium rounded-full transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#2c3e50]/30 focus-visible:ring-offset-2"
+          className="w-full h-14 text-base bg-[#7ed957] text-[#1b263b] hover:bg-[#6bc746] disabled:opacity-50 font-semibold rounded-full transition-all duration-200 focus-visible:ring-2 focus-visible:ring-[#7ed957]/40 focus-visible:ring-offset-2"
           disabled={isLoading}
           aria-describedby={isLoading ? `loading-status-${idSuffix}` : undefined}
         >
