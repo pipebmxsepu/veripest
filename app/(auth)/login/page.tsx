@@ -81,6 +81,15 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
             el panel del diagrama en pantallas justo en el breakpoint lg). */}
         <div className="flex w-full flex-shrink-0 flex-col items-center justify-center px-6 py-10 lg:w-auto lg:px-16 lg:py-12">
           <div className="w-full max-w-md">
+            {/* Logo solo en movil -- en desktop el logo ya viene integrado
+                en el diagrama del panel derecho, pero ese panel esta oculto
+                en movil (hidden lg:flex), asi que sin esto la pantalla
+                quedaba con el formulario solo, sin nada de marca. */}
+            <div className="mb-8 flex justify-center lg:hidden">
+              <div className="relative h-11 w-40">
+                <Image src="/images/login-mobile-logo.png" alt="VeriPest" fill className="object-contain" priority />
+              </div>
+            </div>
             <LoginForm
               idSuffix="form"
               formData={formData}
