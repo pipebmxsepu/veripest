@@ -22,10 +22,12 @@ import {
   CheckCircle2,
   Loader2,
   Copy,
+  Eye,
 } from "lucide-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import { useState } from "react"
+import { useRouter } from "next/navigation"
 import { Lock, Unlock } from "lucide-react"
 import { updateServiceSchedule, deleteService, updateReminderStatus } from "@/actions/services"
 import { toast } from "sonner"
@@ -51,6 +53,7 @@ interface ServiceDetailDialogProps {
 }
 
 export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate, onEdit, onDuplicate }: ServiceDetailDialogProps) {
+  const router = useRouter()
   const [togglingLock, setTogglingLock] = useState(false)
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [deleting, setDeleting] = useState(false)
@@ -101,6 +104,11 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate, onE
   function handleEdit() {
     onOpenChange(false)
     onEdit?.(service)
+  }
+
+  function handleViewDetail() {
+    onOpenChange(false)
+    router.push(`/dashboard/services/${service.id}`)
   }
 
   function handleDuplicate() {
@@ -279,6 +287,10 @@ export function ServiceDetailDialog({ service, open, onOpenChange, onUpdate, onE
           {/* Actions */}
           <div className="flex justify-between gap-2 mt-4 pt-3 border-t">
             <div className="flex gap-2 flex-wrap">
+              <Button variant="outline" size="sm" onClick={handleViewDetail} className="gap-1.5">
+                <Eye className="h-3.5 w-3.5" />
+                Ver Detalle
+              </Button>
               <Button variant="outline" size="sm" onClick={handleEdit} className="gap-1.5">
                 <Wrench className="h-3.5 w-3.5" />
                 Editar
