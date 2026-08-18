@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef, useCallback } from "react"
+import { useState, useEffect, useRef, useCallback, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
@@ -1124,14 +1124,7 @@ function MonthView({
             const MAX_VISIBLE = 3
 
             return (
-              <div
-                key={date.toISOString()}
-                className={cn(
-                  "border-b border-r last:border-r-0 p-1 min-h-0 overflow-hidden flex flex-col",
-                  !inMonth && "bg-muted/30",
-                  highlighted && "bg-primary/5"
-                )}
-              >
+              <MonthDayCell key={date.toISOString()} date={date} inMonth={inMonth} highlighted={!!highlighted}>
                 {/* M2 — Date number: más grande */}
                 <button
                   className="self-start mb-0.5"
@@ -1152,20 +1145,11 @@ function MonthView({
                 {/* Service chips */}
                 <div className="space-y-0.5 flex-1 overflow-hidden">
                   {daySvcs.slice(0, MAX_VISIBLE).map((svc) => (
-                    <button
+                    <MonthServiceChip
                       key={svc.id}
-                      className="w-full text-left"
-                      onClick={(e) => { e.stopPropagation(); onServiceClick(svc) }}
-                    >
-                      <div
-                        className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] leading-tight text-white font-medium overflow-hidden"
-                        style={{ backgroundColor: getStatusDot(svc.status) }}
-                        title={getClientName(svc)}
-                      >
-                        <span className="shrink-0 opacity-80">{svc.scheduled_time?.slice(0, 5)}</span>
-                        <span className="truncate">{getClientName(svc)}</span>
-                      </div>
-                    </button>
+                      service={svc}
+                      onClick={() => onServiceClick(svc)}
+                    />
                   ))}
                   {daySvcs.length > MAX_VISIBLE && (
                     <button
@@ -1176,7 +1160,7 @@ function MonthView({
                     </button>
                   )}
                 </div>
-              </div>
+              </MonthDayCell>
             )
           })}
         </div>
@@ -1438,6 +1422,65 @@ function AgendaView({
 }
 
 // ─── DnD primitives ───────────────────────────────────────────────────────────
+
+function MonthDayCell({
+  date,
+  inMonth,
+  highlighted,
+  children,
+}: {
+  date: Date
+  inMonth: boolean
+  highlighted: boolean
+  children: ReactNode
+}) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: `month-${format(date, "yyyy-MM-dd")}`,
+    data: { date },
+  })
+
+  return (
+    <div
+      ref={setNodeRef}
+      className={cn(
+        "border-b border-r last:border-r-0 p-1 min-h-0 overflow-hidden flex flex-col",
+        !inMonth && "bg-muted/30",
+        highlighted && "bg-primary/5",
+        isOver && "bg-primary/10 ring-2 ring-inset ring-primary/40"
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
+function MonthServiceChip({ service, onClick }: { service: any; onClick: () => void }) {
+  const locked = service.is_date_locked
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: service.id, disabled: locked })
+
+  return (
+    <button
+      ref={setNodeRef}
+      {...(locked ? {} : listeners)}
+      {...attributes}
+      className={cn("w-full text-left", locked ? "cursor-default" : "cursor-grab active:cursor-grabbing")}
+      onClick={(e) => { e.stopPropagation(); onClick() }}
+    >
+      <div
+        className={cn(
+          "flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] leading-tight text-white font-medium overflow-hidden transition-opacity",
+          isDragging && "opacity-40"
+        )}
+        style={{ backgroundColor: getStatusDot(service.status) }}
+        title={getClientName(service)}
+      >
+        {locked && <span className="text-[9px]">🔒</span>}
+        <span className="shrink-0 opacity-80">{service.scheduled_time?.slice(0, 5)}</span>
+        <span className="truncate">{getClientName(service)}</span>
+      </div>
+    </button>
+  )
+}
 
 function DroppableTimeSlot({
   date,
