@@ -3,6 +3,28 @@
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
+// Auditoria de seguridad 2026-08-18: ninguna funcion de este archivo
+// verificaba sesion ni rol -- /admin/settings expone configuracion global
+// del sistema (SMTP, politicas de seguridad, facturacion por defecto) y
+// resetSettingsToDefault borraba y re-sembraba TODO sin ningun chequeo.
+// Como es exclusivamente para global_admin (unico caller: app/admin/settings),
+// se agrega el mismo guardia que ya usan actions/billing.ts y demas rutas /admin.
+async function requireGlobalAdmin(): Promise<void> {
+  const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+
+  if (!user) throw new Error("No autenticado")
+
+  const { data: profile } = await supabase.from("user_profiles").select("role").eq("id", user.id).single()
+
+  if (profile?.role !== "global_admin") {
+    throw new Error("No tienes permisos para realizar esta acción")
+  }
+}
+
 export interface SystemSetting {
   id: string
   key: string
@@ -28,6 +50,7 @@ export interface NotificationTemplate {
 
 // Obtener todas las configuraciones del sistema
 export async function getSystemSettings(): Promise<SystemSetting[]> {
+  await requireGlobalAdmin()
   const supabase = await createClient()
 
   const { data, error } = await supabase
@@ -46,6 +69,7 @@ export async function getSystemSettings(): Promise<SystemSetting[]> {
 
 // Actualizar una configuración del sistema
 export async function updateSystemSetting(key: string, value: string): Promise<void> {
+  await requireGlobalAdmin()
   const supabase = await createClient()
 
   const { error } = await supabase
@@ -68,6 +92,7 @@ export async function updateSystemSetting(key: string, value: string): Promise<v
 export async function createSystemSetting(
   setting: Omit<SystemSetting, "id" | "created_at" | "updated_at">,
 ): Promise<void> {
+  await requireGlobalAdmin()
   const supabase = await createClient()
 
   const { error } = await supabase.from("system_settings").insert({
@@ -86,6 +111,7 @@ export async function createSystemSetting(
 
 // Eliminar una configuración del sistema
 export async function deleteSystemSetting(key: string): Promise<void> {
+  await requireGlobalAdmin()
   const supabase = await createClient()
 
   const { error } = await supabase.from("system_settings").delete().eq("key", key)
@@ -100,6 +126,7 @@ export async function deleteSystemSetting(key: string): Promise<void> {
 
 // Obtener todas las plantillas de notificación
 export async function getNotificationTemplates(): Promise<NotificationTemplate[]> {
+  await requireGlobalAdmin()
   const supabase = await createClient()
 
   const { data, error } = await supabase
@@ -120,6 +147,7 @@ export async function getNotificationTemplates(): Promise<NotificationTemplate[]
 export async function createNotificationTemplate(
   template: Omit<NotificationTemplate, "id" | "created_at" | "updated_at">,
 ): Promise<void> {
+  await requireGlobalAdmin()
   const supabase = await createClient()
 
   const { error } = await supabase.from("notification_templates").insert({
@@ -138,6 +166,7 @@ export async function createNotificationTemplate(
 
 // Actualizar una plantilla de notificación
 export async function updateNotificationTemplate(id: string, template: Partial<NotificationTemplate>): Promise<void> {
+  await requireGlobalAdmin()
   const supabase = await createClient()
 
   const { error } = await supabase
@@ -158,6 +187,7 @@ export async function updateNotificationTemplate(id: string, template: Partial<N
 
 // Eliminar una plantilla de notificación
 export async function deleteNotificationTemplate(id: string): Promise<void> {
+  await requireGlobalAdmin()
   const supabase = await createClient()
 
   const { error } = await supabase.from("notification_templates").delete().eq("id", id)
@@ -173,6 +203,7 @@ export async function deleteNotificationTemplate(id: string): Promise<void> {
 // Probar configuración de email
 export async function testEmailConfiguration(): Promise<{ success: boolean; message: string }> {
   try {
+    await requireGlobalAdmin()
     const supabase = await createClient()
 
     // Obtener configuraciones de email
@@ -219,6 +250,7 @@ export async function importSettings(data: {
   settings: SystemSetting[]
   templates: NotificationTemplate[]
 }): Promise<void> {
+  await requireGlobalAdmin()
   const supabase = await createClient()
 
   try {
@@ -278,6 +310,7 @@ export async function importSettings(data: {
 
 // Resetear configuraciones a valores por defecto
 export async function resetSettingsToDefault(): Promise<void> {
+  await requireGlobalAdmin()
   const supabase = await createClient()
 
   const defaultSettings = [
@@ -412,6 +445,7 @@ export async function resetSettingsToDefault(): Promise<void> {
 
 // Obtener configuración específica por clave
 export async function getSettingByKey(key: string): Promise<SystemSetting | null> {
+  await requireGlobalAdmin()
   const supabase = await createClient()
 
   const { data, error } = await supabase.from("system_settings").select("*").eq("key", key).single()
@@ -426,6 +460,7 @@ export async function getSettingByKey(key: string): Promise<SystemSetting | null
 
 // Obtener múltiples configuraciones por claves
 export async function getSettingsByKeys(keys: string[]): Promise<Record<string, string>> {
+  await requireGlobalAdmin()
   const supabase = await createClient()
 
   const { data, error } = await supabase.from("system_settings").select("key, value").in("key", keys)
@@ -478,6 +513,7 @@ export async function getSettingsStats(): Promise<{
   activeTemplates: number
   settingsByCategory: Record<string, number>
 }> {
+  await requireGlobalAdmin()
   const supabase = await createClient()
 
   const [settingsResult, templatesResult] = await Promise.all([

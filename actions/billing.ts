@@ -1375,6 +1375,11 @@ export async function deleteInvoice(formData: FormData) {
 // =============================================================================
 
 export async function runAutomaticBilling() {
+  const authCheck = await checkGlobalAdminRole()
+  if (!authCheck.success) {
+    return authCheck
+  }
+
   try {
     const supabase = await createClient()
 
@@ -1509,6 +1514,11 @@ export async function runAutomaticBilling() {
 }
 
 export async function runPaymentReminders() {
+  const authCheck = await checkGlobalAdminRole()
+  if (!authCheck.success) {
+    return authCheck
+  }
+
   try {
     const supabase = await createClient()
 
