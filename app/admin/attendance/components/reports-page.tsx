@@ -108,7 +108,7 @@ export function ReportsPage({ companyId }: ReportsPageProps) {
       return
     }
     const filename = `asistencia_${startDate}${startDate !== endDate ? `_hasta_${endDate}` : ""}`
-    exportAttendanceToExcel(data, filename)
+    await exportAttendanceToExcel(data, filename)
     toast.success("Excel exportado correctamente")
   }
 

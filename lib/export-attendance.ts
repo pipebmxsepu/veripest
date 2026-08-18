@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx"
+import ExcelJS from "exceljs"
 import type { DailyAttendanceSummary } from "@/types/attendance"
 
 interface ExportRow {
@@ -16,7 +16,7 @@ interface ExportRow {
   "Permiso": string
 }
 
-export function exportAttendanceToExcel(
+export async function exportAttendanceToExcel(
   data: { technician: { full_name: string }; summary: DailyAttendanceSummary }[],
   filename: string
 ) {
@@ -49,25 +49,24 @@ export function exportAttendanceToExcel(
       : "-",
   }))
 
-  const ws = XLSX.utils.json_to_sheet(rows)
+  const wb = new ExcelJS.Workbook()
 
-  ws["!cols"] = [
-    { wch: 20 }, // Técnico
-    { wch: 12 }, // Fecha
-    { wch: 10 }, // Entrada
-    { wch: 10 }, // Salida
-    { wch: 14 }, // Colación Inicio
-    { wch: 12 }, // Colación Fin
-    { wch: 16 }, // Horas Ordinarias
-    { wch: 12 }, // Horas Extras
-    { wch: 14 }, // Retraso
-    { wch: 18 }, // Salida Anticipada
-    { wch: 12 }, // Estado
-    { wch: 14 }, // Permiso
+  const ws = wb.addWorksheet("Asistencia")
+  ws.columns = [
+    { header: "Técnico", key: "Técnico", width: 20 },
+    { header: "Fecha", key: "Fecha", width: 12 },
+    { header: "Entrada", key: "Entrada", width: 10 },
+    { header: "Salida", key: "Salida", width: 10 },
+    { header: "Colación Inicio", key: "Colación Inicio", width: 14 },
+    { header: "Colación Fin", key: "Colación Fin", width: 12 },
+    { header: "Horas Ordinarias", key: "Horas Ordinarias", width: 16 },
+    { header: "Horas Extras", key: "Horas Extras", width: 12 },
+    { header: "Retraso (min)", key: "Retraso (min)", width: 14 },
+    { header: "Salida Anticipada (min)", key: "Salida Anticipada (min)", width: 18 },
+    { header: "Estado", key: "Estado", width: 12 },
+    { header: "Permiso", key: "Permiso", width: 14 },
   ]
-
-  const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, "Asistencia")
+  ws.addRows(rows)
 
   const summaryRows = data.map((item) => ({
     Técnico: item.technician.full_name,
@@ -78,16 +77,23 @@ export function exportAttendanceToExcel(
     Estado: item.summary.status === "present" ? "Presente" : item.summary.status === "absent" ? "Ausente" : "Permiso",
   }))
 
-  const wsSummary = XLSX.utils.json_to_sheet(summaryRows)
-  wsSummary["!cols"] = [
-    { wch: 20 },
-    { wch: 12 },
-    { wch: 16 },
-    { wch: 12 },
-    { wch: 14 },
-    { wch: 12 },
+  const wsSummary = wb.addWorksheet("Resumen")
+  wsSummary.columns = [
+    { header: "Técnico", key: "Técnico", width: 20 },
+    { header: "Total Horas", key: "Total Horas", width: 12 },
+    { header: "Horas Ordinarias", key: "Horas Ordinarias", width: 16 },
+    { header: "Horas Extras", key: "Horas Extras", width: 12 },
+    { header: "Retrasos", key: "Retrasos", width: 14 },
+    { header: "Estado", key: "Estado", width: 12 },
   ]
-  XLSX.utils.book_append_sheet(wb, wsSummary, "Resumen")
+  wsSummary.addRows(summaryRows)
 
-  XLSX.writeFile(wb, `${filename}.xlsx`)
+  const buffer = await wb.xlsx.writeBuffer()
+  const blob = new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement("a")
+  a.href = url
+  a.download = `${filename}.xlsx`
+  a.click()
+  URL.revokeObjectURL(url)
 }

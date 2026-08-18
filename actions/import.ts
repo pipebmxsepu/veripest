@@ -1,6 +1,6 @@
 "use server"
 
-import * as XLSX from "xlsx"
+import ExcelJS from "exceljs"
 import { createClient as createSupabaseClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import {
@@ -84,34 +84,50 @@ export interface ClientImportBreakdown {
 }
 
 export async function generateImportTemplate() {
-  const wb = XLSX.utils.book_new()
+  const wb = new ExcelJS.Workbook()
 
-  const instructionsSheet = XLSX.utils.aoa_to_sheet(INSTRUCTIONS_LINES.map((line) => [line]))
-  instructionsSheet["!cols"] = [{ wch: 90 }]
-  XLSX.utils.book_append_sheet(wb, instructionsSheet, "Instrucciones")
+  const instructionsSheet = wb.addWorksheet("Instrucciones")
+  instructionsSheet.columns = [{ width: 90 }]
+  INSTRUCTIONS_LINES.forEach((line) => instructionsSheet.addRow([line]))
 
-  const clientsSheet = XLSX.utils.aoa_to_sheet([[...CLIENTS_HEADERS], CLIENTS_EXAMPLE_ROW])
-  clientsSheet["!cols"] = CLIENTS_HEADERS.map(() => ({ wch: 24 }))
-  XLSX.utils.book_append_sheet(wb, clientsSheet, CLIENTS_SHEET)
+  const clientsSheet = wb.addWorksheet(CLIENTS_SHEET)
+  clientsSheet.columns = CLIENTS_HEADERS.map(() => ({ width: 24 }))
+  clientsSheet.addRow([...CLIENTS_HEADERS])
+  clientsSheet.addRow(CLIENTS_EXAMPLE_ROW)
 
-  const locationsSheet = XLSX.utils.aoa_to_sheet([[...LOCATIONS_HEADERS], LOCATIONS_EXAMPLE_ROW])
-  locationsSheet["!cols"] = LOCATIONS_HEADERS.map(() => ({ wch: 24 }))
-  XLSX.utils.book_append_sheet(wb, locationsSheet, LOCATIONS_SHEET)
+  const locationsSheet = wb.addWorksheet(LOCATIONS_SHEET)
+  locationsSheet.columns = LOCATIONS_HEADERS.map(() => ({ width: 24 }))
+  locationsSheet.addRow([...LOCATIONS_HEADERS])
+  locationsSheet.addRow(LOCATIONS_EXAMPLE_ROW)
 
-  const devicesSheet = XLSX.utils.aoa_to_sheet([[...DEVICES_HEADERS], DEVICES_EXAMPLE_ROW])
-  devicesSheet["!cols"] = DEVICES_HEADERS.map(() => ({ wch: 24 }))
-  XLSX.utils.book_append_sheet(wb, devicesSheet, DEVICES_SHEET)
+  const devicesSheet = wb.addWorksheet(DEVICES_SHEET)
+  devicesSheet.columns = DEVICES_HEADERS.map(() => ({ width: 24 }))
+  devicesSheet.addRow([...DEVICES_HEADERS])
+  devicesSheet.addRow(DEVICES_EXAMPLE_ROW)
 
-  const base64 = XLSX.write(wb, { type: "base64", bookType: "xlsx" })
+  const buffer = await wb.xlsx.writeBuffer()
+  const base64 = Buffer.from(buffer).toString("base64")
   return { success: true, base64 }
 }
 
-function sheetRows(wb: XLSX.WorkBook, sheetName: string): string[][] {
-  const sheet = wb.Sheets[sheetName]
+// columnCount fuerza el largo del array devuelto por fila (rellenando con "")
+// para que el destructuring posicional de mas abajo (const [a,b,c] = row)
+// no falle silenciosamente si las ultimas celdas de una fila vienen vacias
+// -- ExcelJS no rellena celdas finales vacias como si hacia sheet_to_json.
+function sheetRows(wb: ExcelJS.Workbook, sheetName: string, columnCount: number): string[][] {
+  const sheet = wb.getWorksheet(sheetName)
   if (!sheet) return []
-  const rows = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, defval: "", blankrows: false })
-  // Primera fila son encabezados -- se descarta.
-  return rows.slice(1).map((row) => row.map((cell) => String(cell ?? "").trim()))
+  const rows: string[][] = []
+  sheet.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) return // Primera fila son encabezados -- se descarta.
+    const values = (row.values as unknown[]).slice(1) // row.values es 1-indexado (values[0] = undefined)
+    const cells: string[] = []
+    for (let i = 0; i < columnCount; i++) {
+      cells.push(String(values[i] ?? "").trim())
+    }
+    if (cells.some((cell) => cell)) rows.push(cells) // omite filas totalmente vacias
+  })
+  return rows
 }
 
 export async function parseImportFile(formData: FormData): Promise<{ success: boolean; data?: ParsedImport; error?: string }> {
@@ -120,12 +136,13 @@ export async function parseImportFile(formData: FormData): Promise<{ success: bo
     if (!file) return { success: false, error: "No se recibió ningún archivo" }
 
     const buffer = Buffer.from(await file.arrayBuffer())
-    const wb = XLSX.read(buffer, { type: "buffer" })
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(buffer as any)
 
     const errors: ImportError[] = []
 
     // --- Clientes ---
-    const clientRows = sheetRows(wb, CLIENTS_SHEET)
+    const clientRows = sheetRows(wb, CLIENTS_SHEET, CLIENTS_HEADERS.length)
     const clients: ParsedClientRow[] = []
     const clientNameToIndex = new Map<string, number>()
 
@@ -209,7 +226,7 @@ export async function parseImportFile(formData: FormData): Promise<{ success: bo
     }
 
     // --- Sedes ---
-    const locationRows = sheetRows(wb, LOCATIONS_SHEET)
+    const locationRows = sheetRows(wb, LOCATIONS_SHEET, LOCATIONS_HEADERS.length)
     const locations: ParsedLocationRow[] = []
     const locationKeyToIndex = new Map<string, number>()
 
@@ -262,7 +279,7 @@ export async function parseImportFile(formData: FormData): Promise<{ success: bo
     })
 
     // --- Dispositivos ---
-    const deviceRows = sheetRows(wb, DEVICES_SHEET)
+    const deviceRows = sheetRows(wb, DEVICES_SHEET, DEVICES_HEADERS.length)
     const devices: ParsedDeviceRow[] = []
 
     deviceRows.forEach((row, i) => {
