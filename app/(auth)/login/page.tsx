@@ -89,7 +89,19 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
                 no competir visualmente con el logo grande del diagrama. */}
             <div className="mb-8 flex justify-center lg:justify-start">
               <div className="relative h-11 w-40 lg:h-8 lg:w-28">
-                <Image src="/images/login-mobile-logo.png" alt="VeriPest" fill className="object-contain" priority />
+                {/* object-left solo en desktop (donde el logo debe alinearse
+                    con el titulo de abajo) -- el recorte no tiene la misma
+                    proporcion que la caja, asi que object-contain sin esto
+                    deja un margen invisible a la izquierda. En movil se deja
+                    centrado (object-center, el default) porque ahi la caja
+                    completa ya esta centrada en la pantalla. */}
+                <Image
+                  src="/images/login-mobile-logo.png"
+                  alt="VeriPest"
+                  fill
+                  className="object-contain object-center lg:object-left"
+                  priority
+                />
               </div>
             </div>
             <LoginForm
