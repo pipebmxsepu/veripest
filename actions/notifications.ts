@@ -114,10 +114,14 @@ export async function getUnreadNotificationCount(): Promise<number> {
 
 export async function markNotificationRead(notificationId: string) {
   const supabase = await createClient()
+  const { data: userData } = await supabase.auth.getUser()
+  if (!userData.user) return { success: false, error: "No autenticado" }
+
   const { error } = await supabase
     .from("notifications")
     .update({ read_at: new Date().toISOString() })
     .eq("id", notificationId)
+    .eq("user_id", userData.user.id)
 
   if (error) return { success: false, error: error.message }
   revalidatePath("/dashboard")

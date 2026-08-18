@@ -35,6 +35,19 @@ export async function validateServiceExecution(service_id: string): Promise<{
   const supabase = await createClient()
 
   try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) return { success: false, error: "No autenticado" }
+
+    const { data: profile } = await supabase
+      .from("user_profiles")
+      .select("company_id, role")
+      .eq("id", user.id)
+      .single()
+
+    if (!profile?.company_id) return { success: false, error: "No se encontró la empresa" }
+
     // Get service details
     const { data: service, error: serviceError } = await supabase
       .from("scheduled_services")
@@ -57,6 +70,7 @@ export async function validateServiceExecution(service_id: string): Promise<{
         )
       `)
       .eq("id", service_id)
+      .eq("company_id", profile.company_id)
       .single()
 
     if (serviceError || !service) {
@@ -252,7 +266,7 @@ export async function validateServiceWithInventory(
 }> {
   const supabase = await createClient()
 
-  // Get base validation
+  // Get base validation (this also enforces auth + company ownership of service_id)
   const baseValidation = await validateServiceExecution(service_id)
 
   if (!baseValidation.success || !baseValidation.data) {

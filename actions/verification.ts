@@ -53,6 +53,13 @@ export async function uploadDevicePhoto(
 ): Promise<{ success: boolean; error?: string }> {
   const supabase = await createClient()
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    return { success: false, error: "No autenticado" }
+  }
+
   // Get current photos
   const { data: inspection } = await supabase
     .from("device_inspections")
@@ -86,6 +93,13 @@ export async function uploadDevicePhoto(
 // Get GPS tracking for execution
 export async function getGPSTracking(executionId: string) {
   const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    return { success: false, error: "No autenticado" }
+  }
 
   const { data, error } = await supabase
     .from("service_gps_tracking")
@@ -150,6 +164,13 @@ export async function createAnomaly(
 export async function getAnomalies(executionId: string) {
   const supabase = await createClient()
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    return { success: false, error: "No autenticado" }
+  }
+
   const { data, error } = await supabase
     .from("service_anomalies")
     .select(`
@@ -179,6 +200,13 @@ export async function getAllAnomalies(filters?: {
   endDate?: string
 }) {
   const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    return { success: false, error: "No autenticado" }
+  }
 
   let query = supabase.from("service_anomalies").select(`
       *,
@@ -258,6 +286,13 @@ export async function reviewAnomaly(anomalyId: string, status: string, notes: st
 // Get verification summary
 export async function getVerificationSummary(executionId: string) {
   const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    return { success: false, error: "No autenticado" }
+  }
 
   const { data, error } = await supabase
     .from("service_verification_summary")

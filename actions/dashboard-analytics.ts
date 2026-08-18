@@ -29,7 +29,24 @@ export interface ServiceStatusCount {
 
 export async function getServiceStatusDistribution(companyId: string): Promise<ServiceStatusCount[]> {
   const supabase = await createClient()
-  const { data, error } = await supabase.from("scheduled_services").select("status").eq("company_id", companyId)
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return []
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", user.id)
+    .single()
+
+  if (!profile?.company_id) return []
+
+  const { data, error } = await supabase
+    .from("scheduled_services")
+    .select("status")
+    .eq("company_id", profile.company_id)
 
   if (error || !data || data.length === 0) return []
 
@@ -59,10 +76,24 @@ export interface TechnicianServiceStats {
 
 export async function getTechnicianServiceStats(companyId: string): Promise<TechnicianServiceStats[]> {
   const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return []
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", user.id)
+    .single()
+
+  if (!profile?.company_id) return []
+
   const { data: services, error } = await supabase
     .from("scheduled_services")
     .select("technician_id, status")
-    .eq("company_id", companyId)
+    .eq("company_id", profile.company_id)
     .not("technician_id", "is", null)
 
   if (error || !services || services.length === 0) return []

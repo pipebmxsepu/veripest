@@ -16,8 +16,30 @@ export interface CustomField {
   created_at: string
 }
 
-export async function getDeviceTypeCustomFields(deviceTypeId: string) {
+async function checkGlobalAdminRole() {
   const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "No autenticado", supabase }
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", user.id)
+    .single()
+
+  if (!profile?.company_id) return { success: false, error: "No se encontró la empresa", supabase }
+  if (profile.role !== "global_admin") return { success: false, error: "No autorizado", supabase }
+
+  return { success: true, supabase }
+}
+
+export async function getDeviceTypeCustomFields(deviceTypeId: string) {
+  const auth = await checkGlobalAdminRole()
+  if (!auth.success) return { success: false, error: auth.error }
+  const supabase = auth.supabase
 
   const { data, error } = await supabase
     .from("device_type_custom_fields")
@@ -43,7 +65,9 @@ export async function createCustomField(data: {
   default_value?: string
   display_order: number
 }) {
-  const supabase = await createClient()
+  const auth = await checkGlobalAdminRole()
+  if (!auth.success) return { success: false, error: auth.error }
+  const supabase = auth.supabase
 
   const { data: newField, error } = await supabase
     .from("device_type_custom_fields")
@@ -80,7 +104,9 @@ export async function updateCustomField(
     display_order?: number
   },
 ) {
-  const supabase = await createClient()
+  const auth = await checkGlobalAdminRole()
+  if (!auth.success) return { success: false, error: auth.error }
+  const supabase = auth.supabase
 
   const { data: updatedField, error } = await supabase
     .from("device_type_custom_fields")
@@ -99,7 +125,9 @@ export async function updateCustomField(
 }
 
 export async function deleteCustomField(fieldId: string) {
-  const supabase = await createClient()
+  const auth = await checkGlobalAdminRole()
+  if (!auth.success) return { success: false, error: auth.error }
+  const supabase = auth.supabase
 
   const { error } = await supabase.from("device_type_custom_fields").delete().eq("id", fieldId)
 
@@ -117,7 +145,9 @@ export async function createDeviceType(data: {
   description: string | null
   service_category: string
 }) {
-  const supabase = await createClient()
+  const auth = await checkGlobalAdminRole()
+  if (!auth.success) return { success: false, error: auth.error }
+  const supabase = auth.supabase
 
   const { data: newDeviceType, error } = await supabase
     .from("device_types")
@@ -140,7 +170,9 @@ export async function createDeviceType(data: {
 }
 
 export async function getAllDeviceTypes() {
-  const supabase = await createClient()
+  const auth = await checkGlobalAdminRole()
+  if (!auth.success) return { success: false, error: auth.error }
+  const supabase = auth.supabase
 
   const { data, error } = await supabase
     .from("device_types")

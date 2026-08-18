@@ -18,8 +18,44 @@ export interface ServiceAgreement {
   updated_at: string
 }
 
-export async function getClientAgreements(clientId: string) {
+async function getAuthedProfile() {
   const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { supabase, profile: null }
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", user.id)
+    .single()
+
+  return { supabase, profile }
+}
+
+async function assertClientInCompany(supabase: Awaited<ReturnType<typeof createClient>>, clientId: string, companyId: string) {
+  const { data: client } = await supabase.from("clients").select("id").eq("id", clientId).eq("company_id", companyId).single()
+  return !!client
+}
+
+async function assertAgreementInCompany(supabase: Awaited<ReturnType<typeof createClient>>, agreementId: string, companyId: string) {
+  const { data: agreement } = await supabase
+    .from("client_service_agreements")
+    .select("id, client_id, clients!inner(company_id)")
+    .eq("id", agreementId)
+    .eq("clients.company_id", companyId)
+    .single()
+  return !!agreement
+}
+
+export async function getClientAgreements(clientId: string) {
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertClientInCompany(supabase, clientId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { data, error } = await supabase
     .from("client_service_agreements")
@@ -36,7 +72,11 @@ export async function getClientAgreements(clientId: string) {
 }
 
 export async function createServiceAgreement(agreement: Omit<ServiceAgreement, "id" | "created_at" | "updated_at">) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertClientInCompany(supabase, agreement.client_id, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { data, error } = await supabase
     .from("client_service_agreements")
@@ -57,7 +97,11 @@ export async function updateServiceAgreement(
   agreementId: string,
   updates: Partial<ServiceAgreement>,
 ) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertAgreementInCompany(supabase, agreementId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { error } = await supabase
     .from("client_service_agreements")
@@ -74,7 +118,11 @@ export async function updateServiceAgreement(
 }
 
 export async function deleteServiceAgreement(agreementId: string) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertAgreementInCompany(supabase, agreementId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { error } = await supabase
     .from("client_service_agreements")

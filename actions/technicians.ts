@@ -3,8 +3,43 @@
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 
-export async function getTechnicianSpecialties(technicianId: string) {
+async function getAuthedProfile() {
   const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { supabase, profile: null }
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", user.id)
+    .single()
+
+  return { supabase, profile }
+}
+
+async function assertTechnicianInCompany(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  technicianId: string,
+  companyId: string,
+) {
+  const { data: technician } = await supabase
+    .from("user_profiles")
+    .select("id")
+    .eq("id", technicianId)
+    .eq("company_id", companyId)
+    .single()
+  return !!technician
+}
+
+export async function getTechnicianSpecialties(technicianId: string) {
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertTechnicianInCompany(supabase, technicianId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { data, error } = await supabase
     .from("technician_specialties")
@@ -26,7 +61,11 @@ export async function addTechnicianSpecialty(data: {
   years_experience?: number
   notes?: string
 }) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertTechnicianInCompany(supabase, data.technician_id, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { error } = await supabase.from("technician_specialties").insert(data)
 
@@ -39,7 +78,18 @@ export async function addTechnicianSpecialty(data: {
 }
 
 export async function deleteTechnicianSpecialty(specialtyId: string) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const { data: specialty } = await supabase
+    .from("technician_specialties")
+    .select("id, technician_id")
+    .eq("id", specialtyId)
+    .single()
+  if (!specialty) return { success: false, error: "No autorizado" }
+
+  const belongsToCompany = await assertTechnicianInCompany(supabase, specialty.technician_id, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { error } = await supabase.from("technician_specialties").delete().eq("id", specialtyId)
 
@@ -52,7 +102,11 @@ export async function deleteTechnicianSpecialty(specialtyId: string) {
 }
 
 export async function getTechnicianCertifications(technicianId: string) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertTechnicianInCompany(supabase, technicianId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { data, error } = await supabase
     .from("technician_certifications")
@@ -76,7 +130,11 @@ export async function addTechnicianCertification(data: {
   certificate_number?: string
   file_url?: string
 }) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertTechnicianInCompany(supabase, data.technician_id, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { error } = await supabase.from("technician_certifications").insert(data)
 
@@ -89,7 +147,11 @@ export async function addTechnicianCertification(data: {
 }
 
 export async function getTechnicianAvailability(technicianId: string) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertTechnicianInCompany(supabase, technicianId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { data, error } = await supabase
     .from("technician_availability")
@@ -112,7 +174,11 @@ export async function updateTechnicianAvailability(data: {
   end_time?: string
   notes?: string
 }) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertTechnicianInCompany(supabase, data.technician_id, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   // Upsert: actualizar si existe, insertar si no
   const { error } = await supabase.from("technician_availability").upsert(
@@ -134,7 +200,11 @@ export async function updateTechnicianAvailability(data: {
 }
 
 export async function getTechnicianAbsences(technicianId: string) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertTechnicianInCompany(supabase, technicianId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { data, error } = await supabase
     .from("technician_absences")
@@ -156,7 +226,11 @@ export async function addTechnicianAbsence(data: {
   reason: string
   notes?: string
 }) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertTechnicianInCompany(supabase, data.technician_id, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { error } = await supabase.from("technician_absences").insert({
     ...data,
@@ -172,7 +246,21 @@ export async function addTechnicianAbsence(data: {
 }
 
 export async function updateAbsenceStatus(absenceId: string, status: "approved" | "rejected") {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+  if (profile.role !== "company_admin" && profile.role !== "global_admin") {
+    return { success: false, error: "No autorizado" }
+  }
+
+  const { data: absence } = await supabase
+    .from("technician_absences")
+    .select("id, technician_id")
+    .eq("id", absenceId)
+    .single()
+  if (!absence) return { success: false, error: "No autorizado" }
+
+  const belongsToCompany = await assertTechnicianInCompany(supabase, absence.technician_id, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { error } = await supabase.from("technician_absences").update({ status }).eq("id", absenceId)
 
@@ -185,7 +273,11 @@ export async function updateAbsenceStatus(absenceId: string, status: "approved" 
 }
 
 export async function getTechnicianPerformance(technicianId: string) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertTechnicianInCompany(supabase, technicianId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { data, error } = await supabase
     .from("technician_performance")

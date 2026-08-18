@@ -51,8 +51,44 @@ export interface ClientLocationService {
   is_active: boolean
 }
 
-export async function getClientLocations(clientId: string) {
+async function getAuthedProfile() {
   const supabase = await createClient()
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return { supabase, profile: null }
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", user.id)
+    .single()
+
+  return { supabase, profile }
+}
+
+async function assertClientInCompany(supabase: Awaited<ReturnType<typeof createClient>>, clientId: string, companyId: string) {
+  const { data: client } = await supabase.from("clients").select("id").eq("id", clientId).eq("company_id", companyId).single()
+  return !!client
+}
+
+async function assertLocationInCompany(supabase: Awaited<ReturnType<typeof createClient>>, locationId: string, companyId: string) {
+  const { data: location } = await supabase
+    .from("client_locations")
+    .select("id, client_id, clients!inner(company_id)")
+    .eq("id", locationId)
+    .eq("clients.company_id", companyId)
+    .single()
+  return !!location
+}
+
+export async function getClientLocations(clientId: string) {
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertClientInCompany(supabase, clientId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { data, error } = await supabase
     .from("client_locations")
@@ -73,7 +109,11 @@ export async function getClientLocations(clientId: string) {
  * Lightweight version for select/combobox — only returns id + location_name.
  */
 export async function getClientLocationsForSelect(clientId: string) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertClientInCompany(supabase, clientId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { data, error } = await supabase
     .from("client_locations")
@@ -91,7 +131,11 @@ export async function getClientLocationsForSelect(clientId: string) {
 }
 
 export async function getClientLocation(locationId: string) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertLocationInCompany(supabase, locationId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { data, error } = await supabase.from("client_locations").select("*").eq("id", locationId).single()
 
@@ -103,8 +147,12 @@ export async function getClientLocation(locationId: string) {
   return { success: true, data }
 }
 
-export async function createClientLocation(locationData: Partial<ClientLocation> & { services?: string[] }) {
-  const supabase = await createClient()
+export async function createClientLocation(locationData: Partial<ClientLocation> & { client_id: string; services?: string[] }) {
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertClientInCompany(supabase, locationData.client_id, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   // Extract services from locationData
   const { services, ...locationFields } = locationData
@@ -141,7 +189,11 @@ export async function createClientLocation(locationData: Partial<ClientLocation>
 }
 
 export async function updateClientLocation(locationId: string, locationData: Partial<ClientLocation>) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertLocationInCompany(supabase, locationId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { data, error } = await supabase
     .from("client_locations")
@@ -160,7 +212,11 @@ export async function updateClientLocation(locationId: string, locationData: Par
 }
 
 export async function deleteClientLocation(locationId: string) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertLocationInCompany(supabase, locationId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { error } = await supabase.from("client_locations").update({ is_active: false }).eq("id", locationId)
 
@@ -175,7 +231,11 @@ export async function deleteClientLocation(locationId: string) {
 
 // Áreas por sede
 export async function getLocationAreas(locationId: string) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertLocationInCompany(supabase, locationId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { data, error } = await supabase
     .from("client_location_areas")
@@ -192,8 +252,12 @@ export async function getLocationAreas(locationId: string) {
   return { success: true, data }
 }
 
-export async function createLocationArea(areaData: Partial<ClientLocationArea>) {
-  const supabase = await createClient()
+export async function createLocationArea(areaData: Partial<ClientLocationArea> & { location_id: string }) {
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertLocationInCompany(supabase, areaData.location_id, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { data, error } = await supabase.from("client_location_areas").insert([areaData]).select().single()
 
@@ -207,7 +271,18 @@ export async function createLocationArea(areaData: Partial<ClientLocationArea>) 
 }
 
 export async function deleteLocationArea(areaId: string) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const { data: area } = await supabase
+    .from("client_location_areas")
+    .select("id, location_id")
+    .eq("id", areaId)
+    .single()
+  if (!area) return { success: false, error: "No autorizado" }
+
+  const belongsToCompany = await assertLocationInCompany(supabase, area.location_id, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { error } = await supabase.from("client_location_areas").update({ is_active: false }).eq("id", areaId)
 
@@ -221,7 +296,11 @@ export async function deleteLocationArea(areaId: string) {
 }
 
 export async function getLocationServices(locationId: string) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertLocationInCompany(supabase, locationId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   const { data, error } = await supabase
     .from("client_location_services")
@@ -238,7 +317,11 @@ export async function getLocationServices(locationId: string) {
 }
 
 export async function updateLocationServices(locationId: string, services: string[]) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado" }
+
+  const belongsToCompany = await assertLocationInCompany(supabase, locationId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
   // First, deactivate all existing services for this location
   await supabase.from("client_location_services").update({ is_active: false }).eq("location_id", locationId)
@@ -286,7 +369,11 @@ export interface LocationServiceSummaryItem {
 }
 
 export async function getLocationServiceSummary(locationId: string): Promise<{ success: boolean; data: LocationServiceSummaryItem[] }> {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, data: [] }
+
+  const belongsToCompany = await assertLocationInCompany(supabase, locationId, profile.company_id)
+  if (!belongsToCompany) return { success: false, data: [] }
 
   const [devicesRes, areaServicesRes] = await Promise.all([
     supabase
@@ -340,7 +427,11 @@ export async function getLocationServiceSummary(locationId: string): Promise<{ s
 }
 
 export async function getLocationZones(locationId: string) {
-  const supabase = await createClient()
+  const { supabase, profile } = await getAuthedProfile()
+  if (!profile?.company_id) return { success: false, error: "No autenticado", data: [] }
+
+  const belongsToCompany = await assertLocationInCompany(supabase, locationId, profile.company_id)
+  if (!belongsToCompany) return { success: false, error: "No autorizado", data: [] }
 
   const { data, error } = await supabase
     .from("client_location_devices")

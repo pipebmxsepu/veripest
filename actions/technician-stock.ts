@@ -25,11 +25,37 @@ export interface TechnicianStockSummary {
   items: TechnicianStockItem[]
 }
 
+async function getAuthedProfile(supabase: Awaited<ReturnType<typeof createClient>>) {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return null
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", user.id)
+    .single()
+
+  return profile?.company_id ? profile : null
+}
+
 // Get stock summary for a specific technician
 export async function getTechnicianStock(technicianId: string): Promise<TechnicianStockSummary | null> {
   const supabase = await createClient()
 
   try {
+    const profile = await getAuthedProfile(supabase)
+    if (!profile) return null
+
+    const { data: technicianInCompany } = await supabase
+      .from("user_profiles")
+      .select("id")
+      .eq("id", technicianId)
+      .eq("company_id", profile.company_id)
+      .single()
+    if (!technicianInCompany) return null
+
     // Get technician's warehouse
     const { data: warehouse } = await supabase
       .from("technician_warehouses")
@@ -135,11 +161,15 @@ export async function getAllTechniciansStock(): Promise<TechnicianStockSummary[]
   const supabase = await createClient()
 
   try {
+    const profile = await getAuthedProfile(supabase)
+    if (!profile) return []
+
     const { data: technicians } = await supabase
       .from("user_profiles")
       .select("id")
       .eq("role", "technician")
       .eq("is_active", true)
+      .eq("company_id", profile.company_id)
 
     if (!technicians) {
       return []
@@ -173,6 +203,17 @@ export async function predictTechnicianStockNeeds(
   const supabase = await createClient()
 
   try {
+    const profile = await getAuthedProfile(supabase)
+    if (!profile) return { needs: [], totalServices: 0 }
+
+    const { data: technicianInCompany } = await supabase
+      .from("user_profiles")
+      .select("id")
+      .eq("id", technicianId)
+      .eq("company_id", profile.company_id)
+      .single()
+    if (!technicianInCompany) return { needs: [], totalServices: 0 }
+
     // Get upcoming services for this technician
     const futureDate = new Date()
     futureDate.setDate(futureDate.getDate() + daysAhead)

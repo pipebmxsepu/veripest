@@ -23,6 +23,55 @@ export async function checkTechnicianAvailability(
 ): Promise<AvailabilityCheck> {
   const supabase = await createClient()
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) {
+    return {
+      available: false,
+      worksThatDay: false,
+      timeInSchedule: false,
+      inLunchBreak: false,
+      schedule: null,
+      message: "No autenticado",
+    }
+  }
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", user.id)
+    .single()
+
+  if (!profile?.company_id) {
+    return {
+      available: false,
+      worksThatDay: false,
+      timeInSchedule: false,
+      inLunchBreak: false,
+      schedule: null,
+      message: "No se encontró la empresa",
+    }
+  }
+
+  const { data: technician } = await supabase
+    .from("user_profiles")
+    .select("id")
+    .eq("id", technicianId)
+    .eq("company_id", profile.company_id)
+    .single()
+
+  if (!technician) {
+    return {
+      available: false,
+      worksThatDay: false,
+      timeInSchedule: false,
+      inLunchBreak: false,
+      schedule: null,
+      message: "No autorizado",
+    }
+  }
+
   const { data: schedule } = await supabase
     .from("work_schedules")
     .select("*")

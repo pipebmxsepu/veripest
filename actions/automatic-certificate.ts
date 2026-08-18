@@ -19,6 +19,29 @@ export async function generateCertificateAutomatically(
   const supabase = await createClient()
 
   try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) return { success: false, error: "No autenticado" }
+
+    const { data: profile } = await supabase
+      .from("user_profiles")
+      .select("company_id, role")
+      .eq("id", user.id)
+      .single()
+
+    if (!profile?.company_id) return { success: false, error: "No se encontró la empresa" }
+
+    // Verify the execution belongs to the caller's company via its scheduled service
+    const { data: executionOwnership } = await supabase
+      .from("service_executions")
+      .select("id, scheduled_services!inner(company_id)")
+      .eq("id", executionId)
+      .eq("scheduled_services.company_id", profile.company_id)
+      .single()
+
+    if (!executionOwnership) return { success: false, error: "No autorizado" }
+
     console.log("[v0] Starting automatic certificate generation for execution:", executionId)
 
     // Check if certificate already exists
@@ -184,6 +207,26 @@ export async function generatePendingCertificates(): Promise<{
   const supabase = await createClient()
 
   try {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser()
+    if (!user) return { success: false, generated: 0, errors: 0 }
+
+    const { data: profile } = await supabase
+      .from("user_profiles")
+      .select("company_id, role")
+      .eq("id", user.id)
+      .single()
+
+    // System/batch task (no existing call sites found) — gated to global_admin.
+    // NOTE: because generateCertificateAutomatically now enforces per-company
+    // ownership, this will only actually generate certificates for executions
+    // that belong to the caller's own company; a true cross-company scheduled
+    // job would need to run with a service-role client instead of a user session.
+    if (!profile?.company_id || profile.role !== "global_admin") {
+      return { success: false, generated: 0, errors: 0 }
+    }
+
     // Find completed executions without certificates
     const { data: pendingExecutions } = await supabase
       .from("service_executions")

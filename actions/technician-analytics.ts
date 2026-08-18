@@ -2,8 +2,36 @@
 
 import { createClient } from "@/lib/supabase/server"
 
+async function assertTechnicianAccess(supabase: Awaited<ReturnType<typeof createClient>>, technicianId: string) {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return false
+
+  const { data: profile } = await supabase
+    .from("user_profiles")
+    .select("company_id, role")
+    .eq("id", user.id)
+    .single()
+
+  if (!profile?.company_id) return false
+
+  const { data: technician } = await supabase
+    .from("user_profiles")
+    .select("id")
+    .eq("id", technicianId)
+    .eq("company_id", profile.company_id)
+    .single()
+
+  return !!technician
+}
+
 export async function getTechnicianServiceHistory(technicianId: string, limit = 20) {
   const supabase = await createClient()
+
+  if (!(await assertTechnicianAccess(supabase, technicianId))) {
+    return { success: false, error: "No autorizado" }
+  }
 
   const { data, error } = await supabase
     .from("service_execution")
@@ -36,6 +64,10 @@ export async function getTechnicianServiceHistory(technicianId: string, limit = 
 
 export async function getTechnicianEfficiencyMetrics(technicianId: string) {
   const supabase = await createClient()
+
+  if (!(await assertTechnicianAccess(supabase, technicianId))) {
+    return { success: false, error: "No autorizado" }
+  }
 
   const { data: services, error } = await supabase
     .from("service_execution")
@@ -107,6 +139,10 @@ export async function getTechnicianEfficiencyMetrics(technicianId: string) {
 
 export async function getTechnicianProfitabilityMetrics(technicianId: string) {
   const supabase = await createClient()
+
+  if (!(await assertTechnicianAccess(supabase, technicianId))) {
+    return { success: false, error: "No autorizado" }
+  }
 
   // Obtener servicios completados con sus ingresos
   const { data: services, error } = await supabase
@@ -189,6 +225,10 @@ export async function getTechnicianProfitabilityMetrics(technicianId: string) {
 
 export async function getTechnicianProductivityTrend(technicianId: string, months = 6) {
   const supabase = await createClient()
+
+  if (!(await assertTechnicianAccess(supabase, technicianId))) {
+    return { success: false, error: "No autorizado" }
+  }
 
   const startDate = new Date()
   startDate.setMonth(startDate.getMonth() - months)
