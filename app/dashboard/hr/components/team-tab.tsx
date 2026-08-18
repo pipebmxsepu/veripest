@@ -87,6 +87,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
   const [searchTerm, setSearchTerm] = useState("")
   const [debouncedSearch, setDebouncedSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState("all")
+  const [roleFilter, setRoleFilter] = useState("all")
 
   const [currentPage, setCurrentPage] = useState(1)
 
@@ -140,6 +141,19 @@ export function TeamTab({ companyId }: TeamTabProps) {
         }
         if (statusFilter === "active") filtered = filtered.filter((t) => t.is_active)
         if (statusFilter === "inactive") filtered = filtered.filter((t) => !t.is_active)
+        if (roleFilter === "admin") filtered = filtered.filter((t) => t.role !== "technician")
+        if (roleFilter === "technician") filtered = filtered.filter((t) => t.role === "technician")
+
+        // Agrupados: administrativos primero, tecnicos despues -- antes
+        // quedaban mezclados en el orden que devolvia la consulta, dificil
+        // de escanear visualmente cuando el equipo tiene ambos tipos.
+        filtered = [...filtered].sort((a, b) => {
+          const aIsTech = a.role === "technician" ? 1 : 0
+          const bIsTech = b.role === "technician" ? 1 : 0
+          if (aIsTech !== bIsTech) return aIsTech - bIsTech
+          return (a.full_name || "").localeCompare(b.full_name || "")
+        })
+
         setTechnicians(filtered)
       }
 
@@ -159,7 +173,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
       setDataLoading(false)
       setLoading(false)
     }
-  }, [debouncedSearch, statusFilter])
+  }, [debouncedSearch, statusFilter, roleFilter])
 
   useEffect(() => {
     fetchData()
@@ -167,7 +181,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
 
   useEffect(() => {
     setCurrentPage(1)
-  }, [debouncedSearch, statusFilter])
+  }, [debouncedSearch, statusFilter, roleFilter])
 
   const paginatedTechnicians = technicians.slice(
     (currentPage - 1) * PAGE_SIZE,
@@ -375,6 +389,14 @@ export function TeamTab({ companyId }: TeamTabProps) {
           )}
         </div>
         <div className="flex items-center gap-2">
+          <Select value={roleFilter} onValueChange={setRoleFilter}>
+            <SelectTrigger className="w-[150px] h-9"><SelectValue placeholder="Rol" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos los roles</SelectItem>
+              <SelectItem value="admin">Administrativos</SelectItem>
+              <SelectItem value="technician">Técnicos</SelectItem>
+            </SelectContent>
+          </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
             <SelectTrigger className="w-[130px] h-9"><SelectValue placeholder="Estado" /></SelectTrigger>
             <SelectContent>
@@ -411,15 +433,27 @@ export function TeamTab({ companyId }: TeamTabProps) {
         </div>
       ) : (
         <div className="space-y-2">
-          {paginatedTechnicians.map((tech) => {
+          {paginatedTechnicians.map((tech, i) => {
             const scheduleSummary = getScheduleSummary(tech.id)
             const dayLabels = getDayLabels(tech.id)
+            const isTechnician = tech.role === "technician"
+            // Encabezado de seccion solo cuando el rol cambia respecto al
+            // anterior -- con la lista ya ordenada (administrativos primero),
+            // esto separa el listado en 2 grupos visuales sin romper la
+            // paginacion existente.
+            const prevIsTechnician = i > 0 ? paginatedTechnicians[i - 1].role === "technician" : null
+            const showSectionHeader = prevIsTechnician === null || prevIsTechnician !== isTechnician
 
             return (
-              <div
-                key={tech.id}
-                className="rounded-xl border border-border bg-card hover:bg-muted/30 transition-colors overflow-hidden"
-              >
+              <div key={tech.id}>
+                {showSectionHeader && (
+                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide px-1 pt-2 pb-1 first:pt-0">
+                    {isTechnician ? "Técnicos" : "Administrativos"}
+                  </p>
+                )}
+                <div
+                  className="rounded-xl border border-border bg-card hover:bg-muted/30 transition-colors overflow-hidden"
+                >
                 <div className="flex items-center gap-4 p-3">
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
@@ -510,6 +544,7 @@ export function TeamTab({ companyId }: TeamTabProps) {
                     </Button>
                   </div>
                 </div>
+              </div>
               </div>
             )
           })}
