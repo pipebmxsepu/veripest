@@ -272,6 +272,15 @@ export async function updateAbsenceStatus(absenceId: string, status: "approved" 
   return { success: true }
 }
 
+// Calcula el desempeno directamente desde scheduled_services (todo el
+// historico, no un periodo especifico) -- antes esta funcion leia de la
+// tabla technician_performance, que tiene columnas completamente distintas
+// a las que espera la UI (total_services_completed en vez de
+// total_services, sin cancelled_services ni last_service_date en absoluto)
+// y ademas guarda un bucket por mes via trigger, asi que un tecnico con
+// servicios en varios meses tendria varias filas para un .single(). El
+// resultado era que el tecnico aparecia con 0 servicios en RRHH aunque
+// tuviera servicios completados reales.
 export async function getTechnicianPerformance(technicianId: string) {
   const { supabase, profile } = await getAuthedProfile()
   if (!profile?.company_id) return { success: false, error: "No autenticado" }
@@ -279,15 +288,44 @@ export async function getTechnicianPerformance(technicianId: string) {
   const belongsToCompany = await assertTechnicianInCompany(supabase, technicianId, profile.company_id)
   if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
-  const { data, error } = await supabase
-    .from("technician_performance")
-    .select("*")
+  const { data: services, error } = await supabase
+    .from("scheduled_services")
+    .select("status, service_price, scheduled_date, started_at, completed_at")
     .eq("technician_id", technicianId)
-    .single()
+    .eq("company_id", profile.company_id)
 
-  if (error && error.code !== "PGRST116") {
+  if (error) {
     return { success: false, error: error.message }
   }
 
-  return { success: true, data: data || null }
+  if (!services || services.length === 0) {
+    return { success: true, data: null }
+  }
+
+  const completed = services.filter((s) => s.status === "completed")
+  const cancelled = services.filter((s) => s.status === "cancelled")
+
+  const durations = completed
+    .filter((s) => s.started_at && s.completed_at)
+    .map((s) => (new Date(s.completed_at!).getTime() - new Date(s.started_at!).getTime()) / 60000)
+    .filter((mins) => mins > 0)
+
+  const lastServiceDate = completed
+    .map((s) => s.scheduled_date)
+    .filter(Boolean)
+    .sort()
+    .at(-1)
+
+  return {
+    success: true,
+    data: {
+      total_services: services.length,
+      completed_services: completed.length,
+      cancelled_services: cancelled.length,
+      total_revenue: completed.reduce((sum, s) => sum + (Number(s.service_price) || 0), 0),
+      average_service_time: durations.length > 0 ? durations.reduce((a, b) => a + b, 0) / durations.length : null,
+      last_service_date: lastServiceDate || null,
+      average_rating: null,
+    },
+  }
 }
