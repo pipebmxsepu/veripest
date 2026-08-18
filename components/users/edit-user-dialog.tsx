@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { Loader2Icon, UserIcon } from "lucide-react"
+import { Loader2Icon, UserIcon, EyeIcon, EyeOffIcon } from "lucide-react"
 import type { UserWithDetails } from "@/types/users"
 
 interface Company { id: string; name: string; status: string }
@@ -26,14 +26,18 @@ export function EditUserDialog({ user, companies, isOpen, onOpenChange, onUpdate
   const [role, setRole] = useState(user?.role || "company_admin")
   const [isActive, setIsActive] = useState(user?.is_active ?? true)
   const [companyId, setCompanyId] = useState(user?.company_id || "")
+  const [password, setPassword] = useState("")
+  const [showPassword, setShowPassword] = useState(false)
 
   useEffect(() => {
     if (user) {
       setRole(user.role)
       setIsActive(user.is_active)
       setCompanyId(user.company_id || "")
+      setPassword("")
+      setShowPassword(false)
     }
-  }, [user])
+  }, [user, isOpen])
 
   if (!user) return null
 
@@ -120,6 +124,30 @@ export function EditUserDialog({ user, companies, isOpen, onOpenChange, onUpdate
                 </Select>
               </div>
             )}
+
+            <div className="grid gap-2">
+              <Label className="text-xs font-medium">Nueva contraseña</Label>
+              <div className="relative">
+                <Input
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Dejar en blanco para no cambiarla"
+                  className="h-9 pr-9"
+                  autoComplete="new-password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  tabIndex={-1}
+                >
+                  {showPassword ? <EyeOffIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
+                </button>
+              </div>
+              <p className="text-[11px] text-muted-foreground">Mínimo 6 caracteres. Solo se cambia si escribes algo aquí.</p>
+            </div>
           </div>
 
           <DialogFooter>

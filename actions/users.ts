@@ -384,6 +384,7 @@ export async function updateUser(formData: FormData): Promise<UserActionResult> 
     const phone = formData.get("phone") as string
     const role = formData.get("role") as string
     const is_active = formData.get("is_active") === "true"
+    const password = formData.get("password") as string | null
 
     if (!userId) {
       return { success: false, message: "ID de usuario requerido." }
@@ -392,6 +393,23 @@ export async function updateUser(formData: FormData): Promise<UserActionResult> 
     const authCheck = await checkCanEditUser(userId, role)
     if (!authCheck.success) {
       return authCheck
+    }
+
+    if (password && password.trim()) {
+      if (password.trim().length < 6) {
+        return { success: false, message: "La contraseña debe tener al menos 6 caracteres." }
+      }
+      const adminClient = createAdminClient()
+      if (!adminClient) {
+        return { success: false, message: "Función no disponible. Configure SUPABASE_SERVICE_ROLE_KEY." }
+      }
+      const { error: passwordError } = await adminClient.auth.admin.updateUserById(userId, {
+        password: password.trim(),
+      })
+      if (passwordError) {
+        console.error("Error updating password:", passwordError)
+        return { success: false, message: "Error al actualizar la contraseña." }
+      }
     }
 
     const supabase = await createClient()
@@ -405,7 +423,7 @@ export async function updateUser(formData: FormData): Promise<UserActionResult> 
         is_active,
       })
       .eq("id", userId)
-      .select("full_name, email, company_id")
+      .select("full_name, company_id")
       .single()
 
     if (error) {
