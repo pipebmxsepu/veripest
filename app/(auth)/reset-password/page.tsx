@@ -36,8 +36,17 @@ export default function ResetPasswordPage() {
       e.preventDefault()
       setError(null)
 
+      // Debe coincidir con la politica real configurada en Supabase (Auth >
+      // Email > Password requirements: mayuscula, minuscula y digito) --
+      // antes solo se validaba el largo aca, asi que una contraseña de 6
+      // caracteres sin numero pasaba la validacion del formulario pero
+      // Supabase la rechazaba igual con un error generico (422).
       if (password.length < 6) {
         setError("La contraseña debe tener al menos 6 caracteres")
+        return
+      }
+      if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/[0-9]/.test(password)) {
+        setError("La contraseña debe incluir al menos una mayúscula, una minúscula y un número")
         return
       }
       if (password !== confirmPassword) {
@@ -51,7 +60,7 @@ export default function ResetPasswordPage() {
       setIsLoading(false)
 
       if (updateError) {
-        setError("No se pudo actualizar la contraseña. Solicita un nuevo link e inténtalo de nuevo.")
+        setError(updateError.message || "No se pudo actualizar la contraseña. Solicita un nuevo link e inténtalo de nuevo.")
         return
       }
 
@@ -143,6 +152,9 @@ export default function ResetPasswordPage() {
                     {showPassword ? <EyeOffIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
                   </Button>
                 </div>
+                <p className="text-xs text-gray-400">
+                  Mínimo 6 caracteres, con al menos una mayúscula, una minúscula y un número.
+                </p>
               </div>
 
               <div className="space-y-2">
