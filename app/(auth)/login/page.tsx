@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { EyeIcon, EyeOffIcon, LoaderIcon, AlertCircleIcon } from "lucide-react"
 import Image from "next/image"
+import Link from "next/link"
 import { useState, useCallback, useEffect, use } from "react"
 import { useAuthForm } from "@/hooks/use-auth-form"
 import { useToast } from "@/components/ui/use-toast"
@@ -23,20 +24,24 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
 
   const { formData, errors, isLoading, updateField, validateField, handleSubmit } = useAuthForm()
 
-  // Mostrar toast de logout y limpiar URL
+  // Mostrar toast segun el mensaje que traiga la URL (logout, cambio de
+  // contraseña exitoso, link de recuperacion vencido, etc.) y limpiar la URL.
   useEffect(() => {
-    if (searchParams?.message?.includes("cerrada")) {
-      toast({
-        title: "¡Hasta luego!",
-        description: "Tu sesión ha sido cerrada correctamente",
-        duration: 3000,
-      })
+    const message = searchParams?.message
+    if (!message) return
 
-      // Limpiar URL después de mostrar el toast
-      setTimeout(() => {
-        router.replace("/login")
-      }, 100)
+    if (message.includes("cerrada")) {
+      toast({ title: "¡Hasta luego!", description: "Tu sesión ha sido cerrada correctamente", duration: 3000 })
+    } else if (message.includes("inválido") || message.includes("expirado")) {
+      toast({ title: "Link no válido", description: message, variant: "destructive", duration: 5000 })
+    } else {
+      toast({ title: "Listo", description: message, duration: 4000 })
     }
+
+    // Limpiar URL después de mostrar el toast
+    setTimeout(() => {
+      router.replace("/login")
+    }, 100)
   }, [searchParams, toast, router])
 
   const togglePasswordVisibility = useCallback(() => {
@@ -227,9 +232,18 @@ function LoginForm({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor={passwordId} className="text-gray-700 text-base font-medium">
-            Contraseña
-          </Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor={passwordId} className="text-gray-700 text-base font-medium">
+              Contraseña
+            </Label>
+            <Link
+              href="/forgot-password"
+              className="text-sm text-[#2c3e50] hover:text-[#1b263b] font-medium underline-offset-4 hover:underline"
+              tabIndex={isLoading ? -1 : 0}
+            >
+              ¿Olvidaste tu contraseña?
+            </Link>
+          </div>
           <div className="relative">
             <Input
               id={passwordId}
@@ -287,7 +301,7 @@ function LoginForm({
 
       <div className="pt-4">
         <p className="text-base text-gray-500">
-          ¿Problemas para acceder?{" "}
+          ¿No tienes acceso a tu correo?{" "}
           <button
             type="button"
             className="text-[#2c3e50] hover:text-[#1b263b] font-medium underline-offset-4 hover:underline focus:underline focus:outline-none"

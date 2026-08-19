@@ -40,6 +40,22 @@ export async function middleware(request: NextRequest) {
     return supabaseResponse
   }
 
+  // Recuperacion de contraseña -- /forgot-password se visita sin sesion
+  // (por definicion). /reset-password tambien queda fuera del gate de "no
+  // user -> /login": llega con la sesion de recuperacion recien creada por
+  // /auth/callback, pero si esa sesion ya no existe (link vencido/usado) la
+  // pagina misma muestra el estado de error, en vez de que el middleware la
+  // mande a /login silenciosamente antes de que el usuario entienda por que.
+  if (pathname === "/forgot-password" || pathname === "/reset-password") {
+    return supabaseResponse
+  }
+
+  // /auth/callback intercambia el codigo del link por una sesion -- no
+  // puede exigir una sesion previa, es justo el paso que la crea.
+  if (pathname.startsWith("/auth/callback")) {
+    return supabaseResponse
+  }
+
   // Unauthenticated users → login
   if (!user) {
     const url = request.nextUrl.clone()
