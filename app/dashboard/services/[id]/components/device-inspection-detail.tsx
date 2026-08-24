@@ -136,7 +136,6 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingDeviceId, setEditingDeviceId] = useState<string | null>(null)
   const [editData, setEditData] = useState<Record<string, unknown>>({})
-  const [editStatus, setEditStatus] = useState<string>("ok")
   const [saving, setSaving] = useState(false)
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [editMeta, setEditMeta] = useState<{ deviceName: string; deviceNumber: string | number; zone?: string } | null>(null)
@@ -234,7 +233,6 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
 
     setEditingId(inspection.id)
     setEditingDeviceId(null)
-    setEditStatus(inspection.status === "inspected" ? "ok" : inspection.status ?? "ok")
     setEditMeta({
       deviceName,
       deviceNumber: isAreaTreatment ? "A" : device?.device_number ?? "—",
@@ -251,7 +249,6 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
   function openEditUninspected(device: any) {
     setEditingId(null)
     setEditingDeviceId(device.id)
-    setEditStatus("ok")
     const deviceName = device.device_name ?? device.device_types?.name ?? "Dispositivo"
     setEditMeta({
       deviceName,
@@ -277,7 +274,10 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
         ? Number(editData.gramos_cebo_1 ?? 0) + Number(editData.gramos_cebo_2 ?? 0)
         : undefined,
       units_consumed: editData.repone_unidad === true ? 1 : editData.repone_unidad === false ? 0 : undefined,
-      status: editStatus,
+      // El estado (ok/dañado/atencion) se deriva de los campos del formulario
+      // (visualStatusOf), no se elige a mano -- si el admin esta guardando
+      // datos para esta unidad, ya esta inspeccionada.
+      status: "ok",
     }
     const res = editingId
       ? await updateDeviceInspectionAdmin(editingId, payload)
@@ -428,21 +428,6 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
           </div>
 
           <div className="space-y-4 p-5">
-            <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">Estado de la inspección</Label>
-              <select
-                className="w-full border rounded-md px-3 py-2 text-sm bg-background"
-                value={editStatus}
-                onChange={(e) => setEditStatus(e.target.value)}
-              >
-                <option value="ok">Inspeccionado</option>
-                <option value="skipped">Omitido</option>
-                <option value="pending">Pendiente</option>
-              </select>
-            </div>
-
-            <Separator />
-
             {loadingSchema ? (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />

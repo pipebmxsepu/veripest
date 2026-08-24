@@ -28,6 +28,7 @@ interface RegisterPaymentModalProps {
   existingIncome?: {
     id: string
     document_type?: string | null
+    tax_exempt?: boolean | null
     invoice_number?: string | null
     amount?: number | null
     amount_paid?: number | null
@@ -38,6 +39,8 @@ interface RegisterPaymentModalProps {
     payment_reference?: string | null
   } | null
 }
+
+const IVA_RATE = 0.19
 
 const DOC_TYPES = [
   { value: "factura", label: "Factura" },
@@ -50,6 +53,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
 
   // Document section
   const [docType,       setDocType]       = useState<"factura" | "boleta" | "none">("factura")
+  const [taxExempt,     setTaxExempt]     = useState(false)
   const [folioNumber,   setFolioNumber]   = useState("")
   const [issueDate,     setIssueDate]     = useState(format(new Date(), "yyyy-MM-dd"))
   const [dueDate,       setDueDate]       = useState("")
@@ -73,6 +77,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
 
       if (existingIncome) {
         setDocType((existingIncome.document_type as "factura" | "boleta" | "none") || "factura")
+        setTaxExempt(!!existingIncome.tax_exempt)
         setFolioNumber(existingIncome.invoice_number ?? "")
         setAmount(existingIncome.amount?.toString() ?? service.service_price?.toString() ?? "")
         setDueDate(existingIncome.due_date ?? "")
@@ -83,6 +88,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
         setPayReference(existingIncome.payment_reference ?? "")
       } else {
         setDocType("factura")
+        setTaxExempt(false)
         setFolioNumber("")
         setAmount(service.service_price?.toString() ?? "")
         setDueDate("")
@@ -97,6 +103,16 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
       setReceiptFile(null)
     }
   }, [open, service.service_price, existingIncome])
+
+  // Sin documento tributario todavia no hay ingreso confirmado -- el estado
+  // de pago queda fijo en "Pendiente" hasta que se elija factura o boleta.
+  useEffect(() => {
+    if (docType === "none") setPayStatus("pending")
+  }, [docType])
+
+  const amountNum = Number(amount) || 0
+  const netAmount = taxExempt ? amountNum : Math.round(amountNum / (1 + IVA_RATE))
+  const ivaAmount = taxExempt ? 0 : amountNum - netAmount
 
   const needsReference = ["transferencia", "cheque", "tarjeta", "transfer", "card", "check"].some(
     (k) => payMethod.toLowerCase().includes(k)
@@ -136,6 +152,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
           amount: Number(amount),
           amount_paid: resolvedAmountPaid,
           document_type: docType,
+          tax_exempt: taxExempt,
           invoice_number: folioNumber || undefined,
           due_date: dueDate || undefined,
           payment_status: payStatus,
@@ -152,6 +169,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
       fd.append("client_id",        service.client_id)
       fd.append("amount",           amount)
       fd.append("document_type",    docType)
+      fd.append("tax_exempt",       String(taxExempt))
       fd.append("payment_status",   payStatus)
       if (folioNumber)   fd.append("invoice_number",    folioNumber)
       if (dueDate)       fd.append("due_date",           dueDate)
@@ -268,6 +286,25 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
                   </div>
                 </div>
 
+                <div className="flex items-center justify-between gap-3 border rounded-lg p-3 bg-muted/30">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="tax-exempt"
+                      checked={taxExempt}
+                      onChange={(e) => setTaxExempt(e.target.checked)}
+                      className="rounded border-gray-300"
+                    />
+                    <Label htmlFor="tax-exempt" className="text-sm cursor-pointer">Exenta de IVA</Label>
+                  </div>
+                  {!taxExempt && amountNum > 0 && (
+                    <div className="text-xs text-muted-foreground text-right">
+                      <p>Neto: ${netAmount.toLocaleString("es-CL")}</p>
+                      <p>IVA (19%): ${ivaAmount.toLocaleString("es-CL")}</p>
+                    </div>
+                  )}
+                </div>
+
                 <div>
                   <Label className="text-xs text-muted-foreground flex items-center gap-1.5 mb-1.5">
                     <FileText className="h-3.5 w-3.5" />
@@ -300,7 +337,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
 
             {docType === "none" && (
               <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-sm text-amber-800">
-                Se registrará el pago sin documento tributario. Puedes asociar uno después editando este registro.
+                Se registrará sin documento tributario, con estado de pago <strong>Pendiente</strong>. Puedes asociar un documento y marcarlo pagado después editando este registro.
               </div>
             )}
 
@@ -317,26 +354,32 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
           <div className="space-y-4">
             <div>
               <Label className="text-xs text-muted-foreground mb-2 block">Estado del pago</Label>
-              <RadioGroup value={payStatus} onValueChange={(v) => setPayStatus(v as "pending" | "paid" | "partial")} className="grid grid-cols-3 gap-2">
-                {[
-                  { value: "pending", label: "Pendiente" },
-                  { value: "partial", label: "Abono parcial" },
-                  { value: "paid",    label: "Pagado" },
-                ].map((opt) => (
-                  <Label
-                    key={opt.value}
-                    htmlFor={`pay-${opt.value}`}
-                    className={`flex items-center gap-2 border rounded-lg p-3 cursor-pointer transition-all ${
-                      payStatus === opt.value
-                        ? "border-[#2c3e50] bg-[#2c3e50]/5"
-                        : "border-border hover:border-muted-foreground"
-                    }`}
-                  >
-                    <RadioGroupItem value={opt.value} id={`pay-${opt.value}`} />
-                    <span className="text-sm font-medium">{opt.label}</span>
-                  </Label>
-                ))}
-              </RadioGroup>
+              {docType === "none" ? (
+                <p className="text-sm bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-800">
+                  Sin documento tributario el estado queda fijo en <strong>Pendiente</strong>. Elige factura o boleta para poder marcarlo pagado.
+                </p>
+              ) : (
+                <RadioGroup value={payStatus} onValueChange={(v) => setPayStatus(v as "pending" | "paid" | "partial")} className="grid grid-cols-3 gap-2">
+                  {[
+                    { value: "pending", label: "Pendiente" },
+                    { value: "partial", label: "Abono parcial" },
+                    { value: "paid",    label: "Pagado" },
+                  ].map((opt) => (
+                    <Label
+                      key={opt.value}
+                      htmlFor={`pay-${opt.value}`}
+                      className={`flex items-center gap-2 border rounded-lg p-3 cursor-pointer transition-all ${
+                        payStatus === opt.value
+                          ? "border-[#2c3e50] bg-[#2c3e50]/5"
+                          : "border-border hover:border-muted-foreground"
+                      }`}
+                    >
+                      <RadioGroupItem value={opt.value} id={`pay-${opt.value}`} />
+                      <span className="text-sm font-medium">{opt.label}</span>
+                    </Label>
+                  ))}
+                </RadioGroup>
+              )}
             </div>
 
             {payStatus === "partial" && (

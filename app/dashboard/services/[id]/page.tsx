@@ -20,7 +20,6 @@ import { CertificatePanel } from "./components/certificate-panel"
 import { RegisterPaymentModal } from "./components/register-payment-modal"
 import { EditServiceInfoSection } from "./components/edit-service-info-section"
 import { EditExecutionSection } from "./components/edit-execution-section"
-import { ServiceCompletionWizard } from "./components/service-completion-wizard"
 import { ServiceInfoCard } from "./components/service-info-card"
 import { ExecutionDetails } from "./components/execution-details"
 import { PricingCard } from "./components/pricing-card"
@@ -51,7 +50,6 @@ export default function ServiceDetailPage() {
   const [deleting, setDeleting] = useState(false)
   const [sendingEmail, setSendingEmail] = useState(false)
   const [validating, setValidating] = useState(false)
-  const [showWizard, setShowWizard] = useState(false)
   const [allServiceTypes, setAllServiceTypes] = useState<{ id: string; name: string; category: string }[]>([])
 
   function startEditing() {
@@ -68,7 +66,7 @@ export default function ServiceDetailPage() {
     if (res.success) {
       toast.success("Servicio validado — completa la certificación")
       await loadData()
-      setShowWizard(true)
+      setActiveDetailTab("certificado")
     } else {
       toast.error(res.error || "Error al validar el servicio")
     }
@@ -178,30 +176,6 @@ export default function ServiceDetailPage() {
   const isPendingValidation = service.status === "pending_validation"
   const isCompleted = service.status === "completed" || service.status === "pending_validation" || service.execution_status === "completed"
 
-  // Antes esto forzaba el wizard de certificacion para CUALQUIER servicio
-  // completed, incluso al volver a abrirlo despues -- ahi solo se ve un
-  // resumen de solo lectura de las inspecciones (#numero, zona, gramos de
-  // cebo), sin plagas controladas, estado del equipo ni forma de editar
-  // nada. La vista de detalle normal (mas abajo) si tiene edicion completa
-  // via DeviceInspectionDetail. El wizard ahora solo aparece cuando se pide
-  // explicitamente: justo despues de validar, o con el boton "Certificado
-  // y envio".
-  if (showWizard) {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="max-w-5xl mx-auto px-4 py-6 md:px-8 md:py-10">
-          <ServiceCompletionWizard
-            service={service}
-            inspections={inspections}
-            income={income}
-            onBack={() => setShowWizard(false)}
-            onServiceUpdated={loadData}
-          />
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6 max-w-5xl mx-auto">
       {/* Header */}
@@ -281,12 +255,11 @@ export default function ServiceDetailPage() {
                   service={{
                     id, execution_id: service.execution_id, technician_id: service.technician_id,
                     special_instructions: service.special_instructions, scheduled_date: service.scheduled_date,
-                    scheduled_time: service.scheduled_time, estimated_duration_minutes: service.estimated_duration_minutes,
-                    service_price: service.service_price, service_categories: service.service_categories ?? [],
+                    scheduled_time: service.scheduled_time,
+                    service_categories: service.service_categories ?? [],
                     all_service_types: allServiceTypes,
                     requires_reminder: (service as any).requires_reminder, reminder_days_before: (service as any).reminder_days_before,
                     reminder_status: (service as any).reminder_status,
-                    pest_species: (service as any).pest_species, infestation_grade: (service as any).infestation_grade,
                   }}
                 />
               ) : (
@@ -334,7 +307,10 @@ export default function ServiceDetailPage() {
                     id, execution_id: service.execution_id, observations: service.observations,
                     recommendations: service.recommendations, work_description: (service as any).work_description,
                     actual_start_time: (service as any).actual_start_time, actual_end_time: (service as any).actual_end_time,
-                    after_photos: (service as any).after_photos, client_contact_email: (service as any).client_contact_email,
+                    execution_start_latitude: (service as any).execution_start_latitude,
+                    execution_start_longitude: (service as any).execution_start_longitude,
+                    after_photos: (service as any).after_photos, photo_captions: (service as any).photo_captions,
+                    client_contact_email: (service as any).client_contact_email,
                     client_name_signed: (service as any).client_name_signed, client_rut: (service as any).client_rut,
                     client_position: (service as any).client_position, representative_email: (service as any).representative_email,
                     client_signature_url: (service as any).client_signature_url,
@@ -392,6 +368,25 @@ export default function ServiceDetailPage() {
                       <span className="text-xs text-muted-foreground">Monto</span>
                       <span className="text-sm font-semibold text-[#2c3e50]">${Number(income.amount).toLocaleString("es-CL")}</span>
                     </div>
+                    {income.document_type !== "none" && (
+                      income.tax_exempt ? (
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">IVA</span>
+                          <span className="text-xs font-medium text-muted-foreground">Exenta</span>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-muted-foreground">Neto</span>
+                            <span className="text-xs font-medium">${Math.round(Number(income.amount) / 1.19).toLocaleString("es-CL")}</span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-muted-foreground">IVA (19%)</span>
+                            <span className="text-xs font-medium">${(Number(income.amount) - Math.round(Number(income.amount) / 1.19)).toLocaleString("es-CL")}</span>
+                          </div>
+                        </>
+                      )
+                    )}
                     {income.payment_status === "partial" && (
                       <div className="flex items-center justify-between">
                         <span className="text-xs text-muted-foreground">Saldo pendiente</span>
@@ -447,7 +442,7 @@ export default function ServiceDetailPage() {
               )}
               {service.status === "completed" && (
                 <Button size="sm" className="w-full bg-[#2c3e50] hover:bg-[#1e293b] text-white gap-1.5"
-                  onClick={() => setShowWizard(true)}>
+                  onClick={() => setActiveDetailTab("certificado")}>
                   <Award className="h-4 w-4" /> Certificado y envío
                 </Button>
               )}

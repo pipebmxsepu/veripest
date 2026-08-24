@@ -45,15 +45,11 @@ interface EditServiceInfoSectionProps {
     special_instructions?: string
     scheduled_date?: string
     scheduled_time?: string
-    estimated_duration_minutes?: number
-    service_price?: number | null
     service_categories?: string[]
     all_service_types?: { id: string; name: string; category: string }[]
     requires_reminder?: boolean
     reminder_days_before?: number | null
     reminder_status?: string | null
-    pest_species?: string | null
-    infestation_grade?: string | null
   }
 }
 
@@ -65,13 +61,9 @@ export function EditServiceInfoSection({ onCancel, onSaved, service }: EditServi
   const [technicianId, setTechnicianId] = useState(service.technician_id ?? "")
   const [scheduledDate, setScheduledDate] = useState(service.scheduled_date ?? "")
   const [scheduledTime, setScheduledTime] = useState(service.scheduled_time?.slice(0, 5) ?? "")
-  const [estimatedDuration, setEstimatedDuration] = useState(service.estimated_duration_minutes?.toString() ?? "")
-  const [servicePrice, setServicePrice] = useState(service.service_price?.toString() ?? "")
   const [specialInstructions, setSpecialInstructions] = useState(service.special_instructions ?? "")
   const [editRequiresReminder, setEditRequiresReminder] = useState(service.requires_reminder ?? false)
   const [editReminderDays, setEditReminderDays] = useState(service.reminder_days_before?.toString() ?? "3")
-  const [pestSpecies, setPestSpecies] = useState(service.pest_species ?? "")
-  const [infestationGrade, setInfestationGrade] = useState(service.infestation_grade ?? "")
 
   const [availabilityCheck, setAvailabilityCheck] = useState<{
     available: boolean
@@ -174,13 +166,9 @@ export function EditServiceInfoSection({ onCancel, onSaved, service }: EditServi
         technician_id: technicianId || undefined,
         scheduled_date: scheduledDate || undefined,
         scheduled_time: scheduledTime || undefined,
-        estimated_duration_minutes: estimatedDuration ? Number(estimatedDuration) : undefined,
-        service_price: servicePrice !== "" ? Number(servicePrice) : undefined,
         special_instructions: specialInstructions,
         requires_reminder: editRequiresReminder,
         reminder_days_before: editRequiresReminder ? Number(editReminderDays) : null,
-        pest_species: pestSpecies,
-        infestation_grade: infestationGrade,
       })
       if (!res.success) {
         toast.error(res.error ?? "Error al guardar cambios")
@@ -280,43 +268,9 @@ export function EditServiceInfoSection({ onCancel, onSaved, service }: EditServi
             </AlertDescription>
           </Alert>
         )}
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">Duración estimada (min)</Label>
-            <Input type="number" min={15} step={15} value={estimatedDuration} onChange={(e) => setEstimatedDuration(e.target.value)} placeholder="60" className="text-sm" />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">Precio del servicio ($)</Label>
-            <Input type="number" min={0} step={100} value={servicePrice} onChange={(e) => setServicePrice(e.target.value)} placeholder="0" className="text-sm" />
-          </div>
-        </div>
-
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">Instrucciones especiales para el técnico</Label>
           <Textarea value={specialInstructions} onChange={(e) => setSpecialInstructions(e.target.value)} placeholder="Instrucciones adicionales..." className="text-sm resize-none h-20" />
-        </div>
-
-        {/* Diagnóstico previo */}
-        <div className="space-y-3 pt-3 border-t">
-          <Label className="text-xs font-medium text-muted-foreground">Diagnóstico previo (para el certificado)</Label>
-          <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">Especies a controlar</Label>
-            <Input value={pestSpecies} onChange={(e) => setPestSpecies(e.target.value)} placeholder="Ej: Ratón común, Rata de tejado, Rata de Alcantarilla" className="text-sm" />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">Grado de infestación</Label>
-            <Select value={infestationGrade || "none"} onValueChange={(v) => setInfestationGrade(v === "none" ? "" : v)}>
-              <SelectTrigger className="text-sm">
-                <SelectValue placeholder="Sin especificar" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">Sin especificar</SelectItem>
-                <SelectItem value="Bajo">Bajo</SelectItem>
-                <SelectItem value="Medio">Medio</SelectItem>
-                <SelectItem value="Alto">Alto</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
         </div>
 
         {/* Recordatorio */}

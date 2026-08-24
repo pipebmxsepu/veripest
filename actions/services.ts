@@ -668,6 +668,10 @@ export async function getServiceById(serviceId: string) {
         id,
         started_at,
         completed_at,
+        start_latitude,
+        start_longitude,
+        end_latitude,
+        end_longitude,
         observations,
         recommendations,
         payment_status,
@@ -686,7 +690,8 @@ export async function getServiceById(serviceId: string) {
         certificate_sent_to,
         client_signature_url,
         original_signature_url,
-        after_photos
+        after_photos,
+        photo_captions
       )
     `)
     .eq("id", serviceId)
@@ -740,6 +745,10 @@ export async function getServiceById(serviceId: string) {
     execution_id: data.service_executions?.[0]?.id,
     actual_start_time: data.service_executions?.[0]?.started_at,
     actual_end_time: data.service_executions?.[0]?.completed_at,
+    execution_start_latitude: data.service_executions?.[0]?.start_latitude,
+    execution_start_longitude: data.service_executions?.[0]?.start_longitude,
+    execution_end_latitude: data.service_executions?.[0]?.end_latitude,
+    execution_end_longitude: data.service_executions?.[0]?.end_longitude,
     observations: data.service_executions?.[0]?.observations,
     recommendations: data.service_executions?.[0]?.recommendations,
     payment_status: paymentStatusMap[serviceId] || "pending",
@@ -759,6 +768,7 @@ export async function getServiceById(serviceId: string) {
     client_signature_url: data.service_executions?.[0]?.client_signature_url,
     original_signature_url: data.service_executions?.[0]?.original_signature_url,
     after_photos: data.service_executions?.[0]?.after_photos,
+    photo_captions: data.service_executions?.[0]?.photo_captions ?? {},
     device_count: 0,
     product_count: 0,
     photo_count: Array.isArray(data.service_executions?.[0]?.after_photos) ? data.service_executions[0].after_photos.length : 0,
@@ -1021,6 +1031,7 @@ export async function updateServiceAdmin(
     started_at?: string | null
     completed_at?: string | null
     after_photos?: string[]
+    photo_captions?: Record<string, string>
     // Representative / client who signed
     client_name_signed?: string
     client_rut?: string
@@ -1089,6 +1100,7 @@ export async function updateServiceAdmin(
       execFields.actual_duration_minutes = diffMinutes >= 0 ? diffMinutes : null
     }
     if (updates.after_photos !== undefined)        execFields.after_photos = updates.after_photos
+    if (updates.photo_captions !== undefined)      execFields.photo_captions = updates.photo_captions
     if (updates.client_name_signed !== undefined)  execFields.client_name_signed = updates.client_name_signed
     if (updates.client_rut !== undefined)          execFields.client_rut = updates.client_rut
     if (updates.client_position !== undefined)     execFields.client_position = updates.client_position

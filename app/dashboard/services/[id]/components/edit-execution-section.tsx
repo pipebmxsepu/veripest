@@ -7,20 +7,13 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Loader2, PencilLine, Sparkles, Check, X, Plus } from "lucide-react"
+import { Loader2, PencilLine, Sparkles, Check, X, Plus, ChevronDown, ChevronRight, MapPin } from "lucide-react"
 import { updateServiceAdmin } from "@/actions/services"
 import { correctSpanishText } from "@/actions/ai-correction"
+import { RECOMMENDATION_PRESETS } from "@/lib/recommendation-presets"
+import { LocationMapLoader } from "./location-map-loader"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
-
-const RECOMMENDATION_PRESETS = [
-  "Se recomienda no bloquear estaciones",
-  "Se recomienda mantener sellados puntos de ingreso",
-  "Se recomienda revisar periódicamente las estaciones",
-  "Se recomienda mantener áreas limpias y sin residuos de alimentos",
-  "Se recomienda programar visita de seguimiento",
-  "Se recomienda almacenar productos alimenticios en recipientes herméticos",
-]
 
 // Convierte un timestamp ISO a formato "yyyy-MM-ddTHH:mm" en hora local, el
 // formato que espera un input datetime-local.
@@ -43,7 +36,10 @@ interface EditExecutionSectionProps {
     work_description?: string
     actual_start_time?: string
     actual_end_time?: string
+    execution_start_latitude?: number | null
+    execution_start_longitude?: number | null
     after_photos?: string[]
+    photo_captions?: Record<string, string>
     client_contact_email?: string
     client_name_signed?: string
     client_rut?: string
@@ -57,14 +53,13 @@ interface EditExecutionSectionProps {
 export function EditExecutionSection({ onCancel, onSaved, service }: EditExecutionSectionProps) {
   const [saving, setSaving] = useState(false)
 
-  const [observations, setObservations] = useState(() =>
-    (service.observations ?? "").replace(/\n?Correo representante:\s*[^\n]*/gi, "").trim()
-  )
+  const [workDescription, setWorkDescription] = useState(service.work_description ?? service.observations ?? "")
   const [recommendations, setRecommendations] = useState(service.recommendations ?? "")
-  const [workDescription, setWorkDescription] = useState(service.work_description ?? "")
+  const [openCategory, setOpenCategory] = useState<string | null>(null)
   const [startedAt, setStartedAt] = useState(toDatetimeLocalValue(service.actual_start_time))
   const [completedAt, setCompletedAt] = useState(toDatetimeLocalValue(service.actual_end_time))
   const [photos, setPhotos] = useState<string[]>(service.after_photos ?? [])
+  const [photoCaptions, setPhotoCaptions] = useState<Record<string, string>>(service.photo_captions ?? {})
   const [uploadingPhoto, setUploadingPhoto] = useState(false)
   const [deletingPhoto, setDeletingPhoto] = useState<string | null>(null)
 
@@ -82,16 +77,23 @@ export function EditExecutionSection({ onCancel, onSaved, service }: EditExecuti
   const [correctingObs, setCorrectingObs] = useState(false)
   const [correctedObsPreview, setCorrectedObsPreview] = useState<string | null>(null)
 
+  const groupedRecommendations = RECOMMENDATION_PRESETS.reduce<Record<string, typeof RECOMMENDATION_PRESETS>>((acc, r) => {
+    if (!acc[r.category]) acc[r.category] = []
+    acc[r.category].push(r)
+    return acc
+  }, {})
+
   async function handleSave() {
     setSaving(true)
     try {
       const res = await updateServiceAdmin(service.id, service.execution_id ?? null, {
-        observations,
-        recommendations,
+        observations: workDescription,
         work_description: workDescription,
+        recommendations,
         started_at: startedAt ? new Date(startedAt).toISOString() : undefined,
         completed_at: completedAt ? new Date(completedAt).toISOString() : undefined,
         after_photos: photos,
+        photo_captions: photoCaptions,
         client_name_signed: clientNameSigned,
         client_rut: clientRut,
         client_position: clientPosition,
@@ -119,6 +121,8 @@ export function EditExecutionSection({ onCancel, onSaved, service }: EditExecuti
     )
   }
 
+  const hasStartLocation = service.execution_start_latitude != null && service.execution_start_longitude != null
+
   return (
     <Card className="p-5 space-y-5">
       <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-2">
@@ -138,26 +142,35 @@ export function EditExecutionSection({ onCancel, onSaved, service }: EditExecuti
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Trabajo realizado</Label>
-          <Textarea value={workDescription} onChange={(e) => setWorkDescription(e.target.value)} placeholder="Describe el trabajo realizado..." className="text-sm resize-none h-24" />
-        </div>
+        {hasStartLocation && (
+          <div className="space-y-1.5">
+            <Label className="text-xs text-muted-foreground flex items-center gap-1.5">
+              <MapPin className="h-3.5 w-3.5" />
+              Ubicación real del técnico al iniciar
+            </Label>
+            <LocationMapLoader
+              latitude={Number(service.execution_start_latitude)}
+              longitude={Number(service.execution_start_longitude)}
+              locationName="Inicio del servicio"
+            />
+          </div>
+        )}
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <Label className="text-xs text-muted-foreground">Observaciones del servicio</Label>
+            <Label className="text-xs text-muted-foreground">Trabajo realizado</Label>
             {!correctedObsPreview ? (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 className="h-6 px-2 text-xs gap-1 text-muted-foreground hover:text-foreground"
-                disabled={correctingObs || !observations.trim()}
+                disabled={correctingObs || !workDescription.trim()}
                 onClick={async () => {
                   setCorrectingObs(true)
                   try {
-                    const corrected = await correctSpanishText(observations)
-                    if (corrected !== observations) {
+                    const corrected = await correctSpanishText(workDescription)
+                    if (corrected !== workDescription) {
                       setCorrectedObsPreview(corrected)
                     } else {
                       toast.info("El texto ya está bien escrito.")
@@ -179,7 +192,7 @@ export function EditExecutionSection({ onCancel, onSaved, service }: EditExecuti
                   variant="ghost"
                   size="sm"
                   className="h-6 px-2 text-xs gap-1 text-green-600 hover:text-green-700"
-                  onClick={() => { setObservations(correctedObsPreview); setCorrectedObsPreview(null) }}
+                  onClick={() => { setWorkDescription(correctedObsPreview); setCorrectedObsPreview(null) }}
                 >
                   <Check className="h-3 w-3" /> Aplicar
                 </Button>
@@ -198,7 +211,7 @@ export function EditExecutionSection({ onCancel, onSaved, service }: EditExecuti
           {correctedObsPreview ? (
             <div className="space-y-2">
               <div className="rounded-md border border-dashed border-muted-foreground/30 bg-muted/30 p-2.5 text-xs text-muted-foreground line-through leading-relaxed">
-                {observations}
+                {workDescription}
               </div>
               <div className="rounded-md border border-green-500/40 bg-green-50/50 dark:bg-green-950/20 p-2.5 text-sm leading-relaxed">
                 {correctedObsPreview}
@@ -206,9 +219,9 @@ export function EditExecutionSection({ onCancel, onSaved, service }: EditExecuti
             </div>
           ) : (
             <Textarea
-              value={observations}
-              onChange={(e) => setObservations(e.target.value)}
-              placeholder="Describe el trabajo realizado y observaciones generales..."
+              value={workDescription}
+              onChange={(e) => setWorkDescription(e.target.value)}
+              placeholder="Describe el trabajo realizado..."
               className="text-sm resize-none h-28"
             />
           )}
@@ -216,29 +229,56 @@ export function EditExecutionSection({ onCancel, onSaved, service }: EditExecuti
 
         <div className="space-y-2">
           <Label className="text-xs text-muted-foreground">Recomendaciones</Label>
-          <div className="flex flex-wrap gap-1.5">
-            {RECOMMENDATION_PRESETS.map((preset) => {
-              const isActive = recommendations.includes(preset)
+          <div className="space-y-1.5">
+            {Object.entries(groupedRecommendations).map(([category, recs]) => {
+              const isOpen = openCategory === category
+              const selectedInCategory = recs.filter((r) => recommendations.includes(r.label)).length
               return (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => {
-                    if (isActive) {
-                      setRecommendations((prev) => prev.replace(preset, "").replace(/\n{2,}/g, "\n").trim())
-                    } else {
-                      setRecommendations((prev) => (prev.trim() ? `${prev.trim()}\n${preset}` : preset))
-                    }
-                  }}
-                  className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs transition-colors cursor-pointer ${
-                    isActive
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
-                  }`}
-                >
-                  {isActive && <Check className="mr-1 h-3 w-3" />}
-                  {preset}
-                </button>
+                <div key={category} className="border rounded-lg overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setOpenCategory(isOpen ? null : category)}
+                    className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-muted/50 transition-colors"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-medium">{category}</span>
+                      {selectedInCategory > 0 && (
+                        <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#2c3e50] text-[9px] font-bold text-white px-1">
+                          {selectedInCategory}
+                        </span>
+                      )}
+                    </div>
+                    {isOpen ? <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
+                  </button>
+                  {isOpen && (
+                    <div className="px-3 pb-2.5 flex flex-wrap gap-1.5">
+                      {recs.map((rec) => {
+                        const isActive = recommendations.includes(rec.label)
+                        return (
+                          <button
+                            key={rec.label}
+                            type="button"
+                            onClick={() => {
+                              if (isActive) {
+                                setRecommendations((prev) => prev.replace(rec.label, "").replace(/\n{2,}/g, "\n").trim())
+                              } else {
+                                setRecommendations((prev) => (prev.trim() ? `${prev.trim()}\n${rec.label}` : rec.label))
+                              }
+                            }}
+                            className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs transition-colors cursor-pointer ${
+                              isActive
+                                ? "border-primary bg-primary/10 text-primary"
+                                : "border-border bg-background text-muted-foreground hover:border-primary/50 hover:text-foreground"
+                            }`}
+                          >
+                            {isActive && <Check className="mr-1 h-3 w-3" />}
+                            {rec.label}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
               )
             })}
           </div>
@@ -252,29 +292,42 @@ export function EditExecutionSection({ onCancel, onSaved, service }: EditExecuti
 
         <div className="space-y-2">
           <Label className="text-xs text-muted-foreground">Fotos del servicio</Label>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {photos.map((url, i) => (
-              <div key={url + i} className="relative group">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt={`Foto ${i + 1}`} className="rounded-lg border border-border/50 object-cover w-full h-20" />
-                <button
-                  type="button"
-                  disabled={deletingPhoto === url}
-                  onClick={async () => {
-                    setDeletingPhoto(url)
-                    try {
-                      const { deleteServicePhoto } = await import("@/lib/upload-service-photo")
-                      await deleteServicePhoto(url)
-                    } finally {
-                      setPhotos((prev) => prev.filter((_, idx) => idx !== i))
-                      setDeletingPhoto(null)
-                    }
-                  }}
-                  className="absolute top-1 right-1 rounded-full bg-black/60 text-white p-0.5 opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-100"
-                  title="Eliminar foto"
-                >
-                  {deletingPhoto === url ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
-                </button>
+              <div key={url + i} className="space-y-1">
+                <div className="relative group">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt={`Foto ${i + 1}`} className="rounded-lg border border-border/50 object-cover w-full h-20" />
+                  <button
+                    type="button"
+                    disabled={deletingPhoto === url}
+                    onClick={async () => {
+                      setDeletingPhoto(url)
+                      try {
+                        const { deleteServicePhoto } = await import("@/lib/upload-service-photo")
+                        await deleteServicePhoto(url)
+                      } finally {
+                        setPhotos((prev) => prev.filter((_, idx) => idx !== i))
+                        setPhotoCaptions((prev) => {
+                          const next = { ...prev }
+                          delete next[url]
+                          return next
+                        })
+                        setDeletingPhoto(null)
+                      }
+                    }}
+                    className="absolute top-1 right-1 rounded-full bg-black/60 text-white p-0.5 opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-100"
+                    title="Eliminar foto"
+                  >
+                    {deletingPhoto === url ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
+                  </button>
+                </div>
+                <Input
+                  value={photoCaptions[url] ?? ""}
+                  onChange={(e) => setPhotoCaptions((prev) => ({ ...prev, [url]: e.target.value }))}
+                  placeholder="¿Qué muestra esta foto?"
+                  className="text-xs h-7"
+                />
               </div>
             ))}
             <label
@@ -336,7 +389,7 @@ export function EditExecutionSection({ onCancel, onSaved, service }: EditExecuti
                   className="text-xs text-primary hover:underline"
                   onClick={() => setRepresentativeEmail(service.client_contact_email ?? "")}
                 >
-                  Usar correo del perfil
+                  Usar correo de la sede
                 </button>
               )}
             </div>
@@ -348,7 +401,7 @@ export function EditExecutionSection({ onCancel, onSaved, service }: EditExecuti
               className="text-sm"
             />
             {service.client_contact_email && (
-              <p className="text-[11px] text-muted-foreground">Perfil del cliente: {service.client_contact_email}</p>
+              <p className="text-[11px] text-muted-foreground">Correo registrado en la sede: {service.client_contact_email}</p>
             )}
           </div>
         </div>

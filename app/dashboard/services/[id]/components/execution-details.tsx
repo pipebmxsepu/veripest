@@ -2,9 +2,10 @@
 
 import { Card } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
-import { ClipboardList } from "lucide-react"
+import { ClipboardList, MapPin } from "lucide-react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
+import { LocationMapLoader } from "./location-map-loader"
 
 interface ExecutionDetailsProps {
   service: any
@@ -52,6 +53,21 @@ export function ExecutionDetails({ service, onEdit }: ExecutionDetailsProps) {
           </div>
         )}
       </div>
+
+      {(service as any).execution_start_latitude != null && (service as any).execution_start_longitude != null && (
+        <>
+          <Separator className="my-3" />
+          <p className="text-xs text-muted-foreground mb-2 font-medium uppercase tracking-wide flex items-center gap-1.5">
+            <MapPin className="h-3.5 w-3.5" />
+            Ubicación real del técnico al iniciar
+          </p>
+          <LocationMapLoader
+            latitude={Number((service as any).execution_start_latitude)}
+            longitude={Number((service as any).execution_start_longitude)}
+            locationName="Inicio del servicio"
+          />
+        </>
+      )}
 
       {(service as any).work_description && (
         <>
@@ -144,23 +160,29 @@ export function ExecutionDetails({ service, onEdit }: ExecutionDetailsProps) {
         </div>
       )}
 
-      {(service as any).after_photos && Array.isArray((service as any).after_photos) && (service as any).after_photos.length > 0 && (
-        <div className="mt-3">
-          <p className="text-xs text-muted-foreground mb-2">Fotos del servicio ({(service as any).after_photos.length})</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {(service as any).after_photos.map((photo: string, i: number) => (
-              <a key={i} href={photo} target="_blank" rel="noopener noreferrer">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={photo}
-                  alt={`Foto ${i + 1}`}
-                  className="rounded-lg border border-border/50 object-cover w-full h-24 hover:opacity-80 transition-opacity cursor-pointer"
-                />
-              </a>
-            ))}
+      {(service as any).after_photos && Array.isArray((service as any).after_photos) && (service as any).after_photos.length > 0 && (() => {
+        const captions: Record<string, string> = (service as any).photo_captions ?? {}
+        return (
+          <div className="mt-3">
+            <p className="text-xs text-muted-foreground mb-2">Fotos del servicio ({(service as any).after_photos.length})</p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {(service as any).after_photos.map((photo: string, i: number) => (
+                <div key={i}>
+                  <a href={photo} target="_blank" rel="noopener noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={photo}
+                      alt={captions[photo] || `Foto ${i + 1}`}
+                      className="rounded-lg border border-border/50 object-cover w-full h-24 hover:opacity-80 transition-opacity cursor-pointer"
+                    />
+                  </a>
+                  {captions[photo] && <p className="text-[11px] text-muted-foreground mt-1 leading-tight">{captions[photo]}</p>}
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        )
+      })()}
 
       <div className="mt-4 pt-3 border-t">
         <button

@@ -8,6 +8,7 @@ export interface CreateIncomePayload {
   client_id: string
   amount: number
   document_type: "factura" | "boleta" | "none"
+  tax_exempt?: boolean
   invoice_number?: string
   invoice_url?: string
   due_date?: string
@@ -70,10 +71,13 @@ export async function createServiceIncome(formData: FormData) {
   const client_id        = formData.get("client_id") as string | null
   const amount           = Number(formData.get("amount"))
   const document_type    = formData.get("document_type") as string
+  const tax_exempt       = formData.get("tax_exempt") === "true"
   console.log("[v0] payload — client_id:", client_id, "amount:", amount, "work_order_id:", work_order_id)
   const invoice_number   = formData.get("invoice_number") as string | null
   const due_date         = formData.get("due_date") as string | null
-  const payment_status   = formData.get("payment_status") as string
+  // Sin documento tributario todavia no hay ingreso confirmado que registrar
+  // como pagado -- se fuerza pendiente sin importar lo que llegue del cliente.
+  const payment_status   = document_type === "none" ? "pending" : (formData.get("payment_status") as string)
   const payment_method   = formData.get("payment_method") as string | null
   const payment_date     = formData.get("payment_date") as string | null
   const payment_reference = formData.get("payment_reference") as string | null
@@ -127,6 +131,7 @@ export async function createServiceIncome(formData: FormData) {
       amount,
       amount_paid:       amountPaid,
       document_type:     document_type || null,
+      tax_exempt,
       invoice_number:    invoice_number || null,
       invoice_url:       invoiceUrl,
       due_date:          due_date || null,
@@ -180,10 +185,16 @@ export async function updateServiceIncome(
     amount: number
     due_date: string
     document_type: string
+    tax_exempt: boolean
   }>,
   files?: { invoiceFile?: File | null; receiptFile?: File | null },
 ) {
   const supabase = await createClient()
+
+  // Sin documento tributario no hay ingreso confirmado que pueda quedar "pagado".
+  if (fields.document_type === "none") {
+    fields.payment_status = "pending"
+  }
 
   if (fields.invoice_number && fields.document_type && fields.document_type !== "none") {
     const { data: current } = await supabase
