@@ -25,10 +25,12 @@ import {
   Loader2,
   ClipboardList,
 } from "lucide-react"
-import { updateDeviceInspectionAdmin, createDeviceInspectionForDevice } from "@/actions/service-execution"
+import { updateDeviceInspectionAdmin, createDeviceInspectionForDevice, getDeviceFormFields } from "@/actions/service-execution"
 import { toast } from "sonner"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { SERVICE_CATEGORIES } from "@/lib/import-template"
+import { renderDeviceInspectionField, GROUP_LABELS, setFieldWithTriggers } from "@/lib/device-inspection-widgets"
+import type { DeviceFormField } from "@/types/service-execution"
 
 const CATEGORY_LABEL_BY_VALUE = Object.fromEntries(SERVICE_CATEGORIES.map((c) => [c.value, c.label]))
 const UNCATEGORIZED = "sin_categoria"
@@ -137,6 +139,9 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
   const [editStatus, setEditStatus] = useState<string>("ok")
   const [saving, setSaving] = useState(false)
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
+  const [editMeta, setEditMeta] = useState<{ deviceName: string; deviceNumber: string | number; zone?: string } | null>(null)
+  const [editSchema, setEditSchema] = useState<DeviceFormField[]>([])
+  const [loadingSchema, setLoadingSchema] = useState(false)
 
   const showAllUnits = !!allDevices
   const title = showAllUnits ? "Todas las Unidades" : "Unidades Inspeccionadas"
@@ -208,18 +213,59 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
   }
 
+  function loadEditSchema(deviceTypeId: string | null, deviceName: string, requiresBait: boolean | undefined, category: string | null) {
+    setEditSchema([])
+    setLoadingSchema(true)
+    getDeviceFormFields(deviceTypeId ?? "", deviceName, requiresBait, category ?? "").then((res) => {
+      setEditSchema(res.success ? res.data ?? [] : [])
+      setLoadingSchema(false)
+    })
+  }
+
   function openEdit(inspection: any) {
+    const device = inspection.client_location_devices
+    const isAreaTreatment = !device && !!inspection.area_service_type_id
+    const deviceName = isAreaTreatment
+      ? inspection.service_types?.name ?? "Tratamiento de área"
+      : device?.device_name ?? device?.device_types?.name ?? "Dispositivo"
+    const category = isAreaTreatment
+      ? inspection.service_types?.category ?? null
+      : device?.device_types?.service_category ?? null
+
     setEditingId(inspection.id)
     setEditingDeviceId(null)
     setEditStatus(inspection.status === "inspected" ? "ok" : inspection.status ?? "ok")
-    setEditData({ ...(inspection.custom_data ?? {}), observaciones: inspection.observations ?? inspection.custom_data?.observaciones ?? "" })
+    setEditMeta({
+      deviceName,
+      deviceNumber: isAreaTreatment ? "A" : device?.device_number ?? "—",
+      zone: device?.location_zones?.name,
+    })
+
+    const deviceTypeId = device?.device_types?.id ?? null
+    loadEditSchema(deviceTypeId, deviceName, device?.device_types?.requires_bait, category)
+
+    const existing = { ...(inspection.custom_data ?? {}) }
+    setEditData({ ...existing, observaciones: inspection.observations ?? existing.observaciones ?? "" })
   }
 
   function openEditUninspected(device: any) {
     setEditingId(null)
     setEditingDeviceId(device.id)
     setEditStatus("ok")
+    const deviceName = device.device_name ?? device.device_types?.name ?? "Dispositivo"
+    setEditMeta({
+      deviceName,
+      deviceNumber: device.device_number ?? "—",
+      zone: device.location_zones?.name,
+    })
+    loadEditSchema(device.device_types?.id ?? null, deviceName, device.device_types?.requires_bait, device.device_types?.service_category ?? null)
     setEditData({ observaciones: "" })
+  }
+
+  function setEditField(fieldName: string, value: unknown) {
+    setEditData((prev) =>
+      editSchema.length > 0 ? setFieldWithTriggers(editSchema, prev, fieldName, value) : { ...prev, [fieldName]: value }
+    )
   }
 
   async function handleSave() {
@@ -363,15 +409,27 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
         ))}
       </div>
 
-      {/* Edit Modal */}
-      <Dialog open={!!editingId || !!editingDeviceId} onOpenChange={(open) => { if (!open) { setEditingId(null); setEditingDeviceId(null) } }}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>Editar inspección</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
+      {/* Edit Modal — mismo formulario y widgets que usa el tecnico en terreno
+          (renderDeviceInspectionField, agrupado por display_group), para que
+          el admin edite exactamente lo mismo que vio el tecnico, no una
+          version generica por clave. */}
+      <Dialog open={!!editingId || !!editingDeviceId} onOpenChange={(open) => { if (!open) { setEditingId(null); setEditingDeviceId(null); setEditMeta(null); setEditSchema([]) } }}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto p-0 gap-0">
+          {/* Header oscuro, mismo estilo que la pantalla de inspeccion del tecnico */}
+          <div className="bg-[#1b263b] text-white px-5 pt-5 pb-4 rounded-t-lg">
+            <DialogHeader className="space-y-1">
+              {editMeta?.zone && (
+                <p className="text-[11px] text-white/60 uppercase tracking-widest">{editMeta.zone}</p>
+              )}
+              <DialogTitle className="text-white text-lg font-bold">
+                {editMeta ? `${editMeta.deviceName} #${editMeta.deviceNumber}` : "Editar inspección"}
+              </DialogTitle>
+            </DialogHeader>
+          </div>
+
+          <div className="space-y-4 p-5">
             <div className="space-y-1.5">
-              <Label className="text-xs">Estado de la inspección</Label>
+              <Label className="text-xs text-muted-foreground">Estado de la inspección</Label>
               <select
                 className="w-full border rounded-md px-3 py-2 text-sm bg-background"
                 value={editStatus}
@@ -382,51 +440,90 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
                 <option value="pending">Pendiente</option>
               </select>
             </div>
-            {Object.keys(editData).length <= 1 && (
-              <p className="text-xs text-muted-foreground">
-                El técnico no registró datos adicionales para esta unidad. Puedes ajustar el estado y agregar observaciones.
-              </p>
-            )}
-            {Object.entries(editData).map(([key, value]) => {
-              if (key === "observaciones") return null // handled separately below
-              const isBoolean = typeof value === "boolean"
-              const isNumber = typeof value === "number"
-              const isArray = Array.isArray(value)
-              return (
-                <div key={key} className="space-y-1.5">
-                  <Label className="text-xs">{fieldLabel(key)}</Label>
-                  {isBoolean ? (
-                    <select
-                      className="w-full border rounded-md px-3 py-2 text-sm bg-background"
-                      value={value ? "true" : "false"}
-                      onChange={(e) => setEditData((d) => ({ ...d, [key]: e.target.value === "true" }))}
-                    >
-                      <option value="true">Sí</option>
-                      <option value="false">No</option>
-                    </select>
-                  ) : isArray ? (
-                    <div className="flex flex-wrap gap-1 p-2 border rounded-md bg-muted/30 min-h-[38px]">
-                      {value.map((item, i) => (
-                        <span key={i} className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-[#1b263b]/10 text-[#1b263b]">
-                          {String(item)}
-                        </span>
-                      ))}
+
+            <Separator />
+
+            {loadingSchema ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+              </div>
+            ) : editSchema.length > 0 ? (
+              (() => {
+                const groups: Record<string, DeviceFormField[]> = {}
+                for (const f of editSchema) {
+                  if (["producto_usado", "producto_utilizado", "producto_cebo", "producto_cebo_1"].includes(f.field_name)) continue
+                  const g = f.display_group ?? "otros"
+                  if (!groups[g]) groups[g] = []
+                  groups[g].push(f)
+                }
+                return Object.entries(groups).map(([group, groupFields]) => {
+                  const showGroupLabel = group !== "otros" && group !== "OTROS"
+                  return (
+                    <div key={group} className="space-y-4">
+                      {showGroupLabel && (
+                        <div className="flex items-center gap-2">
+                          <div className="h-px flex-1 bg-border" />
+                          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground px-2">
+                            {GROUP_LABELS[group] ?? group}
+                          </span>
+                          <div className="h-px flex-1 bg-border" />
+                        </div>
+                      )}
+                      {groupFields.map((f) => renderDeviceInspectionField(f, editData, setEditField))}
                     </div>
-                  ) : isNumber ? (
-                    <Input
-                      type="number"
-                      value={value as number}
-                      onChange={(e) => setEditData((d) => ({ ...d, [key]: Number(e.target.value) }))}
-                    />
-                  ) : (
-                    <Input
-                      value={value as string}
-                      onChange={(e) => setEditData((d) => ({ ...d, [key]: e.target.value }))}
-                    />
-                  )}
-                </div>
-              )
-            })}
+                  )
+                })
+              })()
+            ) : (
+              <>
+                {Object.keys(editData).length <= 1 && (
+                  <p className="text-xs text-muted-foreground">
+                    El técnico no registró datos adicionales para esta unidad. Puedes ajustar el estado y agregar observaciones.
+                  </p>
+                )}
+                {Object.entries(editData).map(([key, value]) => {
+                  if (key === "observaciones") return null // handled separately below
+                  const isBoolean = typeof value === "boolean"
+                  const isNumber = typeof value === "number"
+                  const isArray = Array.isArray(value)
+                  return (
+                    <div key={key} className="space-y-1.5">
+                      <Label className="text-xs">{fieldLabel(key)}</Label>
+                      {isBoolean ? (
+                        <select
+                          className="w-full border rounded-md px-3 py-2 text-sm bg-background"
+                          value={value ? "true" : "false"}
+                          onChange={(e) => setEditData((d) => ({ ...d, [key]: e.target.value === "true" }))}
+                        >
+                          <option value="true">Sí</option>
+                          <option value="false">No</option>
+                        </select>
+                      ) : isArray ? (
+                        <div className="flex flex-wrap gap-1 p-2 border rounded-md bg-muted/30 min-h-[38px]">
+                          {value.map((item, i) => (
+                            <span key={i} className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-[#1b263b]/10 text-[#1b263b]">
+                              {String(item)}
+                            </span>
+                          ))}
+                        </div>
+                      ) : isNumber ? (
+                        <Input
+                          type="number"
+                          value={value as number}
+                          onChange={(e) => setEditData((d) => ({ ...d, [key]: Number(e.target.value) }))}
+                        />
+                      ) : (
+                        <Input
+                          value={value as string}
+                          onChange={(e) => setEditData((d) => ({ ...d, [key]: e.target.value }))}
+                        />
+                      )}
+                    </div>
+                  )
+                })}
+              </>
+            )}
+
             <Separator />
             <div className="space-y-1.5">
               <Label className="text-xs">Observaciones</Label>
@@ -438,8 +535,8 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
               />
             </div>
           </div>
-          <div className="flex gap-2 justify-end pt-2">
-            <Button variant="outline" onClick={() => setEditingId(null)} disabled={saving}>
+          <div className="flex gap-2 justify-end p-5 pt-2">
+            <Button variant="outline" onClick={() => { setEditingId(null); setEditingDeviceId(null); setEditMeta(null); setEditSchema([]) }} disabled={saving}>
               Cancelar
             </Button>
             <Button onClick={handleSave} disabled={saving} className="bg-[#2c3e50] hover:bg-[#1e293b] text-white">

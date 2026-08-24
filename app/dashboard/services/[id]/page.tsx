@@ -18,7 +18,8 @@ import { sendServiceEmail, finalizeService } from "@/actions/certificates"
 import { DeviceInspectionDetail } from "./components/device-inspection-detail"
 import { CertificatePanel } from "./components/certificate-panel"
 import { RegisterPaymentModal } from "./components/register-payment-modal"
-import { EditServiceModal } from "./components/edit-service-modal"
+import { EditServiceInfoSection } from "./components/edit-service-info-section"
+import { EditExecutionSection } from "./components/edit-execution-section"
 import { ServiceCompletionWizard } from "./components/service-completion-wizard"
 import { ServiceInfoCard } from "./components/service-info-card"
 import { ExecutionDetails } from "./components/execution-details"
@@ -42,7 +43,8 @@ export default function ServiceDetailPage() {
   const [income, setIncome] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [showPaymentModal, setShowPaymentModal] = useState(false)
-  const [showEditModal, setShowEditModal] = useState(false)
+  const [activeDetailTab, setActiveDetailTab] = useState("info")
+  const [editingSection, setEditingSection] = useState<null | "info" | "ejecucion">(null)
   const [showCancelDialog, setShowCancelDialog] = useState(false)
   const [cancelling, setCancelling] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
@@ -51,6 +53,12 @@ export default function ServiceDetailPage() {
   const [validating, setValidating] = useState(false)
   const [showWizard, setShowWizard] = useState(false)
   const [allServiceTypes, setAllServiceTypes] = useState<{ id: string; name: string; category: string }[]>([])
+
+  function startEditing() {
+    const target = activeDetailTab === "ejecucion" ? "ejecucion" : "info"
+    setActiveDetailTab(target)
+    setEditingSection(target)
+  }
 
   async function handleValidate() {
     if (!service?.execution_id) { toast.error("Sin ejecución registrada"); return }
@@ -194,37 +202,6 @@ export default function ServiceDetailPage() {
     )
   }
 
-  if (showEditModal) {
-    return (
-      <div className="min-h-screen bg-background">
-        <div className="max-w-5xl mx-auto px-4 py-6 md:px-8 md:py-10">
-          <EditServiceModal
-            onClose={() => setShowEditModal(false)}
-            onSuccess={() => loadData()}
-            service={{
-              id, execution_id: service.execution_id, technician_id: service.technician_id, technician_name: service.technician_name,
-              observations: service.observations, recommendations: service.recommendations, work_description: (service as any).work_description,
-              actual_start_time: (service as any).actual_start_time, actual_end_time: (service as any).actual_end_time,
-              after_photos: (service as any).after_photos,
-              special_instructions: service.special_instructions, status: service.status, scheduled_date: service.scheduled_date,
-              scheduled_time: service.scheduled_time, estimated_duration_minutes: service.estimated_duration_minutes,
-              service_price: service.service_price, client_contact_email: (service as any).client_contact_email,
-              client_name_signed: (service as any).client_name_signed, client_rut: (service as any).client_rut,
-              client_position: (service as any).client_position, representative_email: (service as any).representative_email,
-              client_signature_url: (service as any).client_signature_url,
-              original_signature_url: (service as any).original_signature_url, inspections: inspections,
-              service_categories: service.service_categories ?? [],
-              service_category_names: (service as any).service_category_names ?? [],
-              all_service_types: allServiceTypes,
-              pest_species: (service as any).pest_species,
-              infestation_grade: (service as any).infestation_grade,
-            }}
-          />
-        </div>
-      </div>
-    )
-  }
-
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6 max-w-5xl mx-auto">
       {/* Header */}
@@ -246,7 +223,7 @@ export default function ServiceDetailPage() {
 
       {/* Mobile action bar */}
       <div className="lg:hidden flex gap-2 pb-1">
-        <Button size="sm" variant="outline" className="flex-1 h-9" onClick={() => setShowEditModal(true)}>
+        <Button size="sm" variant="outline" className="flex-1 h-9" onClick={() => startEditing()}>
           <PencilLine className="h-3.5 w-3.5 mr-1.5" /> Editar
         </Button>
         {service.status === "pending_validation" && (
@@ -287,7 +264,7 @@ export default function ServiceDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* LEFT — tabbed content */}
         <div className="lg:col-span-2">
-          <Tabs defaultValue="info" className="w-full">
+          <Tabs value={activeDetailTab} onValueChange={setActiveDetailTab} className="w-full">
             <TabsList className="grid w-full grid-cols-5">
               <TabsTrigger value="info" className="text-xs gap-1"><Info className="h-3.5 w-3.5" /> Servicio</TabsTrigger>
               <TabsTrigger value="ejecucion" className="text-xs gap-1"><ListChecks className="h-3.5 w-3.5" /> Ejecución</TabsTrigger>
@@ -297,34 +274,75 @@ export default function ServiceDetailPage() {
             </TabsList>
 
             <TabsContent value="info" className="space-y-6 mt-4">
-              <ServiceInfoCard service={service} />
-              <PricingCard servicePrice={service.service_price} additionalCosts={service.additional_costs} />
-              {service.location_latitude != null && service.location_longitude != null && (
-                <Card className="p-5">
-                  <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Ubicación de la Sede</h2>
-                  <LocationMapLoader
-                    latitude={Number(service.location_latitude)}
-                    longitude={Number(service.location_longitude)}
-                    locationName={service.location_name}
-                    address={service.location_address}
-                  />
-                </Card>
-              )}
-              {service.special_instructions && (
-                <Card className="p-5">
-                  <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Instrucciones Especiales</h2>
-                  <p className="text-sm bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-800">{service.special_instructions}</p>
-                </Card>
+              {editingSection === "info" ? (
+                <EditServiceInfoSection
+                  onCancel={() => setEditingSection(null)}
+                  onSaved={() => { setEditingSection(null); loadData() }}
+                  service={{
+                    id, execution_id: service.execution_id, technician_id: service.technician_id,
+                    special_instructions: service.special_instructions, scheduled_date: service.scheduled_date,
+                    scheduled_time: service.scheduled_time, estimated_duration_minutes: service.estimated_duration_minutes,
+                    service_price: service.service_price, service_categories: service.service_categories ?? [],
+                    all_service_types: allServiceTypes,
+                    requires_reminder: (service as any).requires_reminder, reminder_days_before: (service as any).reminder_days_before,
+                    reminder_status: (service as any).reminder_status,
+                    pest_species: (service as any).pest_species, infestation_grade: (service as any).infestation_grade,
+                  }}
+                />
+              ) : (
+                <>
+                  <ServiceInfoCard service={service} />
+                  <PricingCard servicePrice={service.service_price} additionalCosts={service.additional_costs} />
+                  {service.location_latitude != null && service.location_longitude != null && (
+                    <Card className="p-5">
+                      <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Ubicación de la Sede</h2>
+                      <LocationMapLoader
+                        latitude={Number(service.location_latitude)}
+                        longitude={Number(service.location_longitude)}
+                        locationName={service.location_name}
+                        address={service.location_address}
+                      />
+                    </Card>
+                  )}
+                  {service.special_instructions && (
+                    <Card className="p-5">
+                      <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Instrucciones Especiales</h2>
+                      <p className="text-sm bg-amber-50 border border-amber-200 rounded-lg p-3 text-amber-800">{service.special_instructions}</p>
+                    </Card>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setEditingSection("info")}
+                    className="text-sm text-[#2c3e50] hover:text-[#1e293b] font-medium flex items-center gap-1.5 transition-colors"
+                  >
+                    ✏️ Editar información del servicio
+                  </button>
+                </>
               )}
             </TabsContent>
 
             <TabsContent value="ejecucion" className="space-y-6 mt-4">
-              {isCompleted ? (
-                <ExecutionDetails service={service} onEdit={() => setShowEditModal(true)} />
-              ) : (
+              {!isCompleted ? (
                 <Card className="p-5">
                   <p className="text-sm text-muted-foreground">Este servicio aún no tiene una ejecución registrada.</p>
                 </Card>
+              ) : editingSection === "ejecucion" ? (
+                <EditExecutionSection
+                  onCancel={() => setEditingSection(null)}
+                  onSaved={() => { setEditingSection(null); loadData() }}
+                  service={{
+                    id, execution_id: service.execution_id, observations: service.observations,
+                    recommendations: service.recommendations, work_description: (service as any).work_description,
+                    actual_start_time: (service as any).actual_start_time, actual_end_time: (service as any).actual_end_time,
+                    after_photos: (service as any).after_photos, client_contact_email: (service as any).client_contact_email,
+                    client_name_signed: (service as any).client_name_signed, client_rut: (service as any).client_rut,
+                    client_position: (service as any).client_position, representative_email: (service as any).representative_email,
+                    client_signature_url: (service as any).client_signature_url,
+                    original_signature_url: (service as any).original_signature_url,
+                  }}
+                />
+              ) : (
+                <ExecutionDetails service={service} onEdit={() => setEditingSection("ejecucion")} />
               )}
             </TabsContent>
 
@@ -433,7 +451,7 @@ export default function ServiceDetailPage() {
                   <Award className="h-4 w-4" /> Certificado y envío
                 </Button>
               )}
-              <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => setShowEditModal(true)}>
+              <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => startEditing()}>
                 Editar Servicio
               </Button>
               {service.status !== "cancelled" && service.status !== "completed" && (
