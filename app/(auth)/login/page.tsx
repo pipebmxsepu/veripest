@@ -72,12 +72,12 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
   }, [toast])
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-0 lg:p-6 xl:p-10">
-      {/* Tarjeta unica con borde grueso continuo envolviendo ambas mitades
-          -- antes eran dos piezas flotantes separadas; la referencia usa
-          un solo modulo con un borde compartido y una linea divisoria
-          interna. */}
-      <div className="relative flex h-screen w-full overflow-hidden bg-white lg:h-full lg:max-h-[760px] lg:max-w-5xl lg:rounded-[2.5rem] lg:border-[3px] lg:border-[#1b263b] lg:shadow-2xl lg:shadow-[#1b263b]/10">
+    <div className="h-screen w-full overflow-hidden bg-white">
+      {/* A pantalla completa -- antes el modulo quedaba acotado a un
+          max-width/max-height fijo, flotando centrado sobre un fondo gris
+          visible alrededor (estilo tarjeta de Dribbble). Mismo diseño de
+          las 2 mitades, ahora ocupando todo el viewport sin espacio muerto. */}
+      <div className="relative flex h-full w-full overflow-hidden bg-white">
         {/* Mitad izquierda -- formulario. Ancho fijo (no %) y flex-shrink-0:
             el formulario tiene un tamaño comodo natural y no necesita mas
             espacio que ese, asi que le cede todo el espacio restante al
