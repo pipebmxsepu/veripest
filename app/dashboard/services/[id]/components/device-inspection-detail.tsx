@@ -49,6 +49,43 @@ const NOT_INSPECTED = {
   className: "bg-gray-100 text-gray-500 border-gray-200",
 }
 
+// Estado visual de una unidad para la grilla -- normaliza los distintos
+// campos "estado"/"estado_dispositivo" que cada tipo de dispositivo usa
+// (Trampa: Intacta/Disparada/Dañada; Estacion: Buena/Deteriorada/Dañada;
+// Lamina: Buena/Con polvo/Saturada; Captura: Sin captura/Captura...) a un
+// solo glosario de 5 colores. "Actividad" es informativo (algo paso), no
+// necesariamente un problema -- por eso queda separado de "dañado".
+type VisualStatus = "buen_estado" | "danado" | "atencion" | "actividad" | "sin_inspeccionar"
+
+const GOOD_VALUES = new Set(["buena", "bien", "intacta", "sin captura"])
+const BAD_VALUES = new Set(["dañada", "danada", "deteriorada", "mal estado", "extraviada", "bloqueada", "con fallas"])
+const ATTENTION_VALUES = new Set(["saturada", "con polvo", "con suciedad", "con insectos", "mojada"])
+const ACTIVITY_VALUES = new Set(["captura", "disparada"])
+
+const VISUAL_STATUS_CONFIG: Record<VisualStatus, { label: string; className: string }> = {
+  buen_estado: { label: "Buen estado", className: "bg-green-500" },
+  danado: { label: "Dañado", className: "bg-red-500" },
+  atencion: { label: "Requiere atención", className: "bg-yellow-500" },
+  actividad: { label: "Con actividad", className: "bg-blue-500" },
+  sin_inspeccionar: { label: "Sin inspeccionar", className: "bg-gray-300" },
+}
+
+function visualStatusOf(insp: any, isUninspectedDevice = false): VisualStatus {
+  if (isUninspectedDevice) return "sin_inspeccionar"
+  if (insp.status === "pending" || insp.status === "skipped") return "sin_inspeccionar"
+
+  const cd: Record<string, unknown> = insp.custom_data ?? {}
+  const raw = String(cd["estado"] ?? cd["estado_dispositivo"] ?? cd["estado_lamina"] ?? "").toLowerCase().trim()
+  if (!raw) return "buen_estado" // inspeccionado sin problemas reportados
+  if (BAD_VALUES.has(raw)) return "danado"
+  if (ATTENTION_VALUES.has(raw)) return "atencion"
+  if (ACTIVITY_VALUES.has(raw)) return "actividad"
+  if (GOOD_VALUES.has(raw)) return "buen_estado"
+  // Valor de "estado" no reconocido -- mejor marcarlo para revisar que
+  // asumir que esta bien sin saberlo realmente.
+  return "atencion"
+}
+
 const statusConfig: Record<string, { label: string; icon: any; className: string }> = {
   ok: {
     label: "Inspeccionado",
@@ -254,124 +291,64 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
         </div>
       )}
 
-      {/* Inspection rows */}
-      <ScrollArea className={visibleInspections.length + visibleUninspectedDevices.length > 8 ? "h-[520px] pr-3" : ""}>
-      <div className="space-y-2">
-        {visibleInspections.map((insp) => {
-          const device = insp.client_location_devices
-          // Tratamientos de area (Desinsectación química / Higienizado /
-          // Sanitizado) no tienen client_location_devices -- se guardan con
-          // area_service_type_id en vez de device_id (ver migracion
-          // 20260807000007_area_inspections_storage.sql). Antes esto
-          // mostraba "#— — Dispositivo" para cualquiera de los 3.
-          const isAreaTreatment = !device && insp.area_service_type_id
-          const deviceNum = isAreaTreatment ? "A" : device?.device_number ?? "—"
-          const deviceName = isAreaTreatment
-            ? insp.service_types?.name || "Tratamiento de área"
-            : device?.device_name ?? device?.device_types?.name ?? "Dispositivo"
-          const zone = device?.location_zones?.name
-          const location = device?.location_detail
-          const cfg = statusConfig[insp.status] ?? statusConfig.pending
-          const StatusIcon = cfg.icon
-          const customData: Record<string, unknown> = insp.custom_data ?? {}
-          const hasData = Object.keys(customData).length > 0
-          const canExpand = hasData || !!insp.observations
-          const isExpanded = expanded[insp.id]
+      {/* Grilla de unidades -- reemplaza la lista de filas: cada unidad es
+          un recuadro chico coloreado segun su estado real (glosario abajo).
+          Un click abre el mismo dialogo de editar/ver detalle que antes
+          se abria con el lapiz. */}
+      <ScrollArea className={visibleInspections.length + visibleUninspectedDevices.length > 60 ? "h-[520px] pr-3" : ""}>
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5">
+          {visibleInspections.map((insp) => {
+            const device = insp.client_location_devices
+            // Tratamientos de area (Desinsectación química / Higienizado /
+            // Sanitizado) no tienen client_location_devices -- se guardan con
+            // area_service_type_id en vez de device_id (ver migracion
+            // 20260807000007_area_inspections_storage.sql).
+            const isAreaTreatment = !device && insp.area_service_type_id
+            const deviceNum = isAreaTreatment ? "A" : device?.device_number ?? "—"
+            const deviceName = isAreaTreatment
+              ? insp.service_types?.name || "Tratamiento de área"
+              : device?.device_name ?? device?.device_types?.name ?? "Dispositivo"
+            const zone = device?.location_zones?.name
+            const location = device?.location_detail
+            const visual = visualStatusOf(insp)
+            const vcfg = VISUAL_STATUS_CONFIG[visual]
 
-          return (
-            <div key={insp.id} className="border rounded-lg overflow-hidden">
-              {/* Row header */}
-              <div
-                className="flex items-center gap-3 px-3 py-2.5 cursor-pointer hover:bg-muted/40 transition-colors"
-                onClick={() => canExpand && toggleExpand(insp.id)}
-              >
-                <StatusIcon className={`h-4 w-4 shrink-0 ${insp.status === "ok" || insp.status === "inspected" ? "text-green-600" : insp.status === "skipped" ? "text-yellow-600" : "text-gray-400"}`} />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="font-medium text-sm">#{deviceNum} — {deviceName}</span>
-                    <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${cfg.className}`}>{cfg.label}</Badge>
-                  </div>
-                  {(zone || location) && (
-                    <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
-                      <MapPin className="h-3 w-3 shrink-0" />
-                      <span>{[zone, location].filter(Boolean).join(" · ")}</span>
-                    </div>
-                  )}
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {insp.bait_grams_used > 0 && (
-                    <span className="text-xs text-muted-foreground">{insp.bait_grams_used}g cebo</span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); openEdit(insp) }}
-                    className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                    title="Editar inspección"
-                  >
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-                  {canExpand && (
-                    isExpanded
-                      ? <ChevronUp className="h-4 w-4 text-muted-foreground" />
-                      : <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                  )}
-                </div>
-              </div>
-
-              {/* Expanded detail */}
-              {isExpanded && canExpand && (
-                <div className="border-t bg-muted/20 px-4 py-3">
-                  <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3">
-                    {Object.entries(customData)
-                      .filter(([, v]) => v !== null && v !== undefined && v !== "")
-                      .map(([key, value]) => (
-                        <div key={key}>
-                          <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{fieldLabel(key)}</p>
-                          <FormatFieldValue value={value} />
-                        </div>
-                      ))}
-                  </div>
-                  {insp.observations && insp.observations !== customData.observaciones && (
-                    <div className="mt-3 pt-3 border-t">
-                      <p className="text-[10px] text-muted-foreground uppercase tracking-wide mb-1">Observaciones</p>
-                      <p className="text-sm">{insp.observations}</p>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )
-        })}
-
-        {visibleUninspectedDevices.map((device) => (
-          <div key={device.id} className="border border-dashed rounded-lg overflow-hidden">
-            <div className="flex items-center gap-3 px-3 py-2.5">
-              <AlertCircle className="h-4 w-4 shrink-0 text-gray-400" />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-sm">#{device.device_number ?? "—"} — {device.device_name ?? device.device_types?.name ?? "Dispositivo"}</span>
-                  <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${NOT_INSPECTED.className}`}>{NOT_INSPECTED.label}</Badge>
-                </div>
-                {(device.location_zones?.name || device.location_detail) && (
-                  <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
-                    <MapPin className="h-3 w-3 shrink-0" />
-                    <span>{[device.location_zones?.name, device.location_detail].filter(Boolean).join(" · ")}</span>
-                  </div>
-                )}
-              </div>
+            return (
               <button
+                key={insp.id}
                 type="button"
-                onClick={() => openEditUninspected(device)}
-                className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-                title="Registrar inspección"
+                onClick={() => openEdit(insp)}
+                title={`#${deviceNum} — ${deviceName}${zone || location ? ` (${[zone, location].filter(Boolean).join(" · ")})` : ""} — ${vcfg.label}`}
+                className={`aspect-square rounded-md ${vcfg.className} text-white text-[10px] font-bold flex items-center justify-center hover:opacity-80 hover:scale-105 transition-all shadow-sm`}
               >
-                <Pencil className="h-3.5 w-3.5" />
+                {deviceNum}
               </button>
-            </div>
+            )
+          })}
+
+          {visibleUninspectedDevices.map((device) => (
+            <button
+              key={device.id}
+              type="button"
+              onClick={() => openEditUninspected(device)}
+              title={`#${device.device_number ?? "—"} — ${device.device_name ?? device.device_types?.name ?? "Dispositivo"} — Sin inspeccionar`}
+              className="aspect-square rounded-md bg-gray-200 border-2 border-dashed border-gray-300 text-gray-500 text-[10px] font-bold flex items-center justify-center hover:opacity-80 hover:scale-105 transition-all"
+            >
+              {device.device_number ?? "—"}
+            </button>
+          ))}
+        </div>
+      </ScrollArea>
+
+      {/* Glosario */}
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 mt-4 pt-3 border-t">
+        {(Object.entries(VISUAL_STATUS_CONFIG) as [VisualStatus, typeof VISUAL_STATUS_CONFIG[VisualStatus]][]).map(([key, cfg]) => (
+          <div key={key} className="flex items-center gap-1.5">
+            <span className={`h-3 w-3 rounded-sm shrink-0 ${cfg.className}`} />
+            <span className="text-xs text-muted-foreground">{cfg.label}</span>
           </div>
         ))}
       </div>
-      </ScrollArea>
 
       {/* Edit Modal */}
       <Dialog open={!!editingId || !!editingDeviceId} onOpenChange={(open) => { if (!open) { setEditingId(null); setEditingDeviceId(null) } }}>

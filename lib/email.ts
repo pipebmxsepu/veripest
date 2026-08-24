@@ -126,6 +126,46 @@ export function buildCertificateEmail(opts: {
   `
 }
 
+// Correo automatico al cliente cuando el tecnico marca que se fue de la
+// sede -- distinto del correo de certificado (buildCertificateEmail), que
+// lo envia un admin manualmente mas adelante. Este sale solo, en el
+// momento real de salida, con la duracion real de la visita.
+export function buildServiceCompletedEmail(opts: {
+  clientName: string
+  technicianName: string
+  serviceName: string
+  locationName: string
+  departureTime: string
+  durationMinutes: number
+  companyName: string
+}): string {
+  const hours = Math.floor(opts.durationMinutes / 60)
+  const minutes = opts.durationMinutes % 60
+  const durationLabel = hours > 0 ? `${hours}h ${minutes}min` : `${minutes} min`
+
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head><meta charset="utf-8"></head>
+    <body style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <div style="background: #f8f9fa; border-radius: 8px; padding: 24px; border: 1px solid #e9ecef;">
+        <h2 style="color: #1a1a2e; margin-top: 0;">Servicio finalizado - ${opts.companyName}</h2>
+        <p>Estimado/a <strong>${opts.clientName}</strong>,</p>
+        <p>Le informamos que el técnico <strong>${opts.technicianName}</strong> finalizó el servicio y se retiró de sus instalaciones a las <strong>${opts.departureTime}</strong>.</p>
+        <table style="width: 100%; border-collapse: collapse; margin: 16px 0;">
+          <tr><td style="padding: 8px; color: #666;">Servicio:</td><td style="padding: 8px; font-weight: bold;">${opts.serviceName}</td></tr>
+          <tr><td style="padding: 8px; color: #666;">Sede:</td><td style="padding: 8px;">${opts.locationName}</td></tr>
+          <tr><td style="padding: 8px; color: #666;">Duración de la visita:</td><td style="padding: 8px; font-weight: bold;">${durationLabel}</td></tr>
+        </table>
+        <p>El certificado del servicio será enviado por separado una vez generado.</p>
+        <hr style="border: none; border-top: 1px solid #e9ecef; margin: 24px 0;">
+        <p style="color: #666; font-size: 12px;">Este es un correo automático de ${opts.companyName}. Si tienes dudas, responde a este correo.</p>
+      </div>
+    </body>
+    </html>
+  `
+}
+
 export function buildReminderEmail(opts: {
   clientName: string
   serviceName: string

@@ -1635,3 +1635,94 @@ export async function addManualDeviceInspection(
   revalidatePath("/dashboard/services")
   return { success: true, id: data.id }
 }
+
+// Paso separado de "Completar Servicio" -- antes el sistema marcaba el
+// servicio como terminado en el mismo momento en que el tecnico enviaba
+// el reporte a administracion, aunque siguiera fisicamente en la sede
+// (revisando algo, conversando, etc.). Ahora el tecnico marca esto
+// explicitamente cuando ya se fue, y ese es el momento real que se usa
+// para la duracion de la visita y para avisarle al cliente por correo.
+export async function markTechnicianDeparture(executionId: string): Promise<{
+  success: boolean
+  error?: string
+}> {
+  const supabase = await createClient()
+
+  const { data: execution, error: execError } = await supabase
+    .from("service_executions")
+    .select(`
+      started_at,
+      departed_at,
+      scheduled_services!inner (
+        company_id,
+        technician_id,
+        clients!inner ( client_name, contact_email ),
+        client_locations!inner ( location_name ),
+        service_types ( name )
+      )
+    `)
+    .eq("id", executionId)
+    .single()
+
+  if (execError || !execution) {
+    return { success: false, error: "No se encontró la ejecución del servicio" }
+  }
+
+  if (execution.departed_at) {
+    return { success: true }
+  }
+
+  const departedAt = new Date()
+  const { error: updateError } = await supabase
+    .from("service_executions")
+    .update({ departed_at: departedAt.toISOString() })
+    .eq("id", executionId)
+
+  if (updateError) {
+    return { success: false, error: updateError.message }
+  }
+
+  const svc = execution.scheduled_services as any
+  const clientEmail: string | undefined = svc?.clients?.contact_email
+
+  // El correo al cliente es "mejor esfuerzo" -- si falla, la salida ya
+  // quedo registrada igual, no se bloquea al tecnico por un problema de
+  // envio de correo.
+  if (clientEmail && execution.started_at) {
+    try {
+      const [{ data: company }, { data: technician }] = await Promise.all([
+        supabase.from("companies").select("name").eq("id", svc.company_id).single(),
+        svc.technician_id
+          ? supabase.from("user_profiles").select("full_name").eq("id", svc.technician_id).single()
+          : Promise.resolve({ data: null }),
+      ])
+
+      const durationMinutes = Math.max(
+        0,
+        Math.round((departedAt.getTime() - new Date(execution.started_at).getTime()) / 60000),
+      )
+
+      const { sendEmail, buildServiceCompletedEmail } = await import("@/lib/email")
+      const html = buildServiceCompletedEmail({
+        clientName: svc.clients?.client_name || "Cliente",
+        technicianName: technician?.full_name || "El técnico",
+        serviceName: svc.service_types?.name || "Servicio",
+        locationName: svc.client_locations?.location_name || "",
+        departureTime: departedAt.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" }),
+        durationMinutes,
+        companyName: company?.name || "VeriPest",
+      })
+
+      await sendEmail({
+        to: clientEmail,
+        subject: `Servicio finalizado - ${svc.client_locations?.location_name || ""}`,
+        html,
+      })
+    } catch (error) {
+      console.error("Error sending departure email:", error)
+    }
+  }
+
+  revalidatePath("/dashboard/services")
+  return { success: true }
+}

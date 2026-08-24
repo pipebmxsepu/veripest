@@ -13,6 +13,7 @@ import { DeviceInspectionStep } from "./device-inspection-step"
 import { ServiceSummaryStep } from "./service-summary-step"
 import type { AccumulatedMaterials } from "@/types/service-execution"
 import { SERVICE_CATEGORY_LABELS } from "@/lib/service-categories"
+import { markTechnicianDeparture } from "@/actions/service-execution"
 
 const AreaServiceForm = lazy(() => import("@/components/area-service-form").then(m => ({ default: m.AreaServiceForm })))
 
@@ -76,6 +77,24 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   const [completedCategories, setCompletedCategories] = useState<Set<string>>(new Set())
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const hasAutoRedirectedRef = useRef(false)
+  // Paso separado de "Completar Servicio" -- se marca cuando el tecnico ya
+  // fisicamente se fue de la sede, no cuando termina de llenar el reporte.
+  const [hasDeparted, setHasDeparted] = useState(!!service.execution?.departed_at)
+  const [markingDeparture, setMarkingDeparture] = useState(false)
+  const [departureError, setDepartureError] = useState<string | null>(null)
+
+  async function handleMarkDeparture() {
+    if (!executionId) return
+    setMarkingDeparture(true)
+    setDepartureError(null)
+    const result = await markTechnicianDeparture(executionId)
+    setMarkingDeparture(false)
+    if (result.success) {
+      setHasDeparted(true)
+    } else {
+      setDepartureError(result.error || "No se pudo registrar la salida. Intenta de nuevo.")
+    }
+  }
 
   // ── Restore inspection state from IndexedDB drafts on mount ───────────────
   useEffect(() => {
@@ -440,9 +459,37 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
             <CardContent className="p-8 text-center">
               <CheckCircle2 className="h-16 w-16 text-green-600 mx-auto mb-4" />
               <h2 className="text-2xl font-bold text-gray-900 mb-2">Servicio Completado</h2>
-              <p className="text-gray-600 mb-6">Este servicio ya ha sido finalizado</p>
-                <Button onClick={() => router.push("/tecnico")} className="w-full">
-                  Volver al Dashboard
+              <p className="text-gray-600 mb-6">
+                {hasDeparted
+                  ? "Reporte enviado y salida registrada. El cliente ya fue notificado."
+                  : "Reporte enviado a administración. Falta un último paso."}
+              </p>
+
+              {!hasDeparted && (
+                <>
+                  <Button
+                    onClick={handleMarkDeparture}
+                    disabled={markingDeparture}
+                    className="w-full mb-3 bg-[#1b263b] hover:bg-[#141b2b]"
+                  >
+                    {markingDeparture ? "Registrando salida..." : "Marcar que ya salí del cliente"}
+                  </Button>
+                  {departureError && (
+                    <p className="text-sm text-red-600 mb-3">{departureError}</p>
+                  )}
+                  <p className="text-xs text-gray-500 mb-4">
+                    Presiona esto recién cuando te hayas retirado de la sede — con esto se calcula la
+                    duración real de la visita y se le avisa al cliente que el servicio terminó.
+                  </p>
+                </>
+              )}
+
+              <Button
+                onClick={() => router.push("/tecnico")}
+                variant={hasDeparted ? "default" : "outline"}
+                className="w-full"
+              >
+                Volver al Dashboard
               </Button>
             </CardContent>
           </Card>
@@ -467,8 +514,10 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         areaServiceZones={areaServiceZones}
         categorySteps={categorySteps}
         onComplete={() => {
+          // Antes redirigia de inmediato al dashboard, asi que esta pantalla
+          // de confirmacion (con el boton de marcar salida) nunca se
+          // alcanzaba a ver.
           setCurrentStep("completed")
-          router.push("/tecnico")
         }}
         onBackToInspection={() => setCurrentStep("service_picker")}
       />
