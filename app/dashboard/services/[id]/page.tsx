@@ -197,7 +197,7 @@ export default function ServiceDetailPage() {
   if (showEditModal) {
     return (
       <div className="min-h-screen bg-background">
-        <div className="max-w-3xl mx-auto px-4 py-6 md:px-8 md:py-10">
+        <div className="max-w-5xl mx-auto px-4 py-6 md:px-8 md:py-10">
           <EditServiceModal
             onClose={() => setShowEditModal(false)}
             onSuccess={() => loadData()}

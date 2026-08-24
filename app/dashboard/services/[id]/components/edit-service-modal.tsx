@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Card } from "@/components/ui/card"
+import { Separator } from "@/components/ui/separator"
 import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -444,11 +444,16 @@ export function EditServiceModal({ onClose, onSuccess, service }: EditServiceMod
   // Show Unidades tab whenever the service has an execution (even with 0 inspections recorded)
   const showUnidadesTab = !!service.execution_id
 
-  const STEPS: { id: string; label: string }[] = [
-    { id: "servicio", label: "Servicio" },
-    { id: "servicios", label: "Servicios" },
-    ...(hasExecution ? [{ id: "ejecucion", label: "Ejecución" }, { id: "representante", label: "Representante" }] : []),
-    ...(showUnidadesTab ? [{ id: "unidades", label: "Unidades" }] : []),
+  const STEPS: { id: string; label: string; description: string }[] = [
+    { id: "servicio", label: "Servicio", description: "Datos, horario y precio" },
+    { id: "servicios", label: "Servicios", description: "Categorías aplicadas" },
+    ...(hasExecution
+      ? [
+          { id: "ejecucion", label: "Ejecución", description: "Trabajo realizado" },
+          { id: "representante", label: "Representante", description: "Firma y contacto" },
+        ]
+      : []),
+    ...(showUnidadesTab ? [{ id: "unidades", label: "Unidades", description: "Inspecciones registradas" }] : []),
   ]
   const currentIndex = Math.max(0, STEPS.findIndex((s) => s.id === activeTab))
   const isLastStep = currentIndex === STEPS.length - 1
@@ -459,47 +464,73 @@ export function EditServiceModal({ onClose, onSuccess, service }: EditServiceMod
   }
   function goPrev() {
     if (currentIndex > 0) setActiveTab(STEPS[currentIndex - 1].id)
+    else onClose()
   }
 
   return (
-    <Card className="p-5 md:p-6">
-      <div className="flex items-center gap-2 mb-5">
-        <PencilLine className="h-5 w-5 text-[#2c3e50]" />
-        <h1 className="text-lg font-semibold">Editar Servicio</h1>
+    <div className="space-y-8">
+      {/* Header */}
+      <div className="flex items-center gap-4 pb-2 border-b">
+        <button
+          type="button"
+          onClick={onClose}
+          className="p-2 rounded-lg hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
+          aria-label="Volver al detalle del servicio"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <div className="flex-1">
+          <div className="flex items-center gap-2">
+            <PencilLine className="h-5 w-5 text-[#2c3e50]" />
+            <h1 className="text-xl font-bold">Editar servicio</h1>
+          </div>
+          <p className="text-sm text-muted-foreground mt-0.5">
+            {service.technician_name ? `Técnico: ${service.technician_name}` : "Sin técnico asignado"}
+          </p>
+        </div>
       </div>
 
-      {/* Step indicator */}
-      <div className="flex items-center gap-1 mb-6 overflow-x-auto pb-1">
-        {STEPS.map((step, i) => (
-          <button
-            key={step.id}
-            type="button"
-            onClick={() => setActiveTab(step.id)}
-            className="flex items-center gap-1 shrink-0"
-          >
-            <span
-              className={cn(
-                "flex items-center justify-center h-6 w-6 rounded-full text-[11px] font-semibold border shrink-0",
-                i === currentIndex
-                  ? "bg-[#2c3e50] text-white border-[#2c3e50]"
-                  : i < currentIndex
-                  ? "bg-[#2c3e50]/10 text-[#2c3e50] border-[#2c3e50]/30"
-                  : "bg-muted text-muted-foreground border-border"
-              )}
-            >
-              {i + 1}
-            </span>
-            <span className={cn("text-xs whitespace-nowrap pr-2", i === currentIndex ? "font-medium text-foreground" : "text-muted-foreground")}>
-              {step.label}
-              {step.id === "servicios" && selectedCategories.length > 0 ? ` (${selectedCategories.length})` : ""}
-              {step.id === "unidades" && hasInspections ? ` (${Object.keys(inspEdits).length})` : ""}
-            </span>
-            {i < STEPS.length - 1 && <span className="text-muted-foreground/40 pr-1">›</span>}
-          </button>
-        ))}
+      {/* Step bar */}
+      <div className="w-full overflow-x-auto pb-1">
+        <div className="flex items-center gap-0 min-w-max">
+          {STEPS.map((s, idx) => {
+            const isDone = idx < currentIndex
+            const isActive = idx === currentIndex
+            return (
+              <div key={s.id} className="flex items-center flex-1 last:flex-none">
+                <button type="button" onClick={() => setActiveTab(s.id)} className="flex flex-col items-center gap-1 min-w-[84px]">
+                  <div
+                    className={cn(
+                      "h-8 w-8 rounded-full flex items-center justify-center text-sm font-semibold transition-colors",
+                      isDone && "bg-[#2c3e50] text-white",
+                      isActive && "bg-[#2c3e50] text-white ring-4 ring-[#2c3e50]/20",
+                      !isDone && !isActive && "bg-muted text-muted-foreground"
+                    )}
+                  >
+                    {isDone ? <Check className="h-4 w-4" /> : <span>{idx + 1}</span>}
+                  </div>
+                  <div className="text-center">
+                    <p className={cn("text-xs font-medium leading-tight", isActive ? "text-foreground" : "text-muted-foreground")}>
+                      {s.label}
+                    </p>
+                    <p className="text-[10px] text-muted-foreground leading-tight hidden sm:block">
+                      {s.description}
+                    </p>
+                  </div>
+                </button>
+                {idx < STEPS.length - 1 && (
+                  <div className={cn("flex-1 h-0.5 mx-1 mt-[-16px]", isDone ? "bg-[#2c3e50]" : "bg-muted")} />
+                )}
+              </div>
+            )
+          })}
+        </div>
       </div>
+
+      <Separator />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+        <div className="rounded-xl border bg-card p-5 md:p-6">
           {/* ── Tab 1: Servicio ──────────────────────────────────────── */}
           <TabsContent value="servicio" className="space-y-4 mt-0">
             {/* Technician */}
@@ -1495,11 +1526,15 @@ export function EditServiceModal({ onClose, onSuccess, service }: EditServiceMod
               </div>{/* end outer space-y-4 */}
             </TabsContent>
           )}
+        </div>
       </Tabs>
 
-      <div className="flex items-center justify-between gap-2 pt-5 mt-5 border-t">
-        <Button variant="outline" onClick={currentIndex === 0 ? onClose : goPrev} disabled={saving} className="gap-1.5">
-          <ArrowLeft className="h-3.5 w-3.5" />
+      <Separator />
+
+      {/* Footer nav */}
+      <div className="flex items-center justify-between gap-2">
+        <Button variant="outline" onClick={goPrev} disabled={saving} className="gap-1.5">
+          <ArrowLeft className="h-4 w-4" />
           {currentIndex === 0 ? "Cancelar" : "Anterior"}
         </Button>
         <div className="flex items-center gap-2">
@@ -1523,12 +1558,12 @@ export function EditServiceModal({ onClose, onSuccess, service }: EditServiceMod
             ) : (
               <>
                 Siguiente
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-4 w-4" />
               </>
             )}
           </Button>
         </div>
       </div>
-    </Card>
+    </div>
   )
 }
