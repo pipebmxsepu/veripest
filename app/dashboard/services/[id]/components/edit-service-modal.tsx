@@ -1,14 +1,8 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Card } from "@/components/ui/card"
+import { Tabs, TabsContent } from "@/components/ui/tabs"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -20,7 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Loader2, PencilLine, Sparkles, Check, X, Plus, AlertTriangle, CheckCircle2, Bell } from "lucide-react"
+import { Loader2, PencilLine, Sparkles, Check, X, Plus, AlertTriangle, CheckCircle2, Bell, ArrowLeft, ArrowRight } from "lucide-react"
 import { updateServiceAdmin, updateServiceCategories } from "@/actions/services"
 import { updateDeviceInspectionAdmin, addManualDeviceInspection, getExecutionInspectionsForAdmin, getDeviceFormFields } from "@/actions/service-execution"
 import { getTechnicians } from "@/actions/users"
@@ -49,7 +43,6 @@ interface InspectionEdit {
 }
 
 interface EditServiceModalProps {
-  open: boolean
   onClose: () => void
   onSuccess: () => void
   service: {
@@ -100,7 +93,7 @@ function toDatetimeLocalValue(iso?: string | null): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-export function EditServiceModal({ open, onClose, onSuccess, service }: EditServiceModalProps) {
+export function EditServiceModal({ onClose, onSuccess, service }: EditServiceModalProps) {
   const [technicians, setTechnicians] = useState<any[]>([])
   const [loadingTechs, setLoadingTechs] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -201,15 +194,14 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
   ]
 
   useEffect(() => {
-    if (!open) return
     // Reset all fields to current service values.
     //
     // Depende de service.id, no del objeto `service` completo: page.tsx lo
     // pasa como un literal `{...}` que se recrea en cada render del padre.
     // Si este efecto dependiera del objeto entero, cualquier re-render del
-    // padre mientras el modal esta abierto (por ej. Fast Refresh en
-    // desarrollo, o una revalidacion en curso) lo reiniciaba de vuelta a la
-    // pestaña "Servicio" y pisaba cualquier cambio sin guardar del usuario.
+    // padre mientras el wizard esta abierto (por ej. Fast Refresh en
+    // desarrollo, o una revalidacion en curso) lo reiniciaba de vuelta al
+    // paso "Servicio" y pisaba cualquier cambio sin guardar del usuario.
     setActiveTab("servicio")
     setTechnicianId(service.technician_id ?? "")
     setScheduledDate(service.scheduled_date ?? "")
@@ -312,7 +304,7 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
       setLoadingTechs(false)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, service.id])
+  }, [service.id])
 
   // Check technician availability when fields change
   useEffect(() => {
@@ -452,35 +444,62 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
   // Show Unidades tab whenever the service has an execution (even with 0 inspections recorded)
   const showUnidadesTab = !!service.execution_id
 
+  const STEPS: { id: string; label: string }[] = [
+    { id: "servicio", label: "Servicio" },
+    { id: "servicios", label: "Servicios" },
+    ...(hasExecution ? [{ id: "ejecucion", label: "Ejecución" }, { id: "representante", label: "Representante" }] : []),
+    ...(showUnidadesTab ? [{ id: "unidades", label: "Unidades" }] : []),
+  ]
+  const currentIndex = Math.max(0, STEPS.findIndex((s) => s.id === activeTab))
+  const isLastStep = currentIndex === STEPS.length - 1
+
+  function goNext() {
+    if (currentIndex < STEPS.length - 1) setActiveTab(STEPS[currentIndex + 1].id)
+    else handleSave()
+  }
+  function goPrev() {
+    if (currentIndex > 0) setActiveTab(STEPS[currentIndex - 1].id)
+  }
+
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <PencilLine className="h-5 w-5 text-[#2c3e50]" />
-            Editar Servicio
-          </DialogTitle>
-        </DialogHeader>
+    <Card className="p-5 md:p-6">
+      <div className="flex items-center gap-2 mb-5">
+        <PencilLine className="h-5 w-5 text-[#2c3e50]" />
+        <h1 className="text-lg font-semibold">Editar Servicio</h1>
+      </div>
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className={`grid w-full ${hasExecution ? (showUnidadesTab ? "grid-cols-5" : "grid-cols-4") : "grid-cols-2"} mb-4`}>
-            <TabsTrigger value="servicio" className="text-xs">Servicio</TabsTrigger>
-            <TabsTrigger value="servicios" className="text-xs">
-              Servicios {selectedCategories.length > 0 ? `(${selectedCategories.length})` : ""}
-            </TabsTrigger>
-            {hasExecution && (
-              <>
-                <TabsTrigger value="ejecucion" className="text-xs">Ejecución</TabsTrigger>
-                <TabsTrigger value="representante" className="text-xs">Representante</TabsTrigger>
-              </>
-            )}
-            {showUnidadesTab && (
-              <TabsTrigger value="unidades" className="text-xs">
-                Unidades {hasInspections ? `(${Object.keys(inspEdits).length})` : ""}
-              </TabsTrigger>
-            )}
-          </TabsList>
+      {/* Step indicator */}
+      <div className="flex items-center gap-1 mb-6 overflow-x-auto pb-1">
+        {STEPS.map((step, i) => (
+          <button
+            key={step.id}
+            type="button"
+            onClick={() => setActiveTab(step.id)}
+            className="flex items-center gap-1 shrink-0"
+          >
+            <span
+              className={cn(
+                "flex items-center justify-center h-6 w-6 rounded-full text-[11px] font-semibold border shrink-0",
+                i === currentIndex
+                  ? "bg-[#2c3e50] text-white border-[#2c3e50]"
+                  : i < currentIndex
+                  ? "bg-[#2c3e50]/10 text-[#2c3e50] border-[#2c3e50]/30"
+                  : "bg-muted text-muted-foreground border-border"
+              )}
+            >
+              {i + 1}
+            </span>
+            <span className={cn("text-xs whitespace-nowrap pr-2", i === currentIndex ? "font-medium text-foreground" : "text-muted-foreground")}>
+              {step.label}
+              {step.id === "servicios" && selectedCategories.length > 0 ? ` (${selectedCategories.length})` : ""}
+              {step.id === "unidades" && hasInspections ? ` (${Object.keys(inspEdits).length})` : ""}
+            </span>
+            {i < STEPS.length - 1 && <span className="text-muted-foreground/40 pr-1">›</span>}
+          </button>
+        ))}
+      </div>
 
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
           {/* ── Tab 1: Servicio ──────────────────────────────────────── */}
           <TabsContent value="servicio" className="space-y-4 mt-0">
             {/* Technician */}
@@ -1476,28 +1495,40 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
               </div>{/* end outer space-y-4 */}
             </TabsContent>
           )}
-        </Tabs>
+      </Tabs>
 
-        <DialogFooter className="gap-2 pt-2">
-          <Button variant="outline" onClick={onClose} disabled={saving}>
-            Cancelar
-          </Button>
+      <div className="flex items-center justify-between gap-2 pt-5 mt-5 border-t">
+        <Button variant="outline" onClick={currentIndex === 0 ? onClose : goPrev} disabled={saving} className="gap-1.5">
+          <ArrowLeft className="h-3.5 w-3.5" />
+          {currentIndex === 0 ? "Cancelar" : "Anterior"}
+        </Button>
+        <div className="flex items-center gap-2">
+          {!isLastStep && (
+            <Button variant="ghost" onClick={handleSave} disabled={saving} className="text-xs">
+              Guardar y salir
+            </Button>
+          )}
           <Button
-            onClick={handleSave}
+            onClick={goNext}
             disabled={saving}
-            className="bg-[#2c3e50] hover:bg-[#1e293b] text-white"
+            className="bg-[#2c3e50] hover:bg-[#1e293b] text-white gap-1.5"
           >
             {saving ? (
               <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
                 Guardando...
               </>
-            ) : (
+            ) : isLastStep ? (
               "Guardar cambios"
+            ) : (
+              <>
+                Siguiente
+                <ArrowRight className="h-3.5 w-3.5" />
+              </>
             )}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+      </div>
+    </Card>
   )
 }

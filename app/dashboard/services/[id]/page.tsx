@@ -194,6 +194,37 @@ export default function ServiceDetailPage() {
     )
   }
 
+  if (showEditModal) {
+    return (
+      <div className="min-h-screen bg-background">
+        <div className="max-w-3xl mx-auto px-4 py-6 md:px-8 md:py-10">
+          <EditServiceModal
+            onClose={() => setShowEditModal(false)}
+            onSuccess={() => loadData()}
+            service={{
+              id, execution_id: service.execution_id, technician_id: service.technician_id, technician_name: service.technician_name,
+              observations: service.observations, recommendations: service.recommendations, work_description: (service as any).work_description,
+              actual_start_time: (service as any).actual_start_time, actual_end_time: (service as any).actual_end_time,
+              after_photos: (service as any).after_photos,
+              special_instructions: service.special_instructions, status: service.status, scheduled_date: service.scheduled_date,
+              scheduled_time: service.scheduled_time, estimated_duration_minutes: service.estimated_duration_minutes,
+              service_price: service.service_price, client_contact_email: (service as any).client_contact_email,
+              client_name_signed: (service as any).client_name_signed, client_rut: (service as any).client_rut,
+              client_position: (service as any).client_position, representative_email: (service as any).representative_email,
+              client_signature_url: (service as any).client_signature_url,
+              original_signature_url: (service as any).original_signature_url, inspections: inspections,
+              service_categories: service.service_categories ?? [],
+              service_category_names: (service as any).service_category_names ?? [],
+              all_service_types: allServiceTypes,
+              pest_species: (service as any).pest_species,
+              infestation_grade: (service as any).infestation_grade,
+            }}
+          />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-6 p-4 md:p-6 max-w-5xl mx-auto">
       {/* Header */}
@@ -424,28 +455,6 @@ export default function ServiceDetailPage() {
             service={{ id, client_id: service.client_id ?? service.client?.id ?? "", service_price: service.service_price, client: service.client, certificate_number: service.certificate_number }}
             existingIncome={income} />
         )}
-        {showEditModal && (
-          <EditServiceModal open={showEditModal} onClose={() => setShowEditModal(false)} onSuccess={() => loadData()}
-            service={{
-              id, execution_id: service.execution_id, technician_id: service.technician_id, technician_name: service.technician_name,
-              observations: service.observations, recommendations: service.recommendations, work_description: (service as any).work_description,
-              actual_start_time: (service as any).actual_start_time, actual_end_time: (service as any).actual_end_time,
-              after_photos: (service as any).after_photos,
-              special_instructions: service.special_instructions, status: service.status, scheduled_date: service.scheduled_date,
-              scheduled_time: service.scheduled_time, estimated_duration_minutes: service.estimated_duration_minutes,
-              service_price: service.service_price, client_contact_email: (service as any).client_contact_email,
-              client_name_signed: (service as any).client_name_signed, client_rut: (service as any).client_rut,
-              client_position: (service as any).client_position, representative_email: (service as any).representative_email,
-              client_signature_url: (service as any).client_signature_url,
-              original_signature_url: (service as any).original_signature_url, inspections: inspections,
-              service_categories: service.service_categories ?? [],
-              service_category_names: (service as any).service_category_names ?? [],
-              all_service_types: allServiceTypes,
-              pest_species: (service as any).pest_species,
-              infestation_grade: (service as any).infestation_grade,
-            }} />
-        )}
-
         <AlertDialog open={showCancelDialog} onOpenChange={setShowCancelDialog}>
           <AlertDialogContent>
             <AlertDialogHeader>
