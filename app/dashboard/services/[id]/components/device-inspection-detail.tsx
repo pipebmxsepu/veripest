@@ -184,12 +184,25 @@ export function DeviceInspectionDetail({ inspections, onUpdated, allDevices, exe
   }
   const categories = Array.from(categoryCounts.entries()).sort((a, b) => b[1] - a[1])
 
-  const visibleInspections = selectedCategory
+  // Numero de dispositivo para ordenar la grilla -- los tratamientos de
+  // area no tienen numero real (se muestran como "A"), asi que quedan al
+  // final en vez de intercalados entre los dispositivos numerados.
+  function deviceNumberOf(item: any, isUninspectedDevice = false): number {
+    const raw = isUninspectedDevice
+      ? item.device_number
+      : item.client_location_devices?.device_number
+    const n = Number(raw)
+    return Number.isFinite(n) ? n : Number.POSITIVE_INFINITY
+  }
+
+  const visibleInspections = (selectedCategory
     ? inspections.filter((insp) => categoryOf(insp) === selectedCategory)
     : inspections
-  const visibleUninspectedDevices = selectedCategory
+  ).slice().sort((a, b) => deviceNumberOf(a) - deviceNumberOf(b))
+  const visibleUninspectedDevices = (selectedCategory
     ? uninspectedDevices.filter((d) => categoryOf(d, true) === selectedCategory)
     : uninspectedDevices
+  ).slice().sort((a, b) => deviceNumberOf(a, true) - deviceNumberOf(b, true))
 
   function toggleExpand(id: string) {
     setExpanded((prev) => ({ ...prev, [id]: !prev[id] }))
