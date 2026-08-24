@@ -42,6 +42,7 @@ interface EditServiceInfoSectionProps {
     id: string
     execution_id?: string
     technician_id?: string
+    technician_ids?: string[]
     special_instructions?: string
     scheduled_date?: string
     scheduled_time?: string
@@ -58,7 +59,12 @@ export function EditServiceInfoSection({ onCancel, onSaved, service }: EditServi
   const [loadingTechs, setLoadingTechs] = useState(true)
   const [saving, setSaving] = useState(false)
 
-  const [technicianId, setTechnicianId] = useState(service.technician_id ?? "")
+  const [technicianIds, setTechnicianIds] = useState<string[]>(
+    service.technician_ids?.length ? service.technician_ids : service.technician_id ? [service.technician_id] : []
+  )
+  function toggleTechnician(id: string) {
+    setTechnicianIds((prev) => (prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]))
+  }
   const [scheduledDate, setScheduledDate] = useState(service.scheduled_date ?? "")
   const [scheduledTime, setScheduledTime] = useState(service.scheduled_time?.slice(0, 5) ?? "")
   const [specialInstructions, setSpecialInstructions] = useState(service.special_instructions ?? "")
@@ -87,8 +93,10 @@ export function EditServiceInfoSection({ onCancel, onSaved, service }: EditServi
     })
   }, [])
 
+  const primaryTechnicianId = technicianIds[0] ?? ""
+
   useEffect(() => {
-    if (!technicianId || !scheduledDate || !scheduledTime) {
+    if (!primaryTechnicianId || !scheduledDate || !scheduledTime) {
       setAvailabilityCheck(null)
       return
     }
@@ -96,7 +104,7 @@ export function EditServiceInfoSection({ onCancel, onSaved, service }: EditServi
     async function check() {
       setCheckingAvailability(true)
       try {
-        const result = await checkTechnicianAvailability(technicianId, scheduledDate, scheduledTime)
+        const result = await checkTechnicianAvailability(primaryTechnicianId, scheduledDate, scheduledTime)
         if (!cancelled) {
           setAvailabilityCheck({
             available: result.available,
@@ -114,7 +122,7 @@ export function EditServiceInfoSection({ onCancel, onSaved, service }: EditServi
     }
     check()
     return () => { cancelled = true }
-  }, [technicianId, scheduledDate, scheduledTime])
+  }, [primaryTechnicianId, scheduledDate, scheduledTime])
 
   async function handleRemoveCategory(catId: string) {
     if (selectedCategories.length <= 1) {
@@ -163,7 +171,7 @@ export function EditServiceInfoSection({ onCancel, onSaved, service }: EditServi
     setSaving(true)
     try {
       const res = await updateServiceAdmin(service.id, service.execution_id ?? null, {
-        technician_id: technicianId || undefined,
+        technician_ids: technicianIds,
         scheduled_date: scheduledDate || undefined,
         scheduled_time: scheduledTime || undefined,
         special_instructions: specialInstructions,
@@ -191,27 +199,43 @@ export function EditServiceInfoSection({ onCancel, onSaved, service }: EditServi
       </div>
 
       <div className="space-y-4">
-        {/* Technician */}
+        {/* Technicians */}
         <div className="space-y-1.5">
-          <Label className="text-xs text-muted-foreground">Técnico asignado</Label>
+          <Label className="text-xs text-muted-foreground">
+            Técnicos asignados {technicianIds.length > 0 ? `(${technicianIds.length})` : ""}
+          </Label>
           {loadingTechs ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
               <Loader2 className="h-4 w-4 animate-spin" />
               Cargando técnicos...
             </div>
           ) : (
-            <Select value={technicianId} onValueChange={setTechnicianId}>
-              <SelectTrigger className="text-sm">
-                <SelectValue placeholder="Seleccionar técnico..." />
-              </SelectTrigger>
-              <SelectContent>
-                {technicians.map((t: any) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    {t.full_name ?? t.name ?? t.email}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto p-2.5 border rounded-lg bg-muted/20">
+              {technicians.map((t: any) => {
+                const isPrimary = technicianIds[0] === t.id
+                const isChecked = technicianIds.includes(t.id)
+                return (
+                  <div
+                    key={t.id}
+                    onClick={() => toggleTechnician(t.id)}
+                    className={cn(
+                      "flex items-center gap-2 p-2 rounded-md border cursor-pointer transition-colors text-sm",
+                      isChecked ? "border-[#2c3e50] bg-[#2c3e50]/5" : "border-border/50 hover:border-border"
+                    )}
+                  >
+                    <input type="checkbox" checked={isChecked} onChange={() => toggleTechnician(t.id)} className="rounded border-gray-300" />
+                    <span className="truncate">{t.full_name ?? t.name ?? t.email}</span>
+                    {isPrimary && <span className="ml-auto text-[10px] text-muted-foreground shrink-0">Primario</span>}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          {technicianIds.length === 0 && (
+            <p className="text-xs text-destructive">Selecciona al menos un técnico.</p>
+          )}
+          {technicianIds.length > 1 && (
+            <p className="text-[11px] text-muted-foreground">El primero seleccionado queda como técnico primario (el que aparece en reportes de disponibilidad y calendario).</p>
           )}
         </div>
 
@@ -226,7 +250,7 @@ export function EditServiceInfoSection({ onCancel, onSaved, service }: EditServi
             <Input type="time" value={scheduledTime} onChange={(e) => setScheduledTime(e.target.value)} className="text-sm" />
           </div>
         </div>
-        {checkingAvailability && technicianId && scheduledDate && scheduledTime && (
+        {checkingAvailability && primaryTechnicianId && scheduledDate && scheduledTime && (
           <p className="text-xs text-muted-foreground flex items-center gap-1">
             <Loader2 className="h-3 w-3 animate-spin" />
             Verificando disponibilidad...

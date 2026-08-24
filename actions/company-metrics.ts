@@ -90,6 +90,18 @@ export async function getCompanyMetrics(companyId: string): Promise<CompanyMetri
         .eq("role", "technician"),
     ])
 
+    // Un servicio con varios tecnicos asignados le cuenta completo a cada
+    // uno (credito completo, no dividido) -- service_assigned_technicians
+    // es la fuente de verdad, incluye al primario tambien.
+    const serviceIdsForCompany = (services || []).map((s) => s.id)
+    const { data: assignmentRows } = serviceIdsForCompany.length > 0
+      ? await supabase
+          .from("service_assigned_technicians")
+          .select("technician_id, scheduled_service_id")
+          .in("scheduled_service_id", serviceIdsForCompany)
+      : { data: [] as { technician_id: string; scheduled_service_id: string }[] }
+    const statusByServiceId = new Map((services || []).map((s) => [s.id, s.status]))
+
     const allServices = services || []
     const totalServices = allServices.length
     const completedServices = allServices.filter((s) => s.status === "completed").length
@@ -160,11 +172,11 @@ export async function getCompanyMetrics(companyId: string): Promise<CompanyMetri
 
     // Top técnicos
     const technicianStats: Record<string, { completed: number; revenue: number }> = {}
-    for (const service of allServices) {
-      if (!service.technician_id) continue
-      if (!technicianStats[service.technician_id]) technicianStats[service.technician_id] = { completed: 0, revenue: 0 }
-      if (service.status === "completed") technicianStats[service.technician_id].completed++
-      technicianStats[service.technician_id].revenue += revenueByServiceId.get(service.id) || 0
+    for (const row of assignmentRows || []) {
+      const techId = row.technician_id
+      if (!technicianStats[techId]) technicianStats[techId] = { completed: 0, revenue: 0 }
+      if (statusByServiceId.get(row.scheduled_service_id) === "completed") technicianStats[techId].completed++
+      technicianStats[techId].revenue += revenueByServiceId.get(row.scheduled_service_id) || 0
     }
     const technicianNameById = new Map((techniciansData || []).map((t) => [t.id, t.full_name]))
     const topTechnicians = Object.entries(technicianStats)

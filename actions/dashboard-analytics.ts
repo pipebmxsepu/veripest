@@ -90,13 +90,17 @@ export async function getTechnicianServiceStats(companyId: string): Promise<Tech
 
   if (!profile?.company_id) return []
 
-  const { data: services, error } = await supabase
-    .from("scheduled_services")
-    .select("technician_id, status")
-    .eq("company_id", profile.company_id)
-    .not("technician_id", "is", null)
+  // Un servicio con varios tecnicos asignados le cuenta completo a cada uno
+  // (credito completo, no dividido) -- service_assigned_technicians es la
+  // fuente de verdad, incluye al primario tambien.
+  const { data: assignments, error } = await supabase
+    .from("service_assigned_technicians")
+    .select("technician_id, scheduled_services!inner(status, company_id)")
+    .eq("scheduled_services.company_id", profile.company_id)
 
-  if (error || !services || services.length === 0) return []
+  if (error || !assignments || assignments.length === 0) return []
+
+  const services = assignments.map((a: any) => ({ technician_id: a.technician_id, status: a.scheduled_services?.status }))
 
   const technicianIds = [...new Set(services.map((s) => s.technician_id as string))]
   const { data: technicians } = await supabase

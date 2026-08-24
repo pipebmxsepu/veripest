@@ -14,8 +14,8 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
     redirect("/login")
   }
 
-  // Run service + warehouse in parallel (both only need user.id)
-  const [serviceResult, warehouseResult] = await Promise.all([
+  // Run service + warehouse + assignment check in parallel (all only need user.id)
+  const [serviceResult, warehouseResult, assignmentResult] = await Promise.all([
     supabase
       .from("scheduled_services")
       .select(
@@ -23,10 +23,10 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
         *,
         client:clients(id, client_name, contact_phone, contact_person, contact_email, client_rut),
         location:client_locations(
-          id, 
-          location_name, 
-          address, 
-          latitude, 
+          id,
+          location_name,
+          address,
+          latitude,
           longitude,
           access_instructions,
           special_instructions
@@ -42,12 +42,22 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
       .select("id")
       .eq("technician_id", user.id)
       .single(),
+    supabase
+      .from("service_assigned_technicians")
+      .select("technician_id")
+      .eq("scheduled_service_id", id)
+      .eq("technician_id", user.id)
+      .maybeSingle(),
   ])
 
   const { data: service } = serviceResult
   const { data: warehouse } = warehouseResult
 
-  if (!service || service.technician_id !== user.id) {
+  // Un servicio puede tener mas de un tecnico asignado -- el acceso ya no
+  // depende solo de ser el tecnico primario (technician_id), sino de estar
+  // en service_assigned_technicians.
+  const isAssigned = service?.technician_id === user.id || !!assignmentResult.data
+  if (!service || !isAssigned) {
     redirect("/tecnico")
   }
 

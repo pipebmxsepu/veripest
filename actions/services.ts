@@ -725,6 +725,20 @@ export async function getServiceById(serviceId: string) {
 
   const paymentStatusMap = await fetchPaymentStatusMap(supabase, [serviceId])
 
+  // Todos los tecnicos asignados (no solo el primario en technician_id) --
+  // service_assigned_technicians es la fuente de verdad desde que se
+  // agrego soporte para varios tecnicos por servicio.
+  const { data: assignedRows } = await supabase
+    .from("service_assigned_technicians")
+    .select("technician_id, is_primary, technician:user_profiles!service_assigned_technicians_technician_id_fkey(id, full_name)")
+    .eq("scheduled_service_id", serviceId)
+    .order("is_primary", { ascending: false })
+  const assignedTechnicians = (assignedRows || []).map((r: any) => ({
+    id: r.technician_id,
+    full_name: r.technician?.full_name ?? null,
+    is_primary: r.is_primary,
+  }))
+
   // Transform data to include flattened fields
   const transformedData = {
     ...data,
@@ -741,6 +755,9 @@ export async function getServiceById(serviceId: string) {
     service_category_names: categoryNames,
     service_category_categories: categoryCats,
     technician_name: data.technician?.full_name,
+    assigned_technicians: assignedTechnicians,
+    technician_ids: assignedTechnicians.map((t) => t.id),
+    technician_names: assignedTechnicians.map((t) => t.full_name).filter(Boolean),
     recurrence_type: data.service_recurrence_config?.[0]?.recurrence_type,
     execution_id: data.service_executions?.[0]?.id,
     actual_start_time: data.service_executions?.[0]?.started_at,
@@ -1013,6 +1030,10 @@ export async function updateServiceAdmin(
   updates: {
     // Scheduling
     technician_id?: string
+    // Lista completa de tecnicos asignados (incluye al primario). Si se
+    // pasa, reemplaza technician_id y sincroniza service_assigned_technicians;
+    // el primer id de la lista queda como is_primary.
+    technician_ids?: string[]
     special_instructions?: string
     scheduled_date?: string
     scheduled_time?: string
@@ -1049,7 +1070,11 @@ export async function updateServiceAdmin(
 
   // Fields that live on scheduled_services
   const svcFields: Record<string, unknown> = {}
-  if (updates.technician_id !== undefined)       svcFields.technician_id = updates.technician_id
+  if (updates.technician_ids !== undefined) {
+    svcFields.technician_id = updates.technician_ids[0] ?? null
+  } else if (updates.technician_id !== undefined) {
+    svcFields.technician_id = updates.technician_id
+  }
   if (updates.special_instructions !== undefined) svcFields.special_instructions = updates.special_instructions
   if (updates.scheduled_date !== undefined)       svcFields.scheduled_date = updates.scheduled_date
   if (updates.scheduled_time !== undefined)       svcFields.scheduled_time = updates.scheduled_time
@@ -1067,6 +1092,35 @@ export async function updateServiceAdmin(
       .update(svcFields)
       .eq("id", serviceId)
     results.push({ success: !error, error: error?.message })
+  }
+
+  // Sync service_assigned_technicians -- reemplaza el set completo de
+  // tecnicos asignados. Antes editar un servicio via technician_id solo
+  // tocaba el campo primario y dejaba la tabla de asignacion desactualizada
+  // (tecnicos adicionales agregados en la creacion quedaban "fantasma": ya
+  // no coincidian con quien realmente estaba asignado).
+  if (updates.technician_ids !== undefined) {
+    const ids = updates.technician_ids.filter(Boolean)
+    const { error: delError } = await supabase
+      .from("service_assigned_technicians")
+      .delete()
+      .eq("scheduled_service_id", serviceId)
+      .not("technician_id", "in", `(${ids.length > 0 ? ids.join(",") : "00000000-0000-0000-0000-000000000000"})`)
+    if (delError) results.push({ success: false, error: delError.message })
+
+    if (ids.length > 0) {
+      const { error: upsertError } = await supabase
+        .from("service_assigned_technicians")
+        .upsert(
+          ids.map((technician_id, i) => ({
+            scheduled_service_id: serviceId,
+            technician_id,
+            is_primary: i === 0,
+          })),
+          { onConflict: "scheduled_service_id,technician_id" },
+        )
+      if (upsertError) results.push({ success: false, error: upsertError.message })
+    }
   }
 
   // Update recurrence config if frequency changed

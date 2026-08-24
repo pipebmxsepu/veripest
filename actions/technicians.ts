@@ -288,10 +288,22 @@ export async function getTechnicianPerformance(technicianId: string) {
   const belongsToCompany = await assertTechnicianInCompany(supabase, technicianId, profile.company_id)
   if (!belongsToCompany) return { success: false, error: "No autorizado" }
 
+  // Credito completo por servicio asignado, no solo cuando es el tecnico
+  // primario -- service_assigned_technicians es la fuente de verdad.
+  const { data: assignedRows } = await supabase
+    .from("service_assigned_technicians")
+    .select("scheduled_service_id")
+    .eq("technician_id", technicianId)
+  const assignedServiceIds = (assignedRows || []).map((r) => r.scheduled_service_id)
+
+  if (assignedServiceIds.length === 0) {
+    return { success: true, data: null }
+  }
+
   const { data: services, error } = await supabase
     .from("scheduled_services")
     .select("status, service_price, scheduled_date, started_at, completed_at")
-    .eq("technician_id", technicianId)
+    .in("id", assignedServiceIds)
     .eq("company_id", profile.company_id)
 
   if (error) {

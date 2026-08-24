@@ -196,7 +196,9 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
       clientId: editService.client_id || "",
       locationId: editService.location_id || "",
       services: cats as string[],
-      technicianIds: editService.technician_id ? [editService.technician_id] : [],
+      technicianIds: (editService as any).technician_ids?.length > 0
+        ? (editService as any).technician_ids
+        : editService.technician_id ? [editService.technician_id] : [],
       frequency: frequencyCode,
       schedulingType: "weekday",
       dayOfWeek: 1,
@@ -459,7 +461,7 @@ export function CreateServiceDialog({ children, onCreated, editService, editOpen
       if (isEditMode && editService) {
         const serviceCategoryIds = getServiceCategoryIds()
         const result = await updateServiceAdmin(editService.id, null, {
-          technician_id: data.technicianIds[0] || undefined,
+          technician_ids: data.technicianIds,
           scheduled_date: date ? format(date, "yyyy-MM-dd") : undefined,
           scheduled_time: data.time || undefined,
           special_instructions: data.internalNote || undefined,

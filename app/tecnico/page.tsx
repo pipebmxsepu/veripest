@@ -57,27 +57,37 @@ export default async function TechnicianHomePage() {
   nextWeek.setDate(nextWeek.getDate() + 7)
   const nextWeekDate = nextWeek.toISOString().split("T")[0]
 
+  // Un servicio puede tener mas de un tecnico asignado (service_assigned_technicians
+  // es la fuente de verdad -- incluye al primario tambien). Se resuelve la lista de
+  // IDs de servicio asignados antes de filtrar, en vez de usar technician_id directo,
+  // para que un tecnico secundario tambien vea el servicio.
+  const { data: assignedRows } = await supabase
+    .from("service_assigned_technicians")
+    .select("scheduled_service_id")
+    .eq("technician_id", user.id)
+  const assignedServiceIds = (assignedRows || []).map((r) => r.scheduled_service_id)
+
   // Run all 5 queries in parallel on the server
   const [todayResult, inProgressResult, weekResult, upcomingResult, metricsResult] = await Promise.all([
-    supabase
+    assignedServiceIds.length === 0 ? { data: [] } : supabase
       .from("scheduled_services")
       .select(serviceFields)
-      .eq("technician_id", user.id)
+      .in("id", assignedServiceIds)
       .eq("scheduled_date", today)
       .order("scheduled_time", { ascending: true }),
-    supabase
+    assignedServiceIds.length === 0 ? { data: [] } : supabase
       .from("scheduled_services")
       .select(serviceFields)
-      .eq("technician_id", user.id)
+      .in("id", assignedServiceIds)
       .eq("status", "in_progress"),
-    supabase
+    assignedServiceIds.length === 0 ? { data: [] } : supabase
       .from("scheduled_services")
       .select(serviceFields)
-      .eq("technician_id", user.id)
+      .in("id", assignedServiceIds)
       .gte("scheduled_date", mondayStr)
       .lte("scheduled_date", sundayStr)
       .order("scheduled_date", { ascending: true }),
-    supabase
+    assignedServiceIds.length === 0 ? { data: [] } : supabase
       .from("scheduled_services")
       .select(`
         id,
@@ -88,7 +98,7 @@ export default async function TechnicianHomePage() {
         location:client_locations(location_name, address),
         service_type:service_types(name)
       `)
-      .eq("technician_id", user.id)
+      .in("id", assignedServiceIds)
       .gt("scheduled_date", today)
       .lte("scheduled_date", nextWeekDate)
       .neq("status", "in_progress")

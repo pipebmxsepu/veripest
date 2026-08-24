@@ -59,8 +59,16 @@ export function ServiceInfoCard({ service }: ServiceInfoCardProps) {
         <div className="flex items-start gap-3">
           <User className="h-4 w-4 text-muted-foreground mt-0.5 shrink-0" />
           <div>
-            <p className="text-xs text-muted-foreground">Técnico</p>
-            <p className="font-medium">{service.technician_name || "Sin asignar"}</p>
+            <p className="text-xs text-muted-foreground">{service.technician_names?.length > 1 ? "Técnicos" : "Técnico"}</p>
+            {service.technician_names?.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5 mt-0.5">
+                {service.technician_names.map((name: string, i: number) => (
+                  <Badge key={i} variant="secondary" className="text-xs font-normal">{name}</Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="font-medium">Sin asignar</p>
+            )}
           </div>
         </div>
         <div className="flex items-start gap-3">

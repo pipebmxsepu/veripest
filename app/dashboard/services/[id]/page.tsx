@@ -254,6 +254,7 @@ export default function ServiceDetailPage() {
                   onSaved={() => { setEditingSection(null); loadData() }}
                   service={{
                     id, execution_id: service.execution_id, technician_id: service.technician_id,
+                    technician_ids: (service as any).technician_ids,
                     special_instructions: service.special_instructions, scheduled_date: service.scheduled_date,
                     scheduled_time: service.scheduled_time,
                     service_categories: service.service_categories ?? [],

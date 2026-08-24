@@ -21,14 +21,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ success: false, error: `Status inválido: ${status}` }, { status: 400 })
     }
 
-    // Verify the technician owns this service
-    const { data: service } = await supabase
-      .from("scheduled_services")
-      .select("technician_id")
-      .eq("id", service_id)
-      .single()
+    // Verify the technician is assigned to this service (primary or additional)
+    const [{ data: service }, { data: assignment }] = await Promise.all([
+      supabase.from("scheduled_services").select("technician_id").eq("id", service_id).single(),
+      supabase
+        .from("service_assigned_technicians")
+        .select("technician_id")
+        .eq("scheduled_service_id", service_id)
+        .eq("technician_id", user.id)
+        .maybeSingle(),
+    ])
 
-    if (service && service.technician_id !== user.id) {
+    const isAssigned = service?.technician_id === user.id || !!assignment
+    if (service && !isAssigned) {
       return NextResponse.json({ success: false, error: "No autorizado" }, { status: 403 })
     }
 
