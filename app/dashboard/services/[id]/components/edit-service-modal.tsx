@@ -176,6 +176,7 @@ export function EditServiceModal({ open, onClose, onSuccess, service }: EditServ
     desratizacion_escalera: "Desratización Escalera",
     desinsectacion: "Desinsectación",
     desinsectacion_quimica: "Desinsectación Química",
+    desinsectacion_tuv: "Monitoreo TUV",
     higienizacion: "Higienización",
     higienizado: "Higienizado",
     sanitizacion: "Sanitización",

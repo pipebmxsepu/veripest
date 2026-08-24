@@ -179,6 +179,7 @@ export default async function ServiceExecutionPage({ params }: { params: Promise
         id: `device-cat-${cat}`,
         name: cat === "desratizacion" ? "Desratización"
           : cat === "desinsectacion" ? "Desinsectación"
+          : cat === "desinsectacion_tuv" ? "Monitoreo TUV"
           : cat === "higienizacion" ? "Higienización"
           : cat,
         category: cat,

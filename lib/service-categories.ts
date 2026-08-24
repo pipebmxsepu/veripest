@@ -4,6 +4,7 @@ export const SERVICE_CATEGORY_LABELS: Record<string, string> = {
   desinsectacion: "Desinsectación",
   desinsectación: "Desinsectación",
   desinsectacion_quimica: "Desinsectación Química",
+  desinsectacion_tuv: "Monitoreo TUV",
   higienizacion: "Higienización",
   higienizado: "Higienización",
   sanitizacion: "Sanitización",

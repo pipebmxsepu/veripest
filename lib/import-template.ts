@@ -5,6 +5,10 @@
 export const SERVICE_CATEGORIES = [
   { value: "desratizacion", label: "Desratización" },
   { value: "desinsectacion", label: "Desinsectación" },
+  // Monitoreo por dispositivo fisico (ej. Equipo TUV) -- categoria propia,
+  // distinta de "desinsectacion" (tratamiento de area/quimico). Antes
+  // compartian el mismo valor y el sistema no tenia forma de distinguirlos.
+  { value: "desinsectacion_tuv", label: "Monitoreo TUV" },
   { value: "control_aves", label: "Control de Aves" },
   { value: "higienizado", label: "Higienizado" },
   { value: "sanitizacion", label: "Sanitización" },

@@ -17,7 +17,7 @@ import {
   type ClientLocation,
 } from "@/actions/client-locations"
 import { useToast } from "@/hooks/use-toast"
-import { Loader2, Pencil, MapPin } from "lucide-react"
+import { Loader2, Pencil } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { CHILE_REGIONS } from "@/lib/data/chile-regions"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -41,7 +41,6 @@ export function EditLocationDialog({ location, children }: EditLocationDialogPro
   const router = useRouter()
 
   const [selectedServices, setSelectedServices] = useState<string[]>([])
-  const [geocoding, setGeocoding] = useState(false)
 
   const [formData, setFormData] = useState({
     location_name: location.location_name || "",
@@ -116,34 +115,6 @@ export function EditLocationDialog({ location, children }: EditLocationDialogPro
     } finally {
       setLoading(false)
     }
-  }
-
-  async function handleGeocode() {
-    if (!formData.address.trim()) {
-      toast({ title: "Dirección requerida", description: "Ingresa la dirección para obtener coordenadas", variant: "destructive" })
-      return
-    }
-    setGeocoding(true)
-    try {
-      const q = encodeURIComponent(`${formData.address}, ${formData.city}, ${formData.region}, Chile`)
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${q}&limit=1`, {
-        headers: { "User-Agent": "Veripest/1.0" }
-      })
-      const data = await res.json()
-      if (data?.[0]) {
-        setFormData(prev => ({
-          ...prev,
-          latitude: Number.parseFloat(data[0].lat),
-          longitude: Number.parseFloat(data[0].lon),
-        }))
-        toast({ title: "Coordenadas obtenidas", description: `Lat: ${data[0].lat}, Lng: ${data[0].lon}` })
-      } else {
-        toast({ title: "No se encontraron coordenadas", description: "Revisa la dirección e intenta de nuevo", variant: "destructive" })
-      }
-    } catch (_) {
-      toast({ title: "Error de geocodificación", description: "No se pudo conectar con el servicio", variant: "destructive" })
-    }
-    setGeocoding(false)
   }
 
   const selectedRegionData = CHILE_REGIONS.find((r) => r.name === formData.region)
@@ -340,41 +311,22 @@ export function EditLocationDialog({ location, children }: EditLocationDialogPro
                 </Select>
               </div>
             </div>
+            {/* Las coordenadas se calculan solas a partir de la direccion al
+                guardar -- ya no hay boton manual ni campos editables, para
+                que nunca queden desincronizadas de lo que dice arriba. */}
             <div className="grid gap-4 md:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="latitude">Latitud</Label>
-                <Input
-                  id="latitude"
-                  type="number"
-                  step="any"
-                  value={formData.latitude ?? ""}
-                  onChange={(e) => setFormData({ ...formData, latitude: e.target.value ? Number(e.target.value) : undefined })}
-                  placeholder="-33.4489"
-                />
+                <Label htmlFor="latitude" className="text-muted-foreground">Latitud</Label>
+                <Input id="latitude" value={formData.latitude ?? "Se calcula al guardar"} disabled className="bg-muted/50" />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="longitude">Longitud</Label>
-                <Input
-                  id="longitude"
-                  type="number"
-                  step="any"
-                  value={formData.longitude ?? ""}
-                  onChange={(e) => setFormData({ ...formData, longitude: e.target.value ? Number(e.target.value) : undefined })}
-                  placeholder="-70.6693"
-                />
+                <Label htmlFor="longitude" className="text-muted-foreground">Longitud</Label>
+                <Input id="longitude" value={formData.longitude ?? "Se calcula al guardar"} disabled className="bg-muted/50" />
               </div>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleGeocode}
-              disabled={geocoding || !formData.address}
-              className="gap-1 h-7 text-xs"
-            >
-              {geocoding ? <Loader2 className="h-3 w-3 animate-spin" /> : <MapPin className="h-3 w-3" />}
-              {geocoding ? "Buscando..." : "Obtener coordenadas desde dirección"}
-            </Button>
+            <p className="text-xs text-muted-foreground">
+              Las coordenadas del mapa se recalculan automáticamente cada vez que cambias la dirección.
+            </p>
           </div>
 
           {/* Contacto en Sede */}

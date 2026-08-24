@@ -51,6 +51,30 @@ export interface ClientLocationService {
   is_active: boolean
 }
 
+// Geocodifica la direccion en el servidor -- antes esto vivia solo en el
+// cliente detras de un boton manual ("Obtener coordenadas"), asi que si
+// alguien corregia la direccion despues (typo, cambio de oficina) y
+// guardaba sin volver a apretar el boton, las coordenadas viejas se
+// quedaban intactas: el mapa apuntaba a un punto distinto al que decia el
+// texto. Ahora se re-geocodifica automaticamente cada vez que la direccion
+// cambia, sin depender de que alguien se acuerde de hacerlo a mano.
+async function geocodeAddress(address: string, city?: string, region?: string): Promise<{ latitude: number; longitude: number } | null> {
+  try {
+    const q = encodeURIComponent([address, city, region, "Chile"].filter(Boolean).join(", "))
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${q}&limit=1`, {
+      headers: { "User-Agent": "Veripest/1.0" },
+    })
+    const data = await res.json()
+    if (data?.[0]) {
+      return { latitude: Number.parseFloat(data[0].lat), longitude: Number.parseFloat(data[0].lon) }
+    }
+    return null
+  } catch (error) {
+    console.error("Error geocoding address:", error)
+    return null
+  }
+}
+
 async function getAuthedProfile() {
   const supabase = await createClient()
 
@@ -157,6 +181,17 @@ export async function createClientLocation(locationData: Partial<ClientLocation>
   // Extract services from locationData
   const { services, ...locationFields } = locationData
 
+  // Geocodificar siempre desde la direccion real -- si el llamador mando
+  // lat/lng manuales, se ignoran a favor del resultado real para que texto
+  // y coordenadas nunca queden desincronizados desde el dia 1.
+  if (locationFields.address) {
+    const coords = await geocodeAddress(locationFields.address, locationFields.city, locationFields.region)
+    if (coords) {
+      locationFields.latitude = coords.latitude
+      locationFields.longitude = coords.longitude
+    }
+  }
+
   // Create the location
   const { data: location, error: locationError } = await supabase
     .from("client_locations")
@@ -194,6 +229,35 @@ export async function updateClientLocation(locationId: string, locationData: Par
 
   const belongsToCompany = await assertLocationInCompany(supabase, locationId, profile.company_id)
   if (!belongsToCompany) return { success: false, error: "No autorizado" }
+
+  // Re-geocodificar solo si la direccion (o ciudad/region) realmente
+  // cambio -- si no cambio, se deja intacta la coordenada guardada en vez
+  // de gastar una llamada al servicio de geocodificacion en cada guardado.
+  if (locationData.address !== undefined) {
+    const { data: current } = await supabase
+      .from("client_locations")
+      .select("address, city, region")
+      .eq("id", locationId)
+      .single()
+
+    const addressChanged =
+      !current ||
+      current.address !== locationData.address ||
+      (locationData.city !== undefined && current.city !== locationData.city) ||
+      (locationData.region !== undefined && current.region !== locationData.region)
+
+    if (addressChanged && locationData.address) {
+      const coords = await geocodeAddress(
+        locationData.address,
+        locationData.city ?? current?.city,
+        locationData.region ?? current?.region,
+      )
+      if (coords) {
+        locationData.latitude = coords.latitude
+        locationData.longitude = coords.longitude
+      }
+    }
+  }
 
   const { data, error } = await supabase
     .from("client_locations")
