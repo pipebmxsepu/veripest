@@ -28,6 +28,7 @@ function formatCurrency(amount: number) {
 export function CollectionAlerts() {
   const [records, setRecords] = useState<IncomeRecord[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [selected, setSelected] = useState<IncomeRecord | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [sendingReminderId, setSendingReminderId] = useState<string | null>(null)
@@ -35,9 +36,16 @@ export function CollectionAlerts() {
 
   async function load() {
     setLoading(true)
-    const res = await getIncomeRecords({ range: "year" })
-    if (res.success && res.data) setRecords(res.data)
-    setLoading(false)
+    setLoadError(false)
+    try {
+      const res = await getIncomeRecords({ range: "year" })
+      if (res.success && res.data) setRecords(res.data)
+      else setLoadError(true)
+    } catch {
+      setLoadError(true)
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => {
@@ -48,6 +56,15 @@ export function CollectionAlerts() {
     return (
       <div className="flex items-center justify-center py-8">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
+  if (loadError) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+        No se pudieron cargar las alertas de cobranza.
+        <Button variant="outline" size="sm" onClick={load}>Reintentar</Button>
       </div>
     )
   }

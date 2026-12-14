@@ -1,5 +1,6 @@
 "use server"
 
+import { insectShareTotal, inspectionMaterials } from "@/lib/inspection-evidence"
 import { createClient } from "@/lib/supabase/server"
 import { revalidatePath } from "next/cache"
 import { notifyCompanyAdmins } from "@/actions/notifications"
@@ -877,6 +878,19 @@ function getDefaultFormFields(deviceTypeId: string, name: string, category: stri
 }
 
 // Save device inspection with dynamic form_data (v4)
+export async function getSavedInspectionEvidence(executionId: string) {
+  const supabase = await createClient()
+  const fields = "device_id, custom_data"
+  const result = await supabase.from("device_inspections")
+    .select(`${fields}, area_service_type_id`)
+    .eq("service_execution_id", executionId).order("inspection_date")
+  if (!result.error) return result.data
+  if (result.error.code !== "42703" && result.error.code !== "PGRST204") return []
+  const legacy = await supabase.from("device_inspections").select(fields)
+    .eq("service_execution_id", executionId).order("inspection_date")
+  return (legacy.data ?? []).map((item) => ({ ...item, area_service_type_id: null }))
+}
+
 export async function saveDeviceInspectionV4(
   serviceExecutionId: string,
   deviceId: string,
@@ -901,7 +915,8 @@ export async function saveDeviceInspectionV4(
         merged = JSON.parse(existingExec.work_description)
       } catch { /* ignore malformed */ }
     }
-    merged[deviceTypeName] = { ...merged[deviceTypeName], ...formData, _device_type: deviceTypeName }
+    const previous = merged[deviceTypeName]
+    merged[deviceTypeName] = { ...(previous && typeof previous === "object" && !Array.isArray(previous) ? previous : {}), ...formData, _device_type: deviceTypeName }
 
     const { error } = await supabase
       .from("service_executions")
@@ -913,12 +928,11 @@ export async function saveDeviceInspectionV4(
     return { success: true }
   }
 
-  // Derive summary counters from the form_data
-  const unitsConsumed = formData["repone_unidad"] === true ? 1 : 0
+  const percentageError = insectShareTotal(formData).error
+  if (percentageError) return { success: false, error: percentageError }
 
-  const rawGrams1 = Number(formData["cantidad_cebo"] ?? formData["cantidad_cebo_gr"] ?? formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
-  const rawGrams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
-  const baitGramsUsed = rawGrams1 + rawGrams2
+  // Derive summary counters from the form_data
+  const { units: unitsConsumed, baitGrams: baitGramsUsed } = inspectionMaterials(formData)
 
   // Tratamientos de area (Desinsectación química / Higienizado /
   // Sanitizado): no tienen un client_location_devices real, asi que
@@ -943,7 +957,7 @@ export async function saveDeviceInspectionV4(
   const payload = {
     service_execution_id: serviceExecutionId,
     device_id: areaServiceTypeId ? null : deviceId,
-    area_service_type_id: areaServiceTypeId,
+    ...(areaServiceTypeId ? { area_service_type_id: areaServiceTypeId } : {}),
     custom_data: formData,
     units_consumed: unitsConsumed,
     bait_grams_used: baitGramsUsed,

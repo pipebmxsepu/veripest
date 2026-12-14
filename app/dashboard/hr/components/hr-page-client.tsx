@@ -3,7 +3,6 @@
 import { useState } from "react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
-  Users,
   Clock,
   FileCheck,
   BarChart3,
@@ -31,9 +30,6 @@ export function DashboardHRPageClient({ companyId, today, attendanceEnabled = fa
         {/* Header */}
         <div className="w-full">
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg relative flex-shrink-0">
-              <Users className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
-            </div>
             <div className="min-w-0 flex-1">
               <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">
                 <span className="truncate">Recursos Humanos</span>
@@ -47,7 +43,7 @@ export function DashboardHRPageClient({ companyId, today, attendanceEnabled = fa
 
         {/* Tabs */}
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="grid w-full max-w-lg grid-cols-4 h-auto p-1 bg-muted/50">
+          <TabsList aria-label="Secciones de recursos humanos" className="grid h-auto w-full max-w-lg grid-cols-2 gap-1 bg-muted/50 p-1 sm:grid-cols-4">
             <TabsTrigger value="team" className="flex items-center gap-1.5 text-xs py-2">
               <Briefcase className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Equipo</span>

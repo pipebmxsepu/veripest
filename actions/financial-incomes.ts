@@ -11,6 +11,7 @@ export interface CreateIncomePayload {
   tax_exempt?: boolean
   invoice_number?: string
   invoice_url?: string
+  issued_on?: string | null
   due_date?: string
   payment_status: "pending" | "paid" | "partial"
   amount_paid?: number
@@ -74,6 +75,7 @@ export async function createServiceIncome(formData: FormData) {
   const tax_exempt       = formData.get("tax_exempt") === "true"
   console.log("[v0] payload — client_id:", client_id, "amount:", amount, "work_order_id:", work_order_id)
   const invoice_number   = formData.get("invoice_number") as string | null
+  const issued_on        = document_type === "none" ? null : formData.get("issued_on")?.toString() || null
   const due_date         = formData.get("due_date") as string | null
   // Sin documento tributario todavia no hay ingreso confirmado que registrar
   // como pagado -- se fuerza pendiente sin importar lo que llegue del cliente.
@@ -134,6 +136,7 @@ export async function createServiceIncome(formData: FormData) {
       tax_exempt,
       invoice_number:    invoice_number || null,
       invoice_url:       invoiceUrl,
+      issued_on,
       due_date:          due_date || null,
       payment_status:    payment_status || "pending",
       payment_method:    payment_method || null,
@@ -150,7 +153,8 @@ export async function createServiceIncome(formData: FormData) {
   if (error) return { success: false, error: error.message }
 
   revalidatePath("/dashboard/services")
-  revalidatePath("/dashboard/ingresos")
+  revalidatePath("/dashboard/income")
+  revalidatePath("/dashboard/income/portfolio")
   return { success: true, data }
 }
 
@@ -183,6 +187,7 @@ export async function updateServiceIncome(
     invoice_url: string
     invoice_number: string
     amount: number
+    issued_on: string | null
     due_date: string
     document_type: string
     tax_exempt: boolean
@@ -194,6 +199,7 @@ export async function updateServiceIncome(
   // Sin documento tributario no hay ingreso confirmado que pueda quedar "pagado".
   if (fields.document_type === "none") {
     fields.payment_status = "pending"
+    fields.issued_on = null
   }
 
   if (fields.invoice_number && fields.document_type && fields.document_type !== "none") {
@@ -236,7 +242,8 @@ export async function updateServiceIncome(
   if (error) return { success: false, error: error.message }
 
   revalidatePath("/dashboard/services")
-  revalidatePath("/dashboard/ingresos")
+  revalidatePath("/dashboard/income")
+  revalidatePath("/dashboard/income/portfolio")
   return { success: true }
 }
 

@@ -33,11 +33,11 @@ export async function POST(request: Request) {
     // Verify execution belongs to this user
     const { data: exec } = await supabase
       .from("service_executions")
-      .select("technician_id, started_at, original_signature_url")
+      .select("technician_id, scheduled_service_id, started_at, original_signature_url")
       .eq("id", execution_id)
       .single()
 
-    if (exec && exec.technician_id !== user.id) {
+    if (!exec || exec.technician_id !== user.id || exec.scheduled_service_id !== service_id) {
       return NextResponse.json({ success: false, error: "No autorizado" }, { status: 403 })
     }
 
@@ -115,7 +115,14 @@ export async function POST(request: Request) {
     }
 
     // Technician submits → pending_validation (admin must review and finalize)
-    await supabase.from("scheduled_services").update({ status: "pending_validation" }).eq("id", service_id)
+    const { data: submittedService, error: statusError } = await supabase.from("scheduled_services")
+      .update({ status: "pending_validation" })
+      .eq("id", exec.scheduled_service_id)
+      .select("id")
+      .maybeSingle()
+    if (statusError || !submittedService) {
+      return NextResponse.json({ success: false, error: "Se guardó la ejecución, pero falta enviar el servicio a revisión." }, { status: 409 })
+    }
 
     if (end_latitude && end_longitude) {
       try {

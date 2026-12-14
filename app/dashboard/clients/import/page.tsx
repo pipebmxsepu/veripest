@@ -1,3 +1,4 @@
+import Link from "next/link"
 import { ImportClientsFlow } from "./components/import-clients-flow"
 
 export default function ImportClientsPage() {
@@ -11,6 +12,10 @@ export default function ImportClientsPage() {
           </p>
         </div>
 
+        <Link href="/dashboard/clients/import/portfolio" className="block rounded-lg border bg-card p-4 hover:bg-muted/50">
+          <span className="block font-semibold">Migración de cartera y operación</span>
+          <span className="text-sm text-muted-foreground">Carga deuda, pagos distribuidos, metros cuadrados, zonas, unidades y costos históricos.</span>
+        </Link>
         <ImportClientsFlow />
       </div>
     </div>

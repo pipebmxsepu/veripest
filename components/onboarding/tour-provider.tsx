@@ -87,12 +87,15 @@ export function TourProvider({ children }: { children: ReactNode }) {
     [activeTour, startTour, next, back, skip],
   )
 
+  const step = activeTour?.steps[activeTour.stepIndex]
+
   return (
     <TourContext.Provider value={value}>
       {children}
-      {activeTour && (
+      {activeTour && step && (
         <TourOverlay
-          step={activeTour.steps[activeTour.stepIndex]}
+          step={step}
+          navigating={Boolean(step.route && step.route !== pathname)}
           stepIndex={activeTour.stepIndex}
           totalSteps={activeTour.steps.length}
           onNext={next}

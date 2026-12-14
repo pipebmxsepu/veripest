@@ -3,7 +3,6 @@ import { redirect } from "next/navigation"
 import { getPlanLimits } from "@/lib/plan-limits"
 import { SettingsForm } from "./settings-form"
 import { PlanUsageBadge } from "@/components/plans/plan-usage-badge"
-import { SettingsIcon } from "lucide-react"
 
 export default async function SettingsPage() {
   const supabase = await createClient()
@@ -65,9 +64,6 @@ export default async function SettingsPage() {
         {/* Header */}
         <div className="w-full">
           <div className="flex items-start gap-3 min-w-0 flex-1">
-            <div className="p-2.5 lg:p-3 rounded-xl bg-gradient-to-br from-slate-500 to-slate-600 shadow-lg relative flex-shrink-0">
-              <SettingsIcon className="h-5 w-5 lg:h-6 lg:w-6 text-white" />
-            </div>
             <div className="min-w-0 flex-1">
               <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-foreground">
                 <span className="truncate">Configuración</span>

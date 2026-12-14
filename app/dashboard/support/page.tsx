@@ -126,9 +126,6 @@ export default function DashboardSupportPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-md">
-            <LifeBuoy className="h-5 w-5" />
-          </div>
           <div>
             <h1 className="text-2xl font-bold">Soporte</h1>
             <p className="text-muted-foreground text-sm">Centro de ayuda y soporte técnico</p>

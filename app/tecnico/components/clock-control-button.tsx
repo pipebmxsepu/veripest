@@ -48,7 +48,7 @@ export function ClockControlButton() {
         const pos = await getCurrentPosition()
         lat = pos.latitude
         lng = pos.longitude
-        accuracy = pos.accuracy
+        accuracy = pos.accuracy ?? null
       } catch {
         toast.warning("Sin GPS — se registrará sin ubicación")
       }
@@ -136,16 +136,14 @@ export function ClockControlButton() {
       {/* FAB Button */}
       <Button
         onClick={() => setOpen(true)}
-        className="rounded-full h-14 w-14 shadow-xl bg-[#2c3e50] hover:bg-[#2a2a3e] hover:scale-105 active:scale-95 text-white transition-all duration-200"
+        aria-label={`Jornada: ${stateLabels[clockState]}`}
+        title={stateLabels[clockState]}
+        variant="outline"
+        className="size-11 rounded-xl"
         size="icon"
       >
-        <Clock className="h-6 w-6" />
+        <Clock className="size-5" aria-hidden="true" />
       </Button>
-
-      {/* State indicator */}
-      <span className="text-[10px] text-muted-foreground whitespace-nowrap mt-1 text-center block">
-        {stateLabels[clockState]}
-      </span>
 
       {/* Bottom Sheet */}
       <Sheet open={open} onOpenChange={setOpen}>

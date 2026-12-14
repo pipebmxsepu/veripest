@@ -31,8 +31,8 @@ export default function ClientsPage() {
                 </p>
               </div>
             </div>
-            <div className="flex gap-2 flex-shrink-0 w-full sm:w-auto">
-              <form className="w-full sm:w-auto">
+            <div className="flex flex-wrap gap-2 shrink-0 w-full sm:w-auto">
+              <form>
                 <Button type="submit" variant="outline" className="rounded-xl px-3 py-2 text-sm bg-transparent border-input hover:bg-muted w-full sm:w-auto">
                   <RefreshCwIcon className="h-4 w-4 mr-2" />
                   Actualizar
@@ -75,6 +75,14 @@ export default function ClientsPage() {
 
 async function ClientsData() {
   const [clientsResult, statsResult] = await Promise.all([getAllClients(), getClientStats()])
+  if (!clientsResult.success) {
+    return (
+      <div role="alert" className="space-y-2 rounded-xl border bg-card p-4">
+        <p className="font-medium">No pudimos cargar los clientes.</p>
+        <p className="text-sm text-muted-foreground">Usa Actualizar para volver a intentarlo.</p>
+      </div>
+    )
+  }
   const clients = clientsResult.success ? clientsResult.data : []
   const stats = statsResult.success ? statsResult.data : null
 

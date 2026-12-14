@@ -42,26 +42,22 @@ export default async function ClientDetailPage({
 
   // Obtener sedes del cliente
   const locationsResult = await getClientLocations(id)
-  const locations = locationsResult.success ? locationsResult.data : []
+  const locations = locationsResult.success ? locationsResult.data ?? [] : []
 
   // Obtener acuerdos del cliente
   const agreementsResult = await getClientAgreements(id)
-  const agreements = agreementsResult.success ? agreementsResult.data : []
+  const agreements = agreementsResult.success ? agreementsResult.data ?? [] : []
 
+  const { data: serviceRows } = await supabase
+    .from("scheduled_services")
+    .select("id, scheduled_date, status, location_id")
+    .in("location_id", locations.map((location) => location.id))
   const { count: totalServices } = await supabase
     .from("service_executions")
     .select("*", { count: "exact", head: true })
-    .in(
-      "scheduled_service_id",
-      await supabase
-        .from("scheduled_services")
-        .select("id")
-        .in(
-          "location_id",
-          locations.map((l) => l.id),
-        )
-        .then(({ data }) => (data || []).map((s) => s.id)),
-    )
+    .in("scheduled_service_id", (serviceRows || []).map((service) => service.id))
+  const completedServices = (serviceRows || []).filter((service) => service.status === "completed")
+    .sort((a, b) => b.scheduled_date.localeCompare(a.scheduled_date)).slice(0, 5)
 
   // Mismo criterio que getServicesNeedingReminders (actions/services.ts):
   // sin la ventana de 14 dias ni el filtro de status, este contador incluia
@@ -98,11 +94,11 @@ export default async function ClientDetailPage({
       {/* Header */}
       <div className="flex flex-col gap-4 rounded-xl border bg-card p-6 md:flex-row md:items-center md:justify-between">
         <div className="flex items-start gap-4">
-          <Link href="/dashboard/clients" className="mt-1">
-            <Button variant="ghost" size="icon">
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-          </Link>
+          <Button asChild variant="ghost" size="icon" className="mt-1 shrink-0">
+            <Link href="/dashboard/clients" aria-label="Volver a clientes">
+              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+            </Link>
+          </Button>
           <div className="flex items-start gap-4">
             <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-blue-100 sm:flex">
               <Building2 className="h-7 w-7 text-blue-600" />
@@ -132,11 +128,12 @@ export default async function ClientDetailPage({
       </div>
 
       <Tabs defaultValue="info" className="w-full">
-        <TabsList className="grid w-full max-w-xl grid-cols-4">
+        <TabsList aria-label="Ficha del cliente" className="grid h-auto w-full max-w-2xl grid-cols-2 gap-1 lg:grid-cols-5">
           <TabsTrigger value="info">Información</TabsTrigger>
           <TabsTrigger value="locations">Sedes</TabsTrigger>
           <TabsTrigger value="agreements">Acuerdos</TabsTrigger>
-          <TabsTrigger value="finance">Finanzas</TabsTrigger>
+          <TabsTrigger value="visits">Servicios</TabsTrigger>
+          <TabsTrigger value="finance">Deuda y abonos</TabsTrigger>
         </TabsList>
 
         <TabsContent value="info" className="space-y-6">
@@ -257,8 +254,8 @@ export default async function ClientDetailPage({
         </TabsContent>
 
         <TabsContent value="locations" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-bold">Sedes del Cliente</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xl font-semibold">Sedes del Cliente</h2>
             <CreateLocationDialog
               clientId={id}
               clientEmail={client.requester_email}
@@ -289,18 +286,43 @@ export default async function ClientDetailPage({
         </TabsContent>
 
         <TabsContent value="agreements" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-2xl font-bold">Acuerdos de Servicio</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-xl font-semibold">Acuerdos de Servicio</h2>
             <CreateAgreementDialog clientId={id} />
           </div>
           <AgreementsList agreements={agreements} />
         </TabsContent>
 
+        <TabsContent value="visits" className="space-y-4">
+          <div>
+            <h2 className="text-xl font-semibold">Servicios realizados</h2>
+            <p className="text-sm text-muted-foreground">Abre una visita para revisar su ejecución y certificado.</p>
+          </div>
+          {completedServices.length ? (
+            <ul className="divide-y rounded-xl border bg-card">
+              {completedServices.map((service) => (
+                <li key={service.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+                  <div className="min-w-0">
+                    <p className="break-words text-sm font-medium">{locations.find((location) => location.id === service.location_id)?.location_name || "Sede"}</p>
+                    <p className="text-xs text-muted-foreground">Fecha programada {service.scheduled_date}</p>
+                  </div>
+                  <Button asChild variant="outline" size="sm">
+                    <Link href={`/dashboard/services/${service.id}`}>Ver visita</Link>
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">Este cliente todavía no tiene servicios finalizados.</p>}
+        </TabsContent>
+
         <TabsContent value="finance" className="space-y-4">
           <div>
-            <h2 className="text-2xl font-bold">Cuentas por Cobrar</h2>
+            <h2 className="text-2xl font-bold">Deuda y abonos</h2>
             <p className="text-sm text-muted-foreground">Facturas pendientes o con abono parcial de este cliente</p>
           </div>
+          <Link href="/dashboard/income/portfolio#pagos" className="inline-flex min-h-10 items-center text-sm font-medium underline underline-offset-4">
+            Ver cómo se distribuyeron los pagos
+          </Link>
           <ClientOutstandingInvoices clientId={id} clientName={client.fantasy_name || client.client_name} />
         </TabsContent>
       </Tabs>

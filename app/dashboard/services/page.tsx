@@ -1,6 +1,7 @@
 "use client"
 
 import { Suspense, useState, useCallback, useEffect } from "react"
+import Link from "next/link"
 import { useSearchParams } from "next/navigation"
 import { Plus, Loader2Icon } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -49,6 +50,12 @@ export default function ServicesPage() {
             </CreateServiceDialog>
           </div>
         </div>
+
+        <nav aria-label="Herramientas de servicios" className="flex flex-wrap gap-2 py-2">
+          <Button asChild size="sm" variant="outline"><Link href="/dashboard/services/routes">Rutas</Link></Button>
+          <Button asChild size="sm" variant="outline"><Link href="/dashboard/services/reminders">Recordatorios</Link></Button>
+          <Button asChild size="sm" variant="outline"><Link href="/dashboard/services/anomalies">Anomalías</Link></Button>
+        </nav>
 
         <Suspense
           fallback={

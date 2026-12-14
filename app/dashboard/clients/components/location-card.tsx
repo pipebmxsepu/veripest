@@ -78,16 +78,16 @@ export function LocationCard({ location }: LocationCardProps) {
         ) : null}
       </div>
 
-      <div className="flex items-center justify-between pt-4 border-t">
-        <div className="flex gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
+        <div className="flex flex-wrap gap-2">
           {location.location_type && <Badge variant="secondary">{location.location_type}</Badge>}
           {location.requires_appointment && <Badge variant="outline">Requiere cita</Badge>}
         </div>
-        <Link href={`/dashboard/clients/${location.client_id}/locations/${location.id}`}>
-          <Button variant="ghost" size="sm">
-            Ver detalles
-          </Button>
-        </Link>
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/dashboard/clients/${location.client_id}/locations/${location.id}`} aria-label={`Ver sede ${location.location_name}`}>
+            Ver sede
+          </Link>
+        </Button>
       </div>
     </Card>
   )

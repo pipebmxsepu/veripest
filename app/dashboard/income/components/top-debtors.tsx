@@ -1,9 +1,10 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Loader2, TrendingDown, ChevronRight } from "lucide-react"
 import { getTopDebtors, type DebtorSummary } from "@/actions/financial"
 import { ClientOutstandingInvoices } from "./client-outstanding-invoices"
@@ -21,15 +22,26 @@ export function TopDebtors() {
   const [loading, setLoading] = useState(true)
   const [selectedDebtor, setSelectedDebtor] = useState<DebtorSummary | null>(null)
 
-  async function load() {
-    setLoading(true)
-    const res = await getTopDebtors(10)
-    if (res.success && res.data) setDebtors(res.data)
-    setLoading(false)
+  const [loadError, setLoadError] = useState(false)
+  const opener = useRef<HTMLButtonElement | null>(null)
+  const card = useRef<HTMLDivElement | null>(null)
+
+  async function load({ initial = false } = {}) {
+    if (initial) setLoading(true)
+    setLoadError(false)
+    try {
+      const res = await getTopDebtors(10)
+      if (res.success && res.data) setDebtors(res.data)
+      else setLoadError(true)
+    } catch {
+      setLoadError(true)
+    } finally {
+      if (initial) setLoading(false)
+    }
   }
 
   useEffect(() => {
-    load()
+    load({ initial: true })
   }, [])
 
   if (loading) {
@@ -42,41 +54,31 @@ export function TopDebtors() {
     )
   }
 
-  if (debtors.length === 0) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-green-700 text-base">
-            <TrendingDown className="h-5 w-5" />
-            Sin Deudores Pendientes
-          </CardTitle>
-          <CardDescription>Ningún cliente tiene saldo pendiente en este momento</CardDescription>
-        </CardHeader>
-      </Card>
-    )
-  }
-
   return (
     <>
-      <Card>
+      <Card ref={card} tabIndex={-1}>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <TrendingDown className="h-5 w-5" />
-            Clientes con Más Deuda
+            Clientes con mayor deuda
           </CardTitle>
-          <CardDescription>Ordenado por saldo pendiente total · haz click para ver el detalle</CardDescription>
+          <CardDescription>Selecciona un cliente para revisar sus documentos y registrar un pago.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-1">
-          {debtors.map((debtor, idx) => (
+          {loadError && (
+            <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+              No se pudo actualizar la lista de clientes.
+              <Button size="sm" variant="outline" onClick={() => load()}>Reintentar</Button>
+            </div>
+          )}
+          {!loadError && debtors.length === 0 && <p className="text-sm text-muted-foreground">Ningún cliente tiene saldo pendiente.</p>}
+          {debtors.map((debtor) => (
             <button
               key={debtor.clientId}
               type="button"
-              onClick={() => setSelectedDebtor(debtor)}
-              className="flex w-full items-center gap-3 rounded-lg p-3 text-left transition-colors hover:bg-muted/60"
+              onClick={(event) => { opener.current = event.currentTarget; setSelectedDebtor(debtor) }}
+              className="flex w-full items-center gap-3 rounded-lg p-3 text-left outline-none motion-safe:transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-muted-foreground">
-                {idx + 1}
-              </span>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{debtor.clientName}</p>
                 <p className="text-xs text-muted-foreground">
@@ -100,16 +102,21 @@ export function TopDebtors() {
         onOpenChange={(open) => {
           if (!open) {
             setSelectedDebtor(null)
-            load() // el saldo pudo haber cambiado (pago/recordatorio) mientras estaba abierto
           }
         }}
       >
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl motion-reduce:animate-none sm:max-w-lg"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            if (opener.current?.isConnected) opener.current.focus()
+            else card.current?.focus()
+          }}>
           <DialogHeader>
-            <DialogTitle>{selectedDebtor?.clientName}</DialogTitle>
+            <DialogTitle className="break-words pr-6">{selectedDebtor?.clientName}</DialogTitle>
+            <DialogDescription>Documentos con saldo pendiente.</DialogDescription>
           </DialogHeader>
           {selectedDebtor && (
-            <ClientOutstandingInvoices clientId={selectedDebtor.clientId} clientName={selectedDebtor.clientName} />
+            <ClientOutstandingInvoices clientId={selectedDebtor.clientId} clientName={selectedDebtor.clientName} onBalanceChange={() => load()} />
           )}
         </DialogContent>
       </Dialog>

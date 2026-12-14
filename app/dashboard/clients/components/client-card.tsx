@@ -21,6 +21,7 @@ import {
   EyeIcon,
 } from "lucide-react"
 import { useRouter } from "next/navigation"
+import Link from "next/link"
 import { toggleClientStatus } from "@/actions/clients"
 import { useState } from "react"
 import { toast } from "sonner"
@@ -66,13 +67,18 @@ export function ClientCard({ client }: ClientCardProps) {
       <CardContent className="p-4">
         <div className="flex items-start justify-between mb-3">
           <div className="min-w-0 flex-1">
-            <h3 className="font-semibold text-foreground text-sm truncate">{client.client_name}</h3>
+            <h3 className="truncate text-sm font-semibold text-foreground">
+              <Link href={`/dashboard/clients/${client.id}`} className="underline-offset-4 hover:underline focus-visible:underline" onClick={(event) => event.stopPropagation()}>
+                {client.fantasy_name || client.client_name}
+              </Link>
+            </h3>
             {client.client_rut && <p className="text-xs text-muted-foreground">RUT: {client.client_rut}</p>}
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="ghost"
+                aria-label="Acciones del cliente"
                 className="h-8 w-8 p-0 rounded-full hover:bg-muted flex-shrink-0"
                 disabled={isLoading}
                 onClick={(e) => e.stopPropagation()}

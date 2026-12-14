@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -42,9 +42,15 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
   const [sendEmail, setSendEmail] = useState(service?.client?.contact_email || "")
   const [sendingEmail, setSendingEmail] = useState(false)
   const [generating, setGenerating] = useState(false)
+  const [preview, setPreview] = useState<{ url: string; fileName: string } | null>(null)
   const [certGenerated, setCertGenerated] = useState(service.certificate_generated || false)
 
-  async function handleGenerate(docType: "simple" | "detailed" = "simple") {
+  useEffect(() => {
+    if (!preview) return
+    return () => URL.revokeObjectURL(preview.url)
+  }, [preview])
+
+  async function handleGenerate(docType: "simple" | "detailed" = "simple", previewOnly = false) {
     if (!service?.execution_id) { toast.error("Sin ejecución registrada"); return }
     setGenerating(true)
     try {
@@ -75,6 +81,11 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
         const gen = new CertificateGenerator()
         blob = gen.generateSimplifiedCertificate({ ...data, folioNumber: folioValue, qrCodeUrl })
         fileName = `Certificado-${folioValue}.pdf`
+      }
+
+      if (previewOnly) {
+        setPreview({ url: URL.createObjectURL(blob), fileName })
+        return
       }
 
       const { downloadPDF } = await import("@/lib/pdf/certificate-generator")
@@ -142,6 +153,9 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
     )
   }
 
+  const issuedCertificate = service.service_executions?.[0]?.certificate_url
+  const issuedUrl = typeof issuedCertificate === "string" && /^https:\/\//i.test(issuedCertificate) ? issuedCertificate : null
+
   // Already finalized
   if (isFinalized && certGenerated) {
     return (
@@ -162,13 +176,32 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
         )}
         <Separator />
         <div className="space-y-2">
+          {issuedUrl && (
+            <Button asChild className="w-full">
+              <a href={issuedUrl} target="_blank" rel="noopener noreferrer">Abrir PDF emitido</a>
+            </Button>
+          )}
+
+          <Button size="sm" variant="outline" className="w-full" onClick={() => handleGenerate("simple", true)} disabled={generating}>
+            Preparar vista previa
+          </Button>
+          {preview && (
+            <div className="flex flex-wrap gap-2 rounded-lg border p-2">
+              <Button asChild size="sm" variant="outline">
+                <a href={preview.url} target="_blank" rel="noopener noreferrer">Abrir PDF</a>
+              </Button>
+              <Button asChild size="sm" variant="ghost">
+                <a href={preview.url} download={preview.fileName}>Descargar vista previa</a>
+              </Button>
+            </div>
+          )}
           <Button size="sm" className="w-full bg-[#2c3e50] hover:bg-[#1e293b] text-white" onClick={() => handleGenerate("simple")} disabled={generating}>
             {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-            Certificado
+            Generar y descargar estándar
           </Button>
           <Button size="sm" variant="outline" className="w-full bg-transparent" onClick={() => handleGenerate("detailed")} disabled={generating}>
             {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
-            Certificado Detallado
+            Generar y descargar detallado
           </Button>
         </div>
       </div>
@@ -237,6 +270,19 @@ export function CertificatePanel({ service, onServiceUpdated }: CertificatePanel
         </div>
 
         <div className="space-y-2">
+          <Button size="sm" variant="outline" className="w-full" onClick={() => handleGenerate("simple", true)} disabled={generating}>
+            Preparar vista previa
+          </Button>
+          {preview && (
+            <div className="flex flex-wrap gap-2 rounded-lg border p-2">
+              <Button asChild size="sm" variant="outline">
+                <a href={preview.url} target="_blank" rel="noopener noreferrer">Abrir PDF</a>
+              </Button>
+              <Button asChild size="sm" variant="ghost">
+                <a href={preview.url} download={preview.fileName}>Descargar vista previa</a>
+              </Button>
+            </div>
+          )}
           <Button size="sm" className="w-full bg-[#2c3e50] hover:bg-[#1e293b] text-white" onClick={() => handleGenerate("simple")} disabled={generating}>
             {generating ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Download className="h-4 w-4 mr-2" />}
             Descargar certificado

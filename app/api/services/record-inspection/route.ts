@@ -1,3 +1,4 @@
+import { insectShareTotal, inspectionMaterials } from "@/lib/inspection-evidence"
 import { createClient } from "@/lib/supabase/server"
 import { NextResponse } from "next/server"
 
@@ -20,10 +21,9 @@ export async function POST(request: Request) {
 
     // Compute summary counters from custom_data (matching saveDeviceInspectionV4 logic)
     const formData = custom_data || {}
-    const unitsConsumed = formData["repone_unidad"] === true ? 1 : 0
-    const rawGrams1 = Number(formData["cantidad_cebo"] ?? formData["cantidad_cebo_gr"] ?? formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
-    const rawGrams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
-    const baitGramsUsed = rawGrams1 + rawGrams2
+    const percentageError = insectShareTotal(formData).error
+    if (percentageError) return NextResponse.json({ success: false, error: percentageError }, { status: 422 })
+    const { units: unitsConsumed, baitGrams: baitGramsUsed } = inspectionMaterials(formData)
 
     // Tratamientos de area: mismo caso que en saveDeviceInspectionV4 (ver
     // comentario alli) -- device_id es uuid con FK a client_location_devices,
@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     const payload = {
       service_execution_id: execution_id,
       device_id: areaServiceTypeId ? null : device_id,
-      area_service_type_id: areaServiceTypeId,
+      ...(areaServiceTypeId ? { area_service_type_id: areaServiceTypeId } : {}),
       custom_data: formData,
       units_consumed: unitsConsumed,
       bait_grams_used: baitGramsUsed,

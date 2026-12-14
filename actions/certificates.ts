@@ -1,5 +1,6 @@
 "use server"
 
+import { compareInspectionUnits, inspectionEvidence, readPercentage } from "@/lib/inspection-evidence"
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import type { CertificateData, DetailedCertificateData, DeviceInspectionRow, AreaTreatmentRow } from "@/types/certificate"
@@ -63,6 +64,8 @@ export async function getCertificateData(executionId: string): Promise<{
     .select("*")
     .eq("id", execution.scheduled_services.company_id)
     .single()
+
+  if (!company?.name) return { success: false, error: "No se pudo identificar a la empresa del servicio." }
 
   // Ficha del tecnico (RUT y firma guardada en su perfil de RRHH). La firma
   // capturada en el momento de la ejecucion (execution.technician_signature_url)
@@ -183,12 +186,15 @@ export async function getCertificateData(executionId: string): Promise<{
     ([treatmentName, products]) => ({ treatmentName, products }),
   )
 
+  const recordedWork = execution.work_description?.split("\n\n--- Datos del área ---\n", 1)[0]?.trim()
+  const workText = recordedWork && !recordedWork.startsWith("{") ? recordedWork : ""
+
   const certificateData: CertificateData = {
     // Company info
     // Nombres de columna reales en "companies": name (no company_name),
     // contact_phone (no phone), contact_email (no email) -- ninguno de los
     // 3 leia el valor real antes de este fix.
-    companyName: company?.name || "EcoSanPlagas",
+    companyName: company.name,
     companyRUT: company?.rut || "",
     companyAddress: company?.address || "",
     companyPhone: company?.contact_phone || "",
@@ -261,7 +267,10 @@ export async function getCertificateData(executionId: string): Promise<{
     // el tecnico no escribe nada a mano, el certificado igual debe mostrar
     // que se hizo, no un generico "sin observaciones" -- antes ignoraba
     // work_description por completo aunque tuviera contenido real.
-    observations: execution.observations || execution.work_description || "Sin observaciones adicionales.",
+    observations: [
+      workText && `Trabajo realizado: ${workText}`,
+      execution.observations?.trim() && `Observaciones: ${execution.observations.trim()}`,
+    ].filter(Boolean).join("\n") || "Sin observaciones adicionales.",
     recommendations: execution.recommendations || "Mantener las medidas de higiene y prevención recomendadas.",
 
     // Tiempo de reingreso (información de seguridad para el cliente)
@@ -306,7 +315,7 @@ export async function getCertificateData(executionId: string): Promise<{
     // de quien realmente firmo (execution.client_name_signed, ej. "Carlos
     // Vega") -- nunca se leia esa columna, aunque ya se capturaba en el
     // flujo de ejecucion del tecnico.
-    clientSignerName: execution.client_name_signed || client.fantasy_name || client.client_name,
+    clientSignerName: execution.client_signature_url ? execution.client_name_signed || "Firmante sin identificar" : "Sin firma del cliente",
     clientPosition: execution.client_position || "Representante",
     clientSignature: execution.client_signature_url,
 
@@ -331,33 +340,27 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
     return { success: false, error }
   }
 
-  // Get device inspections. Los datos reales de cada inspeccion viven en
-  // custom_data (JSONB, un objeto por tipo de dispositivo -- ver
-  // device_type_custom_fields), no en columnas planas: device_inspections no
-  // tiene activity_level/bait_consumed_percentage/condition/bait_replaced/
-  // device_type/findings/device_number como columnas propias. Antes esta
-  // consulta las leia igual (siempre undefined) y "status" se comparaba
-  // contra "inspected", un valor que la columna real nunca tiene (siempre es
-  // "ok") -- el certificado detallado mostraba "Sin Actividad" y 0% para
-  // cada dispositivo sin importar lo que reporto el tecnico.
-  const { data: inspections } = await supabase
-    .from("device_inspections")
-    .select(
-      `
-      *,
-      client_location_devices (
-        device_number,
-        location_detail,
-        device_types ( name ),
-        location_zones ( name )
-      ),
-      service_types!device_inspections_area_service_type_id_fkey (
-        name
-      )
-    `,
-    )
+  const deviceFields = "*, client_location_devices (device_number, location_detail, device_types (name), location_zones (name))"
+  const typed = await supabase.from("device_inspections")
+    .select(`${deviceFields}, service_types!device_inspections_area_service_type_id_fkey (name)`)
     .eq("service_execution_id", executionId)
-    .order("created_at")
+    .order("inspection_date", { ascending: false })
+  let inspectionRows = typed.data
+  if (typed.error) {
+    if (typed.error.code !== "PGRST200" || !typed.error.message.includes("service_types")) {
+      return { success: false, error: "No se pudieron leer las inspecciones del servicio." }
+    }
+    const legacy = await supabase.from("device_inspections").select(deviceFields)
+      .eq("service_execution_id", executionId).order("inspection_date", { ascending: false })
+    if (legacy.error) return { success: false, error: "No se pudieron leer las inspecciones del servicio." }
+    inspectionRows = (legacy.data ?? []).map((row) => ({ ...row, area_service_type_id: null, service_types: null }))
+  }
+  const unique = new Map<string, NonNullable<typeof inspectionRows>[number]>()
+  for (const row of inspectionRows ?? []) {
+    const key = row.device_id ? `device:${row.device_id}` : row.area_service_type_id ? `area:${row.area_service_type_id}` : row.id
+    if (!unique.has(key)) unique.set(key, row)
+  }
+  const inspections = [...unique.values()]
 
   const previousVisit = await getPreviousVisitSummary(supabase, executionId)
 
@@ -379,10 +382,8 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
   const speciesCounts = new Map<string, number>()
   for (const inspection of deviceInspectionsRaw) {
     const cd = (inspection.custom_data || {}) as Record<string, unknown>
-    const species = cd["especie_capturada"] as string | undefined
-    if (!species) continue
-    const qty = Number(cd["cantidad_capturada"]) || 1
-    speciesCounts.set(species, (speciesCounts.get(species) || 0) + qty)
+    const { species, rodentCount } = inspectionEvidence(cd)
+    if (rodentCount > 0) speciesCounts.set(species, (speciesCounts.get(species) || 0) + rodentCount)
   }
   const speciesCaptured = Array.from(speciesCounts.entries())
     .map(([species, count]) => ({ species, count }))
@@ -393,16 +394,8 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
       const cd = (inspection.custom_data || {}) as Record<string, unknown>
       const device = inspection.client_location_devices as any
 
-      const unidadPresente = cd["unidad_presente"]
-      const estado = String(cd["estado"] ?? cd["estado_dispositivo"] ?? "")
-      const consumo = cd["porcentaje_consumo"]
-      const consumoNum = typeof consumo === "string" ? Number.parseInt(consumo) || 0 : Number(consumo) || 0
-
-      // "Actividad" = algo encontrado: captura de roedor, trampa disparada,
-      // insectos capturados, lamina saturada -- segun el tipo de dispositivo.
-      const activityPresent =
-        estado === "Captura" || estado === "Disparada" || estado === "Saturada" ||
-        cd["roedor_capturado"] === true || cd["insectos_capturados"] === true
+      const { presence, state: estado, activity, operational } = inspectionEvidence(cd)
+      const consumoNum = readPercentage(cd["porcentaje_consumo"])
 
       const conservationState =
         estado === "Buena" || estado === "Bien" || estado === "Intacta" ? "Buen estado"
@@ -432,13 +425,13 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
       return {
         photos,
         date: new Date(inspection.inspection_date || inspection.created_at).toLocaleDateString("es-CL"),
-        area: device?.location_zones?.name || device?.location_detail || "Exterior",
+        area: device?.location_zones?.name || device?.location_detail || "Sin zona registrada",
         perimeter: device?.location_detail || "",
         deviceCode: device?.device_number || "",
         technician: baseData.technicianName,
         stationType: device?.device_types?.name || "",
-        stationPresent: unidadPresente !== false,
-        activityPresent,
+        stationPresent: presence,
+        activityPresent: activity,
         consumptionPercentage: consumoNum,
         conservationState,
         baitRepositioned: cd["repone_cebo"] === true,
@@ -454,10 +447,10 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
         cableReplaced: cd["cambio_tubo"] === true,
         cableReplacedCount: cd["cambio_tubo"] === true ? 1 : 0,
         maintenanceType: cd["repone_unidad"] === true ? "Reposición de unidad" : "Mantención General",
-        stationOperational: cd["unidad_operativa"] !== false,
+        stationOperational: operational,
         notes: String(cd["observaciones"] ?? inspection.observations ?? ""),
       }
-    })
+    }).sort((a, b) => compareInspectionUnits(a.deviceCode, b.deviceCode))
 
   // Tratamientos de area: metodologia y agente controlado se guardan bajo
   // nombres de campo distintos segun la categoria (Desinsectacion quimica
@@ -542,23 +535,16 @@ async function getPreviousVisitSummary(
   const prevDeviceRows = (prevInspections || []).filter((i) => i.client_location_devices)
   if (prevDeviceRows.length === 0) return null
 
-  const total = prevDeviceRows.length
-  const countWhere = (pred: (cd: Record<string, unknown>) => boolean) =>
-    prevDeviceRows.filter((i) => pred((i.custom_data || {}) as Record<string, unknown>)).length
-
-  const presentPct = (countWhere((cd) => cd["unidad_presente"] !== false) / total) * 100
-  const activityPct =
-    (countWhere((cd) => {
-      const estado = String(cd["estado"] ?? cd["estado_dispositivo"] ?? "")
-      return estado === "Captura" || estado === "Disparada" || estado === "Saturada" || cd["roedor_capturado"] === true || cd["insectos_capturados"] === true
-    }) / total) * 100
-  const operationalPct = (countWhere((cd) => cd["unidad_operativa"] !== false) / total) * 100
+  const metrics = prevDeviceRows.map((row) => inspectionEvidence((row.custom_data || {}) as Record<string, unknown>))
+  if (metrics.some(({ presence, activity, operational }) => presence === null || activity === null || operational === null)) return null
+  const percent = (key: "presence" | "activity" | "operational") =>
+    Math.round(metrics.filter((row) => row[key] === true).length / metrics.length * 100)
 
   return {
     date: new Date((prevService as any).scheduled_date).toLocaleDateString("es-CL"),
-    stationsPresentPct: Math.round(presentPct),
-    activityPct: Math.round(activityPct),
-    operationalPct: Math.round(operationalPct),
+    stationsPresentPct: percent("presence"),
+    activityPct: percent("activity"),
+    operationalPct: percent("operational"),
   }
 }
 

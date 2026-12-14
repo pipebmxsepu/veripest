@@ -144,9 +144,9 @@ export interface DeviceInspectionRow {
   deviceCode: string
   technician: string
   stationType: string
-  stationPresent: boolean
-  activityPresent: boolean
-  consumptionPercentage: number
+  stationPresent: boolean | null
+  activityPresent: boolean | null
+  consumptionPercentage: number | null
   conservationState: string
   baitRepositioned: boolean
   baitRepositionedCount: number
@@ -154,7 +154,7 @@ export interface DeviceInspectionRow {
   cableReplaced: boolean
   cableReplacedCount: number
   maintenanceType: string
-  stationOperational: boolean
+  stationOperational: boolean | null
   notes: string
   // Fotos de la unidad (data URLs o URLs), extraidas de los campos
   // dinamicos tipo "photo" del formulario del tecnico. Puede venir vacio

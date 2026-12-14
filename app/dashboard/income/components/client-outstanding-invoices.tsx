@@ -1,23 +1,33 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { Separator } from "@/components/ui/separator"
-import { Loader2, Mail, CircleDollarSign } from "lucide-react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
+import { Loader2, Mail, CircleDollarSign, CheckCircle2, MapPin } from "lucide-react"
 import type { IncomeRecord } from "@/types/financial"
 import { getClientOutstandingInvoices, sendBulkCollectionReminder, applyPaymentAcrossInvoices } from "@/actions/financial"
 import { useToast } from "@/hooks/use-toast"
 
+const clp = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 2 })
+
 function formatCurrency(amount: number) {
-  return new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP" }).format(amount)
+  return clp.format(amount)
+}
+
+function documentLabel(invoice: IncomeRecord) {
+  if (!invoice.invoiceNumber) return invoice.documentType === "none" ? "Saldo de apertura" : "Documento sin folio"
+  return `${invoice.documentType === "boleta" ? "Boleta" : "Factura"} ${invoice.invoiceNumber}`
+}
+
+function collectionPriority(invoice: IncomeRecord) {
+  const date = Date.parse(invoice.dueDate || invoice.collectionCreatedAt || "")
+  return Number.isFinite(date) ? date : Number.POSITIVE_INFINITY
 }
 
 const STATUS_CONFIG: Record<IncomeRecord["paymentStatus"], { label: string; className: string }> = {
@@ -32,26 +42,45 @@ const STATUS_CONFIG: Record<IncomeRecord["paymentStatus"], { label: string; clas
 // enviar un recordatorio consolidado o registrar un pago repartido entre
 // varias facturas a la vez. Se usa tanto en el detalle del ranking de
 // deudores (Finanzas) como en la pestaña de Finanzas del perfil del cliente.
-export function ClientOutstandingInvoices({ clientId, clientName }: { clientId: string; clientName: string }) {
+export function ClientOutstandingInvoices({ clientId, clientName, onBalanceChange }: { clientId: string; clientName: string; onBalanceChange?: () => void }) {
   const [invoices, setInvoices] = useState<IncomeRecord[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
+  const [paymentNotice, setPaymentNotice] = useState<{ applied: number; leftover: number } | null>(null)
+  const [reviewReminder, setReviewReminder] = useState(false)
+  const latestLoad = useRef(0)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [sendingReminder, setSendingReminder] = useState(false)
   const [showPaymentDialog, setShowPaymentDialog] = useState(false)
   const { toast } = useToast()
 
-  async function load() {
+  async function load({ reset = false } = {}) {
+    const request = ++latestLoad.current
     setLoading(true)
-    const res = await getClientOutstandingInvoices(clientId)
-    if (res.success && res.data) {
-      setInvoices(res.data)
-      setSelected(new Set())
+    setLoadError(false)
+    try {
+      const res = await getClientOutstandingInvoices(clientId)
+      if (request !== latestLoad.current) return
+      if (!res.success || !res.data) {
+        setLoadError(true)
+        return
+      }
+      const next = res.data
+      setInvoices(next)
+      setSelected((previous) => reset ? new Set() : new Set(next.flatMap((row) => row.id && previous.has(row.id) ? [row.id] : [])))
+    } catch {
+      if (request === latestLoad.current) setLoadError(true)
+    } finally {
+      if (request === latestLoad.current) setLoading(false)
     }
-    setLoading(false)
   }
 
   useEffect(() => {
-    load()
+    setPaymentNotice(null)
+    setReviewReminder(false)
+    setShowPaymentDialog(false)
+    load({ reset: true })
+    return () => { latestLoad.current++ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientId])
 
@@ -76,112 +105,122 @@ export function ClientOutstandingInvoices({ clientId, clientName }: { clientId: 
   async function handleSendReminder() {
     if (selected.size === 0) return
     setSendingReminder(true)
-    const res = await sendBulkCollectionReminder(Array.from(selected))
-    setSendingReminder(false)
-    if (res.success) {
-      toast({ title: "Recordatorio enviado", description: `Se notificó a ${clientName} sobre ${selected.size} factura${selected.size > 1 ? "s" : ""}` })
-      load()
-    } else {
-      toast({ title: "Error", description: res.error || "No se pudo enviar el recordatorio", variant: "destructive" })
+    try {
+      const res = await sendBulkCollectionReminder(Array.from(selected))
+      if (res.success) {
+        setReviewReminder(false)
+        toast({ title: "Recordatorio enviado", description: clientName })
+      } else {
+        toast({ title: "No se pudo enviar", description: res.error, variant: "destructive" })
+      }
+    } catch {
+      toast({ title: "No se pudo verificar el envío", variant: "destructive" })
+    } finally {
+      setSendingReminder(false)
     }
-  }
-
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center py-8">
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      </div>
-    )
-  }
-
-  if (invoices.length === 0) {
-    return (
-      <Card>
-        <CardContent className="py-8 text-center text-muted-foreground">
-          {clientName} no tiene facturas pendientes.
-        </CardContent>
-      </Card>
-    )
   }
 
   const selectableCount = invoices.filter((i) => i.id).length
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center gap-2 px-1">
-        <Checkbox
-          checked={selectableCount > 0 && selected.size === selectableCount}
-          onCheckedChange={toggleAll}
-          aria-label="Seleccionar todas"
-        />
-        <span className="text-sm text-muted-foreground">Seleccionar todas ({selectableCount})</span>
-      </div>
-
-      <div className="space-y-2">
-        {invoices.map((inv) => {
-          const cfg = STATUS_CONFIG[inv.paymentStatus]
-          return (
-            <div
-              key={inv.id ?? inv.serviceId}
-              className="flex items-center gap-3 rounded-lg border p-3"
-            >
-              {inv.id ? (
-                <Checkbox checked={selected.has(inv.id)} onCheckedChange={() => toggle(inv.id!)} />
-              ) : (
-                <div className="w-4" />
-              )}
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="font-medium truncate">{inv.invoiceNumber || inv.locationName}</p>
-                  <Badge variant="outline" className={cfg.className}>
-                    {cfg.label}
-                    {inv.paymentStatus === "overdue" && inv.daysOverdue > 0 && ` (${inv.daysOverdue}d)`}
-                  </Badge>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {inv.dueDate ? `Vence ${format(new Date(inv.dueDate), "dd MMM yyyy", { locale: es })}` : "Sin fecha de vencimiento"}
-                  {inv.paymentStatus === "partial" && ` · Abonado ${formatCurrency(inv.amountPaid)} de ${formatCurrency(inv.amount)}`}
-                </p>
-              </div>
-              <p className="font-mono font-semibold shrink-0">{formatCurrency(inv.amountDue)}</p>
-            </div>
-          )
-        })}
-      </div>
-
-      <Separator />
-
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm">
-          <span className="text-muted-foreground">Seleccionado: </span>
-          <span className="font-semibold">{formatCurrency(selectedTotal)}</span>
-          <span className="text-muted-foreground"> ({selected.size} factura{selected.size !== 1 ? "s" : ""})</span>
-        </p>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" disabled={selected.size === 0 || sendingReminder} onClick={handleSendReminder}>
-            {sendingReminder ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Mail className="h-4 w-4 mr-2" />}
-            Enviar recordatorio
-          </Button>
-          <Button
-            size="sm"
-            disabled={selected.size === 0}
-            className="bg-[#2c3e50] hover:bg-[#1e293b] text-white"
-            onClick={() => setShowPaymentDialog(true)}
-          >
-            <CircleDollarSign className="h-4 w-4 mr-2" />
-            Registrar pago
-          </Button>
+    <div className="space-y-4">
+      {paymentNotice && (
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
+          <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-emerald-600" />
+          <div>
+            <p className="font-semibold">Pago registrado · {formatCurrency(paymentNotice.applied)} aplicados</p>
+            {paymentNotice.leftover > 0 && <p>{formatCurrency(paymentNotice.leftover)} quedaron sin registrar.</p>}
+          </div>
         </div>
-      </div>
+      )}
+
+      {loading ? (
+        <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
+          <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" /> Cargando facturas…
+        </p>
+      ) : loadError ? (
+        <div role="alert" className="space-y-2 rounded-xl border p-4">
+          <p>No se pudieron cargar las facturas.</p>
+          <Button variant="outline" size="sm" onClick={() => load()}>Reintentar</Button>
+        </div>
+      ) : invoices.length === 0 ? (
+        <p className="rounded-xl border p-4 text-sm text-muted-foreground">{clientName} no tiene facturas pendientes.</p>
+      ) : (
+        <>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 px-1 text-sm font-medium">
+            <Checkbox
+              checked={selected.size === 0 ? false : selected.size === selectableCount ? true : "indeterminate"}
+              onCheckedChange={toggleAll}
+              aria-label="Seleccionar todas"
+            />
+            Seleccionar todas ({selectableCount})
+          </label>
+          <div className="space-y-2">
+            {invoices.map((invoice) => {
+              const cfg = STATUS_CONFIG[invoice.paymentStatus]
+              const checked = !!invoice.id && selected.has(invoice.id)
+              return (
+                <label key={invoice.id ?? invoice.serviceId}
+                  className={`flex items-start gap-3 rounded-xl border p-3 motion-safe:transition-colors ${invoice.id ? "cursor-pointer hover:bg-muted/60" : ""} ${checked ? "border-primary/35 bg-primary/5" : ""}`}>
+                  {invoice.id && <Checkbox className="mt-1" checked={checked} onCheckedChange={() => toggle(invoice.id!)} aria-label={`Seleccionar ${documentLabel(invoice)}`} />}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="break-words font-semibold">{documentLabel(invoice)}</span>
+                      <Badge variant="outline" className={cfg.className}>{cfg.label}</Badge>
+                    </div>
+                    <div className="flex items-start gap-1.5 text-sm text-muted-foreground">
+                      <MapPin aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                      <span className="break-words">{invoice.locationName === "—" ? "Sin sede asignada" : invoice.locationName}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {invoice.dueDate ? `Vence ${format(new Date(`${invoice.dueDate}T12:00:00`), "dd MMM yyyy", { locale: es })}` : "Sin fecha de vencimiento"}
+                      {invoice.amountPaid > 0 && ` · Abonado ${formatCurrency(invoice.amountPaid)}`}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="text-xs text-muted-foreground">Pendiente</p>
+                    <p className="font-semibold tabular-nums">{formatCurrency(invoice.amountDue)}</p>
+                  </div>
+                </label>
+              )
+            })}
+          </div>
+
+          <div className="space-y-3 rounded-xl border bg-background p-3">
+            <p aria-live="polite" className="text-sm">
+              <strong className="tabular-nums">{formatCurrency(selectedTotal)}</strong> · {selected.size} seleccionadas
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              <Button className="min-h-11" disabled={!selected.size || sendingReminder} onClick={() => { setReviewReminder(false); setShowPaymentDialog(true) }}>
+                <CircleDollarSign aria-hidden="true" className="size-4" /> Registrar pago
+              </Button>
+              <Button variant="outline" className="min-h-11" disabled={!selected.size || sendingReminder} onClick={() => setReviewReminder(!reviewReminder)} aria-expanded={reviewReminder}>
+                <Mail aria-hidden="true" className="size-4" /> Recordatorio
+              </Button>
+            </div>
+            {reviewReminder && (
+              <div className="space-y-2 border-t pt-3">
+                <p className="text-sm">Enviar un correo a {clientName} por {selected.size} documentos seleccionados.</p>
+                <Button variant="outline" disabled={sendingReminder || !selected.size} onClick={handleSendReminder}>
+                  {sendingReminder ? "Enviando…" : "Enviar correo"}
+                </Button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
 
       <MultiInvoicePaymentDialog
         open={showPaymentDialog}
         onOpenChange={setShowPaymentDialog}
+        onRefresh={() => { setShowPaymentDialog(false); load() }}
         invoices={selectedInvoices}
         clientName={clientName}
-        onSuccess={() => {
+        onSuccess={(notice) => {
           setShowPaymentDialog(false)
-          load()
+          setPaymentNotice(notice)
+          load({ reset: true })
+          onBalanceChange?.()
         }}
       />
     </div>
@@ -198,124 +237,157 @@ function MultiInvoicePaymentDialog({
   invoices,
   clientName,
   onSuccess,
+  onRefresh,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   invoices: IncomeRecord[]
   clientName: string
-  onSuccess: () => void
+  onRefresh: () => void
+  onSuccess: (notice: { applied: number; leftover: number }) => void
 }) {
-  const totalDue = invoices.reduce((s, i) => s + i.amountDue, 0)
+  const totalDue = invoices.reduce((sum, row) => sum + row.amountDue, 0)
   const [amount, setAmount] = useState("")
-  const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split("T")[0])
+  const [paymentDate, setPaymentDate] = useState("")
   const [paymentMethod, setPaymentMethod] = useState("")
   const [reference, setReference] = useState("")
   const [saving, setSaving] = useState(false)
-  const { toast } = useToast()
+  const [error, setError] = useState("")
+  const [uncertain, setUncertain] = useState(false)
+  const uid = useId()
 
-  // Se reinicia el monto sugerido (saldo total) cada vez que cambia la
-  // seleccion de facturas o se vuelve a abrir el dialogo.
   useEffect(() => {
-    if (open) setAmount(totalDue > 0 ? totalDue.toString() : "")
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!open) return
+    setAmount(String(Number(totalDue.toFixed(2))))
+    setPaymentDate(new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago" }).format())
+    setPaymentMethod("")
+    setReference("")
+    setError("")
+    setUncertain(false)
   }, [open, totalDue])
 
-  const sortedForPreview = [...invoices].sort((a, b) => {
-    const da = a.dueDate ? new Date(a.dueDate).getTime() : new Date(a.serviceDate).getTime()
-    const db = b.dueDate ? new Date(b.dueDate).getTime() : new Date(b.serviceDate).getTime()
-    return da - db
-  })
-
-  const numericAmount = Number(amount) || 0
-  let budget = numericAmount
-  const allocation = sortedForPreview.map((inv) => {
-    const apply = Math.max(0, Math.min(budget, inv.amountDue))
+  const numericAmount = Number(amount)
+  const amountIsValid = Number.isFinite(numericAmount) && numericAmount > 0
+  let budget = amountIsValid ? Math.round(numericAmount * 100) : 0
+  const ordered = [...invoices].sort((a, b) =>
+    collectionPriority(a) - collectionPriority(b) || (a.id ?? "").localeCompare(b.id ?? ""),
+  )
+  const allocation = ordered.map((invoice) => {
+    const due = Math.round(invoice.amountDue * 100)
+    const apply = Math.min(budget, due)
     budget -= apply
-    return { invoice: inv, apply, remaining: inv.amountDue - apply }
+    return { invoice, apply: apply / 100, remaining: (due - apply) / 100 }
   })
-  const leftover = Math.max(0, numericAmount - totalDue)
+  const leftover = budget / 100
+  const applied = allocation.reduce((total, row) => total + row.apply, 0)
+  const remaining = allocation.reduce((total, row) => total + row.remaining, 0)
 
-  async function handleConfirm() {
-    if (!numericAmount || numericAmount <= 0) {
-      toast({ title: "Monto inválido", description: "Ingresa el monto pagado", variant: "destructive" })
-      return
-    }
+  async function handleConfirm(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving || uncertain || !amountIsValid || !applied || !paymentDate) return
     setSaving(true)
-    const res = await applyPaymentAcrossInvoices({
-      incomeIds: invoices.map((i) => i.id!).filter(Boolean),
-      totalAmount: numericAmount,
-      payment_date: paymentDate,
-      payment_method: paymentMethod || undefined,
-      payment_reference: reference || undefined,
-    })
-    setSaving(false)
-    if (res.success) {
-      toast({ title: "Pago registrado", description: `${clientName} — ${formatCurrency(Math.min(numericAmount, totalDue))}` })
-      onSuccess()
-    } else {
-      toast({ title: "Error", description: res.error || "No se pudo registrar el pago", variant: "destructive" })
+    setError("")
+    try {
+      const result = await applyPaymentAcrossInvoices({
+        incomeIds: invoices.flatMap((row) => row.id ? [row.id] : []),
+        totalAmount: numericAmount,
+        payment_date: paymentDate,
+        payment_method: paymentMethod.trim() || undefined,
+        payment_reference: reference.trim() || undefined,
+      })
+      if (result.success) {
+        const actualLeftover = result.leftoverAmount ?? 0
+        onSuccess({ applied: numericAmount - actualLeftover, leftover: actualLeftover })
+      } else {
+        setError(result.error || "No se pudo registrar el pago.")
+      }
+    } catch {
+      setUncertain(true)
+      setError("No se pudo verificar el resultado. Revisa el saldo del cliente antes de intentarlo de nuevo.")
+    } finally {
+      setSaving(false)
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
-        <DialogHeader>
-          <DialogTitle>Registrar pago — {clientName}</DialogTitle>
-        </DialogHeader>
-        <div className="space-y-3 py-2">
-          <div className="rounded-lg bg-muted/40 px-3 py-2 text-sm">
-            <p className="text-muted-foreground">
-              {invoices.length} factura{invoices.length !== 1 ? "s" : ""} seleccionada{invoices.length !== 1 ? "s" : ""} · Saldo total {formatCurrency(totalDue)}
-            </p>
-          </div>
+    <Dialog open={open} onOpenChange={(next) => { if (!saving) { if (uncertain && !next) onRefresh(); else onOpenChange(next) } }}>
+      <DialogContent showCloseButton={false}
+        className="max-h-[calc(100dvh-1.5rem)] w-[calc(100%-1.5rem)] gap-0 overflow-hidden rounded-2xl p-0 motion-reduce:animate-none sm:max-w-xl">
+        <form onSubmit={handleConfirm} className="grid max-h-[calc(100dvh-1.5rem)] min-h-0 grid-rows-[auto_minmax(0,1fr)_auto]">
+          <DialogHeader className="border-b px-4 py-4 text-left sm:px-6">
+            <DialogTitle className="text-xl">Registrar pago</DialogTitle>
+            <DialogDescription className="break-words">
+              {clientName} · {invoices.length} facturas seleccionadas
+            </DialogDescription>
+          </DialogHeader>
 
-          <div className="space-y-1.5">
-            <Label className="text-xs">Monto pagado</Label>
-            <Input type="number" value={amount} onChange={(e) => setAmount(e.target.value)} />
-            {leftover > 0 && (
-              <p className="text-xs text-amber-700">
-                El monto supera el saldo seleccionado por {formatCurrency(leftover)} — ese excedente no se aplicará.
-              </p>
-            )}
-          </div>
-
-          {/* Vista previa del reparto */}
-          <div className="space-y-1.5 rounded-lg border p-2">
-            <p className="text-xs font-medium text-muted-foreground">Reparto por factura (más antigua primero)</p>
-            {allocation.map(({ invoice, apply, remaining }) => (
-              <div key={invoice.id} className="flex items-center justify-between text-xs">
-                <span className="truncate text-muted-foreground">{invoice.invoiceNumber || invoice.locationName}</span>
-                <span className={apply > 0 ? "font-medium" : "text-muted-foreground"}>
-                  {apply > 0 ? `+${formatCurrency(apply)}` : "$0"}
-                  {remaining > 0 && apply > 0 && (
-                    <span className="text-blue-700"> · queda {formatCurrency(remaining)}</span>
-                  )}
-                </span>
+          <div className="space-y-4 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor={`${uid}-amount`}>Monto pagado (CLP)</Label>
+                <Input id={`${uid}-amount`} type="number" inputMode="decimal" min="0.01" step="0.01" required
+                  className="h-11 text-base tabular-nums" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={saving} />
               </div>
-            ))}
+              <div className="min-w-0 space-y-1.5">
+                <Label htmlFor={`${uid}-date`}>Fecha de pago</Label>
+                <Input id={`${uid}-date`} type="date" required className="h-11 min-w-0 text-base"
+                  value={paymentDate} onChange={(event) => setPaymentDate(event.target.value)} disabled={saving} />
+              </div>
+            </div>
+
+            <section className="rounded-xl border" aria-label="Vista previa del reparto">
+              <div className="space-y-1 border-b bg-muted/40 px-3 py-2.5">
+                <h3 className="text-sm font-semibold">Reparto del pago</h3>
+                <p className="text-xs text-muted-foreground">Se aplica primero a los vencimientos más antiguos.</p>
+              </div>
+              <ul className="divide-y">
+                {allocation.map(({ invoice, apply, remaining: balance }) => (
+                  <li key={invoice.id} className="flex flex-wrap justify-between gap-x-3 gap-y-1 px-3 py-2.5">
+                    <div className="min-w-0 flex-1 basis-28">
+                      <p className="break-words text-sm font-semibold">{documentLabel(invoice)}</p>
+                      <p className="break-words text-xs text-muted-foreground">{invoice.locationName === "—" ? "Sin sede asignada" : invoice.locationName}</p>
+                    </div>
+                    <div className="text-right text-xs">
+                      <p className="font-semibold tabular-nums">{formatCurrency(apply)} aplicados</p>
+                      <p className={balance === 0 ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground"}>
+                        {balance === 0 ? "Queda pagada" : `Queda ${formatCurrency(balance)}`}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <details className="rounded-xl border px-3 py-2">
+              <summary className="min-h-8 cursor-pointer py-1 text-sm font-medium">Método y referencia (opcional)</summary>
+              <div className="grid gap-3 py-2 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor={`${uid}-method`}>Método de pago</Label>
+                  <Input id={`${uid}-method`} className="h-11 text-base" placeholder="Transferencia, efectivo…" value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)} disabled={saving} />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor={`${uid}-reference`}>Referencia</Label>
+                  <Input id={`${uid}-reference`} className="h-11 text-base" placeholder="Número de operación" value={reference} onChange={(event) => setReference(event.target.value)} disabled={saving} />
+                </div>
+              </div>
+            </details>
           </div>
 
-          <div className="space-y-1.5">
-            <Label className="text-xs">Fecha de pago</Label>
-            <Input type="date" value={paymentDate} onChange={(e) => setPaymentDate(e.target.value)} />
+          <div className="space-y-3 border-t bg-muted/25 p-4 sm:px-6">
+            <dl aria-live="polite" className="grid grid-cols-2 gap-3 text-sm">
+              <div><dt className="text-muted-foreground">Se aplicarán</dt><dd className="text-lg font-bold tabular-nums">{formatCurrency(applied)}</dd></div>
+              <div className="text-right"><dt className="text-muted-foreground">Saldo de la selección</dt><dd className="text-lg font-bold tabular-nums">{formatCurrency(remaining)}</dd></div>
+            </dl>
+            {leftover > 0 && <p role="status" className="text-sm text-amber-800 dark:text-amber-300">Excedente sin registrar · {formatCurrency(leftover)}</p>}
+            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            <DialogFooter className="grid grid-cols-[auto_1fr] gap-2">
+              <Button type="button" variant="outline" className="min-h-11" disabled={saving} onClick={uncertain ? onRefresh : () => onOpenChange(false)}>{uncertain ? "Revisar saldo" : "Volver"}</Button>
+              <Button type="submit" className="min-h-11" disabled={!amountIsValid || !applied || !paymentDate || saving || uncertain}>
+                {saving ? "Registrando…" : "Confirmar pago"}
+              </Button>
+            </DialogFooter>
           </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Método de pago (opcional)</Label>
-            <Input value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} placeholder="Transferencia, efectivo..." />
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Referencia (opcional)</Label>
-            <Input value={reference} onChange={(e) => setReference(e.target.value)} placeholder="N° de operación..." />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancelar</Button>
-          <Button onClick={handleConfirm} disabled={saving} className="bg-[#2c3e50] hover:bg-[#1e293b] text-white">
-            {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-            Confirmar pago
-          </Button>
-        </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   )

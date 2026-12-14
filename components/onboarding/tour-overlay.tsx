@@ -11,6 +11,7 @@ interface TourOverlayProps {
   onNext: () => void
   onBack: () => void
   onSkip: () => void
+  navigating: boolean
 }
 
 const SPOTLIGHT_PADDING = 8
@@ -18,13 +19,25 @@ const CARD_GAP = 16
 const CARD_WIDTH = 340
 const VIEWPORT_MARGIN = 16
 
-export function TourOverlay({ step, stepIndex, totalSteps, onNext, onBack, onSkip }: TourOverlayProps) {
+export function TourOverlay({ step, stepIndex, totalSteps, onNext, onBack, onSkip, navigating }: TourOverlayProps) {
   const [mounted, setMounted] = useState(false)
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null)
   const [cardPos, setCardPos] = useState<{ top: number; left: number } | null>(null)
   const cardRef = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => setMounted(true), [])
+
+  useEffect(() => {
+    if (!mounted) return
+    const previous = document.activeElement
+    return () => {
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true })
+    }
+  }, [mounted])
+
+  useEffect(() => {
+    if (mounted) cardRef.current?.focus({ preventScroll: true })
+  }, [mounted, step.id])
 
   // Evita que el fondo se desplace mientras el tour esta activo.
   useEffect(() => {
@@ -53,13 +66,17 @@ export function TourOverlay({ step, stepIndex, totalSteps, onNext, onBack, onSki
       if (el) setTargetRect(el.getBoundingClientRect())
       return el
     }
-    if (tryFind()) return
+    if (navigating) {
+      setTargetRect(null)
+      return
+    }
+    const initialTarget = tryFind()
 
-    setTargetRect(null)
+    if (!initialTarget) setTargetRect(null)
     const observer = new MutationObserver(() => {
       if (tryFind()) observer.disconnect()
     })
-    observer.observe(document.body, { childList: true, subtree: true })
+    if (!initialTarget) observer.observe(document.body, { childList: true, subtree: true })
 
     const onResize = () => {
       const el = document.querySelector(`[data-tour="${step.target}"]`)
@@ -70,7 +87,7 @@ export function TourOverlay({ step, stepIndex, totalSteps, onNext, onBack, onSki
       observer.disconnect()
       window.removeEventListener("resize", onResize)
     }
-  }, [step.target])
+  }, [step.target, navigating])
 
   // Posiciona la tarjeta del paso relativa al elemento resaltado, con
   // fallback a "abajo" si no cabe en el placement pedido, y siempre
@@ -80,7 +97,7 @@ export function TourOverlay({ step, stepIndex, totalSteps, onNext, onBack, onSki
     const vw = window.innerWidth
     const vh = window.innerHeight
 
-    if (!targetRect) {
+    if (!targetRect || vw < 640) {
       setCardPos(null)
       return
     }
@@ -124,17 +141,39 @@ export function TourOverlay({ step, stepIndex, totalSteps, onNext, onBack, onSki
   // normalmente porque estamos a mitad de una navegacion a otro modulo. Sin
   // esta señal la tarjeta se queda centrada y muda mientras carga, lo que se
   // siente como que el tour se cortó en vez de que sigue trabajando.
-  const isWaitingForTarget = !!step.target && !targetRect
+  const isWaitingForTarget = navigating
 
   return createPortal(
-    <div className="fixed inset-0 z-[200]" role="dialog" aria-modal="true" aria-label={step.title}>
+    <div
+      className="fixed inset-0 z-[200]"
+      role="dialog"
+      aria-modal="true"
+      aria-label={step.title}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault()
+          onSkip()
+        }
+        if (event.key !== "Tab") return
+        const card = cardRef.current
+        const controls = [...(card?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? [])]
+        if (!controls.length) return
+        const active = document.activeElement
+        const first = controls[0]
+        const last = controls[controls.length - 1]
+        if (active === card || (event.shiftKey ? active === first : active === last)) {
+          event.preventDefault()
+          ;(event.shiftKey ? last : first).focus()
+        }
+      }}
+    >
       {/* Fondo -- bloquea la interaccion con el resto de la app mientras el tour esta activo */}
-      <div className="absolute inset-0 bg-black/50" />
+      {!targetRect && <div className="absolute inset-0 bg-black/50" />}
 
       {/* Spotlight: recorte visual sobre el elemento resaltado via box-shadow gigante */}
       {targetRect && (
         <div
-          className="fixed rounded-2xl transition-all duration-300 ease-out pointer-events-none"
+          className="fixed rounded-2xl motion-safe:transition-all duration-200 ease-out pointer-events-none"
           style={{
             top: targetRect.top - SPOTLIGHT_PADDING,
             left: targetRect.left - SPOTLIGHT_PADDING,
@@ -148,19 +187,20 @@ export function TourOverlay({ step, stepIndex, totalSteps, onNext, onBack, onSki
       {/* Tarjeta del paso */}
       <div
         ref={cardRef}
-        className={`fixed bg-white rounded-2xl shadow-2xl p-6 transition-all duration-300 ease-out ${
-          cardPos ? "" : "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2"
+        tabIndex={-1}
+        className={`fixed max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl border bg-background text-foreground shadow-2xl p-4 sm:p-6 motion-safe:transition-all duration-200 ease-out ${
+          cardPos ? "" : "bottom-4 left-1/2 -translate-x-1/2 sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2"
         }`}
         style={{
-          width: CARD_WIDTH,
+          width: `min(${CARD_WIDTH}px, calc(100vw - 2rem))`,
           ...(cardPos ? { top: cardPos.top, left: cardPos.left } : {}),
         }}
       >
-        <p className="text-xs font-semibold text-[#2c3e50] uppercase tracking-wide mb-2">
+        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
           Paso {stepIndex + 1} de {totalSteps}
         </p>
-        <h2 className="text-xl font-bold text-gray-900 mb-2">{step.title}</h2>
-        <p className="text-sm text-gray-600 leading-relaxed mb-5">{step.content}</p>
+        <h2 className="text-xl font-bold mb-2">{step.title}</h2>
+        <p className="text-sm text-muted-foreground leading-relaxed mb-5">{step.content}</p>
         {isWaitingForTarget && (
           <div className="flex items-center gap-2 -mt-3 mb-5 text-xs text-gray-400">
             <span className="h-3 w-3 animate-spin rounded-full border-2 border-gray-300 border-t-[#2c3e50]" />
@@ -172,16 +212,16 @@ export function TourOverlay({ step, stepIndex, totalSteps, onNext, onBack, onSki
           <button
             type="button"
             onClick={onSkip}
-            className="text-sm text-gray-400 hover:text-gray-600 transition-colors"
+            className="min-h-11 px-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
-            Omitir
+            Cerrar guía
           </button>
           <div className="flex items-center gap-2">
             {stepIndex > 0 && (
               <button
                 type="button"
                 onClick={onBack}
-                className="px-4 py-2 text-sm font-medium text-gray-700 border border-gray-200 rounded-full hover:bg-gray-50 transition-colors"
+                className="min-h-11 px-3 text-sm font-medium border rounded-full hover:bg-muted transition-colors"
               >
                 Atrás
               </button>
@@ -189,7 +229,7 @@ export function TourOverlay({ step, stepIndex, totalSteps, onNext, onBack, onSki
             <button
               type="button"
               onClick={onNext}
-              className="px-4 py-2 text-sm font-medium text-white bg-[#2c3e50] rounded-full hover:bg-[#243342] transition-colors"
+              className="min-h-11 px-3 text-sm font-medium text-primary-foreground bg-primary rounded-full hover:bg-primary/90 transition-colors"
             >
               {isLast ? "Finalizar" : "Siguiente"}
             </button>

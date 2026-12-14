@@ -689,24 +689,29 @@ export class CertificateGenerator {
       inspection.deviceCode,
       inspection.technician,
       inspection.stationType,
-      inspection.stationPresent ? "Sí" : "No",
-      inspection.activityPresent ? "Sí" : "No",
-      inspection.consumptionPercentage.toString(),
+      inspection.stationPresent === null ? "Sin dato" : inspection.stationPresent ? "Sí" : "No",
+      inspection.activityPresent === null ? "Sin dato" : inspection.activityPresent ? "Sí" : "No",
+      inspection.consumptionPercentage?.toString() ?? "Sin dato",
       inspection.conservationState,
       inspection.baitRepositioned ? "Sí" : "No",
       inspection.baitRepositionedCount.toString(),
       inspection.cableReplaced ? "Sí" : "No",
       inspection.baitGramsReplaced.toString(),
       inspection.maintenanceType,
-      inspection.stationOperational ? "Sí" : "No",
+      inspection.stationOperational === null ? "Sin dato" : inspection.stationOperational ? "Sí" : "No",
       inspection.notes,
     ])
 
     // Calculate totals
-    const totalDevices = inspections.length || 1
-    const totalPresent = inspections.filter((i) => i.stationPresent).length
-    const totalActivity = inspections.filter((i) => i.activityPresent).length
-    const avgConsumption = (inspections.reduce((sum, i) => sum + i.consumptionPercentage, 0) / totalDevices).toFixed(2)
+    const ratio = (key: "stationPresent" | "activityPresent" | "stationOperational") => {
+      const known = inspections.filter((item) => typeof item[key] === "boolean")
+      const count = known.filter((item) => item[key] === true).length
+      return known.length ? `${count}/${known.length} (${Math.round(count * 100 / known.length)}%)` : "Sin dato"
+    }
+    const recordedConsumption = inspections.flatMap((item) => item.consumptionPercentage === null ? [] : [item.consumptionPercentage])
+    const avgConsumption = recordedConsumption.length
+      ? (recordedConsumption.reduce((sum, value) => sum + value, 0) / recordedConsumption.length).toFixed(2)
+      : "Sin dato"
 
     // Add totals row
     tableData.push([
@@ -716,8 +721,8 @@ export class CertificateGenerator {
       "",
       "",
       "",
-      `${totalPresent} (${((totalPresent / totalDevices) * 100).toFixed(0)}%)`,
-      `${totalActivity} (${((totalActivity / totalDevices) * 100).toFixed(0)}%)`,
+      ratio("stationPresent"),
+      ratio("activityPresent"),
       avgConsumption,
       "",
       "",
@@ -725,7 +730,7 @@ export class CertificateGenerator {
       "",
       inspections.reduce((sum, i) => sum + i.baitGramsReplaced, 0).toString(),
       "",
-      `${inspections.filter((i) => i.stationOperational).length} (${((inspections.filter((i) => i.stationOperational).length / totalDevices) * 100).toFixed(0)}%)`,
+      ratio("stationOperational"),
       "",
     ])
 
@@ -887,7 +892,7 @@ export class CertificateGenerator {
   // visita anterior en la misma sede, se agrega ademas una flecha de
   // tendencia (▲/▼/=) comparando el mismo KPI contra esa visita.
   private addVisualSummary(inspections: DeviceInspectionRow[], previousVisit: DetailedCertificateData["previousVisit"]) {
-    if (inspections.length === 0) return
+    if (inspections.length === 0 || inspections.some((item) => item.stationPresent === null || item.activityPresent === null || item.stationOperational === null)) return
 
     const total = inspections.length
     const metrics = [

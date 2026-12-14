@@ -32,6 +32,7 @@ interface RegisterPaymentModalProps {
     invoice_number?: string | null
     amount?: number | null
     amount_paid?: number | null
+    issued_on?: string | null
     due_date?: string | null
     payment_status?: string | null
     payment_method?: string | null
@@ -80,6 +81,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
         setTaxExempt(!!existingIncome.tax_exempt)
         setFolioNumber(existingIncome.invoice_number ?? "")
         setAmount(existingIncome.amount?.toString() ?? service.service_price?.toString() ?? "")
+        setIssueDate(existingIncome.issued_on ?? "")
         setDueDate(existingIncome.due_date ?? "")
         setPayStatus((existingIncome.payment_status as "pending" | "paid" | "partial") || "pending")
         setAmountPaid(existingIncome.amount_paid ? existingIncome.amount_paid.toString() : "")
@@ -91,6 +93,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
         setTaxExempt(false)
         setFolioNumber("")
         setAmount(service.service_price?.toString() ?? "")
+        setIssueDate(format(new Date(), "yyyy-MM-dd"))
         setDueDate("")
         setPayStatus("pending")
         setAmountPaid("")
@@ -125,6 +128,12 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
       return
     }
 
+    if (docType !== "none" && (!issueDate || (dueDate && dueDate < issueDate))) {
+      toast.error("Revisa las fechas de emisión y vencimiento del documento")
+      setStep("document")
+      return
+    }
+
     if (!service.client_id) {
       toast.error("No se encontró el ID del cliente para registrar el pago")
       return
@@ -154,6 +163,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
           document_type: docType,
           tax_exempt: taxExempt,
           invoice_number: folioNumber || undefined,
+          issued_on: docType === "none" ? null : issueDate,
           due_date: dueDate || undefined,
           payment_status: payStatus,
           payment_method: payMethod || undefined,
@@ -172,6 +182,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
       fd.append("tax_exempt",       String(taxExempt))
       fd.append("payment_status",   payStatus)
       if (folioNumber)   fd.append("invoice_number",    folioNumber)
+      if (docType !== "none") fd.append("issued_on", issueDate)
       if (dueDate)       fd.append("due_date",           dueDate)
       if (payMethod)     fd.append("payment_method",     payMethod)
       if (payStatus !== "pending") fd.append("payment_date", payDate)
@@ -197,7 +208,7 @@ export function RegisterPaymentModal({ open, onClose, onSuccess, service, existi
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Receipt className="h-5 w-5 text-[#2c3e50]" />

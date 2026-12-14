@@ -102,18 +102,18 @@ export default async function LocationDetailPage({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-col gap-4 rounded-xl border bg-card p-6 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-4 rounded-xl border bg-card p-3 sm:p-6 md:flex-row md:items-center md:justify-between">
         <div className="flex items-start gap-4">
-          <Link href={`/dashboard/clients/${id}`} className="mt-1">
-            <Button variant="ghost" size="icon">
-              <ArrowLeft className="h-5 w-5" />
-            </Button>
-          </Link>
+          <Button asChild variant="ghost" size="icon" className="mt-1 shrink-0">
+            <Link href={`/dashboard/clients/${id}`} aria-label="Volver al cliente">
+              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+            </Link>
+          </Button>
           <div className="flex items-start gap-4">
             <div className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-blue-100 sm:flex">
               <Building2 className="h-7 w-7 text-blue-600" />
             </div>
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1 break-words">
               <h1 className="text-2xl font-bold leading-tight md:text-3xl">{location.location_name}</h1>
               <p className="text-muted-foreground">
                 {client?.fantasy_name || client?.client_name}
@@ -324,7 +324,7 @@ export default async function LocationDetailPage({
         </Card>
       )}
 
-      <Card id="unidades-servicios" className="scroll-mt-24 p-6">
+      <Card id="unidades-servicios" className="min-w-0 scroll-mt-24 p-3 sm:p-6">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <Package className="h-5 w-5" />

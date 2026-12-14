@@ -1,5 +1,6 @@
 "use server"
 
+import { cache } from "react"
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { sendEmail, buildPaymentReminderEmail, buildBulkPaymentReminderEmail } from "@/lib/email"
@@ -11,12 +12,14 @@ import type {
   TechnicianIncome,
   CategoryExpense,
   IncomeRecord,
+  IncomeRegisterFilters,
+  IncomeRegisterPage,
   FinancialReport,
   DateFilter,
 } from "@/types/financial"
 
 // Get company ID for current user
-async function getCompanyId() {
+const getCompanyId = cache(async () => {
   const supabase = await createClient()
   const {
     data: { user },
@@ -27,7 +30,7 @@ async function getCompanyId() {
   const { data: profile } = await supabase.from("user_profiles").select("company_id").eq("id", user.id).single()
 
   return profile?.company_id
-}
+})
 
 // ─── Conecta el editor de "Plantillas de Notificación" de /admin/settings
 // (categoria "payment_reminder") con el correo real que se envia. Antes ese
@@ -125,192 +128,81 @@ function getDateRange(filter: DateFilter): { startDate: string; endDate: string 
 // todavia no se facturan) y se cruzan con su fila de financial_incomes si
 // existe. Sin fila -> "unbilled" (monto estimado desde el servicio, sin
 // folio). Con fila -> los datos reales de la boleta/factura.
-export async function getIncomeRecords(filter: DateFilter = { range: "month" }): Promise<{
-  success: boolean
-  data?: IncomeRecord[]
-  error?: string
-}> {
+export async function getIncomeRecords(filter: DateFilter = { range: "month" }) {
   try {
-    const supabase = await createClient()
-    const companyId = await getCompanyId()
-
-    if (!companyId) {
-      return { success: false, error: "No se encontró la empresa" }
-    }
-
     const { startDate, endDate } = getDateRange(filter)
-
-    const { data: services, error } = await supabase
-      .from("scheduled_services")
-      .select(
-        `
-        id,
-        scheduled_date,
-        service_price,
-        additional_costs,
-        client_id,
-        location_id,
-        clients ( id, client_name, fantasy_name ),
-        client_locations ( location_name ),
-        technician:user_profiles!scheduled_services_technician_id_fkey ( id, full_name ),
-        service_executions ( completed_at )
-      `,
-      )
-      .eq("company_id", companyId)
-      .eq("status", "completed")
-      .gte("scheduled_date", startDate)
-      .lte("scheduled_date", endDate)
-      .order("scheduled_date", { ascending: false })
-
-    if (error) throw error
-
-    const serviceIds = (services || []).map((s) => s.id)
-
-    const { data: incomes } = serviceIds.length
-      ? await supabase
-          .from("financial_incomes")
-          .select("*")
-          .eq("company_id", companyId)
-          .in("work_order_id", serviceIds)
-          .order("created_at", { ascending: false })
-      : { data: [] as any[] }
-
-    // Si por algun motivo hay mas de una fila de financial_incomes para el
-    // mismo servicio (ej. se corrigio un registro creando uno nuevo en vez
-    // de editar), se queda con la mas reciente -- ya vienen ordenadas desc.
-    const incomeByServiceId = new Map<string, any>()
-    for (const inc of incomes || []) {
-      if (inc.work_order_id && !incomeByServiceId.has(inc.work_order_id)) {
-        incomeByServiceId.set(inc.work_order_id, inc)
-      }
-    }
-
-    const incomeIds = (incomes || []).map((inc) => inc.id)
-    const { data: reminders } = incomeIds.length
-      ? await supabase
-          .from("financial_income_reminders")
-          .select("financial_income_id, sent_at")
-          .in("financial_income_id", incomeIds)
-          .order("sent_at", { ascending: false })
-      : { data: [] as any[] }
-
-    const remindersByIncomeId = new Map<string, { count: number; lastSentAt: string }>()
-    for (const r of reminders || []) {
-      const existing = remindersByIncomeId.get(r.financial_income_id)
-      if (existing) {
-        existing.count++
-      } else {
-        remindersByIncomeId.set(r.financial_income_id, { count: 1, lastSentAt: r.sent_at })
-      }
-    }
-
-    const today = new Date()
-
-    const records: IncomeRecord[] = (services || []).map((service) => {
-      const client = service.clients as any
-      const location = service.client_locations as any
-      const technician = service.technician as any
-      const completedDate = (service.service_executions as any)?.[0]?.completed_at || service.scheduled_date
-      const estimatedAmount = Number(service.service_price || 0) + Number(service.additional_costs || 0)
-
-      const income = incomeByServiceId.get(service.id)
-
-      if (!income) {
-        return {
-          id: null,
-          serviceId: service.id,
-          clientId: service.client_id || "",
-          clientName: client?.fantasy_name || client?.client_name || "Cliente Desconocido",
-          locationName: location?.location_name || "Sede Desconocida",
-          technicianId: technician?.id || null,
-          technicianName: technician?.full_name || "Sin asignar",
-          serviceDate: service.scheduled_date,
-          completedDate,
-          amount: estimatedAmount,
-          amountPaid: 0,
-          amountDue: estimatedAmount,
-          paymentStatus: "unbilled",
-          paymentDate: null,
-          paymentMethod: null,
-          documentType: null,
-          invoiceNumber: null,
-          invoiceUrl: null,
-          receiptUrl: null,
-          dueDate: null,
-          daysOverdue: 0,
-          reminderCount: 0,
-          lastReminderAt: null,
-        }
-      }
-
-      const reminderInfo = remindersByIncomeId.get(income.id)
-      const amount = Number(income.amount) || estimatedAmount
-      const amountPaid = Math.min(Number(income.amount_paid) || 0, amount)
-      const amountDue = Math.max(amount - amountPaid, 0)
-      const isFullyPaid = amountDue === 0 && amountPaid > 0
-
-      // Vencido: si tiene fecha de vencimiento, se compara contra hoy. Sin
-      // fecha de vencimiento (campo opcional al registrar la boleta), se
-      // usa un respaldo de 30 dias desde que se creo el registro -- mismo
-      // criterio que tenia el codigo anterior.
-      let daysOverdue = 0
-      let isOverdue = false
-      if (!isFullyPaid) {
-        if (income.due_date) {
-          const dueDate = new Date(income.due_date)
-          const diff = Math.floor((today.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24))
-          if (diff > 0) { isOverdue = true; daysOverdue = diff }
-        } else {
-          const created = new Date(income.created_at)
-          const diff = Math.floor((today.getTime() - created.getTime()) / (1000 * 60 * 60 * 24))
-          if (diff > 30) { isOverdue = true; daysOverdue = diff - 30 }
-        }
-      }
-
-      // Con abonos parciales, el estado ya no es un simple pending/paid
-      // guardado en la fila -- se deriva del saldo: sin abono es pending,
-      // abono parcial es "partial", saldo en 0 es "paid" (venza o no).
-      const paymentStatus = isFullyPaid
-        ? "paid"
-        : isOverdue
-          ? "overdue"
-          : amountPaid > 0
-            ? "partial"
-            : "pending"
-
-      return {
-        id: income.id,
-        serviceId: service.id,
-        clientId: service.client_id || "",
-        clientName: client?.fantasy_name || client?.client_name || "Cliente Desconocido",
-        locationName: location?.location_name || "Sede Desconocida",
-        technicianId: technician?.id || null,
-        technicianName: technician?.full_name || "Sin asignar",
-        serviceDate: service.scheduled_date,
-        completedDate,
-        amount,
-        amountPaid,
-        amountDue,
-        paymentStatus,
-        paymentDate: income.payment_date,
-        paymentMethod: income.payment_method,
-        documentType: income.document_type,
-        invoiceNumber: income.invoice_number,
-        invoiceUrl: income.invoice_url,
-        receiptUrl: income.receipt_url,
-        dueDate: income.due_date,
-        daysOverdue,
-        reminderCount: reminderInfo?.count || 0,
-        lastReminderAt: reminderInfo?.lastSentAt || null,
-      }
-    })
-
-    return { success: true, data: records }
-  } catch (error: any) {
-    console.error("[v0] Error getting income records:", error)
-    return { success: false, error: error.message }
+    return await readIncomeRecords(startDate, endDate)
+  } catch {
+    return { success: false, error: "El período seleccionado no es válido" }
   }
 }
+
+const INCOME_PAGE_SIZE = 50
+const INCOME_EXPORT_BATCH = 250
+
+function incomeRegisterQuery(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  startDate: string,
+  endDate: string,
+  filters: IncomeRegisterFilters = {},
+) {
+  return supabase.rpc("search_income_register", {
+    start_date: startDate,
+    end_date: endDate,
+    search_term: filters.search?.trim().slice(0, 100) || "",
+    status_filter: filters.status || "all",
+  }).select("record").order("service_date", { ascending: false }).order("service_id", { ascending: false })
+}
+
+export async function getIncomePage(
+  filter: DateFilter,
+  page = 1,
+  filters: IncomeRegisterFilters = {},
+): Promise<{ success: true; data: IncomeRegisterPage } | { success: false; error: string }> {
+  if (!Number.isSafeInteger(page) || page < 1 || page > Math.floor(2147483647 / INCOME_PAGE_SIZE)) {
+    return { success: false, error: "Página inválida" }
+  }
+  try {
+    const { startDate, endDate } = getDateRange(filter)
+    const supabase = await createClient()
+    const offset = (page - 1) * INCOME_PAGE_SIZE
+    const { data, error } = await incomeRegisterQuery(supabase, startDate, endDate, filters)
+      .range(offset, offset + INCOME_PAGE_SIZE)
+    if (error) throw error
+    if (!Array.isArray(data)) throw new Error("Respuesta inválida del registro de ingresos")
+    const rows = data.map((item) => item.record as IncomeRecord)
+    return { success: true, data: { rows: rows.slice(0, INCOME_PAGE_SIZE), hasMore: rows.length > INCOME_PAGE_SIZE } }
+  } catch (error) {
+    console.error("Error al cargar la página de ingresos:", error)
+    return { success: false, error: "No se pudo cargar el registro" }
+  }
+}
+
+const readIncomeRecords = cache(async (
+  startDate: string,
+  endDate: string,
+  search = "",
+  status: IncomeRegisterFilters["status"] = "all",
+): Promise<{ success: boolean; data?: IncomeRecord[]; error?: string }> => {
+  try {
+    const supabase = await createClient()
+    const rows: IncomeRecord[] = []
+
+    for (let offset = 0; ; offset += INCOME_EXPORT_BATCH) {
+      const { data, error } = await incomeRegisterQuery(supabase, startDate, endDate, { search, status })
+        .range(offset, offset + INCOME_EXPORT_BATCH - 1)
+      if (error) throw error
+      if (!Array.isArray(data)) throw new Error("Respuesta inválida del registro de ingresos")
+      const batch = data
+      rows.push(...batch.map((item) => item.record as IncomeRecord))
+      if (batch.length < INCOME_EXPORT_BATCH) break
+    }
+    return { success: true, data: rows }
+  } catch (error) {
+    console.error("Error al cargar los ingresos:", error)
+    return { success: false, error: "No se pudieron cargar los ingresos" }
+  }
+})
 
 // Get financial summary
 export async function getFinancialSummary(filter: DateFilter = { range: "month" }): Promise<{
@@ -319,39 +211,24 @@ export async function getFinancialSummary(filter: DateFilter = { range: "month" 
   error?: string
 }> {
   try {
-    const companyId = await getCompanyId()
-    if (!companyId) {
-      return { success: false, error: "No se encontró la empresa" }
-    }
+    const { startDate, endDate } = getDateRange(filter)
+    const [supabase, companyId] = await Promise.all([createClient(), getCompanyId()])
+    if (!companyId) return { success: false, error: "No se encontró la empresa" }
 
-    const recordsResult = await getIncomeRecords(filter)
+    const [recordsResult, { data: expensesData, error: expensesError }] = await Promise.all([
+      readIncomeRecords(startDate, endDate),
+      supabase
+        .from("expenses")
+        .select("id,total_amount,invoice_date,payment_status,expense_categories!inner(id,category_name)")
+        .eq("company_id", companyId)
+        .gte("invoice_date", startDate)
+        .lte("invoice_date", endDate),
+    ])
     if (!recordsResult.success || !recordsResult.data) {
       return { success: false, error: recordsResult.error }
     }
-    const records = recordsResult.data
-
-    const supabase = await createClient()
-    const { startDate, endDate } = getDateRange(filter)
-
-    const { data: expensesData, error: expensesError } = await supabase
-      .from("expenses")
-      .select(
-        `
-        id,
-        total_amount,
-        invoice_date,
-        payment_status,
-        expense_categories!inner (
-          id,
-          category_name
-        )
-      `,
-      )
-      .eq("company_id", companyId)
-      .gte("invoice_date", startDate)
-      .lte("invoice_date", endDate)
-
     if (expensesError) throw expensesError
+    const records = recordsResult.data
 
     let totalIncome = 0
     let pendingIncome = 0
@@ -560,13 +437,14 @@ export async function generateFinancialReport(filter: DateFilter): Promise<{
 }
 
 // Export income data to CSV
-export async function exportIncomeToCSV(filter: DateFilter): Promise<{
+export async function exportIncomeToCSV(filter: DateFilter, filters: IncomeRegisterFilters = {}): Promise<{
   success: boolean
   data?: string
   error?: string
 }> {
   try {
-    const result = await getIncomeRecords(filter)
+    const { startDate, endDate } = getDateRange(filter)
+    const result = await readIncomeRecords(startDate, endDate, filters.search || "", filters.status || "all")
     if (!result.success || !result.data) {
       return { success: false, error: result.error }
     }
@@ -584,7 +462,7 @@ export async function exportIncomeToCSV(filter: DateFilter): Promise<{
     ]
 
     const statusLabel = (s: IncomeRecord["paymentStatus"]) =>
-      s === "paid" ? "Pagado" : s === "overdue" ? "Vencido" : s === "unbilled" ? "Sin facturar" : "Pendiente"
+      s === "paid" ? "Pagado" : s === "overdue" ? "Vencido" : s === "unbilled" ? "Sin facturar" : s === "partial" ? "Abono parcial" : "Pendiente"
 
     const rows = result.data.map((record) => [
       record.clientName,
@@ -598,7 +476,11 @@ export async function exportIncomeToCSV(filter: DateFilter): Promise<{
       record.paymentMethod || "",
     ])
 
-    const csv = [headers.join(","), ...rows.map((row) => row.map((cell) => `"${cell}"`).join(","))].join("\n")
+    function csvCell(value: string, numeric: boolean) {
+      const safe = !numeric && /^[\s]*[=+@-]|^[\t\r\n]/.test(value) ? `'${value}` : value
+      return `"${safe.replaceAll('"', '""')}"`
+    }
+    const csv = [headers.join(","), ...rows.map((row) => row.map((cell, i) => csvCell(cell, i === 4)).join(","))].join("\n")
 
     return { success: true, data: csv }
   } catch (error: any) {
@@ -637,14 +519,20 @@ export async function markIncomeAsPaid(
   const totalAmount = Number(current.amount)
   const previouslyPaid = Number(current.amount_paid) || 0
   const remaining = totalAmount - previouslyPaid
-  const paymentAmount = fields.payment_amount != null ? Math.min(fields.payment_amount, remaining) : remaining
+  if (remaining <= 0) return { success: false, error: "No queda saldo pendiente para este registro" }
 
-  if (paymentAmount <= 0) return { success: false, error: "No queda saldo pendiente para este registro" }
+  const paymentAmount = fields.payment_amount ?? remaining
+  if (!Number.isFinite(paymentAmount) || paymentAmount <= 0) {
+    return { success: false, error: "El monto del abono debe ser mayor a cero" }
+  }
+  if (paymentAmount > remaining) {
+    return { success: false, error: "El monto del abono supera el saldo pendiente" }
+  }
 
   const newAmountPaid = previouslyPaid + paymentAmount
   const isFullyPaid = newAmountPaid >= totalAmount
 
-  const { error } = await supabase
+  const update = supabase
     .from("financial_incomes")
     .update({
       amount_paid: newAmountPaid,
@@ -654,8 +542,18 @@ export async function markIncomeAsPaid(
       payment_reference: fields.payment_reference || null,
     })
     .eq("id", incomeId)
+    .eq("amount", current.amount)
+
+  const { data: updated, error } = await (
+    current.amount_paid == null
+      ? update.is("amount_paid", null)
+      : update.eq("amount_paid", current.amount_paid)
+  ).select("id").maybeSingle()
 
   if (error) return { success: false, error: error.message }
+  if (!updated) {
+    return { success: false, error: "El saldo cambió. Actualiza la página y vuelve a intentar." }
+  }
 
   if (current.company_id) {
     const { data: client } = await supabase.from("clients").select("client_name").eq("id", current.client_id).single()
@@ -770,62 +668,21 @@ export interface DebtorSummary {
 
 export async function getTopDebtors(limit = 15): Promise<{ success: boolean; data?: DebtorSummary[]; error?: string }> {
   try {
-    const companyId = await getCompanyId()
-    if (!companyId) return { success: false, error: "No se encontró la empresa" }
-
     const supabase = await createClient()
-    const { data: incomes, error } = await supabase
-      .from("financial_incomes")
-      .select("client_id, amount, amount_paid, due_date")
-      .eq("company_id", companyId)
-
+    const { data, error } = await supabase.rpc("get_income_debtor_ranking", { max_rows: limit })
     if (error) throw error
+    if (!Array.isArray(data)) throw new Error("Respuesta inválida del ranking")
 
-    // financial_incomes.client_id no tiene foreign key formal hacia
-    // clients (a diferencia de work_order_id -> scheduled_services), asi
-    // que PostgREST no puede resolver un embed clients(...) directamente
-    // aqui -- se trae por separado y se cruza en memoria.
-    const clientIds = [...new Set((incomes || []).map((i) => i.client_id).filter(Boolean))] as string[]
-    const { data: clients } = clientIds.length
-      ? await supabase.from("clients").select("id, client_name, fantasy_name").in("id", clientIds)
-      : { data: [] as any[] }
-    const clientById = new Map((clients || []).map((c) => [c.id, c]))
-
-    const today = new Date()
-    const byClient = new Map<string, DebtorSummary>()
-
-    for (const inc of incomes || []) {
-      const clientId = inc.client_id as string | null
-      if (!clientId) continue
-
-      const amount = Number(inc.amount) || 0
-      const amountPaid = Math.min(Number(inc.amount_paid) || 0, amount)
-      const due = Math.max(amount - amountPaid, 0)
-      if (due <= 0) continue
-
-      const client = clientById.get(clientId)
-      const isOverdue = !!inc.due_date && new Date(inc.due_date) < today
-
-      if (!byClient.has(clientId)) {
-        byClient.set(clientId, {
-          clientId,
-          clientName: client?.fantasy_name || client?.client_name || "Cliente Desconocido",
-          totalDue: 0,
-          overdueDue: 0,
-          invoiceCount: 0,
-        })
-      }
-      const entry = byClient.get(clientId)!
-      entry.totalDue += due
-      if (isOverdue) entry.overdueDue += due
-      entry.invoiceCount++
+    return {
+      success: true,
+      data: data.map((row) => ({
+        clientId: row.client_id,
+        clientName: row.client_name,
+        totalDue: Number(row.total_due),
+        overdueDue: Number(row.overdue_due),
+        invoiceCount: Number(row.invoice_count),
+      })),
     }
-
-    const ranked = Array.from(byClient.values())
-      .sort((a, b) => b.totalDue - a.totalDue)
-      .slice(0, limit)
-
-    return { success: true, data: ranked }
   } catch (error: any) {
     console.error("[v0] Error getting top debtors:", error)
     return { success: false, error: error.message }
@@ -864,6 +721,7 @@ export async function getClientOutstandingInvoices(clientId: string): Promise<{
       .select(
         `
         *,
+        portfolio_location:client_locations!financial_incomes_portfolio_location_id_fkey (location_name),
         scheduled_services (
           id,
           scheduled_date,
@@ -935,7 +793,7 @@ export async function getClientOutstandingInvoices(clientId: string): Promise<{
 
         const reminderInfo = remindersByIncomeId.get(income.id)
         const service = income.scheduled_services as any
-        const location = service?.client_locations as any
+        const location = (income.portfolio_location || service?.client_locations) as any
         const technician = service?.technician as any
 
         const record: IncomeRecord = {
@@ -946,8 +804,8 @@ export async function getClientOutstandingInvoices(clientId: string): Promise<{
           locationName: location?.location_name || "—",
           technicianId: technician?.id || null,
           technicianName: technician?.full_name || "Sin asignar",
-          serviceDate: service?.scheduled_date || income.created_at,
-          completedDate: service?.scheduled_date || income.created_at,
+          serviceDate: service?.scheduled_date || income.portfolio_issued_on || income.created_at,
+          completedDate: service?.scheduled_date || income.portfolio_issued_on || income.created_at,
           amount,
           amountPaid,
           amountDue,
@@ -959,6 +817,7 @@ export async function getClientOutstandingInvoices(clientId: string): Promise<{
           invoiceUrl: income.invoice_url,
           receiptUrl: income.receipt_url,
           dueDate: income.due_date,
+          collectionCreatedAt: income.created_at,
           daysOverdue,
           reminderCount: reminderInfo?.count || 0,
           lastReminderAt: reminderInfo?.lastSentAt || null,
@@ -977,14 +836,7 @@ export async function getClientOutstandingInvoices(clientId: string): Promise<{
   }
 }
 
-// ─── Registrar un pago repartido entre varias facturas seleccionadas ──────
-//
-// Ej: el cliente debe $500.000 en 4 facturas de $125.000 y paga $300.000.
-// Se reparte en orden (la mas antigua primero): factura 1 y 2 quedan
-// pagadas completas ($250.000), a la factura 3 se le abonan los $50.000
-// restantes (queda con $75.000 de saldo, estado "partial"), y la factura 4
-// no se toca. Reutiliza la misma logica de abono parcial que
-// markIncomeAsPaid, aplicada factura por factura.
+// Reparte el pago en orden de vencimiento dentro de una sola transacción.
 export async function applyPaymentAcrossInvoices(params: {
   incomeIds: string[]
   totalAmount: number
@@ -992,99 +844,42 @@ export async function applyPaymentAcrossInvoices(params: {
   payment_method?: string
   payment_reference?: string
 }): Promise<{ success: boolean; error?: string; leftoverAmount?: number }> {
-  const supabase = await createClient()
-
-  const { data: userData } = await supabase.auth.getUser()
-  if (!userData.user) return { success: false, error: "No autenticado" }
-
-  const { data: profile } = await supabase
-    .from("user_profiles")
-    .select("company_id")
-    .eq("id", userData.user.id)
-    .single()
-  if (!profile?.company_id) return { success: false, error: "No se encontró la empresa" }
-
   if (!params.incomeIds.length) return { success: false, error: "Selecciona al menos una factura" }
-  if (!(params.totalAmount > 0)) return { success: false, error: "Monto inválido" }
-
-  const { data: incomes, error: fetchError } = await supabase
-    .from("financial_incomes")
-    .select("id, amount, amount_paid, client_id, due_date, created_at, company_id")
-    .in("id", params.incomeIds)
-    .eq("company_id", profile.company_id)
-
-  if (fetchError || !incomes || incomes.length === 0) {
-    return { success: false, error: fetchError?.message || "Facturas no encontradas" }
+  if (!Number.isFinite(params.totalAmount) || params.totalAmount <= 0) {
+    return { success: false, error: "Monto inválido" }
   }
 
-  // Todas las facturas seleccionadas deben ser del mismo cliente -- un pago
-  // consolidado que cruce clientes distintos no tiene sentido contable.
-  const clientIds = new Set(incomes.map((i) => i.client_id))
-  if (clientIds.size > 1) {
-    return { success: false, error: "Las facturas seleccionadas pertenecen a distintos clientes" }
+  const supabase = await createClient()
+  const { data: payment, error } = await supabase.rpc("apply_invoice_payment", {
+    invoice_ids: [...new Set(params.incomeIds)],
+    payment_amount: params.totalAmount,
+    paid_on: params.payment_date || new Date().toISOString().split("T")[0],
+    method: params.payment_method || null,
+    reference: params.payment_reference || null,
+  }).single<{ company_id: string; client_id: string; applied_amount: number; invoice_count: number; leftover_amount: number }>()
+
+  if (error || !payment) {
+    return { success: false, error: error?.message || "No se pudo registrar el pago" }
   }
 
-  // Orden FIFO: la mas antigua primero (por fecha de vencimiento, o de
-  // creacion si no tiene vencimiento) -- criterio contable estandar, y
-  // coincide con como se espera que se reparta un abono que no alcanza
-  // para cubrir todo lo seleccionado.
-  const sorted = [...incomes].sort((a, b) => {
-    const da = a.due_date ? new Date(a.due_date).getTime() : new Date(a.created_at).getTime()
-    const db = b.due_date ? new Date(b.due_date).getTime() : new Date(b.created_at).getTime()
-    return da - db
-  })
-
-  let budget = params.totalAmount
-  const updates: { id: string; newAmountPaid: number; isFullyPaid: boolean; applied: number }[] = []
-
-  for (const inc of sorted) {
-    if (budget <= 0) break
-    const totalAmount = Number(inc.amount)
-    const previouslyPaid = Number(inc.amount_paid) || 0
-    const remaining = totalAmount - previouslyPaid
-    if (remaining <= 0) continue
-
-    const apply = Math.min(budget, remaining)
-    updates.push({ id: inc.id, newAmountPaid: previouslyPaid + apply, isFullyPaid: previouslyPaid + apply >= totalAmount, applied: apply })
-    budget -= apply
+  try {
+    const { data: client } = await supabase.from("clients").select("client_name").eq("id", payment.client_id).single()
+    await notifyCompanyAdmins(payment.company_id, {
+      type: "payment_received",
+      title: "Pago recibido",
+      body: `${client?.client_name || "Cliente"} — $${Number(payment.applied_amount).toLocaleString("es-CL")} repartido en ${payment.invoice_count} factura${payment.invoice_count > 1 ? "s" : ""}`,
+      link: "/dashboard/income",
+    })
+  } catch (notificationError) {
+    console.error("No se pudo notificar el pago ya registrado:", notificationError)
   }
-
-  if (updates.length === 0) {
-    return { success: false, error: "No queda saldo pendiente en las facturas seleccionadas" }
-  }
-
-  const paymentDate = params.payment_date || new Date().toISOString().split("T")[0]
-
-  for (const u of updates) {
-    const { error } = await supabase
-      .from("financial_incomes")
-      .update({
-        amount_paid: u.newAmountPaid,
-        payment_status: u.isFullyPaid ? "paid" : "partial",
-        payment_date: paymentDate,
-        payment_method: params.payment_method || null,
-        payment_reference: params.payment_reference || null,
-      })
-      .eq("id", u.id)
-    if (error) return { success: false, error: error.message }
-  }
-
-  const totalApplied = updates.reduce((s, u) => s + u.applied, 0)
-  const clientId = incomes[0].client_id as string
-  const { data: client } = await supabase.from("clients").select("client_name").eq("id", clientId).single()
-
-  await notifyCompanyAdmins(profile.company_id, {
-    type: "payment_received",
-    title: "Pago recibido",
-    body: `${client?.client_name || "Cliente"} — $${totalApplied.toLocaleString("es-CL")} repartido en ${updates.length} factura${updates.length > 1 ? "s" : ""}`,
-    link: "/dashboard/income",
-  })
 
   revalidatePath("/dashboard/income")
   revalidatePath("/dashboard/services")
-  revalidatePath(`/dashboard/clients/${clientId}`)
+  revalidatePath(`/dashboard/clients/${payment.client_id}`)
 
-  return { success: true, leftoverAmount: budget > 0 ? budget : undefined }
+  const leftoverAmount = Number(payment.leftover_amount)
+  return { success: true, leftoverAmount: leftoverAmount > 0 ? leftoverAmount : undefined }
 }
 
 // ─── Recordatorio consolidado por email -- una sola factura o varias

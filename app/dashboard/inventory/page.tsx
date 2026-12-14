@@ -97,11 +97,11 @@ async function InventoryBody({ searchParams }: { searchParams: Promise<{ tab?: s
       </Suspense>
 
       <Tabs defaultValue={activeTab} className="w-full">
-        <TabsList className="grid w-full max-w-2xl grid-cols-3 sm:grid-cols-6">
-          <TabsTrigger value="main" className="gap-1.5"><Package className="h-3.5 w-3.5" /><span className="text-xs sm:text-sm">Principal</span></TabsTrigger>
+        <TabsList aria-label="Secciones de inventario" className="grid h-auto w-full max-w-3xl grid-cols-2 gap-1 sm:grid-cols-3 xl:grid-cols-6">
+          <TabsTrigger value="main" className="gap-1.5"><Package className="h-3.5 w-3.5" /><span className="text-xs sm:text-sm">Productos</span></TabsTrigger>
           <TabsTrigger value="technicians" className="gap-1.5"><Users className="h-3.5 w-3.5" /><span className="text-xs sm:text-sm">Técnicos</span></TabsTrigger>
           <TabsTrigger value="consumption" className="gap-1.5"><Activity className="h-3.5 w-3.5" /><span className="text-xs sm:text-sm">Consumo</span></TabsTrigger>
-          <TabsTrigger value="spending" className="gap-1.5"><DollarSign className="h-3.5 w-3.5" /><span className="text-xs sm:text-sm">Gastos</span></TabsTrigger>
+          <TabsTrigger value="spending" className="gap-1.5"><DollarSign className="h-3.5 w-3.5" /><span className="whitespace-normal text-xs sm:text-sm">Gasto por técnico</span></TabsTrigger>
           <TabsTrigger value="alerts" className="gap-1.5"><AlertTriangle className="h-3.5 w-3.5" /><span className="text-xs sm:text-sm">Alertas</span></TabsTrigger>
           <TabsTrigger value="requests" className="relative gap-1.5">
             <ClipboardList className="h-3.5 w-3.5" />

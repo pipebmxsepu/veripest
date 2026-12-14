@@ -1,5 +1,7 @@
 "use client"
 
+import { getSavedInspectionEvidence } from "@/actions/service-execution"
+import { compareInspectionUnits, inspectionMaterials } from "@/lib/inspection-evidence"
 import { useState, useEffect, useRef, useMemo, lazy, Suspense } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -57,14 +59,22 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   const [startError, setStartError] = useState<string | null>(null)
   const [executionId, setExecutionId] = useState<string | null>(service.execution?.id || null)
   const [inspectedDevices, setInspectedDevices] = useState<Set<string>>(new Set())
-  const [accumulatedMaterials, setAccumulatedMaterials] = useState<AccumulatedMaterials>({
-    units_by_type: {},
-    total_bait_grams: 0,
-    adhesive_plates: 0,
-    cv_plates: 0,
-    uv_tubes: 0,
-  })
   const [inspectionSavedData, setInspectionSavedData] = useState<Record<string, Record<string, unknown>>>({})
+  const accumulatedMaterials = useMemo<AccumulatedMaterials>(() => {
+    const total: AccumulatedMaterials = { units_by_type: {}, total_bait_grams: 0, adhesive_plates: 0, cv_plates: 0, uv_tubes: 0 }
+    for (const device of devices) {
+      const data = inspectionSavedData[device.id]
+      if (!inspectedDevices.has(device.id) || !data) continue
+      const materials = inspectionMaterials(data)
+      const type = device.device_type?.name || device.device_types?.name || "Unidad"
+      if (materials.units > 0) total.units_by_type[type] = (total.units_by_type[type] ?? 0) + materials.units
+      total.total_bait_grams += materials.baitGrams
+      total.adhesive_plates += materials.adhesivePlates
+      total.cv_plates += materials.capturePlates
+      total.uv_tubes += materials.uvTubes
+    }
+    return total
+  }, [devices, inspectedDevices, inspectionSavedData])
   // Respuestas de los 3 formularios de tratamiento de area (Desinsectacion
   // quimica / Higienizado / Sanitizado), llenadas via AreaServiceForm.
   // Separado de inspectionSavedData porque esos formularios no representan
@@ -74,6 +84,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
   // completedCategories, para que las tres queden consultables entre si sin
   // convertir formatos).
   const [completedAreaData, setCompletedAreaData] = useState<Record<string, Record<string, unknown>>>({})
+  const [completionQueued, setCompletionQueued] = useState(false)
   const [completedCategories, setCompletedCategories] = useState<Set<string>>(new Set())
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null)
   const hasAutoRedirectedRef = useRef(false)
@@ -101,7 +112,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     let cancelled = false
     ;(async () => {
       try {
-        const { getDraftInspections, getTempExecutionId } = await import("@/lib/offline-db")
+        const { getDraftInspections, getPendingOperations, getTempExecutionId } = await import("@/lib/offline-db")
 
         // Use real execution ID if available, otherwise check for offline temp UUID
         let execId = service.execution?.id
@@ -114,21 +125,39 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         }
         if (!execId) return
 
-        const drafts = await getDraftInspections(execId)
-        if (cancelled || !drafts || drafts.length === 0) return
+        const [drafts, operations, serverRows] = await Promise.all([
+          getDraftInspections(execId).catch(() => []),
+          getPendingOperations().catch(() => []),
+          service.execution?.id && navigator.onLine ? getSavedInspectionEvidence(execId).catch(() => []) : Promise.resolve([]),
+        ])
+        if (cancelled) return
+
+        const confirmed = new Map<string, { deviceId: string; formData: Record<string, unknown> }>()
+        for (const draft of drafts) {
+          if (draft.synced) confirmed.set(draft.deviceId, draft)
+        }
+        for (const row of serverRows) {
+          const deviceId = row.device_id || (row.area_service_type_id ? `area_${row.area_service_type_id}` : null)
+          if (!deviceId) continue
+          confirmed.set(deviceId, {
+            deviceId,
+            formData: (row.custom_data || {}) as Record<string, unknown>,
+          })
+        }
+        for (const operation of operations) {
+          if (operation.url !== "/api/services/record-inspection") continue
+          const body = operation.body as { execution_id?: string; device_id?: string; device_type_name?: string; custom_data?: Record<string, unknown> } | null
+          if (body && body.execution_id === execId && body.device_id && body.custom_data) {
+            confirmed.set(body.device_id, { deviceId: body.device_id, formData: body.custom_data })
+          }
+        }
+        if (confirmed.size === 0) return
 
         const newSaved: Record<string, Record<string, unknown>> = {}
         const newIds = new Set<string>()
-        const newAccum: AccumulatedMaterials = {
-          units_by_type: {},
-          total_bait_grams: 0,
-          adhesive_plates: 0,
-          cv_plates: 0,
-          uv_tubes: 0,
-        }
         const areaDeviceIds = new Set<string>()
 
-        for (const draft of drafts) {
+        for (const draft of confirmed.values()) {
           if (draft.deviceId.startsWith("area_") || draft.deviceId.startsWith("virtual_")) {
             // Area form draft — include in saved data for summary, track for completed categories
             areaDeviceIds.add(draft.deviceId)
@@ -139,39 +168,10 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
           newSaved[draft.deviceId] = draft.formData
           newIds.add(draft.deviceId)
 
-          const fd = draft.formData
-          const unitReplaced = fd["repone_unidad"] === true
-          const typeName = draft.deviceTypeName || "Unidad"
-          const grams1 = Number(fd["cantidad_cebo"] ?? fd["cantidad_cebo_gr"] ?? fd["cantidad_cebo_gr_1"] ?? fd["gramos_cebo_1"] ?? 0)
-          const grams2 = Number(fd["cantidad_cebo_ausente"] ?? fd["cantidad_cebo_gr_2"] ?? fd["gramos_cebo_2"] ?? 0)
-
-          const isTuvPlate = fd["cambio_placa"] === true || fd["cambio_placa_adhesiva"] === true || fd["cambio_lamina"] === true || fd["uso_laminas"] === true || fd["cambio_tablero"] === true
-          const isCvPlate = fd["reemplazo_lamina"] === true
-          const tuvPlates = isTuvPlate ? Number(fd["cantidad_placas"] ?? fd["cantidad_laminas_usadas"] ?? fd["cantidad_producto"]) || 1 : 0
-          const cvPlates = isCvPlate ? Number(fd["cantidad_laminas_usadas"] ?? fd["cantidad_placas"]) || 1 : 0
-          const tubes = fd["cambio_tubo"] === true ? 1 : 0
-
-          newAccum.units_by_type[typeName] = (newAccum.units_by_type[typeName] ?? 0) + (unitReplaced ? 1 : 0)
-          newAccum.total_bait_grams += grams1 + grams2
-          newAccum.adhesive_plates += tuvPlates
-          newAccum.cv_plates += cvPlates
-          newAccum.uv_tubes += tubes
         }
 
         setInspectionSavedData((prev) => ({ ...prev, ...newSaved }))
         setInspectedDevices((prev) => new Set([...prev, ...newIds]))
-        setAccumulatedMaterials((prev) => ({
-          units_by_type: {
-            ...prev.units_by_type,
-            ...Object.fromEntries(
-              Object.entries(newAccum.units_by_type).map(([k, v]) => [k, (prev.units_by_type[k] ?? 0) + v])
-            ),
-          },
-          total_bait_grams: prev.total_bait_grams + newAccum.total_bait_grams,
-          adhesive_plates: prev.adhesive_plates + newAccum.adhesive_plates,
-          cv_plates: prev.cv_plates + newAccum.cv_plates,
-          uv_tubes: prev.uv_tubes + newAccum.uv_tubes,
-        }))
 
         // Determine completed categories from drafts
         const completed = new Set<string>()
@@ -339,26 +339,9 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
     }
   }
 
-  async function handleDeviceInspected(deviceId: string, materials: Partial<AccumulatedMaterials>, formData: Record<string, unknown>) {
+  function handleDeviceInspected(deviceId: string, formData: Record<string, unknown>) {
     setInspectedDevices((prev) => new Set(prev).add(deviceId))
     setInspectionSavedData((prev) => ({ ...prev, [deviceId]: formData }))
-
-    // Propagate materials to parent accumulated state
-    setAccumulatedMaterials((prev) => ({
-      adhesive_plates: prev.adhesive_plates + (materials.adhesive_plates || 0),
-      cv_plates: prev.cv_plates + (materials.cv_plates || 0),
-      uv_tubes: prev.uv_tubes + (materials.uv_tubes || 0),
-      total_bait_grams: prev.total_bait_grams + (materials.total_bait_grams || 0),
-      units_by_type: {
-        ...prev.units_by_type,
-        ...Object.fromEntries(
-          Object.entries(materials.units_by_type || {}).map(([k, v]) => [
-            k,
-            (prev.units_by_type[k] ?? 0) + v,
-          ])
-        ),
-      },
-    }))
   }
 
   // ── helpers ──────────────────────────────────────────────────
@@ -422,6 +405,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
       }
       return dc === catKey || (catKey.includes("desrat") && dc.includes("desrat"))
     })
+      .sort((a, b) => compareInspectionUnits(a.device_number, b.device_number))
   }
 
   // ── Auto-redirect to summary when all categories are done (once only) ──
@@ -460,9 +444,11 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
               <CheckCircle2 className="h-16 w-16 text-green-600 mx-auto mb-4" />
               <h2 className="text-2xl font-bold text-gray-900 mb-2">Servicio Completado</h2>
               <p className="text-gray-600 mb-6">
-                {hasDeparted
-                  ? "Reporte enviado y salida registrada. El cliente ya fue notificado."
-                  : "Reporte enviado a administración. Falta un último paso."}
+                {completionQueued
+                  ? "Reporte guardado en este equipo. Se enviará a administración cuando se sincronice."
+                  : hasDeparted
+                    ? "Reporte enviado a administración y salida registrada."
+                    : "Reporte enviado a administración. Falta registrar tu salida."}
               </p>
 
               {!hasDeparted && (
@@ -479,7 +465,7 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
                   )}
                   <p className="text-xs text-gray-500 mb-4">
                     Presiona esto recién cuando te hayas retirado de la sede — con esto se calcula la
-                    duración real de la visita y se le avisa al cliente que el servicio terminó.
+                    duración de la visita.
                   </p>
                 </>
               )}
@@ -513,7 +499,8 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         completedAreaData={completedAreaData}
         areaServiceZones={areaServiceZones}
         categorySteps={categorySteps}
-        onComplete={() => {
+        onComplete={(queuedOffline) => {
+          setCompletionQueued(queuedOffline)
           // Antes redirigia de inmediato al dashboard, asi que esta pantalla
           // de confirmacion (con el boton de marcar salida) nunca se
           // alcanzaba a ver.
@@ -583,16 +570,16 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
               ))}
             </CardContent>
             <div className="px-6 pb-6 space-y-3">
-              {!allDone && completedCategories.size > 0 && (
+              {!allDone && (completedCategories.size > 0 || inspectedDevices.size > 0) && (
                 <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-center">
-                  Hay {categorySteps.length - completedCategories.size} categoría{categorySteps.length - completedCategories.size !== 1 ? "s" : ""} pendiente{categorySteps.length - completedCategories.size !== 1 ? "s" : ""}. Se registrará como "No realizado".
+                  Hay {categorySteps.length - completedCategories.size} categoría{categorySteps.length - completedCategories.size !== 1 ? "s" : ""} pendiente{categorySteps.length - completedCategories.size !== 1 ? "s" : ""}. El resumen mostrará qué quedó pendiente.
                 </p>
               )}
               <Button
                 size="lg"
                 className="w-full bg-[#2c3e50] hover:bg-[#1e293b] text-white font-semibold"
                 onClick={() => setCurrentStep("summary")}
-                disabled={completedCategories.size === 0}
+                disabled={completedCategories.size === 0 && inspectedDevices.size === 0}
               >
                 <ArrowRight className="h-5 w-5 mr-2" />
                 {allDone ? "Continuar al resumen" : "Ir al resumen"}
@@ -620,13 +607,12 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         devices={catDevices}
         availableProducts={availableProducts}
         onDeviceInspected={handleDeviceInspected}
-        onComplete={(materials, savedData, inspectedIds) => {
-          setAccumulatedMaterials(materials)
+        onComplete={(savedData, inspectedIds) => {
           setInspectionSavedData(savedData)
           setInspectedDevices(inspectedIds)
           setCompletedCategories((prev) => {
             const next = new Set(prev)
-            if (selectedCategoryId) next.add(selectedCategoryId)
+            if (selectedCategoryId && catDevices.every((device) => inspectedIds.has(device.id))) next.add(selectedCategoryId)
             return next
           })
           setCurrentStep("service_picker")
@@ -635,7 +621,6 @@ export function ServiceExecutionFlow({ service, devices, availableProducts, tech
         locationCoords={gpsCoords}
         initialSavedData={inspectionSavedData}
         initialInspectedIds={inspectedDevices}
-        initialAccumulated={accumulatedMaterials}
       />
     )
   }

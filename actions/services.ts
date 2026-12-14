@@ -681,6 +681,7 @@ export async function getServiceById(serviceId: string) {
         total_product_cost,
         certificate_generated,
         certificate_number,
+        certificate_url,
         client_name_signed,
         client_rut,
         client_position,
