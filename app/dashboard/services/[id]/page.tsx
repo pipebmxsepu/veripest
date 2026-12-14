@@ -108,7 +108,7 @@ export default function ServiceDetailPage() {
           getServiceIncome(id),
         ])
         if (inspRes.success) setInspections(inspRes.data)
-        if (incomeRes.success) setIncome(incomeRes.data)
+        setIncome(incomeRes.success ? incomeRes.data : null)
         if (res.data.location_id) {
           try {
             setDevices(await getLocationDevices(res.data.location_id))
@@ -180,7 +180,10 @@ export default function ServiceDetailPage() {
   }
 
   const status = STATUS_CONFIG[service.status] || STATUS_CONFIG.scheduled
-  const payment = PAYMENT_CONFIG[service.payment_status] || PAYMENT_CONFIG.pending
+  // Cobranza y el encabezado deben leer el estado del mismo documento.
+  const payment = income
+    ? PAYMENT_CONFIG[income.payment_status === "pending" ? "invoiced" : income.payment_status] ?? PAYMENT_CONFIG.invoiced
+    : PAYMENT_CONFIG[service.payment_status] ?? PAYMENT_CONFIG.pending
   const isPendingValidation = service.status === "pending_validation"
   const isCompleted = service.status === "completed" || service.status === "pending_validation" || service.execution_status === "completed"
 
