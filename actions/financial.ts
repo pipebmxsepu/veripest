@@ -718,24 +718,44 @@ export async function getClientOutstandingInvoices(clientId: string): Promise<{
 
     const { data: incomes, error } = await supabase
       .from("financial_incomes")
-      .select(
-        `
-        *,
-        portfolio_location:client_locations!financial_incomes_portfolio_location_id_fkey (location_name),
-        scheduled_services (
-          id,
-          scheduled_date,
-          client_locations ( location_name ),
-          technician:user_profiles!scheduled_services_technician_id_fkey ( id, full_name )
-        )
-      `,
-      )
+      .select("*")
       .eq("company_id", companyId)
       .eq("client_id", clientId)
       .order("due_date", { ascending: true, nullsFirst: false })
       .order("created_at", { ascending: true })
 
     if (error) throw error
+
+    // Mantiene cada lectura acotada y permite reportar qué parte falla, sin
+    // depender de una única consulta con varias relaciones anidadas.
+    const workOrderIds = [...new Set((incomes || []).map((income: any) => income.work_order_id).filter(Boolean))]
+    const { data: serviceRows, error: servicesError } = workOrderIds.length
+      ? await supabase
+          .from("scheduled_services")
+          .select("id, scheduled_date, location_id, technician_id")
+          .eq("company_id", companyId)
+          .in("id", workOrderIds)
+      : { data: [], error: null }
+    if (servicesError) throw servicesError
+
+    const serviceById = new Map((serviceRows || []).map((service: any) => [service.id, service]))
+    const locationIds = [...new Set([
+      ...(incomes || []).map((income: any) => income.portfolio_location_id),
+      ...(serviceRows || []).map((service: any) => service.location_id),
+    ].filter(Boolean))]
+    const technicianIds = [...new Set((serviceRows || []).map((service: any) => service.technician_id).filter(Boolean))]
+    const [{ data: locationRows, error: locationsError }, { data: technicianRows, error: techniciansError }] = await Promise.all([
+      locationIds.length
+        ? supabase.from("client_locations").select("id, location_name").eq("company_id", companyId).in("id", locationIds)
+        : Promise.resolve({ data: [], error: null }),
+      technicianIds.length
+        ? supabase.from("user_profiles").select("id, full_name").eq("company_id", companyId).in("id", technicianIds)
+        : Promise.resolve({ data: [], error: null }),
+    ])
+    if (locationsError) throw locationsError
+    if (techniciansError) throw techniciansError
+    const locationById = new Map((locationRows || []).map((location: any) => [location.id, location]))
+    const technicianById = new Map((technicianRows || []).map((technician: any) => [technician.id, technician]))
 
     const incomeIds = (incomes || []).map((inc) => inc.id)
     const { data: reminders } = incomeIds.length
@@ -792,9 +812,9 @@ export async function getClientOutstandingInvoices(clientId: string): Promise<{
               : "pending"
 
         const reminderInfo = remindersByIncomeId.get(income.id)
-        const service = income.scheduled_services as any
-        const location = (income.portfolio_location || service?.client_locations) as any
-        const technician = service?.technician as any
+        const service = serviceById.get(income.work_order_id) as any
+        const location = locationById.get(income.portfolio_location_id || service?.location_id) as any
+        const technician = technicianById.get(service?.technician_id) as any
 
         const record: IncomeRecord = {
           id: income.id,
