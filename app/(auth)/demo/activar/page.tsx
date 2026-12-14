@@ -8,8 +8,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { createClient } from "@/lib/supabase/client"
 
+type DemoInvitation =
+  | { tokenHash: string }
+  | { accessToken: string; refreshToken: string }
+
 export default function ActivateDemoPage() {
-  const token = useRef<string | null>(null)
+  const invitation = useRef<DemoInvitation | null>(null)
   const [email, setEmail] = useState("")
   const [ready, setReady] = useState(false)
   const [verifiedUserId, setVerifiedUserId] = useState<string | null>(null)
@@ -18,8 +22,21 @@ export default function ActivateDemoPage() {
 
   useEffect(() => {
     const fragment = new URLSearchParams(window.location.hash.slice(1))
-    token.current = fragment.get("token_hash")
-    setEmail(fragment.get("email") ?? "")
+    const tokenHash = fragment.get("token_hash")
+    const accessToken = fragment.get("access_token")
+    const refreshToken = fragment.get("refresh_token")
+
+    if (tokenHash) {
+      invitation.current = { tokenHash }
+      setEmail(fragment.get("email") ?? "")
+    } else if (fragment.get("type") === "invite" && accessToken && refreshToken) {
+      invitation.current = { accessToken, refreshToken }
+      window.history.replaceState(null, "", window.location.pathname)
+    } else if (fragment.has("error")) {
+      setError("La invitación venció o ya se usó. Solicita un enlace nuevo o inicia sesión.")
+      window.history.replaceState(null, "", window.location.pathname)
+    }
+
     setReady(true)
   }, [])
 
@@ -51,18 +68,21 @@ export default function ActivateDemoPage() {
           return
         }
       } else {
-        if (!token.current) return
-        const { data, error: verificationError } = await supabase.auth.verifyOtp({
-          type: "invite",
-          token_hash: token.current,
-        })
+        const pending = invitation.current
+        if (!pending) return
+        const { data, error: verificationError } = "tokenHash" in pending
+          ? await supabase.auth.verifyOtp({ type: "invite", token_hash: pending.tokenHash })
+          : await supabase.auth.setSession({
+            access_token: pending.accessToken,
+            refresh_token: pending.refreshToken,
+          })
         if (verificationError || !data.user) {
           setError("La invitación venció o ya se usó. Si ya creaste tu contraseña, inicia sesión. Si necesitas un enlace nuevo, contacta a quien te invitó.")
           return
         }
         setVerifiedUserId(data.user.id)
         setEmail(data.user.email ?? "")
-        token.current = null
+        invitation.current = null
         window.history.replaceState(null, "", window.location.pathname)
       }
 
@@ -80,7 +100,7 @@ export default function ActivateDemoPage() {
     }
   }
 
-  const hasInvite = Boolean(token.current || verifiedUserId)
+  const hasInvite = Boolean(invitation.current || verifiedUserId)
   return (
     <main className="flex min-h-dvh items-center justify-center bg-muted px-4 py-8">
       <section className="w-full max-w-md space-y-5 rounded-2xl border bg-card p-5 text-card-foreground shadow-sm sm:p-7">
@@ -98,7 +118,7 @@ export default function ActivateDemoPage() {
           <p role="status" className="text-sm text-muted-foreground">Preparando tu invitación…</p>
         ) : !hasInvite ? (
           <div className="space-y-3">
-            <p role="alert" className="text-sm">Abre el enlace que recibiste por correo para activar tu cuenta.</p>
+            <p role="alert" className="text-sm">{error || "Abre el enlace que recibiste por correo para activar tu cuenta."}</p>
             <Link href="/login" className="text-sm font-medium underline">Ir a inicio de sesión</Link>
           </div>
         ) : (
