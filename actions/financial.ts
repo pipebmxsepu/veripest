@@ -734,6 +734,7 @@ export async function getClientOutstandingInvoices(clientId: string): Promise<{
           .from("scheduled_services")
           .select("id, scheduled_date, location_id, technician_id")
           .eq("company_id", companyId)
+          .eq("client_id", clientId)
           .in("id", workOrderIds)
       : { data: [], error: null }
     if (servicesError) throw servicesError
@@ -746,7 +747,7 @@ export async function getClientOutstandingInvoices(clientId: string): Promise<{
     const technicianIds = [...new Set((serviceRows || []).map((service: any) => service.technician_id).filter(Boolean))]
     const [{ data: locationRows, error: locationsError }, { data: technicianRows, error: techniciansError }] = await Promise.all([
       locationIds.length
-        ? supabase.from("client_locations").select("id, location_name").eq("company_id", companyId).in("id", locationIds)
+        ? supabase.from("client_locations").select("id, location_name").eq("client_id", clientId).in("id", locationIds)
         : Promise.resolve({ data: [], error: null }),
       technicianIds.length
         ? supabase.from("user_profiles").select("id, full_name").eq("company_id", companyId).in("id", technicianIds)
