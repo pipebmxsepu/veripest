@@ -100,13 +100,10 @@ export default function ResetPasswordPage() {
         return
       }
 
-      // Se cierra la sesion de recuperacion para que el usuario entre con
-      // su contraseña nueva desde cero, no quede logueado por el link.
-      await supabase.auth.signOut()
+      await supabase.auth.signOut({ scope: "others" })
       setDone(true)
-      setTimeout(() => router.push("/login?message=Contraseña actualizada, inicia sesión"), 2500)
     },
-    [password, confirmPassword, router],
+    [password, confirmPassword],
   )
 
   return (
@@ -154,7 +151,10 @@ export default function ResetPasswordPage() {
               <CheckCircle2Icon className="h-7 w-7 text-emerald-600" />
             </div>
             <h1 className="text-2xl font-bold text-gray-900">Contraseña actualizada</h1>
-            <p className="text-gray-500 text-base">Ya puedes iniciar sesión con tu nueva contraseña.</p>
+            <p className="text-gray-500 text-base">Tu nueva contraseña quedó guardada. Puedes continuar con esta sesión.</p>
+            <Button asChild className="h-12 w-full rounded-full bg-[#7ed957] font-semibold text-[#1b263b] hover:bg-[#6bc746]">
+              <a href="/">Entrar a VeriPest</a>
+            </Button>
           </div>
         ) : (
           <>
