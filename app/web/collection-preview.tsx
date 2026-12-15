@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, type KeyboardEvent } from "react"
-import { CheckCircle2, ClipboardCheck, FileText, WalletCards } from "lucide-react"
+import { ChartNoAxesCombined, CheckCircle2, ClipboardCheck, FileText, WalletCards } from "lucide-react"
 import styles from "./web.module.css"
 
 const steps = [
@@ -63,8 +63,14 @@ export function CollectionPreview() {
   return (
     <section className={styles.preview} id="ejemplo" aria-labelledby="preview-heading">
       <div className={styles.previewHeading}>
-        <h2 id="preview-heading">Seguimiento de cobranza</h2>
-        <span>Ejemplo interactivo</span>
+        <div className={styles.previewLabel}>
+          <ChartNoAxesCombined size={21} aria-hidden="true" />
+          <div>
+            <p>Bodega Centro</p>
+            <h2 id="preview-heading">Seguimiento de cobranza</h2>
+          </div>
+        </div>
+        <span>Datos de ejemplo</span>
       </div>
       <div className={styles.tabs} role="tablist" aria-label="Etapas del cobro">
         {steps.map(({ label, icon: Icon }, index) => (
@@ -100,6 +106,10 @@ export function CollectionPreview() {
           <div><dt>Abonado</dt><dd>{step.invoice ? money.format(step.payment) : "—"}</dd></div>
           <div><dt>Por cobrar</dt><dd>{step.invoice ? money.format(step.invoice - step.payment) : "—"}</dd></div>
         </dl>
+        <div className={styles.progressCaption}>
+          <span>Avance del cobro</span>
+          <span>{step.invoice ? `${paidPercentage.toLocaleString("es-CL")} % pagado` : "Aún sin factura"}</span>
+        </div>
         <div
           className={styles.progress}
           role={step.invoice ? "progressbar" : undefined}
