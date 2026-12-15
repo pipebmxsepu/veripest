@@ -411,12 +411,20 @@ export default function ServiceDetailPage() {
                       )
                     )}
                     {income.payment_status === "partial" && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs text-muted-foreground">Saldo pendiente</span>
-                        <span className="text-sm font-semibold text-amber-700">
-                          ${(Number(income.amount) - Number(income.amount_paid || 0)).toLocaleString("es-CL")}
-                        </span>
-                      </div>
+                      <>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">Abono acumulado</span>
+                          <span className="text-sm font-medium">
+                            ${Number(income.amount_paid || 0).toLocaleString("es-CL")}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">Saldo pendiente</span>
+                          <span className="text-sm font-semibold text-amber-700">
+                            ${(Number(income.amount) - Number(income.amount_paid || 0)).toLocaleString("es-CL")}
+                          </span>
+                        </div>
+                      </>
                     )}
                     {income.payment_status && (
                       <div className="flex items-center justify-between">
@@ -429,6 +437,14 @@ export default function ServiceDetailPage() {
                           {income.payment_status === "paid" ? "Pagado" : income.payment_status === "partial" ? "Abono parcial" : "Pendiente"}
                         </span>
                       </div>
+                    )}
+                    {typeof income.invoice_url === "string" && /^https:\/\//i.test(income.invoice_url) && (
+                      <Button asChild size="sm" variant="outline" className="w-full gap-1">
+                        <a href={income.invoice_url} target="_blank" rel="noopener noreferrer">
+                          <Receipt className="h-3.5 w-3.5" />
+                          Abrir documento PDF
+                        </a>
+                      </Button>
                     )}
                     <Button size="sm" variant="ghost" className="w-full h-7 text-xs gap-1 mt-1" onClick={() => setShowPaymentModal(true)}>
                       <PencilLine className="h-3.5 w-3.5" /> Editar registro
