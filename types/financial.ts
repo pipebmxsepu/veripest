@@ -75,10 +75,18 @@ export interface IncomeRecord {
   invoiceUrl: string | null
   receiptUrl: string | null
   dueDate: string | null
+  collectionCreatedAt?: string | null
   daysOverdue: number
   reminderCount: number
   lastReminderAt: string | null
 }
+
+export type IncomeRegisterFilters = {
+  search?: string
+  status?: IncomeRecord["paymentStatus"] | "all"
+}
+
+export type IncomeRegisterPage = { rows: IncomeRecord[]; hasMore: boolean }
 
 export interface ExpenseRecord {
   id: string

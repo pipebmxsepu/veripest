@@ -1,5 +1,6 @@
 export const dynamic = "force-dynamic"
 
+import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { notFound } from "next/navigation"
 import { AnomaliesDashboard } from "./components/anomalies-dashboard"
@@ -25,8 +26,11 @@ export default async function AnomaliesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Anomalías y Verificación</h1>
-        <p className="text-muted-foreground">Monitoreo de trazabilidad y control de calidad de servicios</p>
+        <div className="min-w-0 space-y-1">
+          <Link href="/dashboard/services" className="inline-flex min-h-9 items-center text-sm font-medium underline underline-offset-4">Volver a Servicios</Link>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Anomalías y Verificación</h1>
+          <p className="text-sm text-muted-foreground">Revisa las incidencias registradas durante las visitas.</p>
+        </div>
       </div>
 
       <AnomaliesDashboard />

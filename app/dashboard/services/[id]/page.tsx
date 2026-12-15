@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import Link from "next/link"
 import { useParams, useRouter } from "next/navigation"
 import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
@@ -14,7 +15,7 @@ import { getServiceById, cancelService, deleteService, getAllServiceTypes } from
 import { getExecutionInspectionsForAdmin } from "@/actions/service-execution"
 import { getLocationDevices } from "@/actions/devices"
 import { getServiceIncome } from "@/actions/financial-incomes"
-import { sendServiceEmail, finalizeService } from "@/actions/certificates"
+import { finalizeService } from "@/actions/certificates"
 import { DeviceInspectionDetail } from "./components/device-inspection-detail"
 import { CertificatePanel } from "./components/certificate-panel"
 import { RegisterPaymentModal } from "./components/register-payment-modal"
@@ -26,6 +27,7 @@ import { PricingCard } from "./components/pricing-card"
 import { LocationMapLoader } from "./components/location-map-loader"
 import { STATUS_CONFIG, PAYMENT_CONFIG } from "@/lib/service-status"
 import { toast } from "sonner"
+import { isServiceDocumentLink } from "@/lib/service-document-file"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -48,7 +50,6 @@ export default function ServiceDetailPage() {
   const [cancelling, setCancelling] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [sendingEmail, setSendingEmail] = useState(false)
   const [validating, setValidating] = useState(false)
   const [allServiceTypes, setAllServiceTypes] = useState<{ id: string; name: string; category: string }[]>([])
 
@@ -98,53 +99,44 @@ export default function ServiceDetailPage() {
   }
 
   async function loadData() {
-    const res = await getServiceById(id)
-    if (res.success && res.data) {
-      setService(res.data)
-      const [inspRes, incomeRes] = await Promise.all([
-        res.data.execution_id ? getExecutionInspectionsForAdmin(res.data.execution_id) : Promise.resolve({ success: false, data: [] }),
-        getServiceIncome(id),
-      ])
-      if (inspRes.success) setInspections(inspRes.data)
-      if (incomeRes.success) setIncome(incomeRes.data)
-      if (res.data.location_id) {
-        try {
-          setDevices(await getLocationDevices(res.data.location_id))
-        } catch {
-          setDevices([])
+    try {
+      const res = await getServiceById(id)
+      if (res.success && res.data) {
+        setService(res.data)
+        const [inspRes, incomeRes] = await Promise.all([
+          res.data.execution_id ? getExecutionInspectionsForAdmin(res.data.execution_id) : Promise.resolve({ success: false, data: [] }),
+          getServiceIncome(id),
+        ])
+        if (inspRes.success) setInspections(inspRes.data)
+        setIncome(incomeRes.success ? incomeRes.data : null)
+        if (res.data.location_id) {
+          try {
+            setDevices(await getLocationDevices(res.data.location_id))
+          } catch {
+            setDevices([])
+          }
         }
+        const typesRes = await getAllServiceTypes()
+        if (typesRes.success && typesRes.data) setAllServiceTypes(typesRes.data)
       }
-      const typesRes = await getAllServiceTypes()
-      if (typesRes.success && typesRes.data) setAllServiceTypes(typesRes.data)
+    } catch {
+      toast.error("No se pudo cargar el detalle del servicio.")
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
-  useEffect(() => { loadData() }, [id])
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "certificado") setActiveDetailTab("certificado")
+    loadData()
+  }, [id])
 
-  async function handleSendToClient(recipientEmail: string) {
-    if (!service?.execution_id) return
-    setSendingEmail(true)
-    const res = await sendServiceEmail({
-      executionId: service.execution_id,
-      serviceId: id,
-      recipientEmail,
-      includeInvoice: !!(income?.invoice_url),
-      invoiceUrl: income?.invoice_url,
-    })
-    if (res.success) {
-      toast.success("Servicio finalizado y correo enviado")
-      await loadData()
-    } else {
-      toast.error("Error al finalizar el servicio")
-    }
-    setSendingEmail(false)
-  }
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-[60vh]">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div role="status" className="flex min-h-[60vh] flex-col items-center justify-center gap-3">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" aria-hidden="true" />
+        <p className="text-sm text-muted-foreground">Cargando detalle del servicio…</p>
       </div>
     )
   }
@@ -153,10 +145,11 @@ export default function ServiceDetailPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
         <AlertCircle className="h-10 w-10 text-muted-foreground" />
-        <p className="text-muted-foreground">Servicio no encontrado</p>
-        <Button variant="ghost" onClick={() => router.back()}>
-          <ArrowLeft className="h-4 w-4 mr-2" /> Volver
-        </Button>
+        <p role="alert" className="text-center text-muted-foreground">No pudimos abrir este servicio.</p>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button variant="outline" onClick={() => { setLoading(true); void loadData() }}>Reintentar</Button>
+          <Button asChild variant="ghost"><Link href="/dashboard/services">Volver a Servicios</Link></Button>
+        </div>
       </div>
     )
   }
@@ -172,24 +165,27 @@ export default function ServiceDetailPage() {
   }
 
   const status = STATUS_CONFIG[service.status] || STATUS_CONFIG.scheduled
-  const payment = PAYMENT_CONFIG[service.payment_status] || PAYMENT_CONFIG.pending
+  // Cobranza y el encabezado deben leer el estado del mismo documento.
+  const payment = income
+    ? PAYMENT_CONFIG[income.payment_status === "pending" ? "invoiced" : income.payment_status] ?? PAYMENT_CONFIG.invoiced
+    : PAYMENT_CONFIG[service.payment_status] ?? PAYMENT_CONFIG.pending
   const isPendingValidation = service.status === "pending_validation"
   const isCompleted = service.status === "completed" || service.status === "pending_validation" || service.execution_status === "completed"
 
   return (
-    <div className="flex flex-col gap-6 p-4 md:p-6 max-w-5xl mx-auto">
+    <div className="mx-auto flex max-w-5xl min-w-0 flex-col gap-4 p-1 sm:gap-6 sm:p-4 md:p-6">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <Button variant="ghost" size="icon" onClick={() => router.back()} className="mt-0.5 shrink-0">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <Button variant="ghost" size="icon" onClick={() => router.back()} aria-label="Volver a la pantalla anterior" className="mt-0.5 shrink-0">
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>
-            <h1 className="text-2xl font-bold leading-tight">{service.client_name}</h1>
+            <h1 className="break-words text-2xl font-bold leading-tight">{service.client_name}</h1>
             <p className="text-sm text-muted-foreground mt-0.5">{service.location_name} · #{service.id.slice(0, 8).toUpperCase()}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2">
           <Badge variant="outline" className={status.className}>{status.label}</Badge>
           {isCompleted && <Badge variant="outline" className={payment.className}>{payment.label}</Badge>}
         </div>
@@ -212,7 +208,7 @@ export default function ServiceDetailPage() {
           </Button>
         )}
         <Button size="sm" variant="outline" className="h-9 w-9 shrink-0 text-destructive border-destructive/30 hover:bg-destructive/10"
-          onClick={() => setShowDeleteDialog(true)}>
+          aria-label="Eliminar servicio" onClick={() => setShowDeleteDialog(true)}>
           <Trash2 className="h-3.5 w-3.5" />
         </Button>
       </div>
@@ -235,16 +231,27 @@ export default function ServiceDetailPage() {
         </Card>
       )}
 
+      {isCompleted && (
+        <div className="flex flex-wrap gap-2" aria-label="Accesos de la visita">
+          <Button size="sm" variant="outline" onClick={() => setActiveDetailTab("certificado")}>
+            <FileCheck2 className="mr-2 size-4" aria-hidden="true" /> Ver certificado
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setActiveDetailTab("boleta")}>
+            <Receipt className="mr-2 size-4" aria-hidden="true" /> Ver documento y pagos
+          </Button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* LEFT — tabbed content */}
-        <div className="lg:col-span-2">
+        <div className="min-w-0 lg:col-span-2">
           <Tabs value={activeDetailTab} onValueChange={setActiveDetailTab} className="w-full">
-            <TabsList className="grid w-full grid-cols-5">
-              <TabsTrigger value="info" className="text-xs gap-1"><Info className="h-3.5 w-3.5" /> Servicio</TabsTrigger>
-              <TabsTrigger value="ejecucion" className="text-xs gap-1"><ListChecks className="h-3.5 w-3.5" /> Ejecución</TabsTrigger>
-              <TabsTrigger value="unidades" className="text-xs gap-1"><ClipboardList className="h-3.5 w-3.5" /> Unidades</TabsTrigger>
-              <TabsTrigger value="certificado" className="text-xs gap-1"><FileCheck2 className="h-3.5 w-3.5" /> Certificado</TabsTrigger>
-              <TabsTrigger value="boleta" className="text-xs gap-1"><Receipt className="h-3.5 w-3.5" /> Boleta</TabsTrigger>
+            <TabsList aria-label="Detalle del servicio" className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-3 xl:grid-cols-5">
+              <TabsTrigger value="info" className="min-h-10 gap-1 px-1 text-xs"><Info className="h-3.5 w-3.5" /> Servicio</TabsTrigger>
+              <TabsTrigger value="ejecucion" className="min-h-10 gap-1 px-1 text-xs"><ListChecks className="h-3.5 w-3.5" /> Ejecución</TabsTrigger>
+              <TabsTrigger value="unidades" className="min-h-10 gap-1 px-1 text-xs"><ClipboardList className="h-3.5 w-3.5" /> Unidades</TabsTrigger>
+              <TabsTrigger value="certificado" className="min-h-10 gap-1 px-1 text-xs"><FileCheck2 className="h-3.5 w-3.5" /> Certificado</TabsTrigger>
+              <TabsTrigger value="boleta" className="min-h-10 gap-1 px-1 text-xs"><Receipt className="h-3.5 w-3.5" /> Cobranza</TabsTrigger>
             </TabsList>
 
             <TabsContent value="info" className="space-y-6 mt-4">
@@ -340,7 +347,7 @@ export default function ServiceDetailPage() {
                   onServiceUpdated, que si usa internamente tras generar el primer
                   certificado (onServiceUpdated() explotaba en runtime: "is not a
                   function"). */}
-              <CertificatePanel service={service} onServiceUpdated={() => loadData()} />
+              <CertificatePanel service={service} income={income} onServiceUpdated={() => loadData()} />
             </TabsContent>
 
             <TabsContent value="boleta" className="space-y-6 mt-4">
@@ -389,12 +396,20 @@ export default function ServiceDetailPage() {
                       )
                     )}
                     {income.payment_status === "partial" && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs text-muted-foreground">Saldo pendiente</span>
-                        <span className="text-sm font-semibold text-amber-700">
-                          ${(Number(income.amount) - Number(income.amount_paid || 0)).toLocaleString("es-CL")}
-                        </span>
-                      </div>
+                      <>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">Abono acumulado</span>
+                          <span className="text-sm font-medium">
+                            ${Number(income.amount_paid || 0).toLocaleString("es-CL")}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">Saldo pendiente</span>
+                          <span className="text-sm font-semibold text-amber-700">
+                            ${(Number(income.amount) - Number(income.amount_paid || 0)).toLocaleString("es-CL")}
+                          </span>
+                        </div>
+                      </>
                     )}
                     {income.payment_status && (
                       <div className="flex items-center justify-between">
@@ -407,6 +422,14 @@ export default function ServiceDetailPage() {
                           {income.payment_status === "paid" ? "Pagado" : income.payment_status === "partial" ? "Abono parcial" : "Pendiente"}
                         </span>
                       </div>
+                    )}
+                    {isServiceDocumentLink(income.invoice_url) && (
+                      <Button asChild size="sm" variant="outline" className="w-full gap-1">
+                        <a href={income.invoice_url} target="_blank" rel="noopener noreferrer">
+                          <Receipt className="h-3.5 w-3.5" />
+                          Abrir documento PDF
+                        </a>
+                      </Button>
                     )}
                     <Button size="sm" variant="ghost" className="w-full h-7 text-xs gap-1 mt-1" onClick={() => setShowPaymentModal(true)}>
                       <PencilLine className="h-3.5 w-3.5" /> Editar registro

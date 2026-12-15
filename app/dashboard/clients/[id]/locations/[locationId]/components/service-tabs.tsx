@@ -1,5 +1,6 @@
 "use client"
 
+import { compareInspectionUnits } from "@/lib/inspection-evidence"
 import { useState, useEffect } from "react"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
@@ -64,11 +65,7 @@ function groupByCategory(devices: any[], services: any[]) {
 }
 
 function sortDevices(devices: any[]) {
-  return [...devices].sort((a, b) => {
-    const numA = Number.parseInt(a.device_number) || 0
-    const numB = Number.parseInt(b.device_number) || 0
-    return numA - numB
-  })
+  return [...devices].sort((a, b) => compareInspectionUnits(a.device_number, b.device_number))
 }
 
 export function ServiceTabs({ locationId, locationName = "Sede", clientId, companyId, devices, serviceOnlyRecords }: ServiceTabsProps) {
@@ -211,13 +208,13 @@ export function ServiceTabs({ locationId, locationName = "Sede", clientId, compa
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList
-          className="grid w-full"
-          style={{ gridTemplateColumns: `repeat(${categories.length}, 1fr)` }}
+          aria-label="Categorías de servicio de la sede"
+          className="grid h-auto w-full grid-cols-1 gap-1 min-[360px]:grid-cols-2 lg:grid-cols-3"
         >
           {categories.map((cat) => {
             const data = groupedByCategory.get(cat)!
             return (
-              <TabsTrigger key={cat} value={cat} className="flex items-center gap-2">
+              <TabsTrigger key={cat} value={cat} className="min-h-10 gap-1 whitespace-normal px-1 text-center">
                 {CATEGORY_LABELS[cat] || cat}
                 {data.devices.length > 0 && (
                   <Badge variant="secondary" className="ml-1">{data.devices.length}</Badge>

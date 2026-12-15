@@ -1,5 +1,6 @@
 "use client"
 
+import { insectShareTotal, inspectionEvidence, isInsectShare } from "@/lib/inspection-evidence"
 import { useState, useEffect, useCallback, useRef, useMemo } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -33,7 +34,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { getDeviceFormFields, saveDeviceInspectionV4 } from "@/actions/service-execution"
-import type { DeviceFormField, AccumulatedMaterials } from "@/types/service-execution"
+import type { DeviceFormField } from "@/types/service-execution"
 import type { GPSCoordinates } from "@/lib/gps-validation"
 import { saveDraftInspection, cacheFormFields, getCachedFormFields, queueOperation } from "@/lib/offline-db"
 import type { DraftInspection } from "@/lib/offline-db"
@@ -51,14 +52,13 @@ interface DeviceInspectionStepProps {
   executionId: string
   devices: any[]
   availableProducts: any[]
-  onDeviceInspected: (deviceId: string, materials: Partial<AccumulatedMaterials>, formData: Record<string, unknown>) => void
-  onComplete: (materials: AccumulatedMaterials, savedData: Record<string, Record<string, unknown>>, inspectedIds: Set<string>) => void
+  onDeviceInspected: (deviceId: string, formData: Record<string, unknown>) => void
+  onComplete: (savedData: Record<string, Record<string, unknown>>, inspectedIds: Set<string>) => void
   onBack?: () => void
   locationCoords: GPSCoordinates | null
   // Persisted state from parent — restores data when navigating back from summary
   initialSavedData?: Record<string, Record<string, unknown>>
   initialInspectedIds?: Set<string>
-  initialAccumulated?: AccumulatedMaterials
 }
 
 // ─── main component ───────────────────────────────────────────────────────────
@@ -73,7 +73,6 @@ export function DeviceInspectionStep({
   locationCoords,
   initialSavedData,
   initialInspectedIds,
-  initialAccumulated,
 }: DeviceInspectionStepProps) {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [formData, setFormData] = useState<Record<string, unknown>>({})
@@ -93,22 +92,7 @@ export function DeviceInspectionStep({
   const [inspectedIds, setInspectedIds] = useState<Set<string>>(initialInspectedIds ?? new Set())
   const [draftSaved, setDraftSaved] = useState(false)
 
-  const [accumulated, setAccumulated] = useState<AccumulatedMaterials>(
-    initialAccumulated ?? {
-      units_by_type: {},
-      total_bait_grams: 0,
-      adhesive_plates: 0,
-      cv_plates: 0,
-      uv_tubes: 0,
-    }
-  )
-
-  // Track per-device materials to avoid double-counting on re-save
-  const [deviceMaterialsMap, setDeviceMaterialsMap] = useState<Record<string, Partial<AccumulatedMaterials>>>({})
-
-  // ── Load existing inspections from IndexedDB drafts on mount ───────────────
-  // Only restore savedData and inspectedIds — accumulated is managed by the parent
-  // to avoid double-counting when both parent and child restore from drafts.
+  // Local drafts may prefill the form. Only saved inspections count toward progress.
   useEffect(() => {
     if (!executionId) return
     // If parent already provided savedData, skip — it's already restored
@@ -121,17 +105,14 @@ export function DeviceInspectionStep({
         if (cancelled || !drafts || drafts.length === 0) return
 
         const newSaved: Record<string, Record<string, unknown>> = {}
-        const newIds = new Set<string>()
 
         for (const draft of drafts) {
           if (draft.deviceId.startsWith("area_") || draft.deviceId.startsWith("virtual_")) continue
           newSaved[draft.deviceId] = draft.formData
-          newIds.add(draft.deviceId)
         }
 
         if (Object.keys(newSaved).length > 0) {
           setSavedData((prev) => ({ ...prev, ...newSaved }))
-          setInspectedIds((prev) => new Set([...prev, ...newIds]))
         }
       } catch {
         // IndexedDB not available or error — ignore
@@ -337,7 +318,7 @@ export function DeviceInspectionStep({
       if (cachedFields) {
         const defaults: Record<string, unknown> = {}
         ;(cachedFields as DeviceFormField[]).forEach((f) => {
-          if (f.field_type === "number") defaults[f.field_name] = 0
+          if (f.field_type === "number" && !isInsectShare(f.field_name)) defaults[f.field_name] = 0
         })
         defaultsRef.current = defaults
         setFields(cachedFields as DeviceFormField[])
@@ -364,7 +345,7 @@ export function DeviceInspectionStep({
         if (res.success && res.data) {
           const defaults: Record<string, unknown> = {}
           res.data.forEach((f) => {
-            if (f.field_type === "number") defaults[f.field_name] = 0
+            if (f.field_type === "number" && !isInsectShare(f.field_name)) defaults[f.field_name] = 0
           })
           defaultsRef.current = defaults
           setFields(res.data)
@@ -382,7 +363,7 @@ export function DeviceInspectionStep({
         if (res.success && res.data) {
           const defaults: Record<string, unknown> = {}
           res.data.forEach((f) => {
-            if (f.field_type === "number") defaults[f.field_name] = 0
+            if (f.field_type === "number" && !isInsectShare(f.field_name)) defaults[f.field_name] = 0
           })
           defaultsRef.current = defaults
           setFields(res.data)
@@ -549,7 +530,7 @@ export function DeviceInspectionStep({
   const currentIsCapture = currentName.includes("captura") || currentName.includes("trampa")
 
   const replicateCandidates = devices.filter((d, i) => {
-    if (i === currentIndex) return false
+    if (i === currentIndex || inspectedIds.has(d.id) || inspectedIds.has(currentDevice?.id) || inspectionEvidence(formData).activity === true) return false
     const dTypeId = getDeviceTypeId(d)
     // Same device type → always allow
     if (dTypeId === currentTypeId) return true
@@ -564,7 +545,10 @@ export function DeviceInspectionStep({
 
   async function handleReplicate() {
     if (replicateTargets.size === 0) return
+    const validationError = validateInspection()
+    if (validationError) { setSaveError(validationError); setShowReplicate(false); return }
     setIsReplicating(true)
+    const inspectionData = dataToSave()
     const deviceTypeName = getDeviceTypeName(currentDevice)
     const newSaved: Record<string, Record<string, unknown>> = {}
     const newInspected = new Set(inspectedIds)
@@ -573,72 +557,41 @@ export function DeviceInspectionStep({
 
     // 1. Save the CURRENT device (online or offline)
     if (isOffline) {
-      await saveDraftInspection(executionId, currentDevice.id, deviceTypeName, formData)
+      await saveDraftInspection(executionId, currentDevice.id, deviceTypeName, inspectionData)
       await queueOperation("device-inspection", "/api/services/record-inspection", {
         execution_id: executionId,
         device_id: currentDevice.id,
         device_type_name: deviceTypeName,
-        custom_data: formData,
+        custom_data: inspectionData,
       })
     } else {
-      await saveDeviceInspectionV4(executionId, currentDevice.id, deviceTypeName, formData)
+      const result = await saveDeviceInspectionV4(executionId, currentDevice.id, deviceTypeName, inspectionData)
+      if (!result.success) { setSaveError(result.error ?? "No se pudo guardar la inspección."); setIsReplicating(false); setShowReplicate(false); return }
     }
-    newSaved[currentDevice.id] = { ...formData }
+    newSaved[currentDevice.id] = { ...inspectionData }
     newInspected.add(currentDevice.id)
-
-    // Compute materials from current device formData
-    const grams1Current = Number(formData["cantidad_cebo"] ?? formData["cantidad_cebo_gr"] ?? formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
-    const grams2Current = Number(formData["cantidad_cebo_ausente"] ?? formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
-    const unitReplacedCurrent = formData["repone_unidad"] === true
-    const isTuvPlateCurrent = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["cambio_lamina"] === true
-    const isCvPlateCurrent = formData["reemplazo_lamina"] === true
-    const tuvPlatesCurrent = isTuvPlateCurrent ? Number(formData["cantidad_placas"] ?? formData["cantidad_laminas_usadas"]) || 1 : 0
-    const cvPlatesCurrent = isCvPlateCurrent ? Number(formData["cantidad_laminas_usadas"] ?? formData["cantidad_placas"]) || 1 : 0
-    const tubesCurrent = formData["cambio_tubo"] === true ? 1 : 0
-
-    // 2. Save each replicated device
-    let totalBaitAdded = grams1Current + grams2Current
-    let totalUnitsAdded = unitReplacedCurrent ? 1 : 0
-    let totalTuvPlatesAdded = tuvPlatesCurrent
-    let totalCvPlatesAdded = cvPlatesCurrent
-    let totalTubesAdded = tubesCurrent
 
     for (const targetDeviceId of Array.from(replicateTargets)) {
       const target = devices.find((d) => d.id === targetDeviceId)
-      if (!target) continue
+      if (!target || !replicateCandidates.some((candidate) => candidate.id === target.id)) continue
       if (isOffline) {
-        await saveDraftInspection(executionId, target.id, deviceTypeName, formData)
+        await saveDraftInspection(executionId, target.id, deviceTypeName, inspectionData)
         await queueOperation("device-inspection", "/api/services/record-inspection", {
           execution_id: executionId,
           device_id: target.id,
           device_type_name: deviceTypeName,
-          custom_data: formData,
+          custom_data: inspectionData,
         })
       } else {
-        await saveDeviceInspectionV4(executionId, target.id, deviceTypeName, formData)
+        const result = await saveDeviceInspectionV4(executionId, target.id, deviceTypeName, inspectionData)
+        if (!result.success) { setSaveError(result.error ?? "No se pudieron guardar todas las unidades."); continue }
       }
-      newSaved[target.id] = { ...formData }
+      newSaved[target.id] = { ...inspectionData }
       newInspected.add(target.id)
 
-      totalBaitAdded += grams1Current + grams2Current
-      totalUnitsAdded += unitReplacedCurrent ? 1 : 0
-      totalTuvPlatesAdded += tuvPlatesCurrent
-      totalCvPlatesAdded += cvPlatesCurrent
-      totalTubesAdded += tubesCurrent
     }
 
-    // 3. Update accumulated totals for ALL saved/replicated devices
-    setAccumulated((prev) => ({
-      units_by_type: {
-        ...prev.units_by_type,
-        [deviceTypeName]: (prev.units_by_type[deviceTypeName] ?? 0) + totalUnitsAdded,
-      },
-      total_bait_grams: prev.total_bait_grams + totalBaitAdded,
-      adhesive_plates: prev.adhesive_plates + totalTuvPlatesAdded,
-      cv_plates: prev.cv_plates + totalCvPlatesAdded,
-      uv_tubes: prev.uv_tubes + totalTubesAdded,
-    }))
-
+    for (const [id, data] of Object.entries(newSaved)) onDeviceInspected(id, data)
     setSavedData((prev) => ({ ...prev, ...newSaved }))
     setInspectedIds(newInspected)
     setIsReplicating(false)
@@ -647,26 +600,23 @@ export function DeviceInspectionStep({
     setShowAllDevices(true)
   }
 
+  function validateInspection() {
+    const required = fields.filter((field) => field.is_required && isFieldVisible(field, formData))
+    const missing = required.filter((field) => {
+      const value = formData[field.field_name]
+      return value == null || (typeof value === "string" && !value.trim()) || (Array.isArray(value) && value.length === 0)
+    })
+    if (missing.length > 0) return `Completa los campos requeridos: ${missing.map((field) => field.field_label).join(", ")}`
+    return getInsectShares().error
+  }
+
   async function handleSave() {
+    const validationError = validateInspection()
+    setSaveError(validationError)
+    if (validationError) return
     setIsSaving(true)
-    setSaveError(null)
 
-    // Validate required fields
-    const missingRequired = fields
-      .filter((f) => f.is_required && isFieldVisible(f, formData))
-      .filter((f) => {
-        const val = formData[f.field_name]
-        if (val === undefined || val === null || val === "") return true
-        if (typeof val === "string" && val.trim() === "") return true
-        return false
-      })
-
-    if (missingRequired.length > 0) {
-      setSaveError(`Completa los campos requeridos: ${missingRequired.map((f) => f.field_label).join(", ")}`)
-      setIsSaving(false)
-      return
-    }
-
+    const inspectionData = dataToSave()
     const deviceTypeName = getDeviceTypeName(currentDevice)
     const deviceId = currentDevice.id
 
@@ -675,81 +625,31 @@ export function DeviceInspectionStep({
     if (!navigator.onLine) {
       savedOffline = true
     } else {
-      const result = await saveDeviceInspectionV4(executionId, deviceId, deviceTypeName, formData)
+      const result = await saveDeviceInspectionV4(executionId, deviceId, deviceTypeName, inspectionData)
       if (!result.success) {
-        // Server failed — save offline as fallback
-        savedOffline = true
+        setSaveError(result.error ?? "No se pudo guardar la inspección.")
+        setIsSaving(false)
+        return
       }
     }
 
     if (savedOffline) {
-      await saveDraftInspection(executionId, deviceId, deviceTypeName, formData)
+      await saveDraftInspection(executionId, deviceId, deviceTypeName, inspectionData)
       await queueOperation("device-inspection", "/api/services/record-inspection", {
         execution_id: executionId,
         device_id: deviceId,
         device_type_name: deviceTypeName,
-        custom_data: formData,
+        custom_data: inspectionData,
       })
       setOfflineSaved(true)
       setTimeout(() => setOfflineSaved(false), 4000)
     }
 
     // Store saved data so we can pre-fill if user revisits
-    setSavedData((prev) => ({ ...prev, [currentDevice.id]: { ...formData } }))
+    setSavedData((prev) => ({ ...prev, [currentDevice.id]: { ...inspectionData } }))
     setInspectedIds((prev) => new Set([...prev, currentDevice.id]))
 
-    // Accumulate materials with delta tracking (avoid double-counting on re-save)
-    const unitReplaced = formData["repone_unidad"] === true
-    const grams1 = Number(formData["cantidad_cebo"] ?? formData["cantidad_cebo_gr"] ?? formData["cantidad_cebo_gr_1"] ?? formData["gramos_cebo_1"] ?? 0)
-    const grams2 = Number(formData["cantidad_cebo_ausente"] ?? formData["cantidad_cebo_gr_2"] ?? formData["gramos_cebo_2"] ?? 0)
-
-    // Split plates: TUV (cambio_lamina/cambio_placa/uso_laminas) vs Captura Viva (reemplazo_lamina) vs Adhesive trap (cambio_tablero)
-    const isTuvPlate = formData["cambio_placa"] === true || formData["cambio_placa_adhesiva"] === true || formData["cambio_lamina"] === true || formData["uso_laminas"] === true || formData["cambio_tablero"] === true
-    const isCvPlate = formData["reemplazo_lamina"] === true
-    const tuvPlates = isTuvPlate ? Number(formData["cantidad_placas"] ?? formData["cantidad_laminas_usadas"] ?? formData["cantidad_producto"]) || 1 : 0
-    const cvPlates = isCvPlate ? Number(formData["cantidad_laminas_usadas"] ?? formData["cantidad_placas"]) || 1 : 0
-    const tubes = formData["cambio_tubo"] === true ? 1 : 0
-
-    const newDeviceMaterials: Partial<AccumulatedMaterials> = {
-      units_by_type: unitReplaced ? { [deviceTypeName]: 1 } : {},
-      total_bait_grams: grams1 + grams2,
-      adhesive_plates: tuvPlates,
-      cv_plates: cvPlates,
-      uv_tubes: tubes,
-    }
-
-    // Compute delta vs previous save for this device
-    const prevDeviceMaterials = deviceMaterialsMap[currentDevice.id] || {
-      units_by_type: {},
-      total_bait_grams: 0,
-      adhesive_plates: 0,
-      cv_plates: 0,
-      uv_tubes: 0,
-    }
-
-    const deltaTuvPlates = tuvPlates - (prevDeviceMaterials.adhesive_plates || 0)
-    const deltaCvPlates = cvPlates - (prevDeviceMaterials.cv_plates || 0)
-    const deltaTubes = tubes - (prevDeviceMaterials.uv_tubes || 0)
-    const deltaGrams = (grams1 + grams2) - (prevDeviceMaterials.total_bait_grams || 0)
-    const prevUnitCount = Object.values(prevDeviceMaterials.units_by_type || {}).reduce((s, v) => s + v, 0) as number
-    const newUnitCount = unitReplaced ? 1 : 0
-    const deltaUnits = newUnitCount - prevUnitCount
-
-    const nextAccumulated: AccumulatedMaterials = {
-      units_by_type: {
-        ...accumulated.units_by_type,
-        [deviceTypeName]: Math.max(0, (accumulated.units_by_type[deviceTypeName] ?? 0) + deltaUnits),
-      },
-      total_bait_grams: Math.max(0, accumulated.total_bait_grams + deltaGrams),
-      adhesive_plates: Math.max(0, accumulated.adhesive_plates + deltaTuvPlates),
-      cv_plates: Math.max(0, accumulated.cv_plates + deltaCvPlates),
-      uv_tubes: Math.max(0, accumulated.uv_tubes + deltaTubes),
-    }
-
-    // Update per-device tracking
-    setDeviceMaterialsMap((prev) => ({ ...prev, [currentDevice.id]: newDeviceMaterials }))
-    setAccumulated(nextAccumulated)
-    onDeviceInspected(currentDevice.id, newDeviceMaterials, { ...formData })
+    onDeviceInspected(currentDevice.id, { ...inspectionData })
 
     // Don't auto-advance: let the user navigate manually or use "Continuar al siguiente paso".
     // If this was the last device, the completion button below will call onComplete.
@@ -762,66 +662,53 @@ export function DeviceInspectionStep({
 
   // ── render field ──────────────────────────────────────────────────────────
 
-  function getPercentageFieldName(field: DeviceFormField): string | null {
-    if (!field.field_name.startsWith("porcentaje_")) return null
-    const insect = field.field_name.replace("porcentaje_", "")
-    const labelMap: Record<string, string> = {
-      moscas: "moscas",
-      moscas_metalicas: "moscas metálicas",
-      moscas_cadavericas: "moscas cadavéricas",
-      drosofilas: "drosófilas",
-      avispas: "avispas",
-      zancudos: "zancudos",
-      polillas: "polillas",
-      otros_insectos: "otros insectos",
-    }
-    return labelMap[insect] || insect.replace(/_/g, " ")
+  function dataToSave() {
+    const hiddenShares = new Set(fields
+      .filter((field) => isInsectShare(field.field_name) && !isFieldVisible(field, formData))
+      .map((field) => field.field_name))
+    return Object.fromEntries(Object.entries(formData).filter(([key]) => !hiddenShares.has(key)))
   }
 
-  function getPercentageWarning(): string | null {
-    // Only apply to TUV insect percentage fields, not desratización porcentaje_consumo
-    const TUV_INSECT_PCT = [
-      "porcentaje_moscas", "porcentaje_moscas_metalicas", "porcentaje_moscas_cadavericas",
-      "porcentaje_drosofilas", "porcentaje_avispas", "porcentaje_zancudos", "porcentaje_polillas",
-    ]
-    const pctFields = fields.filter(
-      (f) => TUV_INSECT_PCT.includes(f.field_name) && isFieldVisible(f, formData)
-    )
-    if (pctFields.length === 0) return null
-
-    let total = 0
-    let filled = 0
-    for (const f of pctFields) {
-      const raw = formData[f.field_name]
-      if (raw != null && raw !== "") {
-        const num = Number(String(raw).replace("%", ""))
-        total += num
-        filled++
-      }
-    }
-
-    if (filled === 0) return null
-    if (filled < pctFields.length) return `Faltan ${pctFields.length - filled} porcentaje(s) por completar`
-    if (total !== 100) return `Los porcentajes suman ${total}% — deben sumar 100%`
-    return null
+  function getInsectShares() {
+    const visibleKeys = fields.filter((field) => isFieldVisible(field, formData)).map((field) => field.field_name)
+    return insectShareTotal(formData, visibleKeys)
   }
+
+  const insectShares = getInsectShares()
 
   function renderField(field: DeviceFormField) {
     if (!isFieldVisible(field, formData)) return null
 
     const value = formData[field.field_name]
-    const pctInsect = getPercentageFieldName(field)
+    if (isInsectShare(field.field_name)) {
+      const id = `field-${field.field_name}`
+      return (
+        <div key={field.field_name} className="flex items-center justify-between gap-3 rounded-lg border p-2">
+          <label htmlFor={id} className="min-w-0 text-sm font-medium">{field.field_label.replace(/^%\s*/, "")}</label>
+          <div className="flex shrink-0 items-center gap-1 text-sm">
+            <input
+              id={id}
+              type="number"
+              inputMode="decimal"
+              min={0}
+              max={100}
+              step="0.01"
+              placeholder="0"
+              value={value == null ? "" : String(value).replace(/%$/, "").replace(",", ".")}
+              onChange={(event) => setField(field.field_name, event.target.value === "" ? undefined : event.target.value)}
+              className="h-11 w-20 rounded-md border bg-background px-2 text-right text-base"
+            />
+            <span aria-hidden="true">%</span>
+          </div>
+        </div>
+      )
+    }
 
     return (
       <div key={field.field_name} className="space-y-2">
         <div>
           <label htmlFor={`field-${field.field_name}`} className="text-sm font-semibold text-foreground">{field.field_label}</label>
-          {pctInsect && (
-            <p className="text-xs text-muted-foreground mt-0.5">
-              ¿Qué porcentaje del total de insectos capturados corresponden a {pctInsect}?
-            </p>
-          )}
-          {!pctInsect && field.input_hint && (
+          {field.input_hint && (
             <p className="text-xs text-muted-foreground mt-0.5">{field.input_hint}</p>
           )}
         </div>
@@ -1155,7 +1042,9 @@ export function DeviceInspectionStep({
                   data-chip={i}
                   type="button"
                   onClick={() => setCurrentIndex(i)}
-                  className={`flex-shrink-0 h-7 min-w-7 px-2 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-0.5 ${
+                  aria-current={isCurrent ? "step" : undefined}
+                  aria-label={`Unidad ${d.device_number ?? i + 1}${isDone ? ", inspeccionada" : ", pendiente"}`}
+                  className={`flex-shrink-0 h-10 min-w-10 px-2 rounded-full text-xs font-bold transition-all flex items-center justify-center gap-0.5 ${
                     isCurrent
                       ? "bg-white text-[#1b263b] shadow"
                       : isDone
@@ -1163,11 +1052,8 @@ export function DeviceInspectionStep({
                       : "bg-white/15 text-white/70"
                   }`}
                 >
-                  {isDone && !isCurrent ? (
-                    <Check className="h-3 w-3" />
-                  ) : (
-                    d.device_number ?? i + 1
-                  )}
+                  {d.device_number ?? i + 1}
+                  {isDone && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
                 </button>
               )
             })}
@@ -1184,13 +1070,15 @@ export function DeviceInspectionStep({
         ) : (
           <Card className="border shadow-sm">
             <CardContent className="pt-5 pb-6 space-y-5">
-              {renderGroupedFields()}
-              {getPercentageWarning() && (
-                <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs">
-                  <AlertCircle className="h-4 w-4 shrink-0" />
-                  <span>{getPercentageWarning()}</span>
+              {fields.some((field) => isInsectShare(field.field_name) && isFieldVisible(field, formData)) && (
+                <div className="rounded-lg border bg-muted/50 p-3 text-sm" aria-live="polite">
+                  <p className="font-medium">Distribución de insectos capturados</p>
+                  <p className="text-muted-foreground">Reparte el 100% entre las especies registradas. La saturación de la lámina se mide por separado.</p>
+                  {insectShares.total !== null && <p className="mt-1 font-medium">Asignado: {insectShares.total}% de 100%</p>}
+                  {insectShares.error && <p className="mt-1 text-destructive">{insectShares.error}</p>}
                 </div>
               )}
+              {renderGroupedFields()}
             </CardContent>
           </Card>
         )}
@@ -1280,7 +1168,7 @@ export function DeviceInspectionStep({
             <Button
               size="lg"
               className="w-full bg-[#2c3e50] hover:bg-[#1e293b] text-white font-semibold"
-              onClick={() => onComplete(accumulated, savedData, inspectedIds)}
+              onClick={() => onComplete(savedData, inspectedIds)}
             >
               <ArrowRight className="h-5 w-5 mr-2" />
               Continuar al siguiente paso
@@ -1288,7 +1176,7 @@ export function DeviceInspectionStep({
           ) : (
             <button
               type="button"
-              onClick={() => onComplete(accumulated, savedData, inspectedIds)}
+              onClick={() => onComplete(savedData, inspectedIds)}
               className="w-full flex items-center justify-center gap-1.5 py-2.5 text-sm font-medium text-gray-500 hover:text-gray-700 border border-gray-200 hover:border-gray-300 rounded-lg transition-colors"
             >
               Continuar sin terminar ({categoryInspectedCount}/{devices.length} inspeccionados)

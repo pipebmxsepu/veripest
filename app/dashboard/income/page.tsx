@@ -1,10 +1,11 @@
-import { Suspense } from "react"
-import { getIncomeRecords, getFinancialSummary } from "@/actions/financial"
+import Link from "next/link"
+import { Suspense, use } from "react"
+import { getIncomePage, getFinancialSummary } from "@/actions/financial"
 import { IncomeTableEnhanced } from "./components/income-table-enhanced"
 import { IncomeStatsEnhanced } from "./components/income-stats-enhanced"
 import { CollectionAlerts } from "./components/collection-alerts"
 import { TopDebtors } from "./components/top-debtors"
-import { Loader2Icon } from "lucide-react"
+import { Skeleton } from "@/components/ui/skeleton"
 
 export const dynamic = "force-dynamic"
 
@@ -13,12 +14,10 @@ export const metadata = {
   description: "Gestión de ingresos y pagos de servicios",
 }
 
-// El shell (encabezado) ya no espera a Supabase -- antes toda la pagina
-// quedaba bloqueada detras de este await, asi que el titulo y el boton
-// principal (lo que el tour de bienvenida resalta) tardaban lo mismo que
-// la consulta mas lenta. Ahora el shell se renderiza al instante y los
-// datos entran en streaming detras via Suspense.
 export default function IncomePage() {
+  const records = getIncomePage({ range: "month" })
+  const summary = getFinancialSummary({ range: "month" })
+
   return (
     <div className="w-full min-h-screen">
       <div className="w-full max-w-none p-3 sm:p-4 lg:p-6 space-y-4 lg:space-y-6">
@@ -36,40 +35,51 @@ export default function IncomePage() {
           </div>
         </div>
 
-        <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
-          <IncomeData />
+        <nav aria-label="Reportes de cobranza" className="flex flex-wrap gap-2">
+          <Link href="/dashboard/income/portfolio" className="rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted">Cartera histórica</Link>
+          <Link href="/dashboard/income/portfolio#pagos" className="rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted">Distribución de abonos</Link>
+        </nav>
+
+        <Suspense fallback={<IncomePlaceholder label="Cargando resumen de ingresos" compact />}>
+          <IncomeSummary result={summary} />
+        </Suspense>
+
+        <Suspense fallback={<IncomePlaceholder label="Cargando registro de ingresos" />}>
+          <IncomeData result={records} />
         </Suspense>
 
         <TopDebtors />
-
-        <Suspense fallback={<div className="flex items-center justify-center py-12"><Loader2Icon className="h-8 w-8 animate-spin text-muted-foreground" /></div>}>
-          <CollectionAlerts />
-        </Suspense>
+        <CollectionAlerts />
       </div>
     </div>
   )
 }
 
-async function IncomeData() {
-  const [{ data: incomeRecords, error }, { data: summary, error: summaryError }] = await Promise.all([
-    getIncomeRecords({ range: "month" }),
-    getFinancialSummary({ range: "month" }),
-  ])
-
-  if (error || summaryError) {
-    return (
-      <div className="rounded-2xl border border-destructive/50 bg-destructive/10 p-4">
-        <p className="text-sm text-destructive font-medium">Error al cargar los ingresos: {error || summaryError}</p>
-      </div>
-    )
-  }
-
+function IncomePlaceholder({ label, compact = false }: { label: string; compact?: boolean }) {
   return (
-    <>
-      <div data-tour="income-stats">{summary && <IncomeStatsEnhanced summary={summary} />}</div>
-      <div data-tour="income-table">
-        <IncomeTableEnhanced initialData={incomeRecords || []} />
+    <div role="status" className="space-y-3 rounded-xl border bg-card p-4">
+      <p className="text-sm font-medium text-muted-foreground">{label}…</p>
+      <div aria-hidden="true" className={compact ? "grid grid-cols-2 gap-3 sm:grid-cols-4" : "grid gap-2"}>
+        <Skeleton className="h-12 motion-reduce:animate-none" />
+        <Skeleton className="h-12 motion-reduce:animate-none" />
+        <Skeleton className="h-12 motion-reduce:animate-none" />
+        {compact && <Skeleton className="h-12 motion-reduce:animate-none" />}
       </div>
-    </>
+    </div>
+  )
+}
+
+function IncomeSummary({ result }: { result: ReturnType<typeof getFinancialSummary> }) {
+  const { data } = use(result)
+  if (!data) return <p role="alert" className="rounded-lg border p-3 text-sm">No se pudo cargar el resumen de ingresos.</p>
+  return <div data-tour="income-stats"><IncomeStatsEnhanced summary={data} /></div>
+}
+
+function IncomeData({ result }: { result: ReturnType<typeof getIncomePage> }) {
+  const response = use(result)
+  return (
+    <div data-tour="income-table">
+      <IncomeTableEnhanced initialData={response.success ? response.data : undefined} />
+    </div>
   )
 }

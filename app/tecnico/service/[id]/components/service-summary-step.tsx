@@ -1,5 +1,6 @@
 "use client"
 
+import { inspectionEvidence, readPercentage } from "@/lib/inspection-evidence"
 import { useState, useRef, useMemo, useEffect } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -32,7 +33,7 @@ interface ServiceSummaryStepProps {
   inspectionSavedData: Record<string, Record<string, unknown>>
   accumulatedMaterials: AccumulatedMaterials
   availableProducts: any[]
-  onComplete: () => void
+  onComplete: (queuedOffline: boolean) => void
   onBackToInspection: () => void
   completedAreaData?: Record<string, Record<string, unknown>>
   completedCategoryIds?: Set<string>
@@ -183,15 +184,12 @@ export function ServiceSummaryStep({
           const saved = inspectionSavedData[device.id] || {}
           const typeName = device.device_type?.name || device.device_types?.name || ""
 
-          const estado = saved["estado"] || saved["estado_conservacion"] || ""
-          if (estado === "Captura" || estado === "Con captura") {
+          const evidence = inspectionEvidence(saved)
+          const estado = evidence.state
+          if (evidence.rodentCount > 0) {
             tieneCaptura = true
-            const qty = Number(saved["cantidad_capturada"] || saved["cantidad_roedores"] || 0)
-            totalCapturados += qty
-            const species = String(saved["especie_capturada"] || "Roedor")
-            if (species !== "Otro" && species !== "No aplica") {
-              speciesFound[species] = (speciesFound[species] || 0) + qty
-            }
+            totalCapturados += evidence.rodentCount
+            speciesFound[evidence.species] = (speciesFound[evidence.species] || 0) + evidence.rodentCount
           }
 
           if (saved["repone_cebo"] === true) {
@@ -219,11 +217,11 @@ export function ServiceSummaryStep({
         if (tieneCaptura && totalCapturados > 0) {
           const speciesList = Object.entries(speciesFound)
           if (speciesList.length > 0) {
-            const speciesText = speciesList.map(([sp, qty]) => `${qty} ${sp.toLowerCase()}${qty > 1 ? "s" : ""}`).join(", ")
-            parts.push(`Se ${totalCapturados === 1 ? "retira" : "retiran"} ${totalCapturados} ${totalCapturados === 1 ? "roedor" : "roedores"} capturado${totalCapturados === 1 ? "" : "s"} (${speciesText})${zoneText}.`)
+            const speciesText = speciesList.map(([sp, qty]) => `${sp}: ${qty}`).join(", ")
+            parts.push(`Se ${totalCapturados === 1 ? "registra" : "registran"} ${totalCapturados} ${totalCapturados === 1 ? "roedor" : "roedores"} capturado${totalCapturados === 1 ? "" : "s"} (${speciesText})${zoneText}.`)
           } else {
             const word = totalCapturados === 1 ? "roedor" : "roedores"
-            parts.push(`Se ${totalCapturados === 1 ? "retira" : "retiran"} ${totalCapturados} ${word} capturado${totalCapturados === 1 ? "" : "s"}${zoneText}.`)
+            parts.push(`Se ${totalCapturados === 1 ? "registra" : "registran"} ${totalCapturados} ${word} capturado${totalCapturados === 1 ? "" : "s"}${zoneText}.`)
           }
         }
 
@@ -327,19 +325,13 @@ export function ServiceSummaryStep({
           }
         }
         const ubicText = ubicacion ? ` en ${ubicacion}` : zoneText
-        if (tieneTuv && !tieneTratamiento) {
-          const accion = cambioLaminaCount > 0 ? "lámina adhesiva" : "equipo TUV"
-          parts.push(`Se cambia ${accion} de equipo TUV${zoneText}.`)
-        } else if (tieneTratamiento) {
-          parts.push(`Se desinsecta${ubicText}.`)
-        } else {
-          parts.push(`Se desinsecta${zoneText}.`)
-        }
+        if (tieneTratamiento) parts.push(`Se registra tratamiento de desinsectación${ubicText}.`)
+        if (tieneTuv) parts.push(`Se inspecciona equipo TUV${zoneText}.`)
 
         if (insectsFound.length > 0) {
           parts.push(`Se detectan ${insectsFound.join(", ")}.`)
         }
-        if (!tieneTuv) {
+        {
           if (cambioLaminaCount > 0) {
             parts.push(`Se ${cambioLaminaCount === 1 ? "cambia" : "cambian"} ${cambioLaminaCount === 1 ? "la lámina adhesiva" : `${cambioLaminaCount} láminas adhesivas`}${zoneText}.`)
           }
@@ -369,21 +361,13 @@ export function ServiceSummaryStep({
       }
     }
 
-    // Add area services (higienización/sanitización from virtual categories)
-    for (const catId of Array.from(completedCategoryIds)) {
-      if (catId.startsWith("virtual_")) {
-        const serviceTypeId = catId.replace("virtual_", "")
-        const areaZone = areaServiceZones[serviceTypeId] || ""
-        const zoneText = areaZone ? ` en ${areaZone}` : ""
-        if (catId.includes("higien")) {
-          parts.push(`Se higienizan las áreas${zoneText}.`)
-        } else if (catId.includes("sanit")) {
-          parts.push(`Se sanitizan las áreas${zoneText}.`)
-        } else {
-          const label = catId.replace("virtual_", "").replace(/_/g, " ")
-          parts.push(`Se realiza ${label}${zoneText}.`)
-        }
-      }
+    // Solo describe tratamientos de área que tienen un formulario guardado.
+    for (const [serviceTypeId, areaData] of Object.entries(completedAreaData)) {
+      if (Object.keys(areaData).length === 0) continue
+      const step = categorySteps.find((item) => item.id === serviceTypeId || item.id === `virtual_${serviceTypeId}`)
+      const label = step?.name || "tratamiento de área"
+      const zone = areaServiceZones[serviceTypeId]
+      parts.push(`Se registra ${label}${zone ? ` en ${zone}` : ""}.`)
     }
 
     // Add pending (skipped) categories
@@ -396,9 +380,8 @@ export function ServiceSummaryStep({
       parts.push(`Se dejaron pendientes: ${joined}.`)
     }
 
-    if (parts.length === 0) {
-      const contractType = service?.service_type?.name ?? ""
-      if (contractType) parts.push(`Se realiza ${contractType.toLowerCase()}.`)
+    if (parts.length === 0 && inspectedDevices.size > 0) {
+      parts.push(`Inspecciones registradas: ${inspectedDevices.size}. No se indicaron trabajos adicionales.`)
     }
 
     // Deduplicate identical sentences
@@ -410,12 +393,20 @@ export function ServiceSummaryStep({
   const detectedPests = useMemo<DetectedPest[]>(() => {
     const pests: DetectedPest[] = []
     const seen = new Set<string>()
+    function recordCount(name: string, zone: string, count: number) {
+      const existing = pests.find((pest) => pest.name === name && pest.zone === zone && pest.source === "inspection")
+      if (existing) existing.count = (existing.count ?? 0) + count
+      else pests.push({ name, count, source: "inspection", zone })
+      seen.add(`${name}::${zone}`)
+    }
 
     for (const deviceId of Array.from(inspectedDevices)) {
       const saved = inspectionSavedData[deviceId]
       if (!saved) continue
       const device = devicesMap.get(deviceId)
       const zone = device?.location_zones?.name || device?.location_detail || device?.zone_name || ""
+
+      if (inspectionEvidence(saved).presence === false) continue
 
       // Insect counts from TUV / desinsectacion devices
       const insectFields: Record<string, string> = {
@@ -432,11 +423,7 @@ export function ServiceSummaryStep({
       for (const [field, label] of Object.entries(insectFields)) {
         const val = Number(saved[field] || 0)
         if (val > 0) {
-          const key = `${label}::${zone}`
-          if (!seen.has(key)) {
-            seen.add(key)
-            pests.push({ name: label, count: val, source: "inspection", zone })
-          }
+          recordCount(label, zone, val)
         }
       }
 
@@ -457,30 +444,16 @@ export function ServiceSummaryStep({
       if (saved["insectos_capturados"] === true && saved["tipo_insecto"]) {
         const tipoLabel = String(saved["tipo_insecto"])
         const tipoFinal = saved["tipo_insecto_otro"] && tipoLabel === "Otro" ? String(saved["tipo_insecto_otro"]) : tipoLabel
-        const rango = saved["cantidad_aproximada"] ? String(saved["cantidad_aproximada"]) : null
-        const countApprox = rango === "Más de 50" ? 50
-          : rango === "21-50" ? 35
-          : rango === "6-20" ? 13
-          : rango === "1-5" ? 3
-          : null
         const key = `${tipoFinal}::${zone}`
         if (!seen.has(key)) {
           seen.add(key)
-          pests.push({ name: tipoFinal, count: countApprox, source: "inspection", zone })
+          pests.push({ name: tipoFinal, count: null, source: "inspection", zone })
         }
       }
 
       // Rodent captures from desratizacion
-      const captured = Number(saved["cantidad_capturada"] || saved["cantidad_roedores"] || 0)
-      if (captured > 0) {
-        const species = saved["especie_capturada"] || "Roedor"
-        const name = species !== "Otro" ? String(species) : "Roedor"
-        const key = `${name}::${zone}`
-        if (!seen.has(key)) {
-          seen.add(key)
-          pests.push({ name, count: captured, source: "inspection", zone })
-        }
-      }
+      const evidence = inspectionEvidence(saved)
+      if (evidence.rodentCount > 0) recordCount(evidence.species, zone, evidence.rodentCount)
     }
 
     // Pests from area forms (Desinsectación química: plaga_voladores /
@@ -526,7 +499,7 @@ export function ServiceSummaryStep({
       const zone = device.location_zones?.name || device.location_detail || device.zone_name || ""
 
       const details: string[] = []
-      let condition = "Ok"
+      let condition = inspectionEvidence(saved).operational === true ? "Ok" : "Sin dato"
 
       // Equipment presence — DB: "equipo_presente", hardcoded: "unidad_presente"
       if (saved["unidad_presente"] === false || saved["equipo_presente"] === false) {
@@ -543,7 +516,7 @@ export function ServiceSummaryStep({
       // una tabla explicita es mas simple de leer y no rompe con valores
       // nuevos que compartan una letra con otra palabra.
       const estado = String(saved["estado_equipo"] || saved["estado"] || saved["estado_conservacion"] || "")
-      if (estado) {
+      if (estado && condition !== "Ausente") {
         if (ESTADO_CONDITION_DANADO.has(estado)) {
           condition = "Dañado"
           details.push(estado)
@@ -553,7 +526,8 @@ export function ServiceSummaryStep({
           condition = estado
           details.push(estado)
         } else if (estado in ESTADO_DETALLE_OK) {
-          if (condition === "Ok") details.push(ESTADO_DETALLE_OK[estado])
+          if (condition !== "Ausente") condition = "Ok"
+          details.push(ESTADO_DETALLE_OK[estado])
         } else {
           // Valor no reconocido: se muestra tal cual en vez de perderse en
           // silencio, para que un tipo de dispositivo nuevo no quede sin
@@ -575,8 +549,8 @@ export function ServiceSummaryStep({
       if (motivoMalEstado) details.push(`Motivo: ${motivoMalEstado}`)
 
       // Bait consumption
-      const consumo = saved["porcentaje_consumo"]
-      if (consumo) details.push(`Consumo cebo: ${consumo}%`)
+      const consumo = readPercentage(saved["porcentaje_consumo"])
+      if (consumo !== null) details.push(`Consumo cebo: ${consumo}%`)
 
       conditions.push({
         device_id: deviceId,
@@ -788,15 +762,15 @@ export function ServiceSummaryStep({
   const [observations, setObservations] = useState("")
   const [freeRec, setFreeRec] = useState("")
   const [isCompleting, setIsCompleting] = useState(false)
+  const [completionError, setCompletionError] = useState("")
   const [draftSaved, setDraftSaved] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
   const [openCategory, setOpenCategory] = useState<string | null>(null)
 
   // Client data — auto-filled
-  const [clientName, setClientName] = useState(
-    service?.client?.contact_person || service?.client?.client_name || ""
-  )
-  const [clientRut, setClientRut] = useState(service?.client?.client_rut || "")
+  const [clientName, setClientName] = useState("")
+  const [clientRut, setClientRut] = useState("")
+  const [clientPosition, setClientPosition] = useState("")
   const [clientEmail, setClientEmail] = useState(service?.client?.contact_email || "")
 
   const chipText = Array.from(selectedRecs).join(". ") + (selectedRecs.size > 0 ? ". " : "")
@@ -838,6 +812,7 @@ export function ServiceSummaryStep({
         }
         if (draft.clientNameSigned) setClientName(draft.clientNameSigned)
         if (draft.clientRut) setClientRut(draft.clientRut)
+        if (draft.clientPosition) setClientPosition(draft.clientPosition)
         if (draft.certificateSentTo) setClientEmail(draft.certificateSentTo)
       } catch { /* ignore */ }
     })()
@@ -863,6 +838,7 @@ export function ServiceSummaryStep({
           observations: observations || null,
           clientNameSigned: clientName || null,
           clientRut: clientRut || null,
+          clientPosition: clientPosition || null,
           certificateNumber: null,
           certificateSentTo: clientEmail || null,
           clientSignatureUrl: null,
@@ -877,7 +853,7 @@ export function ServiceSummaryStep({
     return () => {
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
     }
-  }, [workDescription, selectedRecs, observations, freeRec, clientName, clientRut, clientEmail])
+  }, [workDescription, selectedRecs, observations, freeRec, clientName, clientRut, clientPosition, clientEmail])
 
   // ── Warn before leaving (only if changes were made) ─────────────────────
   const hasChangesRef = useRef(false)
@@ -1125,6 +1101,11 @@ export function ServiceSummaryStep({
 
   // ── Complete service ──
   async function handleCompleteService() {
+    if (hasSignature && (!clientName.trim() || !clientRut.trim() || !clientPosition.trim())) {
+      setCompletionError("Ingresa nombre completo, RUT y cargo de la persona que firmó.")
+      return
+    }
+    setCompletionError("")
     setIsCompleting(true)
     const isOffline = !navigator.onLine
 
@@ -1133,7 +1114,12 @@ export function ServiceSummaryStep({
       let productIndex = 0
       for (const a of assignments) {
         const saveProduct = async (productId: string, quantity: number) => {
+          const operationSeed = JSON.stringify([executionId, productIndex, productId, quantity, a.unit, a.material_type, a.device_type_name])
+          const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(operationSeed))
+          const hex = Array.from(new Uint8Array(digest).slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("")
+          const operationId = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-")
           const payload = {
+            operation_id: operationId,
             execution_id: executionId,
             product_id: productId,
             quantity,
@@ -1152,11 +1138,12 @@ export function ServiceSummaryStep({
             })
             await queueOperation("product-usage", "/api/services/add-product-usage", payload)
           } else {
-            await fetch("/api/services/add-product-usage", {
+            const response = await fetch("/api/services/add-product-usage", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(payload),
             })
+            if (!response.ok) throw new Error("No se pudo registrar el producto aplicado. Verifica la bodega antes de reintentar.")
           }
           productIndex++
         }
@@ -1182,8 +1169,9 @@ export function ServiceSummaryStep({
         work_description: workDescription || null,
         recommendations: combinedRecs || null,
         observations: observations || null,
-        client_name_signed: clientName || null,
-        client_rut: clientRut || null,
+        client_name_signed: signatureDataUrl ? clientName.trim() || null : null,
+        client_rut: signatureDataUrl ? clientRut.trim() || null : null,
+        client_position: signatureDataUrl ? clientPosition.trim() || null : null,
         certificate_sent_to: clientEmail || null,
         client_signature_url: signatureDataUrl,
         photo_urls: photos.map((p) => p.url),
@@ -1196,8 +1184,10 @@ export function ServiceSummaryStep({
           workDescription: workDescription || null,
           recommendations: combinedRecs || null,
           observations: observations || null,
-          clientNameSigned: clientName || null,
-          clientRut: clientRut || null,
+          clientNameSigned: completionPayload.client_name_signed,
+          clientRut: completionPayload.client_rut,
+          clientPosition: completionPayload.client_position,
+          certificateNumber: null,
           certificateSentTo: clientEmail || null,
           clientSignatureUrl: signatureDataUrl,
           endLatitude: null,
@@ -1215,13 +1205,13 @@ export function ServiceSummaryStep({
           body: JSON.stringify(completionPayload),
         })
         if (!response.ok) {
-          console.error("Error completing execution:", response.statusText)
+          throw new Error("No se pudo confirmar el cierre en el servidor. Revisa tu conexión y vuelve a intentar.")
         }
       }
 
-      onComplete()
+      onComplete(isOffline)
     } catch (error) {
-      console.error("[v0] Error completing service:", error)
+      setCompletionError(error instanceof Error ? error.message : "No se pudo completar el servicio.")
     } finally {
       setIsCompleting(false)
     }
@@ -1248,7 +1238,7 @@ export function ServiceSummaryStep({
             Volver
           </button>
           <h1 className="text-xl font-bold mb-1">Resumen del Servicio</h1>
-          <p className="text-sm text-white/70">Revisa, agrega productos y finaliza</p>
+          <p className="text-sm text-white/70">Confirma inspecciones, hallazgos y productos antes de enviar.</p>
         </div>
       </div>
 
@@ -1263,7 +1253,7 @@ export function ServiceSummaryStep({
         )}
 
         {/* ── Section Navigation ── */}
-        <nav className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-hide" style={{ scrollbarWidth: "none" }}>
+        <nav className="flex flex-wrap gap-1.5 pb-1">
           {[
             ...(reentryTimes.length > 0 ? [{ id: "sec-reentry", icon: Clock, label: "Reingreso" }] : []),
             { id: "sec-work", icon: FileText, label: "Trabajo" },
@@ -1295,13 +1285,13 @@ export function ServiceSummaryStep({
             {inspectedDevices.size > 0 && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-gray-200">
                 <Activity className="h-3.5 w-3.5 text-blue-600" />
-                {inspectedDevices.size} dispositivo{inspectedDevices.size !== 1 ? "s" : ""}
+                {inspectedDevices.size} unidad{inspectedDevices.size !== 1 ? "es" : ""} inspeccionada{inspectedDevices.size !== 1 ? "s" : ""}
               </span>
             )}
             {detectedPests.length > 0 && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-gray-200">
                 <Bug className="h-3.5 w-3.5 text-amber-600" />
-                {detectedPests.length} plaga{detectedPests.length !== 1 ? "s" : ""}
+                {detectedPests.length} registro{detectedPests.length !== 1 ? "s" : ""} de plagas
               </span>
             )}
             {zoneSummaries.length > 0 && (
@@ -1313,7 +1303,7 @@ export function ServiceSummaryStep({
             {assignments.length > 0 && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-white border border-gray-200">
                 <Package className="h-3.5 w-3.5 text-purple-600" />
-                {assignments.length} producto{assignments.length !== 1 ? "s" : ""}
+                {assignments.length} partida{assignments.length !== 1 ? "s" : ""} de materiales
               </span>
             )}
           </div>
@@ -1327,7 +1317,7 @@ export function ServiceSummaryStep({
             supervisor podia aprobar un certificado sin saber cuanto tiempo
             debia esperar el cliente. */}
         {reentryTimes.length > 0 && (
-          <Card id="sec-reentry" className="border-amber-300 bg-amber-50 shadow-sm scroll-mt-4">
+          <Card id="sec-reentry" className="border-amber-300 bg-amber-50 shadow-sm scroll-mt-20">
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2 text-amber-900">
                 <Clock className="h-4 w-4" />
@@ -1357,13 +1347,13 @@ export function ServiceSummaryStep({
         )}
 
         {/* ── Trabajo Realizado ── */}
-        <Card id="sec-work" className="border shadow-sm scroll-mt-4">
+        <Card id="sec-work" className="border shadow-sm scroll-mt-20">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <FileText className="h-4 w-4" />
               Trabajo Realizado
             </CardTitle>
-            <p className="text-xs text-muted-foreground mt-0.5">Generado automáticamente — edita si es necesario</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Revisa este texto antes de finalizar. Se incluye en el certificado.</p>
           </CardHeader>
           <CardContent>
             <Textarea
@@ -1377,7 +1367,7 @@ export function ServiceSummaryStep({
 
         {/* ── Plagas Detectadas ── */}
         {detectedPests.length > 0 && (
-          <Card id="sec-pests" className="border shadow-sm scroll-mt-4">
+          <Card id="sec-pests" className="border shadow-sm scroll-mt-20">
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <Bug className="h-4 w-4 text-amber-600" />
@@ -1421,16 +1411,16 @@ export function ServiceSummaryStep({
 
         {/* ── Condiciones de Equipos ── */}
         {equipmentConditions.length > 0 && (
-          <Card id="sec-conditions" className="border shadow-sm scroll-mt-4">
+          <Card id="sec-conditions" className="border shadow-sm scroll-mt-20">
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <Shield className="h-4 w-4 text-blue-600" />
                 Condiciones de Equipos
               </CardTitle>
               <p className="text-xs text-muted-foreground mt-0.5">
-                {equipmentConditions.filter((e) => e.condition !== "Ok").length > 0
-                  ? `${equipmentConditions.filter((e) => e.condition !== "Ok").length} con problemas · ${equipmentConditions.length} total`
-                  : `${equipmentConditions.length} unidades — todas OK`}
+                {equipmentConditions.filter((e) => e.condition !== "Ok" && e.condition !== "Sin dato").length > 0
+                  ? `${equipmentConditions.filter((e) => e.condition !== "Ok" && e.condition !== "Sin dato").length} con problemas · ${equipmentConditions.length} total`
+                  : `${equipmentConditions.filter((e) => e.condition === "Ok").length} en buen estado · ${equipmentConditions.filter((e) => e.condition === "Sin dato").length} sin dato`}
               </p>
             </CardHeader>
             <CardContent>
@@ -1462,7 +1452,7 @@ export function ServiceSummaryStep({
                     </div>
                   )
                 })}
-                {equipmentConditions.filter((e) => e.condition !== "Ok").length === 0 && (
+                {equipmentConditions.filter((e) => e.condition !== "Ok" && e.condition !== "Sin dato").length === 0 && (
                   <div className="text-center py-4">
                     <CheckCircle2 className="h-8 w-8 text-emerald-400 mx-auto mb-1" />
                     <p className="text-sm text-muted-foreground">Todos los equipos en buen estado</p>
@@ -1475,7 +1465,7 @@ export function ServiceSummaryStep({
 
         {/* ── Tratamientos de Área ── */}
         {areaTreatments.length > 0 && (
-          <Card id="sec-area" className="border shadow-sm scroll-mt-4">
+          <Card id="sec-area" className="border shadow-sm scroll-mt-20">
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-[#2c3e50]" />
@@ -1528,7 +1518,7 @@ export function ServiceSummaryStep({
 
         {/* ── Resumen por Zonas ── */}
         {zoneSummaries.length > 0 && (
-          <Card id="sec-zones" className="border shadow-sm scroll-mt-4">
+          <Card id="sec-zones" className="border shadow-sm scroll-mt-20">
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-emerald-600" />
@@ -1560,7 +1550,7 @@ export function ServiceSummaryStep({
 
         {/* ── Otros Datos Registrados ── */}
         {otherDeviceData.length > 0 && (
-          <Card id="sec-other" className="border shadow-sm scroll-mt-4">
+          <Card id="sec-other" className="border shadow-sm scroll-mt-20">
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <FileText className="h-4 w-4 text-gray-500" />
@@ -1619,7 +1609,7 @@ export function ServiceSummaryStep({
         )}
 
         {/* ── Materiales Usados ── */}
-        <Card id="sec-products" className="border shadow-sm scroll-mt-4">
+        <Card id="sec-products" className="border shadow-sm scroll-mt-20">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <Package className="h-4 w-4" />
@@ -1883,7 +1873,7 @@ export function ServiceSummaryStep({
         </Card>
 
         {/* ── Datos del Representante ── */}
-        <Card id="sec-client" className="border shadow-sm scroll-mt-4">
+        <Card id="sec-client" className="border shadow-sm scroll-mt-20">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <User className="h-4 w-4" />
@@ -1892,7 +1882,7 @@ export function ServiceSummaryStep({
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="client-name" className="text-xs font-medium">Nombre</Label>
+              <Label htmlFor="client-name" className="text-xs font-medium">Nombre y apellido de quien recibe</Label>
               <Input
                 id="client-name"
                 value={clientName}
@@ -1923,6 +1913,18 @@ export function ServiceSummaryStep({
                   className="text-sm"
                 />
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="client-position" className="text-xs font-medium">Cargo de quien recibe</Label>
+              <Input
+                id="client-position"
+                value={clientPosition}
+                onChange={(e) => setClientPosition(e.target.value)}
+                maxLength={255}
+                placeholder="Ej. Encargada de operaciones"
+                className="text-sm"
+              />
             </div>
 
             {/* Signature */}
@@ -1965,7 +1967,7 @@ export function ServiceSummaryStep({
         </Card>
 
         {/* ── Fotos ── */}
-        <Card id="sec-photos" className="border shadow-sm scroll-mt-4">
+        <Card id="sec-photos" className="border shadow-sm scroll-mt-20">
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
               <Camera className="h-4 w-4" />
@@ -2026,7 +2028,7 @@ export function ServiceSummaryStep({
         </Card>
 
         {/* ── Recomendaciones ── */}
-        <Card id="sec-notes" className="border shadow-sm scroll-mt-4">
+        <Card id="sec-notes" className="border shadow-sm scroll-mt-20">
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Recomendaciones</CardTitle>
           </CardHeader>
@@ -2125,6 +2127,7 @@ export function ServiceSummaryStep({
           Enviar para Validación
         </Button>
 
+        {completionError && <p role="alert" className="rounded-lg border border-destructive p-3 text-sm text-destructive">{completionError}</p>}
         <Dialog open={showConfirm} onOpenChange={setShowConfirm}>
           <DialogContent>
             <DialogHeader>
@@ -2139,6 +2142,7 @@ export function ServiceSummaryStep({
                 Recuerda capturar la firma del representante antes de finalizar.
               </p>
             )}
+            {completionError && <p role="alert" className="text-sm text-destructive">{completionError}</p>}
             <DialogFooter>
               <Button variant="outline" onClick={() => setShowConfirm(false)}>
                 Cancelar

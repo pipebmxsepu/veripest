@@ -404,9 +404,13 @@ export class ModernCertificateGenerator {
 
   private addInspectionSummary(inspections: DeviceInspectionRow[]) {
     const total = inspections.length
-    const withActivity = inspections.filter((i) => i.activityPresent).length
-    const operational = inspections.filter((i) => i.stationOperational).length
-    const avgConsumption = (inspections.reduce((sum, i) => sum + i.consumptionPercentage, 0) / total).toFixed(1)
+    const ratio = (key: "activityPresent" | "stationOperational") => {
+      const known = inspections.filter((item) => typeof item[key] === "boolean")
+      const count = known.filter((item) => item[key] === true).length
+      return known.length ? `${count}/${known.length} (${Math.round(count * 100 / known.length)}%)` : "Sin dato"
+    }
+    const recorded = inspections.flatMap((item) => item.consumptionPercentage === null ? [] : [item.consumptionPercentage])
+    const avgConsumption = recorded.length ? `${(recorded.reduce((sum, value) => sum + value, 0) / recorded.length).toFixed(1)}%` : "Sin dato"
 
     this.addSectionHeader("Resumen de Inspección")
 
@@ -422,7 +426,7 @@ export class ModernCertificateGenerator {
       kpiWidth,
       kpiHeight,
       "Con Actividad",
-      `${withActivity} (${((withActivity / total) * 100).toFixed(0)}%)`,
+      ratio("activityPresent"),
       COLORS.warning,
     )
     this.drawKPICard(
@@ -431,7 +435,7 @@ export class ModernCertificateGenerator {
       kpiWidth,
       kpiHeight,
       "Operativos",
-      `${operational} (${((operational / total) * 100).toFixed(0)}%)`,
+      ratio("stationOperational"),
       COLORS.success,
     )
     this.drawKPICard(
@@ -440,7 +444,7 @@ export class ModernCertificateGenerator {
       kpiWidth,
       kpiHeight,
       "Consumo Promedio",
-      `${avgConsumption}%`,
+      avgConsumption,
       COLORS.secondary,
     )
 
@@ -453,9 +457,9 @@ export class ModernCertificateGenerator {
       inspection.area,
       inspection.perimeter,
       inspection.stationType,
-      inspection.stationPresent ? "✓" : "✗",
-      inspection.activityPresent ? "✓" : "✗",
-      `${inspection.consumptionPercentage}%`,
+      inspection.stationPresent === null ? "Sin dato" : inspection.stationPresent ? "Sí" : "No",
+      inspection.activityPresent === null ? "Sin dato" : inspection.activityPresent ? "Sí" : "No",
+      inspection.consumptionPercentage === null ? "Sin dato" : `${inspection.consumptionPercentage}%`,
       inspection.conservationState,
       inspection.baitRepositioned ? "✓" : "✗",
       inspection.notes || "-",

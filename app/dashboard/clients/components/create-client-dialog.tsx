@@ -58,6 +58,8 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
   const [showNewTypeDialog, setShowNewTypeDialog] = useState(false)
   const [newTypeName, setNewTypeName] = useState("")
   const [ufRate, setUfRate] = useState<number | null>(null)
+  const [ufDate, setUfDate] = useState<string | null>(null)
+  const [ufUnavailable, setUfUnavailable] = useState(false)
 
   const validateStep = (step: number): boolean => {
     if (step === 1) {
@@ -234,14 +236,20 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
   }
 
   const fetchUFRate = async () => {
+    setUfUnavailable(false)
+    setUfRate(null)
+    setUfDate(null)
     try {
       const response = await fetch("/api/uf")
       const data = await response.json()
-      if (data?.uf) {
-        setUfRate(data.uf)
+      if (!response.ok || typeof data.uf !== "number" || typeof data.fecha !== "string") {
+        setUfUnavailable(true)
+        return
       }
-    } catch (error) {
-      console.error("[v0] Error fetching UF rate:", error)
+      setUfRate(data.uf)
+      setUfDate(data.fecha)
+    } catch {
+      setUfUnavailable(true)
     }
   }
 
@@ -665,14 +673,17 @@ export function CreateClientDialog({ children }: { children: React.ReactNode }) 
                     />
                   </div>
 
+                  {formData.billing_currency === "UF" && ufUnavailable && (
+                    <p role="status" className="text-sm text-muted-foreground">El valor UF del día no está disponible. El monto se conserva en UF.</p>
+                  )}
                   {formData.billing_currency === "UF" && clpAmount && (
                     <div className="space-y-2">
-                      <Label>Equivalente en CLP</Label>
+                      <Label>Equivalente referencial en CLP</Label>
                       <div className="flex items-center h-10 px-3 border rounded-lg bg-muted">
                         <span className="text-sm font-medium">${Number(clpAmount).toLocaleString("es-CL")}</span>
                       </div>
                       {ufRate && (
-                        <p className="text-xs text-muted-foreground">1 UF = ${ufRate.toLocaleString("es-CL")}</p>
+                        <p className="text-xs text-muted-foreground">1 UF = ${ufRate.toLocaleString("es-CL")} · {ufDate}</p>
                       )}
                     </div>
                   )}

@@ -27,6 +27,7 @@ export interface CertificateData {
   }
 
   // Certificate info
+  isDraft?: boolean
   folioNumber: string
   serviceDate: string
   expirationDate: string
@@ -35,6 +36,8 @@ export interface CertificateData {
   clientName: string
   clientRUT: string
   requestedByName: string
+  requesterRUT?: string
+  requesterAddress?: string
   propertyAddress: string
   propertyOwner: string
   propertyOwnerAddress: string
@@ -91,6 +94,7 @@ export interface CertificateData {
   // del cliente. La firma de "Recibe" debe mostrar quien firmo, no el
   // nombre de la empresa.
   clientSignerName: string
+  clientSignerRUT?: string
   clientPosition: string
   clientSignature?: string
 
@@ -129,6 +133,8 @@ export interface DetailedCertificateData extends CertificateData {
   // existe). null cuando es la primera visita o la anterior no tuvo
   // dispositivos inspeccionados -- el certificado omite la comparacion en
   // ese caso, no muestra un "0% vs 0%" enganoso.
+  activityHistory?: { date: string; detected: number; inspected: number }[]
+
   previousVisit: {
     date: string
     stationsPresentPct: number
@@ -144,9 +150,9 @@ export interface DeviceInspectionRow {
   deviceCode: string
   technician: string
   stationType: string
-  stationPresent: boolean
-  activityPresent: boolean
-  consumptionPercentage: number
+  stationPresent: boolean | null
+  activityPresent: boolean | null
+  consumptionPercentage: number | null
   conservationState: string
   baitRepositioned: boolean
   baitRepositionedCount: number
@@ -154,7 +160,7 @@ export interface DeviceInspectionRow {
   cableReplaced: boolean
   cableReplacedCount: number
   maintenanceType: string
-  stationOperational: boolean
+  stationOperational: boolean | null
   notes: string
   // Fotos de la unidad (data URLs o URLs), extraidas de los campos
   // dinamicos tipo "photo" del formulario del tecnico. Puede venir vacio

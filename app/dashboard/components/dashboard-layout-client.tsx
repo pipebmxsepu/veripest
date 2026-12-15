@@ -15,7 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet"
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import {
   LayoutDashboard,
   Users,
@@ -112,7 +112,7 @@ function DashboardLayoutInner({
     {
       title: "Operaciones",
       items: [
-        { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+        { name: "Panel de operación", href: "/dashboard", icon: LayoutDashboard },
         { name: "Clientes", href: "/dashboard/clients", icon: Users },
         { name: "Servicios", href: "/dashboard/services", icon: Calendar },
       ],
@@ -208,7 +208,7 @@ function DashboardLayoutInner({
           <div key={section.title}>
             {!isCollapsed && (
               <p className={`px-3 pt-3 pb-1.5 text-[10px] font-semibold uppercase tracking-wider ${
-                isDark ? "text-gray-400" : "text-white/20"
+                isDark ? "text-gray-400" : "text-white/70"
               }`}>
                 {section.title}
               </p>
@@ -225,6 +225,8 @@ function DashboardLayoutInner({
                   <Link
                     key={item.name}
                     href={item.href}
+                    aria-current={isActive ? "page" : undefined}
+                    aria-label={isCollapsed ? item.name : undefined}
                     data-tour={item.href}
                     className={`group relative flex items-center gap-2.5 text-[13px] font-medium transition-all duration-200 ease-out ${
                       isCollapsed ? "justify-center px-0 py-2.5 mx-1 rounded-xl" : "px-3 py-2"
@@ -240,10 +242,10 @@ function DashboardLayoutInner({
                         : isCollapsed
                           ? isDark
                             ? "text-gray-500 hover:bg-gray-100 hover:text-gray-700 mx-1 rounded-xl"
-                            : "text-white/50 hover:bg-white/[0.07] hover:text-white/80 mx-1 rounded-xl"
+                            : "text-white/80 hover:bg-white/[0.09] hover:text-white mx-1 rounded-xl"
                           : isDark
                             ? "text-gray-500 hover:bg-gray-100 hover:text-gray-700 mx-1 rounded-xl"
-                            : "text-white/50 hover:bg-white/[0.07] hover:text-white/80 mx-1 rounded-xl"
+                            : "text-white/80 hover:bg-white/[0.09] hover:text-white mx-1 rounded-xl"
                     }`}
                     onClick={() => setIsMobileMenuOpen(false)}
                     title={isCollapsed ? item.name : undefined}
@@ -279,7 +281,7 @@ function DashboardLayoutInner({
           } ${
             isDark
               ? "text-gray-500 hover:bg-gray-100 hover:text-gray-700"
-              : "text-white/50 hover:bg-white/[0.07] hover:text-white/80"
+              : "text-white/80 hover:bg-white/[0.09] hover:text-white"
           }`}
           title={isCollapsed ? (isDark ? "Modo Claro" : "Modo Oscuro") : undefined}
         >
@@ -299,7 +301,7 @@ function DashboardLayoutInner({
               } ${
                 isDark
                   ? "text-gray-500 hover:bg-gray-100 hover:text-gray-700"
-                  : "text-white/50 hover:bg-white/[0.07] hover:text-white/80"
+                  : "text-white/80 hover:bg-white/[0.09] hover:text-white"
               }`}
             >
               <Avatar className="h-8 w-8 shrink-0">
@@ -345,7 +347,7 @@ function DashboardLayoutInner({
   )
 
   return (
-    <div className={`flex h-screen overflow-hidden p-2 ${
+    <div className={`flex h-dvh gap-2 overflow-hidden p-2 ${
       isDark ? "bg-[#0f0f17]" : "bg-gray-100"
     }`}>
       {/* Sidebar Desktop — floating panel */}
@@ -358,6 +360,8 @@ function DashboardLayoutInner({
 
         {/* Collapse toggle */}
         <button
+          aria-label={collapsed ? "Expandir navegación" : "Contraer navegación"}
+          aria-expanded={!collapsed}
           onClick={() => setIsSidebarCollapsed(!isSidebarCollapsed)}
           className={`absolute -right-3.5 top-20 z-50 flex h-7 w-7 items-center justify-center rounded-full shadow-md transition-all duration-200 ease-out hover:scale-110 ${
             isDark
@@ -373,38 +377,45 @@ function DashboardLayoutInner({
         </button>
       </aside>
 
-      {/* Mobile Menu */}
-      <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
-        <SheetTrigger asChild className="lg:hidden">
-          <Button variant="ghost" size="icon" className={`fixed left-4 top-4 z-40 h-9 w-9 rounded-xl shadow-md ${
-            isDark ? "bg-white text-gray-700" : "bg-[#2c3e50] text-white"
-          }`}>
-            <Menu className="h-5 w-5" />
-          </Button>
-        </SheetTrigger>
-        <SheetContent side="left" className={`w-[240px] p-0 border-0 rounded-r-2xl ${
-          isDark ? "bg-white" : "bg-[#2c3e50]"
-        }`}>
-          <SidebarInner />
-        </SheetContent>
-      </Sheet>
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-card">
+        <header className="relative z-30 flex shrink-0 items-center gap-3 border-b px-3 py-2 lg:justify-end lg:px-5">
+          <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+            <SheetTrigger asChild>
+              <Button type="button" variant="outline" size="icon" aria-label="Abrir menú" className="size-11 shrink-0 rounded-xl lg:hidden">
+                <Menu className="size-5" aria-hidden="true" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className={`w-[240px] p-0 border-0 rounded-r-2xl ${
+              isDark ? "bg-white" : "bg-[#2c3e50]"
+            }`}>
+              <SheetTitle className="sr-only">Menú de VeriPest</SheetTitle>
+              <SidebarInner />
+            </SheetContent>
+          </Sheet>
 
-      {/* Notification Bell — floating, visible on every dashboard page */}
-      <div className="fixed right-4 top-4 z-40" data-tour="notifications">
-        <NotificationBell userId={user.id} isDark={isDark} />
+          <Link href="/dashboard" className="inline-flex min-h-11 w-24 shrink-0 items-center rounded-lg px-1 dark:bg-white sm:w-32 lg:hidden">
+            <Image src="/images/veripest-horizontal.svg" alt="VeriPest, inicio" width={124} height={34} priority />
+          </Link>
+
+          {company?.name && (
+            <div className="min-w-0 flex-1 leading-tight" title={company.name}>
+              <span className="block text-[11px] text-muted-foreground">Empresa activa</span>
+              <span className="block truncate text-xs font-semibold sm:text-sm">{company.name}</span>
+            </div>
+          )}
+          <div className="ml-auto flex shrink-0 items-center" data-tour="notifications">
+            <NotificationBell userId={user.id} />
+          </div>
+        </header>
+
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <div className="p-4 pb-20 sm:p-6 sm:pb-20">{children}</div>
+        </main>
       </div>
 
-      {/* Botón de ayuda -- reabre el tour de bienvenida cuando el usuario quiera */}
       <div className="fixed right-4 bottom-4 z-40">
         <TourHelpButton tourId="dashboard" steps={dashboardTourSteps} />
       </div>
-
-      {/* Main Content */}
-      <main className={`flex-1 overflow-y-auto rounded-2xl ${
-        isDark ? "bg-[#141420]" : "bg-white"
-      }`}>
-        <div className="p-4 sm:p-6 lg:p-6">{children}</div>
-      </main>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useRef, useState } from "react"
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -16,13 +16,13 @@ import { Separator } from "@/components/ui/separator"
 import {
   Eye, Search, Download, Loader2, Calendar, Filter, ExternalLink, CircleDollarSign, FileText,
 } from "lucide-react"
-import type { IncomeRecord, DateRange } from "@/types/financial"
-import { getIncomeRecords, exportIncomeToCSV, markIncomeAsPaid } from "@/actions/financial"
+import type { IncomeRecord, DateRange, IncomeRegisterPage, IncomeRegisterFilters } from "@/types/financial"
+import { getIncomePage, exportIncomeToCSV, markIncomeAsPaid } from "@/actions/financial"
 import { useToast } from "@/hooks/use-toast"
 import Link from "next/link"
 
 interface IncomeTableEnhancedProps {
-  initialData: IncomeRecord[]
+  initialData?: IncomeRegisterPage
 }
 
 // new Date("YYYY-MM-DD") parsea como medianoche UTC; format() la muestra en
@@ -52,48 +52,82 @@ function StatusBadge({ record }: { record: IncomeRecord }) {
   )
 }
 
+type RegisterQuery = {
+  range: DateRange
+  page: number
+  search: string
+  status: NonNullable<IncomeRegisterFilters["status"]>
+}
+
 export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
   const [data, setData] = useState(initialData)
+  const [displayedPage, setDisplayedPage] = useState(1)
   const [searchTerm, setSearchTerm] = useState("")
-  const [statusFilter, setStatusFilter] = useState<string>("all")
-  const [dateRange, setDateRange] = useState<DateRange>("month")
+  const [query, setQuery] = useState<RegisterQuery>({ range: "month", page: 1, search: "", status: "all" })
   const [selectedRecord, setSelectedRecord] = useState<IncomeRecord | null>(null)
   const [showCollectDialog, setShowCollectDialog] = useState(false)
   const [showDetail, setShowDetail] = useState(false)
-  const [isPending, startTransition] = useTransition()
+  const [isPending, setIsPending] = useState(false)
+  const [loadError, setLoadError] = useState(!initialData)
+  const latestRequest = useRef(0)
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [isExporting, setIsExporting] = useState(false)
   const { toast } = useToast()
 
-  const filteredData = data.filter((item) => {
-    const matchesSearch =
-      item.clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.locationName.toLowerCase().includes(searchTerm.toLowerCase())
+  useEffect(() => () => {
+    latestRequest.current++
+    clearTimeout(searchTimer.current)
+  }, [])
 
-    const matchesStatus = statusFilter === "all" || item.paymentStatus === statusFilter
+  const filteredData = data?.rows ?? []
+  const isSearching = searchTerm.trim() !== query.search
+  const isUpdating = isPending || isSearching
 
-    return matchesSearch && matchesStatus
-  })
-
-  const handleDateRangeChange = (range: DateRange) => {
-    setDateRange(range)
-    startTransition(async () => {
-      const result = await getIncomeRecords({ range })
-      if (result.success && result.data) {
-        setData(result.data)
+  async function loadPage(next: RegisterQuery, backIfEmpty = false) {
+    clearTimeout(searchTimer.current)
+    const request = ++latestRequest.current
+    setQuery(next)
+    setLoadError(false)
+    setIsPending(true)
+    try {
+      const result = await getIncomePage({ range: next.range }, next.page, next)
+      if (request !== latestRequest.current) return
+      if (!result.success) {
+        setLoadError(true)
+        return
       }
-    })
+      if (backIfEmpty && next.page > 1 && result.data.rows.length === 0) {
+        await loadPage({ ...next, page: next.page - 1 })
+        return
+      }
+      setData(result.data)
+      setDisplayedPage(next.page)
+    } catch {
+      if (request === latestRequest.current) setLoadError(true)
+    } finally {
+      if (request === latestRequest.current) setIsPending(false)
+    }
+  }
+
+  function changeSearch(value: string) {
+    setSearchTerm(value)
+    clearTimeout(searchTimer.current)
+    if (value.trim() === query.search) return
+    searchTimer.current = setTimeout(() => {
+      void loadPage({ ...query, page: 1, search: value.trim() })
+    }, 300)
   }
 
   const handleExport = async () => {
     setIsExporting(true)
     try {
-      const result = await exportIncomeToCSV({ range: dateRange })
+      const result = await exportIncomeToCSV({ range: query.range }, query)
       if (result.success && result.data) {
         const blob = new Blob([result.data], { type: "text/csv;charset=utf-8;" })
         const url = URL.createObjectURL(blob)
         const link = document.createElement("a")
         link.href = url
-        link.download = `ingresos-${dateRange}-${new Date().toISOString().split("T")[0]}.csv`
+        link.download = `ingresos-${query.range}-${new Date().toISOString().split("T")[0]}.csv`
         link.click()
         URL.revokeObjectURL(url)
         toast({ title: "Exportación exitosa", description: "El archivo CSV se ha descargado" })
@@ -117,11 +151,6 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
     setShowDetail(true)
   }
 
-  async function refreshCurrentRange() {
-    const result = await getIncomeRecords({ range: dateRange })
-    if (result.success && result.data) setData(result.data)
-  }
-
   return (
     <Card>
       <CardHeader>
@@ -134,14 +163,16 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
-                placeholder="Buscar por cliente o sede..."
+                placeholder="Buscar por cliente, sede o folio…"
+                aria-label="Buscar por cliente, sede o folio"
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                maxLength={100}
+                onChange={(e) => changeSearch(e.target.value)}
                 className="pl-9"
               />
             </div>
 
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <Select value={query.status} onValueChange={(status: RegisterQuery["status"]) => loadPage({ ...query, status, page: 1, search: searchTerm.trim() })}>
               <SelectTrigger className="w-full sm:w-[170px]">
                 <Filter className="mr-2 h-4 w-4" />
                 <SelectValue placeholder="Estado" />
@@ -156,8 +187,8 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
               </SelectContent>
             </Select>
 
-            <Select value={dateRange} onValueChange={(v) => handleDateRangeChange(v as DateRange)}>
-              <SelectTrigger className="w-full sm:w-[150px]">
+            <Select value={query.range} onValueChange={(range: DateRange) => loadPage({ ...query, range, page: 1, search: searchTerm.trim() })}>
+              <SelectTrigger aria-label="Período" className="w-full sm:w-[150px]">
                 <Calendar className="mr-2 h-4 w-4" />
                 <SelectValue placeholder="Período" />
               </SelectTrigger>
@@ -171,21 +202,29 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
           </div>
 
           <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={handleExport} disabled={isExporting}>
+            <Button variant="outline" size="sm" onClick={handleExport} disabled={isExporting || isUpdating || loadError}>
               {isExporting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Download className="mr-2 h-4 w-4" />}
-              Exportar
+              Exportar resultados
             </Button>
           </div>
         </div>
 
-        {isPending && (
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin" />
+        {isUpdating && (
+          <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 aria-hidden="true" className="size-4 motion-safe:animate-spin" />
+            Actualizando resultados…
+          </p>
+        )}
+        {loadError && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+            No se pudieron cargar los resultados.
+            <Button variant="outline" size="sm" onClick={() => loadPage({ ...query, search: searchTerm.trim() })}>Reintentar</Button>
           </div>
         )}
 
-        {!isPending && (
-          <>
+        {data && (
+          <div aria-busy={isUpdating} inert={isUpdating || loadError}
+            className={isUpdating || loadError ? "opacity-60" : undefined}>
             {/* Desktop Table */}
             <div className="hidden rounded-md border md:block">
               <Table>
@@ -267,17 +306,17 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
                         <div className="flex gap-1">
                           {record.paymentStatus === "unbilled" && (
                             <Button size="icon" variant="outline" asChild>
-                              <Link href={`/dashboard/services/${record.serviceId}`}>
+                              <Link aria-label="Ir a facturar" href={`/dashboard/services/${record.serviceId}`}>
                                 <FileText className="h-4 w-4" />
                               </Link>
                             </Button>
                           )}
                           {(record.paymentStatus === "pending" || record.paymentStatus === "overdue" || record.paymentStatus === "partial") && (
-                            <Button size="icon" variant="outline" onClick={() => openCollect(record)}>
+                            <Button size="icon" variant="outline" aria-label="Cobrar" onClick={() => openCollect(record)}>
                               <CircleDollarSign className="h-4 w-4" />
                             </Button>
                           )}
-                          <Button size="icon" variant="outline" onClick={() => openDetail(record)}>
+                          <Button size="icon" variant="outline" aria-label="Ver detalle" onClick={() => openDetail(record)}>
                             <Eye className="h-4 w-4" />
                           </Button>
                         </div>
@@ -287,7 +326,21 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
                 ))
               )}
             </div>
-          </>
+          </div>
+        )}
+
+        {data && (
+          <nav aria-label="Páginas de ingresos" className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              Página {displayedPage} · {filteredData.length} registros
+            </p>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => loadPage({ ...query, page: query.page - 1 })}
+                disabled={query.page <= 1 || isUpdating || loadError}>Anterior</Button>
+              <Button variant="outline" onClick={() => loadPage({ ...query, page: query.page + 1 })}
+                disabled={!data.hasMore || isUpdating || loadError}>Siguiente</Button>
+            </div>
+          </nav>
         )}
 
         {selectedRecord && (
@@ -297,7 +350,7 @@ export function IncomeTableEnhanced({ initialData }: IncomeTableEnhancedProps) {
             record={selectedRecord}
             onSuccess={() => {
               setShowCollectDialog(false)
-              refreshCurrentRange()
+              loadPage(query, true)
             }}
           />
         )}
@@ -337,8 +390,8 @@ export function CollectPaymentDialog({
 
   async function handleConfirm() {
     if (!record.id) return
-    if (!paymentAmount || isNaN(Number(paymentAmount)) || Number(paymentAmount) <= 0) {
-      toast({ title: "Monto inválido", description: "Ingresa el monto a cobrar", variant: "destructive" })
+    if (!Number.isFinite(Number(paymentAmount)) || Number(paymentAmount) <= 0 || Number(paymentAmount) > due) {
+      toast({ title: "Monto inválido", description: "Ingresa un monto mayor a cero y hasta el saldo pendiente", variant: "destructive" })
       return
     }
     setSaving(true)
@@ -359,7 +412,7 @@ export function CollectPaymentDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-sm">
+      <DialogContent className="sm:max-w-sm max-h-[calc(100dvh-2rem)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Registrar cobro</DialogTitle>
         </DialogHeader>

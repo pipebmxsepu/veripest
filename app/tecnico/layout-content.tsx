@@ -136,38 +136,29 @@ function TechnicianLayoutInner({
     <>
       <div className="flex min-h-screen flex-col">
         <header className="sticky top-0 w-full border-b bg-background z-10">
-          <div className="container flex h-16 items-center px-4 md:px-6">
-            <Link className="flex items-center gap-2.5 font-semibold" href="/tecnico">
-              <img src="/logo-icon.svg" alt="" className="h-9 w-9 shrink-0" />
+          <div className="container flex min-h-16 items-center gap-2 px-3 md:px-6">
+            <Link className="flex min-w-0 items-center gap-2 font-semibold" href="/tecnico">
               <Image
-                src="/images/veripest-wordmark-navy.png"
+                src="/images/veripest-horizontal.svg"
                 alt="VeriPest"
-                width={456}
-                height={169}
-                className="h-4 w-auto object-contain"
+                width={124}
+                height={33}
+                className="h-8 w-auto rounded bg-white px-1"
                 priority
               />
-              <span className="text-xs text-muted-foreground">Técnico</span>
+              <span className="hidden text-xs text-muted-foreground min-[360px]:inline">Técnico</span>
             </Link>
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              {attendanceEnabled && <ClockControlButton />}
+              <TourHelpButton tourId="tecnico" steps={tecnicoTourSteps} className="h-10 w-10" />
+            </div>
           </div>
         </header>
-        <main className="flex-1 pb-20">{children}</main>
-      </div>
-
-      {/* ── Clock Control FAB ──────────────────────────────────────────── */}
-      {attendanceEnabled && (
-        <div className="fixed bottom-20 right-3 sm:right-4 z-50">
-          <ClockControlButton />
-        </div>
-      )}
-
-      {/* ── Botón de ayuda -- reabre el tour de bienvenida ──────────────── */}
-      <div className="fixed bottom-20 left-3 sm:left-4 z-50">
-        <TourHelpButton tourId="tecnico" steps={tecnicoTourSteps} className="h-10 w-10" />
+        <main className="min-w-0 flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))]">{children}</main>
       </div>
 
       {/* ── Bottom Navigation ────────────────────────────────────────────── */}
-      <nav data-nav-bottom className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#1b263b]/10 px-6 py-2 flex justify-around items-center z-50">
+      <nav data-nav-bottom className="fixed bottom-0 left-0 right-0 bg-white border-t border-[#1b263b]/10 px-4 pt-2 pb-[calc(.5rem+env(safe-area-inset-bottom))] flex justify-around items-center z-50">
         {tabs.map(({ href, icon: Icon, label }) => {
           const active = isActive(href)
           const badgeCount = href === "/tecnico/stock" ? stockBadge.pending + stockBadge.rejected : 0

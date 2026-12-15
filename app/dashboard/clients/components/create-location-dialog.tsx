@@ -55,6 +55,8 @@ export function CreateLocationDialog({
   const [billingCurrency, setBillingCurrency] = useState("CLP")
   const [billingAmount, setBillingAmount] = useState("")
   const [ufRate, setUfRate] = useState<number | null>(null)
+  const [ufDate, setUfDate] = useState<string | null>(null)
+  const [ufUnavailable, setUfUnavailable] = useState(false)
 
   const selectedRegionData = CHILE_REGIONS.find((r) => r.name === selectedRegion)
   const hasClientContactInfo = !!(clientContactName || clientContactPhone || clientEmail)
@@ -72,14 +74,20 @@ export function CreateLocationDialog({
   }, [open, billingCurrency])
 
   const fetchUFRate = async () => {
+    setUfUnavailable(false)
+    setUfRate(null)
+    setUfDate(null)
     try {
       const response = await fetch("/api/uf")
       const data = await response.json()
-      if (data?.uf) {
-        setUfRate(data.uf)
+      if (!response.ok || typeof data.uf !== "number" || typeof data.fecha !== "string") {
+        setUfUnavailable(true)
+        return
       }
-    } catch (error) {
-      console.error("Error fetching UF rate:", error)
+      setUfRate(data.uf)
+      setUfDate(data.fecha)
+    } catch {
+      setUfUnavailable(true)
     }
   }
 
@@ -369,9 +377,12 @@ export function CreateLocationDialog({
                   placeholder={billingCurrency === "UF" ? "4.5" : "50000"}
                 />
               </div>
+              {billingCurrency === "UF" && ufUnavailable && (
+                <p role="status" className="text-sm text-muted-foreground">El valor UF del día no está disponible. El monto se conserva en UF.</p>
+              )}
               {billingCurrency === "UF" && billingAmount && ufRate && (
                 <div className="space-y-2">
-                  <Label>Equivalente en CLP</Label>
+                  <Label>Equivalente referencial en CLP</Label>
                   <div className="h-10 flex items-center px-3 border rounded-md bg-muted">
                     <span className="font-medium">
                       $
@@ -380,7 +391,7 @@ export function CreateLocationDialog({
                       })}
                     </span>
                   </div>
-                  <p className="text-xs text-muted-foreground">1 UF = ${ufRate.toLocaleString("es-CL")}</p>
+                  <p className="text-xs text-muted-foreground">1 UF = ${ufRate.toLocaleString("es-CL")} · {ufDate}</p>
                 </div>
               )}
             </div>

@@ -11,16 +11,18 @@ function formatCLP(value: number): string {
 
 export function ExpensesStats({ expenses }: ExpensesStatsProps) {
   const expensesList = Array.isArray(expenses) ? expenses : []
+  // Normalize row amounts before aggregation so rounded CLP values reconcile.
+  const amountInPesos = (expense: any) => Math.round(Number(expense.total_amount) || 0)
 
-  const totalGastos = expensesList.reduce((sum, expense) => sum + Number(expense.total_amount), 0)
+  const totalGastos = expensesList.reduce((sum, expense) => sum + amountInPesos(expense), 0)
 
   const gastosPagados = expensesList
     .filter((e) => e.payment_status === "paid")
-    .reduce((sum, expense) => sum + Number(expense.total_amount), 0)
+    .reduce((sum, expense) => sum + amountInPesos(expense), 0)
 
   const gastosPendientes = expensesList
     .filter((e) => e.payment_status === "pending")
-    .reduce((sum, expense) => sum + Number(expense.total_amount), 0)
+    .reduce((sum, expense) => sum + amountInPesos(expense), 0)
 
   const gastosVencidos = expensesList
     .filter((e) => {
@@ -30,7 +32,7 @@ export function ExpensesStats({ expenses }: ExpensesStatsProps) {
       if (e.payment_status !== "pending" || !e.due_date) return false
       return new Date(e.due_date) < new Date()
     })
-    .reduce((sum, expense) => sum + Number(expense.total_amount), 0)
+    .reduce((sum, expense) => sum + amountInPesos(expense), 0)
 
   const paidPercent = totalGastos > 0 ? (gastosPagados / totalGastos) * 100 : 0
 

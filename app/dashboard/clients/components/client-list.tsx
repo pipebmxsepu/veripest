@@ -20,6 +20,7 @@ export function ClientList({ clients }: ClientListProps) {
 
   const filteredClients = clients.filter((client) => {
     const matchesSearch =
+      client.fantasy_name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       client.client_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       client.client_rut?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       client.contact_email?.toLowerCase().includes(searchTerm.toLowerCase())
@@ -45,15 +46,16 @@ export function ClientList({ clients }: ClientListProps) {
         <div className="relative flex-1">
           <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Buscar clientes por nombre, RUT o email..."
+            aria-label="Buscar clientes"
+            placeholder="Nombre, RUT o correo"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="pl-9 rounded-lg"
           />
         </div>
-        <div className="flex gap-2">
+        <div className="flex min-w-0 flex-wrap gap-2">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-[140px] rounded-lg">
+            <SelectTrigger aria-label="Estado del cliente" className="w-auto min-w-24 flex-1 rounded-lg sm:w-36">
               <FilterIcon className="h-4 w-4 mr-2" />
               <SelectValue />
             </SelectTrigger>
@@ -64,7 +66,7 @@ export function ClientList({ clients }: ClientListProps) {
             </SelectContent>
           </Select>
           <Select value={typeFilter} onValueChange={setTypeFilter}>
-            <SelectTrigger className="w-[140px] rounded-lg">
+            <SelectTrigger aria-label="Tipo de cliente" className="w-auto min-w-28 flex-1 rounded-lg sm:w-36">
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="rounded-xl">
@@ -76,7 +78,7 @@ export function ClientList({ clients }: ClientListProps) {
             </SelectContent>
           </Select>
           {hasFilters && (
-            <Button variant="ghost" size="icon" onClick={clearFilters} className="rounded-lg">
+            <Button variant="ghost" size="icon" onClick={clearFilters} aria-label="Limpiar filtros" className="rounded-lg">
               <XIcon className="h-4 w-4" />
             </Button>
           )}

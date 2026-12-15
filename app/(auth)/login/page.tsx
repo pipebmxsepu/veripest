@@ -72,19 +72,9 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
   }, [toast])
 
   return (
-    <div className="h-screen w-full overflow-hidden bg-white">
-      {/* A pantalla completa -- antes el modulo quedaba acotado a un
-          max-width/max-height fijo, flotando centrado sobre un fondo gris
-          visible alrededor (estilo tarjeta de Dribbble). Mismo diseño de
-          las 2 mitades, ahora ocupando todo el viewport sin espacio muerto. */}
-      <div className="relative flex h-full w-full overflow-hidden bg-white">
-        {/* Mitad izquierda -- formulario. Ancho fijo (no %) y flex-shrink-0:
-            el formulario tiene un tamaño comodo natural y no necesita mas
-            espacio que ese, asi que le cede todo el espacio restante al
-            diagrama en vez de competir por un porcentaje fijo del ancho
-            total (el reparto anterior 58%/46% sumaba 104% y podia comprimir
-            el panel del diagrama en pantallas justo en el breakpoint lg). */}
-        <div className="flex w-full flex-shrink-0 flex-col items-center justify-center px-6 py-10 lg:w-auto lg:px-16 lg:py-12">
+    <div className="min-h-dvh w-full bg-white">
+      <div className="relative flex min-h-dvh w-full bg-white">
+        <div className="flex w-full shrink-0 flex-col items-center justify-center px-6 py-10 lg:w-auto lg:px-16 lg:py-12">
           <div className="w-full max-w-md">
             {/* Logo tambien en desktop -- el logo del diagrama (panel
                 derecho) no ayuda a quien entra directo a /login con un
@@ -136,7 +126,7 @@ export default function LoginPage({ searchParams: searchParamsPromise }: LoginPa
             carbon (#232323) que el fondo de la imagen para que el
             "letterbox" sea practicamente invisible. */}
         <div className="hidden lg:flex lg:flex-1 lg:min-w-0 relative overflow-hidden bg-[#232323] items-center justify-center">
-          <div className="relative w-full h-full">
+          <div className="absolute inset-0">
             <Image
               src="/images/login-network.jpg"
               alt="VeriPest centraliza Finanzas, Cobranza, Inventario, Operación y Trazabilidad"

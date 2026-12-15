@@ -6,9 +6,13 @@ export async function POST(request: Request) {
     const supabase = await createClient()
     const body = await request.json()
 
-    const { execution_id, product_id, quantity, unit, material_type, device_type_name } = body
+    const { execution_id, product_id, quantity, unit, material_type, device_type_name, operation_id } = body
 
-    if (!execution_id || !product_id || !quantity) {
+    if (operation_id != null && (typeof operation_id !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(operation_id))) {
+      return NextResponse.json({ success: false, error: "Identificador de operación inválido" }, { status: 400 })
+    }
+
+    if (!execution_id || !product_id || !Number.isFinite(Number(quantity)) || Number(quantity) <= 0) {
       return NextResponse.json(
         { success: false, error: "execution_id, product_id y quantity son requeridos" },
         { status: 400 },
@@ -57,7 +61,7 @@ export async function POST(request: Request) {
     const hasDeficit = quantity > currentStock
 
     // Insert with warehouse_id — the DB trigger handles stock deduction
-    const { error } = await supabase.from("service_product_usage").insert({
+    const usage = {
       service_execution_id: execution_id,
       product_id,
       warehouse_id: warehouse.id,
@@ -66,7 +70,11 @@ export async function POST(request: Request) {
       application_method: material_type || "manual",
       target_pest: device_type_name || null,
       stock_deficit: hasDeficit,
-    })
+    }
+    const table = supabase.from("service_product_usage")
+    const { error } = await (operation_id
+      ? table.upsert({ ...usage, id: operation_id }, { onConflict: "id", ignoreDuplicates: true })
+      : table.insert(usage))
 
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 })

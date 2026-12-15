@@ -3,6 +3,7 @@ import { getServiceStatusDistribution, getTechnicianServiceStats } from "@/actio
 import { forecastNextMonthRevenue } from "@/lib/revenue-forecast"
 import type { MonthlyData } from "@/types/financial"
 import { ClientRanking } from "@/app/dashboard/finance/components/client-ranking"
+import { KpiDisplaySettings } from "./analytics/kpi-display-settings"
 import { KpiTrendCard } from "./analytics/kpi-trend-card"
 import { RevenueForecastCard } from "./analytics/revenue-forecast-card"
 import { RevenueTrendChart } from "./analytics/revenue-trend-chart"
@@ -11,6 +12,7 @@ import { TechnicianPerformanceChart } from "./analytics/technician-performance-c
 
 interface DashboardAnalyticsProps {
   companyId: string
+  userId: string
 }
 
 function currentMonthKey(date: Date): string {
@@ -34,7 +36,7 @@ function sparkline(byMonth: MonthlyData[], currentKey: string, count = 6): numbe
     .map((m) => m.amount)
 }
 
-export async function DashboardAnalytics({ companyId }: DashboardAnalyticsProps) {
+export async function DashboardAnalytics({ companyId, userId }: DashboardAnalyticsProps) {
   const [summaryResult, statusDistribution, technicianStats] = await Promise.all([
     getFinancialSummary({ range: "year" }),
     getServiceStatusDistribution(companyId),
@@ -71,34 +73,40 @@ export async function DashboardAnalytics({ companyId }: DashboardAnalyticsProps)
 
   return (
     <div className="space-y-4 lg:space-y-6">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 [&>*]:min-w-0">
-        <KpiTrendCard
-          label="Ingresos del Mes"
-          value={`$${income.current.toLocaleString("es-CL")}`}
-          deltaPercent={income.delta}
-          sparklineData={sparkline(incomeByMonth, nowKey)}
-          icon="income"
-          accent="emerald"
-        />
-        <KpiTrendCard
-          label="Gastos del Mes"
-          value={`$${expenses.current.toLocaleString("es-CL")}`}
-          deltaPercent={expenses.delta}
-          sparklineData={sparkline(expensesByMonth, nowKey)}
-          icon="expense"
-          accent="red"
-          invertDeltaColor
-        />
-        <KpiTrendCard
-          label="Utilidad del Mes"
-          value={`$${profitCurrent.toLocaleString("es-CL")}`}
-          deltaPercent={profitDelta}
-          sparklineData={sparkline(profitByMonth, nowKey)}
-          icon="profit"
-          accent={profitCurrent >= 0 ? "blue" : "red"}
-        />
-        <RevenueForecastCard forecast={forecast} />
-      </div>
+      <KpiDisplaySettings scope={`${companyId}:${userId}`} indicators={[
+        { id: "income", label: "Ingresos", card: (
+          <KpiTrendCard
+            label="Ingresos del Mes"
+            value={`$${income.current.toLocaleString("es-CL")}`}
+            deltaPercent={income.delta}
+            sparklineData={sparkline(incomeByMonth, nowKey)}
+            icon="income"
+            accent="emerald"
+          />
+        ) },
+        { id: "expenses", label: "Gastos", card: (
+          <KpiTrendCard
+            label="Gastos del Mes"
+            value={`$${expenses.current.toLocaleString("es-CL")}`}
+            deltaPercent={expenses.delta}
+            sparklineData={sparkline(expensesByMonth, nowKey)}
+            icon="expense"
+            accent="red"
+            invertDeltaColor
+          />
+        ) },
+        { id: "profit", label: "Utilidad", card: (
+          <KpiTrendCard
+            label="Utilidad del Mes"
+            value={`$${profitCurrent.toLocaleString("es-CL")}`}
+            deltaPercent={profitDelta}
+            sparklineData={sparkline(profitByMonth, nowKey)}
+            icon="profit"
+            accent={profitCurrent >= 0 ? "blue" : "red"}
+          />
+        ) },
+        { id: "forecast", label: "Proyección de ingresos", card: <RevenueForecastCard forecast={forecast} /> },
+      ]} />
 
       <div className="grid gap-4 lg:grid-cols-3 lg:gap-6 [&>*]:min-w-0">
         <RevenueTrendChart

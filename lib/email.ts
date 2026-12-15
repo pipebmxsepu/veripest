@@ -37,6 +37,8 @@ export interface SendEmailOptions {
   subject: string
   html: string
   replyTo?: string
+  attachments?: { filename: string; content: Buffer }[]
+  requireDelivery?: boolean
 }
 
 export async function sendEmail(opts: SendEmailOptions): Promise<{ success: boolean; error?: string }> {
@@ -51,6 +53,7 @@ export async function sendEmail(opts: SendEmailOptions): Promise<{ success: bool
         subject: opts.subject,
         html: opts.html,
         replyTo: opts.replyTo,
+        attachments: opts.attachments,
       })
       if (error) {
         console.error("[email] Resend error:", error)
@@ -73,6 +76,7 @@ export async function sendEmail(opts: SendEmailOptions): Promise<{ success: bool
         subject: opts.subject,
         html: opts.html,
         replyTo: opts.replyTo,
+        attachments: opts.attachments,
       })
       console.log("[email] Sent via Gmail SMTP to:", opts.to)
       return { success: true }
@@ -80,6 +84,10 @@ export async function sendEmail(opts: SendEmailOptions): Promise<{ success: bool
       console.error("[email] Gmail SMTP exception:", e.message)
       return { success: false, error: e.message }
     }
+  }
+
+  if (opts.requireDelivery) {
+    return { success: false, error: "El sistema no tiene un proveedor de correo configurado." }
   }
 
   console.warn("[email] Ni RESEND_API_KEY ni GMAIL_USER/GMAIL_APP_PASSWORD configurados — solo se loguea, no se envia de verdad")

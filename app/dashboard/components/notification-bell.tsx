@@ -24,18 +24,21 @@ import {
 // createStockRequest -- ver actions/notifications.ts:notifyCompanyAdmins).
 // Suscrita a Supabase Realtime para que aparezcan sin recargar, mismo patron
 // que ya usa el dashboard de tecnico para scheduled_services.
-export function NotificationBell({ userId, isDark }: { userId: string; isDark: boolean }) {
+export function NotificationBell({ userId }: { userId: string }) {
   const [notifications, setNotifications] = useState<NotificationRecord[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(false)
+  const [error, setError] = useState("")
   const router = useRouter()
 
   async function load() {
     setLoading(true)
+    setError("")
     const [notifRes, count] = await Promise.all([getNotifications(), getUnreadNotificationCount()])
     if (notifRes.success && notifRes.data) setNotifications(notifRes.data)
-    setUnreadCount(count)
+    if (notifRes.success) setUnreadCount(count)
+    else setError("No pudimos cargar las notificaciones.")
     setLoading(false)
   }
 
@@ -59,8 +62,13 @@ export function NotificationBell({ userId, isDark }: { userId: string; isDark: b
   }, [userId])
 
   async function handleClickNotification(n: NotificationRecord) {
+    setError("")
     if (!n.readAt) {
-      await markNotificationRead(n.id)
+      const result = await markNotificationRead(n.id)
+      if (!result.success) {
+        setError("No pudimos marcar la notificación como leída. Vuelve a intentarlo.")
+        return
+      }
       setNotifications((prev) => prev.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x)))
       setUnreadCount((c) => Math.max(0, c - 1))
     }
@@ -69,7 +77,12 @@ export function NotificationBell({ userId, isDark }: { userId: string; isDark: b
   }
 
   async function handleMarkAllRead() {
-    await markAllNotificationsRead()
+    setError("")
+    const result = await markAllNotificationsRead()
+    if (!result.success) {
+      setError("No pudimos marcar las notificaciones como leídas. Vuelve a intentarlo.")
+      return
+    }
     setNotifications((prev) => prev.map((n) => ({ ...n, readAt: n.readAt || new Date().toISOString() })))
     setUnreadCount(0)
   }
@@ -89,11 +102,12 @@ export function NotificationBell({ userId, isDark }: { userId: string; isDark: b
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <Button
-          variant="ghost"
+          variant="outline"
           size="icon"
-          className={`relative h-9 w-9 rounded-xl shadow-md ${isDark ? "bg-white text-gray-700" : "bg-[#2c3e50] text-white"}`}
+          aria-label={unreadCount > 0 ? `Notificaciones (${unreadCount} sin leer)` : "Notificaciones"}
+          className="relative size-11 rounded-xl"
         >
-          <Bell className="h-4.5 w-4.5" />
+          <Bell className="size-5" aria-hidden="true" />
           {unreadCount > 0 && (
             <span className="absolute -top-1 -right-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
               {unreadCount > 99 ? "99+" : unreadCount}
@@ -101,7 +115,7 @@ export function NotificationBell({ userId, isDark }: { userId: string; isDark: b
           )}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-80 rounded-xl z-[100] p-0">
+      <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-2rem)] rounded-xl z-[100] p-0">
         <div className="flex items-center justify-between px-3 py-2.5 border-b">
           <p className="text-sm font-semibold">Notificaciones</p>
           {unreadCount > 0 && (
@@ -109,18 +123,27 @@ export function NotificationBell({ userId, isDark }: { userId: string; isDark: b
               onClick={handleMarkAllRead}
               className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
             >
-              <CheckCheck className="h-3.5 w-3.5" /> Marcar todas
+              <CheckCheck aria-hidden="true" className="h-3.5 w-3.5" /> Marcar todas como leídas
             </button>
           )}
         </div>
 
+        {error && (
+          <div className="px-3 py-2 text-xs text-destructive">
+            <p role="alert">{error}</p>
+            {notifications.length === 0 && (
+              <button type="button" className="mt-1 underline" onClick={load}>Reintentar</button>
+            )}
+          </div>
+        )}
         <div className="max-h-96 overflow-y-auto">
           {loading ? (
-            <div className="flex items-center justify-center py-8">
-              <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+            <div role="status" className="flex items-center justify-center py-8">
+              <span className="sr-only">Cargando notificaciones</span>
+              <Loader2 aria-hidden="true" className="h-5 w-5 animate-spin text-muted-foreground" />
             </div>
           ) : notifications.length === 0 ? (
-            <div className="py-8 text-center text-sm text-muted-foreground">Sin notificaciones</div>
+            !error && <div className="py-8 text-center text-sm text-muted-foreground">Sin notificaciones</div>
           ) : (
             notifications.map((n) => (
               <button
@@ -132,6 +155,7 @@ export function NotificationBell({ userId, isDark }: { userId: string; isDark: b
               >
                 <div className="flex w-full items-center gap-2">
                   {!n.readAt && <span className="h-1.5 w-1.5 rounded-full bg-blue-600 shrink-0" />}
+                  {!n.readAt && <span className="sr-only">Sin leer</span>}
                   <p className="text-sm font-medium flex-1 truncate">{n.title}</p>
                   <span className="text-[10px] text-muted-foreground shrink-0">{timeAgo(n.createdAt)}</span>
                 </div>
