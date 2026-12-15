@@ -61,8 +61,8 @@ export default function CommercialPage() {
           <div className={styles.wrap}>
             <div className={styles.pitch}>
               <p className={styles.eyebrow}>Para empresas de control de plagas</p>
-              <h1 id="hero-title">Controla lo que facturas <span>y lo que te deben.</span></h1>
-              <p className={styles.lead}>Une cada visita en terreno a su certificado, factura y pagos. Identifica qué falta facturar y cuánto queda por cobrar a cada cliente.</p>
+              <h1 id="hero-title">Desde la visita realizada <span>hasta el saldo pendiente.</span></h1>
+              <p className={styles.lead}>Encuentra la visita que respalda cada cobro, distribuye un pago entre varias facturas y revisa cuánto queda por cobrar por cliente o sede.</p>
               <div className={styles.actions}>
                 <a className={styles.primary} href="#solicitar-demo">Solicitar una demo <ArrowRight aria-hidden="true" size={18} /></a>
                 <a className={styles.secondary} href="#demostracion">Ver en 20 segundos <CirclePlay aria-hidden="true" size={17} /></a>

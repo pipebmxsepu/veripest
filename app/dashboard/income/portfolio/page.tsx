@@ -44,6 +44,17 @@ type PortfolioReport = {
   technicians: TechnicianRow[]
 }
 
+type PortfolioClose = {
+  as_of: string
+  closed_month: boolean
+  verified_balance: number | null
+  verified_documents: number
+  opening_after_cutoff: number
+  untraced_payments: number
+}
+
+const cutoffDate = new Intl.DateTimeFormat("es-CL", { dateStyle: "long", timeZone: "UTC" })
+
 const clp = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP" })
 const metric = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 })
 
@@ -76,10 +87,15 @@ function ReportTable({ id, title, headings, rows }: { id?: string; title: string
 export default async function PortfolioReportPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const requested = (await searchParams).month
   const current = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Santiago", year: "numeric", month: "2-digit" }).format()
-  const month = requested && /^\d{4}-(0[1-9]|1[0-2])$/.test(requested) ? requested : current
+  const month = requested && /^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(requested) && requested <= current ? requested : current
   const supabase = await createClient()
-  const { data, error } = await supabase.rpc("get_portfolio_month", { start_on: `${month}-01` })
+  const period = { start_on: `${month}-01` }
+  const [{ data, error }, closeResult] = await Promise.all([
+    supabase.rpc("get_portfolio_month", period),
+    supabase.rpc("get_portfolio_close", period),
+  ])
   const report = data as PortfolioReport | null
+  const close = closeResult.data as PortfolioClose | null
 
   return (
     <div className="min-w-0 space-y-5 p-3 sm:p-6">
@@ -87,12 +103,13 @@ export default async function PortfolioReportPage({ searchParams }: { searchPara
         <div>
           <Link href="/dashboard/income" className="text-sm underline">Volver a Ingresos</Link>
           <h1 className="mt-2 text-xl font-bold sm:text-2xl">Cartera histórica</h1>
-          <p className="text-sm text-muted-foreground">Facturación por fecha de emisión, pagos importados y costos directos registrados. El saldo muestra la deuda vigente.</p>
+          <p className="text-sm text-muted-foreground">Consulta la facturación, los pagos importados y los costos directos registrados por mes.</p>
         </div>
         <Link className="text-sm underline" href="/dashboard/clients/import/portfolio">Importar cartera</Link>
       </div>
       {report && !error && (
         <nav aria-label="Secciones de la cartera" className="flex flex-wrap gap-2">
+          <a href="#cierre" className="rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted">Cierre mensual</a>
           <a href="#saldo" className="rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted">Saldos</a>
           <a href="#pagos" className="rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted">Abonos aplicados</a>
           <a href="#costos-tecnicos" className="rounded-lg border px-3 py-2 text-sm font-medium hover:bg-muted">Costos por técnico</a>
@@ -101,10 +118,41 @@ export default async function PortfolioReportPage({ searchParams }: { searchPara
       <form className="flex flex-wrap items-end gap-3">
         <div className="grid gap-1 text-sm">
           <label htmlFor="report-month">Mes del reporte</label>
-          <input className="rounded-md border bg-background p-2" id="report-month" type="month" name="month" defaultValue={month} required />
+          <input className="rounded-md border bg-background p-2" id="report-month" type="month" name="month" max={current} defaultValue={month} required />
         </div>
         <button className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Consultar</button>
       </form>
+      <Card id="cierre" className="gap-3 p-3 sm:p-5">
+        <div>
+          <h2 className="font-semibold">Cierre mensual de cartera importada</h2>
+          <p className="text-sm text-muted-foreground">
+            Reconstruye el saldo con documentos importados, abonos de apertura y pagos con fecha verificable.
+          </p>
+        </div>
+        {closeResult.error || !close ? (
+          <p role="alert" className="text-sm text-destructive">No se pudo cargar el cierre para este mes.</p>
+        ) : (
+          <>
+            <div>
+              <p className="text-sm text-muted-foreground">
+                {close.closed_month ? "Saldo verificable al" : "Avance provisional al"}{" "}
+                {cutoffDate.format(new Date(`${close.as_of}T00:00:00Z`))}
+              </p>
+              <p className="text-xl font-semibold tabular-nums">
+                {close.verified_balance === null ? "Sin documentos verificables" : clp.format(close.verified_balance)}
+              </p>
+              <p className="text-sm text-muted-foreground">Documentos incluidos: {metric.format(close.verified_documents)}</p>
+            </div>
+            {close.opening_after_cutoff + close.untraced_payments > 0 && (
+              <div className="rounded-md border p-3 text-sm">
+                <p className="font-medium">Documentos pendientes de conciliar, excluidos del saldo</p>
+                {close.opening_after_cutoff > 0 && <p>{metric.format(close.opening_after_cutoff)} con una apertura posterior al período o sin fecha verificable.</p>}
+                {close.untraced_payments > 0 && <p>{metric.format(close.untraced_payments)} con abonos que exceden o difieren del historial registrado.</p>}
+              </div>
+            )}
+          </>
+        )}
+      </Card>
       {error || !report ? <p role="alert" className="text-sm text-destructive">No se pudo cargar la cartera histórica.</p> : (
         <>
           <dl id="saldo" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
