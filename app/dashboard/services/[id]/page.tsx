@@ -15,7 +15,7 @@ import { getServiceById, cancelService, deleteService, getAllServiceTypes } from
 import { getExecutionInspectionsForAdmin } from "@/actions/service-execution"
 import { getLocationDevices } from "@/actions/devices"
 import { getServiceIncome } from "@/actions/financial-incomes"
-import { sendServiceEmail, finalizeService } from "@/actions/certificates"
+import { finalizeService } from "@/actions/certificates"
 import { DeviceInspectionDetail } from "./components/device-inspection-detail"
 import { CertificatePanel } from "./components/certificate-panel"
 import { RegisterPaymentModal } from "./components/register-payment-modal"
@@ -27,6 +27,7 @@ import { PricingCard } from "./components/pricing-card"
 import { LocationMapLoader } from "./components/location-map-loader"
 import { STATUS_CONFIG, PAYMENT_CONFIG } from "@/lib/service-status"
 import { toast } from "sonner"
+import { isServiceDocumentLink } from "@/lib/service-document-file"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -49,7 +50,6 @@ export default function ServiceDetailPage() {
   const [cancelling, setCancelling] = useState(false)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [sendingEmail, setSendingEmail] = useState(false)
   const [validating, setValidating] = useState(false)
   const [allServiceTypes, setAllServiceTypes] = useState<{ id: string; name: string; category: string }[]>([])
 
@@ -126,26 +126,11 @@ export default function ServiceDetailPage() {
     }
   }
 
-  useEffect(() => { loadData() }, [id])
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "certificado") setActiveDetailTab("certificado")
+    loadData()
+  }, [id])
 
-  async function handleSendToClient(recipientEmail: string) {
-    if (!service?.execution_id) return
-    setSendingEmail(true)
-    const res = await sendServiceEmail({
-      executionId: service.execution_id,
-      serviceId: id,
-      recipientEmail,
-      includeInvoice: !!(income?.invoice_url),
-      invoiceUrl: income?.invoice_url,
-    })
-    if (res.success) {
-      toast.success("Servicio finalizado y correo enviado")
-      await loadData()
-    } else {
-      toast.error("Error al finalizar el servicio")
-    }
-    setSendingEmail(false)
-  }
 
   if (loading) {
     return (
@@ -362,7 +347,7 @@ export default function ServiceDetailPage() {
                   onServiceUpdated, que si usa internamente tras generar el primer
                   certificado (onServiceUpdated() explotaba en runtime: "is not a
                   function"). */}
-              <CertificatePanel service={service} onServiceUpdated={() => loadData()} />
+              <CertificatePanel service={service} income={income} onServiceUpdated={() => loadData()} />
             </TabsContent>
 
             <TabsContent value="boleta" className="space-y-6 mt-4">
@@ -438,7 +423,7 @@ export default function ServiceDetailPage() {
                         </span>
                       </div>
                     )}
-                    {typeof income.invoice_url === "string" && /^https:\/\//i.test(income.invoice_url) && (
+                    {isServiceDocumentLink(income.invoice_url) && (
                       <Button asChild size="sm" variant="outline" className="w-full gap-1">
                         <a href={income.invoice_url} target="_blank" rel="noopener noreferrer">
                           <Receipt className="h-3.5 w-3.5" />

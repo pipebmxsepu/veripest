@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
+import { MAX_SERVICE_PDF_BYTES, SERVICE_DOCUMENT_BUCKET, serviceDocumentLink } from "@/lib/service-document-file"
 
 export interface CreateIncomePayload {
   work_order_id: string
@@ -45,6 +46,28 @@ async function uploadToStorage(
 
   const { data } = supabase.storage.from("invoices").getPublicUrl(filePath)
   return data.publicUrl
+}
+
+async function storeInvoicePdf(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  file: File,
+  companyId: string,
+  workOrderId: string | null,
+) {
+  if (file.size > MAX_SERVICE_PDF_BYTES || await file.slice(0, 5).text() !== "%PDF-") return null
+  if (workOrderId) {
+    const { data: execution } = await supabase.from("service_executions").select("id,scheduled_services!inner(company_id)")
+      .eq("scheduled_service_id", workOrderId).eq("scheduled_services.company_id", companyId)
+      .order("created_at", { ascending: false }).limit(1).maybeSingle()
+    if (execution) {
+      const path = `${companyId}/${execution.id}/${crypto.randomUUID()}.pdf`
+      const { error } = await supabase.storage.from(SERVICE_DOCUMENT_BUCKET)
+        .upload(path, file, { contentType: "application/pdf", upsert: false, cacheControl: "0" })
+      return error ? null : { url: serviceDocumentLink(execution.id, "invoice"), path }
+    }
+  }
+  const url = await uploadToStorage(supabase, file, "documents")
+  return url ? { url, path: null } : null
 }
 
 // ─── Create income record for a completed service ─────────────────────────────
@@ -111,17 +134,19 @@ export async function createServiceIncome(formData: FormData) {
   }
 
   // Upload files if provided
-  let invoiceUrl: string | null = null
+  let invoiceDocument: Awaited<ReturnType<typeof storeInvoicePdf>> = null
   let receiptUrl: string | null = null
 
   const invoiceFile = formData.get("invoiceFile") as File | null
   const receiptFile = formData.get("receiptFile") as File | null
 
   if (invoiceFile && invoiceFile.size > 0) {
-    invoiceUrl = await uploadToStorage(supabase, invoiceFile, "documents")
+    invoiceDocument = await storeInvoicePdf(supabase, invoiceFile, profile.company_id, work_order_id)
+    if (!invoiceDocument) return { success: false, error: "No se pudo guardar el PDF de la factura." }
   }
   if (receiptFile && receiptFile.size > 0) {
     receiptUrl = await uploadToStorage(supabase, receiptFile, "receipts")
+    if (!receiptUrl) return { success: false, error: "No se pudo guardar el comprobante." }
   }
 
   const { data, error } = await supabase
@@ -135,7 +160,8 @@ export async function createServiceIncome(formData: FormData) {
       document_type:     document_type || null,
       tax_exempt,
       invoice_number:    invoice_number || null,
-      invoice_url:       invoiceUrl,
+      invoice_url:       invoiceDocument?.url ?? null,
+      invoice_object_path: invoiceDocument?.path ?? null,
       issued_on,
       due_date:          due_date || null,
       payment_status:    payment_status || "pending",
@@ -224,19 +250,26 @@ export async function updateServiceIncome(
     }
   }
 
-  // Upload new files if provided
+  let invoiceDocument: Awaited<ReturnType<typeof storeInvoicePdf>> = null
   if (files?.invoiceFile && files.invoiceFile.size > 0) {
-    const url = await uploadToStorage(supabase, files.invoiceFile, "documents")
-    if (url) fields.invoice_url = url
+    const { data: income } = await supabase.from("financial_incomes")
+      .select("company_id,work_order_id").eq("id", incomeId).maybeSingle()
+    if (!income) return { success: false, error: "No se encontró el registro." }
+    invoiceDocument = await storeInvoicePdf(supabase, files.invoiceFile, income.company_id, income.work_order_id)
+    if (!invoiceDocument) return { success: false, error: "No se pudo guardar el PDF de la factura." }
   }
   if (files?.receiptFile && files.receiptFile.size > 0) {
     const url = await uploadToStorage(supabase, files.receiptFile, "receipts")
-    if (url) fields.receipt_url = url
+    if (!url) return { success: false, error: "No se pudo guardar el comprobante." }
+    fields.receipt_url = url
   }
 
   const { error } = await supabase
     .from("financial_incomes")
-    .update({ ...fields })
+    .update({
+      ...fields,
+      ...(invoiceDocument ? { invoice_url: invoiceDocument.url, invoice_object_path: invoiceDocument.path } : {}),
+    })
     .eq("id", incomeId)
 
   if (error) return { success: false, error: error.message }

@@ -27,6 +27,7 @@ export interface CertificateData {
   }
 
   // Certificate info
+  isDraft?: boolean
   folioNumber: string
   serviceDate: string
   expirationDate: string
@@ -35,6 +36,8 @@ export interface CertificateData {
   clientName: string
   clientRUT: string
   requestedByName: string
+  requesterRUT?: string
+  requesterAddress?: string
   propertyAddress: string
   propertyOwner: string
   propertyOwnerAddress: string
@@ -129,6 +132,8 @@ export interface DetailedCertificateData extends CertificateData {
   // existe). null cuando es la primera visita o la anterior no tuvo
   // dispositivos inspeccionados -- el certificado omite la comparacion en
   // ese caso, no muestra un "0% vs 0%" enganoso.
+  activityHistory?: { date: string; detected: number; inspected: number }[]
+
   previousVisit: {
     date: string
     stationsPresentPct: number

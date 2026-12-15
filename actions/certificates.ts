@@ -121,19 +121,15 @@ export async function getCertificateData(executionId: string): Promise<{
   const client = service.clients
   const location = service.client_locations
 
-  // Generate folio number (service ID last 5 digits)
-  const folioNumber = service.id.slice(-5).toUpperCase()
-
-  // Calculate expiration date (3 months from service date)
-  // scheduled_date es un "date" de Postgres (sin hora) -- new Date(string)
-  // lo parsea como medianoche UTC, y toLocaleDateString("es-CL") lo vuelve a
-  // mostrar en la zona horaria local (Chile, UTC-4/-5), corriendo la fecha
-  // un dia hacia atras en el certificado. Se parsean los componentes y se
-  // construye la fecha en hora local para evitar el corrimiento.
-  const [serviceYear, serviceMonth, serviceDay] = service.scheduled_date.split("-").map(Number)
-  const serviceDate = new Date(serviceYear, serviceMonth - 1, serviceDay)
-  const expirationDate = new Date(serviceDate)
-  expirationDate.setMonth(expirationDate.getMonth() + 3)
+  const formatLocalDate = (date: string) => date.split("-").reverse().join("-")
+  const startDate = execution.started_at
+    ? new Date(execution.started_at).toLocaleDateString("en-CA", { timeZone: "America/Santiago" })
+    : service.scheduled_date
+  const operationDate = execution.completed_at
+    ? new Date(execution.completed_at).toLocaleDateString("en-CA", { timeZone: "America/Santiago" })
+    : service.scheduled_date
+  const requestedByName = client.requester_name || client.client_name
+  const requesterIsOwner = requestedByName.trim().toLowerCase() === client.client_name.trim().toLowerCase()
 
   // Etiquetas de categoria para agrupar la tabla de productos por
   // tratamiento (igual que el certificado de referencia: una tabla
@@ -206,7 +202,7 @@ export async function getCertificateData(executionId: string): Promise<{
           number: company.sanitary_resolution_number,
           authority: company.sanitary_resolution_authority || "",
           date: company.sanitary_resolution_date
-            ? new Date(company.sanitary_resolution_date).toLocaleDateString("es-CL")
+            ? formatLocalDate(company.sanitary_resolution_date)
             : null,
         }
       : undefined,
@@ -223,14 +219,16 @@ export async function getCertificateData(executionId: string): Promise<{
       : undefined,
 
     // Certificate info
-    folioNumber,
-    serviceDate: serviceDate.toLocaleDateString("es-CL"),
-    expirationDate: expirationDate.toLocaleDateString("es-CL"),
+    folioNumber: execution.certificate_number || "EN PREPARACIÓN",
+    serviceDate: formatLocalDate(operationDate),
+    expirationDate: execution.certificate_valid_until ? formatLocalDate(execution.certificate_valid_until) : "",
 
     // Client/Property info
     clientName: client.fantasy_name || client.client_name,
     clientRUT: client.client_rut || "",
-    requestedByName: client.requester_name || client.client_name,
+    requestedByName,
+    requesterRUT: execution.certificate_requester_rut || (requesterIsOwner ? client.client_rut : undefined),
+    requesterAddress: execution.certificate_requester_address || (requesterIsOwner ? client.address : undefined),
     propertyAddress: location.address,
     propertyOwner: client.client_name,
     // La direccion del certificado debe ser la de la sede tratada
@@ -238,7 +236,7 @@ export async function getCertificateData(executionId: string): Promise<{
     // client.address (nivel empresa) tenia prioridad y el certificado
     // mostraba la direccion equivocada cuando el cliente tiene mas de una
     // sede.
-    propertyOwnerAddress: location.address || client.address,
+    propertyOwnerAddress: client.address || "",
     propertyType: location.location_type || "Comercial",
 
     // Diagnóstico previo -- se ingresa por servicio (EditServiceModal)
@@ -255,7 +253,7 @@ export async function getCertificateData(executionId: string): Promise<{
       ? productApplicationsByTreatment.map((g) => g.treatmentName.replace("Tratamiento de ", ""))
       : [CATEGORY_LABELS[service.service_types?.category] || service.service_types?.category || "Desinsectación"],
     areasTreated: execution.areas_treated || [],
-    treatmentDate: serviceDate.toLocaleDateString("es-CL"),
+    treatmentDate: formatLocalDate(startDate),
 
     // Products
     productApplications: productApplications.map(({ _category, ...p }: any) => p),
@@ -362,7 +360,6 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
   }
   const inspections = [...unique.values()]
 
-  const previousVisit = await getPreviousVisitSummary(supabase, executionId)
 
   // Tratamientos de area (Desinsectacion quimica / Higienizado /
   // Sanitizado) no tienen dispositivo fisico -- antes vivian mezclados en
@@ -373,6 +370,9 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
   // su propia tabla en el PDF (ver certificate-generator.ts).
   const deviceInspectionsRaw = inspections?.filter((i) => i.client_location_devices) || []
   const areaInspectionsRaw = inspections?.filter((i) => !i.client_location_devices && i.area_service_type_id) || []
+  const comparableVisits = await getComparableVisits(supabase, executionId, deviceInspectionsRaw.map((row) => row.device_id))
+  const previousVisit = comparableVisits[0] ?? null
+  const activityHistory = comparableVisits.map(({ date, detected, inspected }) => ({ date, detected, inspected })).reverse()
 
   // Especies capturadas: solo lo registran los tipos de dispositivo con
   // captura (Captura Viva, Captura Viva con Lámina, Trampa de Golpe) via
@@ -488,6 +488,7 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
     areaTreatments: areaRows,
     speciesCaptured,
     previousVisit,
+    activityHistory,
   }
 
   return { success: true, data: detailedData }
@@ -500,185 +501,86 @@ export async function getDetailedCertificateData(executionId: string): Promise<{
 // hay una visita anterior con dispositivos inspeccionados (primera visita
 // al local, o la anterior no tuvo dispositivos), devuelve null y el
 // certificado simplemente no muestra la comparacion.
-async function getPreviousVisitSummary(
+async function getComparableVisits(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  currentExecutionId: string,
-): Promise<DetailedCertificateData["previousVisit"]> {
-  const { data: currentExec } = await supabase
-    .from("service_executions")
-    .select("scheduled_service_id, scheduled_services ( location_id, scheduled_date )")
-    .eq("id", currentExecutionId)
-    .single()
-
-  const locationId = (currentExec as any)?.scheduled_services?.location_id
-  const currentDate = (currentExec as any)?.scheduled_services?.scheduled_date
-  if (!locationId || !currentDate) return null
-
-  const { data: prevService } = await supabase
-    .from("scheduled_services")
-    .select("scheduled_date, service_executions ( id )")
-    .eq("location_id", locationId)
-    .eq("status", "completed")
-    .lt("scheduled_date", currentDate)
-    .order("scheduled_date", { ascending: false })
-    .limit(1)
-    .maybeSingle()
-
-  const prevExecutionId = (prevService as any)?.service_executions?.[0]?.id
-  if (!prevExecutionId) return null
-
-  const { data: prevInspections } = await supabase
-    .from("device_inspections")
-    .select("custom_data, client_location_devices ( device_number )")
-    .eq("service_execution_id", prevExecutionId)
-
-  const prevDeviceRows = (prevInspections || []).filter((i) => i.client_location_devices)
-  if (prevDeviceRows.length === 0) return null
-
-  const metrics = prevDeviceRows.map((row) => inspectionEvidence((row.custom_data || {}) as Record<string, unknown>))
-  if (metrics.some(({ presence, activity, operational }) => presence === null || activity === null || operational === null)) return null
-  const percent = (key: "presence" | "activity" | "operational") =>
-    Math.round(metrics.filter((row) => row[key] === true).length / metrics.length * 100)
-
-  return {
-    date: new Date((prevService as any).scheduled_date).toLocaleDateString("es-CL"),
-    stationsPresentPct: percent("presence"),
-    activityPct: percent("activity"),
-    operationalPct: percent("operational"),
-  }
-}
-
-// ─── Save the certificate folio / number back to the execution ────────────────
-export async function saveCertificateNumber(
   executionId: string,
-  certificateNumber: string,
-  certificateUrl?: string,
+  currentDevices: (string | null)[],
 ) {
-  const supabase = await createClient()
+  const devices = new Set(currentDevices.filter((id): id is string => Boolean(id)))
+  if (devices.size === 0) return []
 
-  const update: Record<string, unknown> = {
-    certificate_number: certificateNumber,
-    certificate_generated: true,
+  const { data: current } = await supabase.from("service_executions")
+    .select("scheduled_services!inner(location_id,scheduled_date,service_type_id)")
+    .eq("id", executionId).maybeSingle()
+  const related = current?.scheduled_services
+  const service = Array.isArray(related) ? related[0] : related
+  if (!service?.location_id || !service.service_type_id) return []
+
+  const { data: visits } = await supabase.from("scheduled_services")
+    .select("scheduled_date,service_executions(id)")
+    .eq("location_id", service.location_id).eq("service_type_id", service.service_type_id)
+    .eq("status", "completed").lt("scheduled_date", service.scheduled_date)
+    .order("scheduled_date", { ascending: false }).limit(6)
+  const byExecution = new Map((visits || []).flatMap(visit =>
+    visit.service_executions.length === 1 ? [[visit.service_executions[0].id, visit.scheduled_date] as const] : [],
+  ))
+  if (!byExecution.size) return []
+
+  const { data: history } = await supabase.from("device_inspections")
+    .select("service_execution_id,device_id,custom_data")
+    .in("service_execution_id", Array.from(byExecution.keys()))
+    .not("device_id", "is", null).order("inspection_date", { ascending: false })
+  const byVisit = new Map<string, Map<string, ReturnType<typeof inspectionEvidence>>>()
+  for (const row of history || []) {
+    if (!row.device_id) continue
+    const readings = byVisit.get(row.service_execution_id) ?? new Map()
+    if (!readings.has(row.device_id)) readings.set(row.device_id, inspectionEvidence((row.custom_data ?? {}) as Record<string, unknown>))
+    byVisit.set(row.service_execution_id, readings)
   }
-  // certificate_url alimenta el link "Descargar Certificado" del correo al
-  // cliente (sendServiceEmail mas abajo) -- antes nada lo escribia nunca,
-  // asi que ese link siempre quedaba en "#".
-  if (certificateUrl) update.certificate_url = certificateUrl
 
-  const { error } = await supabase
-    .from("service_executions")
-    .update(update)
-    .eq("id", executionId)
-
-  if (error) return { success: false, error: error.message }
-
-  revalidatePath("/dashboard/services")
-  return { success: true }
+  return Array.from(byExecution).flatMap(([id, date]) => {
+    const readings = byVisit.get(id)
+    if (!readings || readings.size !== devices.size || Array.from(devices).some(device => !readings.has(device))) return []
+    const values = Array.from(readings.values())
+    if (values.some(row => row.presence === null || row.activity === null || row.operational === null)) return []
+    const count = (key: "presence" | "activity" | "operational") => values.filter(row => row[key] === true).length
+    const percent = (key: "presence" | "activity" | "operational") => Math.round(count(key) / values.length * 100)
+    return [{
+      date: date.split("-").reverse().join("-"),
+      detected: count("activity"), inspected: values.length,
+      stationsPresentPct: percent("presence"), activityPct: percent("activity"), operationalPct: percent("operational"),
+    }]
+  })
 }
 
-// ─── Mark service as finalizado after certificate is sent ─────────────────────
+// Validate a visit before any document is issued.
 export async function finalizeService(executionId: string, serviceId: string) {
   const supabase = await createClient()
-
-  // trigger_update_technician_performance (en scheduled_services) espera
-  // NEW.started_at/NEW.completed_at para calcular metricas del tecnico --
-  // sin esto, "DATE_TRUNC('month', NULL)" revienta el NOT NULL de
-  // technician_performance.period_start y toda la validacion fallaba
-  // (ver migracion 20260808000001). scheduled_services no se actualizaba
-  // nunca con esas fechas; se copian desde el execution real.
-  const { data: execution } = await supabase
-    .from("service_executions")
-    .select("started_at, completed_at")
-    .eq("id", executionId)
-    .single()
-
-  const now = new Date().toISOString()
-
-  const [execRes, svcRes] = await Promise.all([
-    supabase
-      .from("service_executions")
-      .update({ execution_status: "completed", completed_at: execution?.completed_at || now })
-      .eq("id", executionId),
-    supabase
-      .from("scheduled_services")
-      .update({
-        status: "completed",
-        started_at: execution?.started_at || now,
-        completed_at: execution?.completed_at || now,
-      })
-      .eq("id", serviceId),
-  ])
-
-  if (execRes.error || svcRes.error) {
-    return { success: false, error: execRes.error?.message || svcRes.error?.message }
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { success: false, error: "Inicia sesión para validar una visita." }
+  const { data: profile } = await supabase.from("user_profiles")
+    .select("company_id,role,is_active").eq("id", user.id).maybeSingle()
+  if (!profile?.is_active || profile.role !== "company_admin" || !profile.company_id) {
+    return { success: false, error: "Solo un administrador de la empresa puede validar la visita." }
+  }
+  const { data: execution } = await supabase.from("service_executions")
+    .select("started_at,completed_at,execution_status,scheduled_services!inner(company_id)")
+    .eq("id", executionId).eq("scheduled_service_id", serviceId)
+    .eq("scheduled_services.company_id", profile.company_id).maybeSingle()
+  if (!execution?.started_at || !execution.completed_at ||
+      !["pending_validation","validated","completed"].includes(execution.execution_status)) {
+    return { success: false, error: "La ejecución debe tener fechas de inicio y término registradas." }
   }
 
+  const { error: executionError } = await supabase.from("service_executions")
+    .update({ execution_status: "completed" }).eq("id", executionId).eq("scheduled_service_id", serviceId)
+  if (executionError) return { success: false, error: executionError.message }
+
+  const { error: serviceError } = await supabase.from("scheduled_services")
+    .update({ status: "completed", started_at: execution.started_at, completed_at: execution.completed_at })
+    .eq("id", serviceId).eq("company_id", profile.company_id)
+  if (serviceError) return { success: false, error: serviceError.message }
   revalidatePath("/dashboard/services")
   revalidatePath(`/dashboard/services/${serviceId}`)
   return { success: true }
-}
-
-// ─── Send certificate email (real email via Resend) ──────────────────────────
-export async function sendServiceEmail(opts: {
-  executionId: string
-  serviceId: string
-  recipientEmail: string
-  includeInvoice: boolean
-  invoiceUrl?: string
-}) {
-  const supabase = await createClient()
-
-  // Get service data for email
-  const { data: execution } = await supabase
-    .from("service_executions")
-    .select(`
-      certificate_number,
-      certificate_url,
-      scheduled_services!inner (
-        scheduled_date,
-        company_id,
-        service_types ( name ),
-        clients ( client_name ),
-        client_locations ( location_name )
-      )
-    `)
-    .eq("id", opts.executionId)
-    .single()
-
-  if (execution) {
-    const svc = execution.scheduled_services as any
-    const { sendEmail, buildCertificateEmail } = await import("@/lib/email")
-
-    const { data: company } = await supabase
-      .from("companies")
-      .select("name")
-      .eq("id", svc.company_id)
-      .single()
-
-    // Antes esto usaba opts.invoiceUrl (la URL de la BOLETA/FACTURA) como
-    // link de "Descargar Certificado" cuando includeInvoice estaba
-    // marcado -- el boton del correo apuntaba al documento equivocado. El
-    // certificado y la boleta ahora son dos links separados en el correo.
-    const html = buildCertificateEmail({
-      clientName: svc.clients?.client_name || "Cliente",
-      serviceName: svc.service_types?.name || "Servicio",
-      serviceDate: (() => {
-        const [y, m, d] = svc.scheduled_date.split("-").map(Number)
-        return new Date(y, m - 1, d).toLocaleDateString("es-CL")
-      })(),
-      locationName: svc.client_locations?.location_name || "",
-      certificateNumber: execution.certificate_number || "N/A",
-      certificateUrl: execution.certificate_url || "#",
-      companyName: company?.name || "VeriPest",
-      invoiceUrl: opts.includeInvoice ? opts.invoiceUrl : undefined,
-    })
-
-    await sendEmail({
-      to: opts.recipientEmail,
-      subject: `Certificado de Servicio - ${execution.certificate_number || "VeriPest"}`,
-      html,
-    })
-  }
-
-  return finalizeService(opts.executionId, opts.serviceId)
 }
