@@ -240,3 +240,70 @@
 @media (prefers-reduced-motion: reduce) {
   .site *, .site *::before, .site *::after { animation: none !important; transition: none !important; }
 }
+
+.heroVideo { min-width: 0; }
+.videoFigure { width: 100%; margin: 0; }
+.videoFigure video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 7 / 5;
+  border: 1px solid #53687f;
+  border-radius: 15px;
+  background: #14263e;
+  box-shadow: 0 16px 60px #07101e85;
+}
+.videoFigure figcaption { margin-top: 9px; color: #c9d7e8; font-size: .83rem; line-height: 1.5; }
+
+.tryPanel {
+  display: grid;
+  grid-template-columns: .85fr 1.15fr;
+  align-items: center;
+  gap: clamp(18px, 4vw, 50px);
+  margin-top: 24px;
+  padding: clamp(14px, 3vw, 37px);
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: #edf2f8;
+}
+.tryPanel .sectionIntro h2 { font-size: clamp(1.65rem, 3vw, 2.8rem); }
+.tryPanel .previewHeading h2 { color: #f5f8ff; }
+
+.contact .wrap { display: grid; grid-template-columns: 1fr minmax(0, .95fr); }
+.formCard {
+  min-width: 0;
+  padding: clamp(15px, 3vw, 28px);
+  border: 1px solid #53687f;
+  border-radius: 14px;
+  background: #1c3048;
+}
+.formFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.formFields label { display: grid; gap: 5px; font-size: .9rem; font-weight: 670; }
+.formEmail { grid-column: 1 / -1; }
+.formFields input {
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #7890a9;
+  border-radius: 7px;
+  color: var(--ink);
+  background: #f9fbfd;
+  font-size: 1rem;
+  font-weight: 450;
+}
+.formFields input:focus-visible { outline: 2px solid var(--lime); outline-offset: 3px; }
+.formCard .formNote, .formCard .formError { font-size: .84rem; margin-block: 12px; }
+.formCard .formError { color: #ffd7d5; }
+.formCard .formError a { color: inherit; text-decoration: underline; overflow-wrap: anywhere; }
+.formCard button { cursor: pointer; }
+.formCard button:disabled { opacity: .7; cursor: wait; }
+.formSuccess { display: flex; align-items: flex-start; gap: 10px; }
+.formSuccess svg { flex: none; color: var(--lime); }
+.formSuccess p { margin-top: 4px; }
+
+@media (max-width: 760px) {
+  .tryPanel, .contact .wrap { grid-template-columns: 1fr; }
+}
+@media (max-width: 420px) {
+  .formFields { grid-template-columns: 1fr; }
+}

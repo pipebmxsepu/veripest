@@ -2,18 +2,18 @@ import type { Metadata } from "next"
 import Image from "next/image"
 import Link from "next/link"
 import {
-  ArrowDown, ArrowRight, ArrowUpRight, Building2, ChevronDown, ClipboardCheck,
+  ArrowRight, ArrowUpRight, Building2, ChevronDown, ClipboardCheck, CirclePlay,
   FileCheck2, FileText, Mail, Paperclip, ReceiptText, Wallet,
 } from "lucide-react"
 import { CollectionPreview } from "./collection-preview"
+import { CollectionVideo } from "./collection-video"
+import { DemoRequestForm } from "./demo-request-form"
 import styles from "./web.module.css"
 
 export const metadata: Metadata = {
   title: { absolute: "VeriPest | Finanzas y cobranza para empresas de control de plagas" },
   description: "Consulta servicios pendientes de facturar, registra abonos y ve el saldo por cobrar de cada cliente y sede en VeriPest.",
 }
-
-const demoEmail = "mailto:contacto.veripest@gmail.com?subject=Solicitud%20de%20demo%20VeriPest"
 
 const accounts = [
   { site: "Bodega Centro", invoice: "DEMO-001", state: "Abono parcial", balance: "$30.000", tone: "partial" },
@@ -51,7 +51,7 @@ export default function CommercialPage() {
           </nav>
           <div className={styles.headerActions}>
             <Link href="/login" className={styles.signIn}>Ingresar</Link>
-            <a className={styles.headerDemo} href={demoEmail}>Solicitar demo <ArrowUpRight aria-hidden="true" size={15} /></a>
+            <a className={styles.headerDemo} href="#solicitar-demo">Solicitar demo <ArrowUpRight aria-hidden="true" size={15} /></a>
           </div>
         </div>
       </header>
@@ -64,11 +64,11 @@ export default function CommercialPage() {
               <h1 id="hero-title">Controla lo que facturas <span>y lo que te deben.</span></h1>
               <p className={styles.lead}>Une cada visita en terreno a su certificado, factura y pagos. Identifica qué falta facturar y cuánto queda por cobrar a cada cliente.</p>
               <div className={styles.actions}>
-                <a className={styles.primary} href={demoEmail}>Solicitar una demo <ArrowRight aria-hidden="true" size={18} /></a>
-                <a className={styles.secondary} href="#ejemplo">Probar el ejemplo <ArrowDown aria-hidden="true" size={16} /></a>
+                <a className={styles.primary} href="#solicitar-demo">Solicitar una demo <ArrowRight aria-hidden="true" size={18} /></a>
+                <a className={styles.secondary} href="#demostracion">Ver en 20 segundos <CirclePlay aria-hidden="true" size={17} /></a>
               </div>
             </div>
-            <CollectionPreview />
+            <div id="demostracion" className={styles.heroVideo}><CollectionVideo /></div>
           </div>
         </section>
 
@@ -121,6 +121,13 @@ export default function CommercialPage() {
                 </div>
               </article>
             </div>
+            <div className={styles.tryPanel}>
+              <div className={styles.sectionIntro}>
+                <h2>Prueba cómo cambia el saldo.</h2>
+                <p>Selecciona una etapa para seguir la misma visita del video y revisar sus montos.</p>
+              </div>
+              <CollectionPreview />
+            </div>
           </div>
         </section>
 
@@ -168,13 +175,13 @@ export default function CommercialPage() {
           </div>
         </section>
 
-        <section className={styles.contact} aria-labelledby="contact-title">
+        <section className={styles.contact} id="solicitar-demo" aria-labelledby="contact-title">
           <div className={styles.wrap}>
             <div>
-              <h2 id="contact-title">Prueba el recorrido completo.</h2>
-              <p>Abre una visita, revisa su factura y ve cómo cambia el saldo al registrar un abono.</p>
+              <h2 id="contact-title">Solicita una demo de VeriPest.</h2>
+              <p>Te escribiremos para coordinar una demo y mostrarte el flujo desde la visita hasta el cobro.</p>
             </div>
-            <a className={styles.primary} href={demoEmail}>Solicitar una demo <ArrowRight aria-hidden="true" size={18} /></a>
+            <DemoRequestForm />
           </div>
         </section>
       </main>
