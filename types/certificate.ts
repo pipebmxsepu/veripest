@@ -94,6 +94,7 @@ export interface CertificateData {
   // del cliente. La firma de "Recibe" debe mostrar quien firmo, no el
   // nombre de la empresa.
   clientSignerName: string
+  clientSignerRUT?: string
   clientPosition: string
   clientSignature?: string
 

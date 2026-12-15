@@ -168,7 +168,6 @@ export class CertificateGenerator {
     this.addReentryTimes(data.reentryTimes)
     this.addGpsVerification(data)
 
-    this.ensureSpace(data.qrCodeUrl ? 70 : 48)
     this.addSpacer(4)
     this.addThreeSignatures(data)
     this.addFooter(data)
@@ -239,7 +238,7 @@ export class CertificateGenerator {
     if (data.companyLogo) {
       try {
         const size = this.doc.getImageProperties(data.companyLogo)
-        const scale = Math.min(28 / size.width, 13 / size.height)
+        const scale = Math.min(22 / size.width, 10 / size.height)
         logoWidth = size.width * scale
         this.doc.addImage(data.companyLogo, size.fileType, this.MARGIN, leftY, logoWidth, size.height * scale)
       } catch {
@@ -681,8 +680,9 @@ export class CertificateGenerator {
   private addVisualSummary(inspections: DeviceInspectionRow[], history: NonNullable<DetailedCertificateData["activityHistory"]>, serviceDate: string) {
     if (!inspections.length) return
     this.ensureSpace(47)
-    this.addSectionTitle("Resultados de la inspección")
-    this.addBodyText(`${inspections.length} unidades inspeccionadas. Cada indicador usa solo unidades con evidencia registrada.`)
+    this.addSectionTitle("Analítica del servicio")
+    this.addBodyText(`${inspections.length} unidades inspeccionadas. Las barras muestran la proporción entre las unidades evaluadas.`)
+    this.addBodyText("Las unidades sin registro se muestran aparte.")
     const metrics = [
       { label: "Estaciones presentes", key: "stationPresent", color: FOOTER_COLOR },
       { label: "Actividad detectada", key: "activityPresent", color: [154, 80, 35] as [number, number, number] },
@@ -820,71 +820,82 @@ export class CertificateGenerator {
     return ext === "JPG" ? "JPEG" : ext
   }
 
-  // Tres firmas (Técnico Aplicador, Responsable Técnico, y quien Recibe el
-  // servicio) -- las 3 entidades van siempre en la primera plana de
-  // cualquier tipo de certificado (Certificado, Reporte de Servicio,
-  // Monitoreo Detallado), a pedido explicito -- antes el certificado
-  // formal solo llevaba la firma del Responsable Técnico, siguiendo el
-  // formato de un solo firmante del certificado de referencia de la
-  // competencia.
   private addThreeSignatures(data: CertificateData) {
-    const signatureY = this.currentY
-    const colWidth = (this.PAGE_WIDTH - 2 * this.MARGIN) / 3
-    const cols = [
+    const gap = 4
+    const cardWidth = (this.PAGE_WIDTH - 2 * this.MARGIN - 2 * gap) / 3
+    const textWidth = cardWidth - 8
+    this.doc.setFont("helvetica", "normal")
+    this.doc.setFontSize(8)
+    const fields = [
       {
-        x: this.MARGIN + colWidth / 2,
+        role: "Técnico aplicador",
         name: data.technicianName,
-        subtitle: data.technicianTitle,
+        title: data.technicianTitle,
         rut: data.technicianRUT,
         signature: data.technicianSignature,
       },
       {
-        x: this.MARGIN + colWidth + colWidth / 2,
-        name: data.technicalManager?.name || "",
-        subtitle: data.technicalManager?.title || "",
+        role: "Responsable técnico",
+        name: data.technicalManager?.name,
+        title: data.technicalManager?.title,
         rut: data.technicalManager?.rut,
         signature: data.technicalManager?.signature,
       },
       {
-        x: this.MARGIN + 2 * colWidth + colWidth / 2,
-        // clientSignerName = quien firmo (execution.client_name_signed,
-        // ej. "Carlos Vega") -- data.clientName es la razon social de la
-        // empresa cliente (ej. "Supermercado El Roble"), mostrarla aca
-        // hacia parecer que la EMPRESA firmo en vez de la persona.
+        role: "Recibe por el cliente",
         name: data.clientSignerName,
-        subtitle: `${data.clientPosition} · Recibe`,
-        rut: data.clientRUT,
+        title: data.clientPosition,
+        rut: data.clientSignerRUT,
         signature: data.clientSignature,
       },
-    ]
+    ].map((item) => ({
+      ...item,
+      lines: [
+        ...this.doc.splitTextToSize(item.name || "Nombre sin registrar", textWidth),
+        ...this.doc.splitTextToSize(`RUT: ${item.rut || "Sin registrar"}`, textWidth),
+        ...this.doc.splitTextToSize(`Cargo: ${item.title || "Sin registrar"}`, textWidth),
+      ] as string[],
+    }))
 
-    for (const col of cols) {
-      if (!col.name) continue
-      if (col.signature) {
-        const image = this.doc.getImageProperties(col.signature)
-        const scale = Math.min(40 / image.width, 17 / image.height)
-        const width = image.width * scale
-        this.doc.addImage(col.signature, image.fileType, col.x - width / 2, signatureY - 3, width, image.height * scale)
-      }
-      this.doc.setFontSize(8.5)
+    const height = 26 + 4 * Math.max(...fields.map(item => item.lines.length))
+    this.ensureSpace(9 + height + (data.qrCodeUrl ? 30 : 0))
+    this.addSectionTitle("Firmas del servicio")
+    this.addSpacer(1)
+    const y = this.currentY
+    fields.forEach((item, index) => {
+      const x = this.MARGIN + index * (cardWidth + gap)
+      this.doc.setFillColor(...CARD_FILL)
+      this.doc.setDrawColor(...CARD_BORDER)
+      this.doc.roundedRect(x, y, cardWidth, height, 2, 2, "FD")
+      this.doc.setTextColor(...BRAND_COLOR)
       this.doc.setFont("helvetica", "bold")
-      this.doc.text(col.name, col.x, signatureY + 20, { align: "center" })
-      this.doc.setFontSize(7.5)
-      this.doc.setFont("helvetica", "normal")
-      this.doc.text(col.subtitle, col.x, signatureY + 24, { align: "center" })
-      if (col.rut) {
-        this.doc.text(`RUT: ${col.rut}`, col.x, signatureY + 28, { align: "center" })
+      this.doc.setFontSize(9)
+      this.doc.text(item.role, x + 4, y + 6)
+      if (item.signature) {
+        const image = this.doc.getImageProperties(item.signature)
+        const scale = Math.min(textWidth / image.width, 11 / image.height)
+        const width = image.width * scale
+        this.doc.addImage(item.signature, image.fileType, x + (cardWidth - width) / 2, y + 8, width, image.height * scale)
+      } else {
+        this.doc.setFont("helvetica", "italic")
+        this.doc.setFontSize(7.5)
+        this.doc.setTextColor(94, 109, 118)
+        this.doc.text("Firma sin registrar", x + 4, y + 15)
       }
-    }
-
-    this.currentY = signatureY + 36
+      this.doc.setDrawColor(...CARD_BORDER)
+      this.doc.line(x + 4, y + 20, x + cardWidth - 4, y + 20)
+      this.doc.setTextColor(32, 45, 54)
+      this.doc.setFont("helvetica", "normal")
+      this.doc.setFontSize(8)
+      item.lines.forEach((line, i) => this.doc.text(line, x + 4, y + 26 + i * 4))
+    })
+    this.currentY = y + height + 4
 
     if (data.qrCodeUrl) {
       this.doc.addImage(data.qrCodeUrl, "PNG", this.MARGIN, this.currentY, 20, 20)
-      this.doc.setFontSize(6)
-      this.doc.text("Escanee para consultar el folio", this.MARGIN, this.currentY + 23)
-      this.doc.text("de este documento", this.MARGIN, this.currentY + 26)
-      this.currentY += 30
+      this.doc.setFontSize(7)
+      this.doc.text("Escanee para consultar el folio", this.MARGIN, this.currentY + 24)
+      this.currentY += 28
     }
   }
 
@@ -905,7 +916,7 @@ export class CertificateGenerator {
     // Columna izquierda: identidad de la empresa
     this.doc.setFontSize(9)
     this.doc.setFont("helvetica", "bold")
-    this.doc.text(data.companyName, this.MARGIN, this.PAGE_HEIGHT - 9)
+    this.doc.text(this.doc.splitTextToSize(data.companyName, this.PAGE_WIDTH * 0.38)[0], this.MARGIN, this.PAGE_HEIGHT - 9)
     this.doc.setFontSize(6.5)
     this.doc.setFont("helvetica", "normal")
     // Solo une con "·" las partes que existen -- una empresa sin
@@ -915,7 +926,8 @@ export class CertificateGenerator {
       data.companyPhone ? `Tel: ${data.companyPhone}` : "",
       data.companyEmail,
     ].filter(Boolean)
-    this.doc.text(contactParts.join(" · "), this.MARGIN, this.PAGE_HEIGHT - 4.5)
+    this.doc.text(this.doc.splitTextToSize(contactParts.join(" · "), this.PAGE_WIDTH * 0.31)[0] || "", this.MARGIN, this.PAGE_HEIGHT - 4.5)
+    this.doc.text("Generado con VeriPest", this.PAGE_WIDTH / 2, this.PAGE_HEIGHT - 9, { align: "center" })
 
     // Columna derecha: folio + fecha de emision, referencia rapida al pie
     // de cada hoja en documentos de varias paginas.

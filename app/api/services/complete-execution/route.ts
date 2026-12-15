@@ -17,6 +17,7 @@ export async function POST(request: Request) {
       end_longitude,
       client_name_signed,
       client_rut,
+      client_position,
       certificate_number,
       certificate_sent_to,
       client_signature_url,
@@ -78,6 +79,8 @@ export async function POST(request: Request) {
         end_longitude,
         client_name_signed: client_name_signed ?? null,
         client_rut: client_rut ?? null,
+        ...(typeof client_position === "string" && client_position.trim()
+          ? { client_position: client_position.trim().slice(0, 255) } : {}),
         certificate_generated: false,
         certificate_sent_to: certificate_sent_to ?? null,
         client_signature_url: client_signature_url ?? null,

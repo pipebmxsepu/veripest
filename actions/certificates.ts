@@ -67,19 +67,18 @@ export async function getCertificateData(executionId: string): Promise<{
 
   if (!company?.name) return { success: false, error: "No se pudo identificar a la empresa del servicio." }
 
-  // Ficha del tecnico (RUT y firma guardada en su perfil de RRHH). La firma
-  // capturada en el momento de la ejecucion (execution.technician_signature_url)
-  // tiene prioridad si existe, pero cuando el tecnico no firmo esa visita en
-  // particular con el lapiz digital, el certificado no debe quedar sin firma
-  // -- se usa la firma que el tecnico ya tiene guardada en su perfil.
-  const { data: technicianProfile } = execution.scheduled_services.technician_id
-    ? await supabase
-        .from("technicians")
-        .select("rut, signature_url")
-        .eq("user_profile_id", execution.scheduled_services.technician_id)
-        .eq("company_id", execution.scheduled_services.company_id)
-        .maybeSingle()
-    : { data: null }
+  // El ejecutor registrado puede ser distinto del técnico asignado inicialmente.
+  const technicianId = execution.technician_id || execution.scheduled_services.technician_id
+  const [{ data: technicianUser }, { data: technicianProfile }] = technicianId
+    ? await Promise.all([
+        supabase.from("user_profiles").select("full_name,rut,signature_url")
+          .eq("id", technicianId).eq("company_id", execution.scheduled_services.company_id).maybeSingle(),
+        supabase.from("technicians").select("full_name,rut,signature_url")
+          .eq("user_profile_id", technicianId).eq("company_id", execution.scheduled_services.company_id).maybeSingle(),
+      ])
+    : [{ data: null }, { data: null }]
+  const assignedTechnician = execution.scheduled_services.technician_id === technicianId
+    ? execution.scheduled_services.technician : null
 
   // Get product applications. Antes esto hacia .select("*") sobre
   // service_product_usage, una tabla que NO tiene columnas product_name/
@@ -299,23 +298,14 @@ export async function getCertificateData(executionId: string): Promise<{
           }
         : undefined,
 
-    // Signatures. "Técnico Aplicador" es quien ejecuta el servicio en
-    // terreno -- antes se le asignaba el titulo "Ingeniero Agrónomo" de
-    // forma fija sin importar quien fuera, lo cual no es correcto (ese
-    // titulo corresponde al Responsable Técnico, un rol de la empresa,
-    // ver technicalManager arriba).
-    technicianName: service.technician?.full_name || "Técnico Responsable",
-    technicianTitle: "Técnico Aplicador",
-    technicianRUT: technicianProfile?.rut || "",
-    technicianSignature: execution.technician_signature_url || technicianProfile?.signature_url || undefined,
-    // La firma de "Recibe" mostraba clientName (razon social/nombre de
-    // fantasia de la empresa cliente, ej. "Supermercado El Roble") en vez
-    // de quien realmente firmo (execution.client_name_signed, ej. "Carlos
-    // Vega") -- nunca se leia esa columna, aunque ya se capturaba en el
-    // flujo de ejecucion del tecnico.
-    clientSignerName: execution.client_signature_url ? execution.client_name_signed || "Firmante sin identificar" : "Sin firma del cliente",
-    clientPosition: execution.client_position || "Representante",
-    clientSignature: execution.client_signature_url,
+    technicianName: technicianProfile?.full_name?.trim() || technicianUser?.full_name?.trim() || assignedTechnician?.full_name?.trim() || "",
+    technicianTitle: "Técnico aplicador",
+    technicianRUT: technicianProfile?.rut?.trim() || technicianUser?.rut?.trim() || "",
+    technicianSignature: execution.technician_signature_url || technicianProfile?.signature_url || technicianUser?.signature_url || undefined,
+    clientSignerName: execution.client_name_signed?.trim() || "",
+    clientSignerRUT: execution.client_rut?.trim() || "",
+    clientPosition: execution.client_position?.trim() || "",
+    clientSignature: execution.client_signature_url || undefined,
 
     // QR (would need to generate)
     qrCodeUrl: "",

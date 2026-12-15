@@ -364,6 +364,7 @@ export interface DraftCompletion {
   endLongitude: number | null
   clientNameSigned: string | null
   clientRut: string | null
+  clientPosition?: string | null
   certificateNumber: string | null
   certificateSentTo: string | null
   clientSignatureUrl: string | null

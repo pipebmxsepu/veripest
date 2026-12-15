@@ -33,7 +33,9 @@ export async function reserveCertificate(executionId: string, validUntil: string
     [data.companyRUT && data.companyAddress && data.companyPhone, "RUT, domicilio y teléfono de la empresa"],
     [data.sanitaryResolution?.number && data.sanitaryResolution.date, "número y fecha de la resolución sanitaria"],
     [data.legalRepresentative?.name && data.legalRepresentative.rut, "nombre y RUT del representante legal"],
-    [data.technicalManager?.name && data.technicalManager.signature, "responsable técnico y su firma"],
+    [data.technicianName && data.technicianRUT && data.technicianSignature, "nombre, RUT y firma del técnico aplicador"],
+    [data.technicalManager?.name && data.technicalManager.rut && data.technicalManager.signature, "nombre, RUT y firma del responsable técnico"],
+    [data.clientSignerName && data.clientSignerRUT && data.clientPosition && data.clientSignature, "nombre, RUT, cargo y firma de quien recibe"],
     [data.propertyAddress && data.propertyOwner && data.clientRUT && data.propertyOwnerAddress, "identificación y domicilio del inmueble y su propietario"],
     [data.requestedByName && rut && address, "nombre, RUT y domicilio del solicitante"],
   ].filter(([value]) => !value).map(([, label]) => label)

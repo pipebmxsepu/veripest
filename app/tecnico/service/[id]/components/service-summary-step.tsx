@@ -770,6 +770,7 @@ export function ServiceSummaryStep({
   // Client data — auto-filled
   const [clientName, setClientName] = useState("")
   const [clientRut, setClientRut] = useState("")
+  const [clientPosition, setClientPosition] = useState("")
   const [clientEmail, setClientEmail] = useState(service?.client?.contact_email || "")
 
   const chipText = Array.from(selectedRecs).join(". ") + (selectedRecs.size > 0 ? ". " : "")
@@ -811,6 +812,7 @@ export function ServiceSummaryStep({
         }
         if (draft.clientNameSigned) setClientName(draft.clientNameSigned)
         if (draft.clientRut) setClientRut(draft.clientRut)
+        if (draft.clientPosition) setClientPosition(draft.clientPosition)
         if (draft.certificateSentTo) setClientEmail(draft.certificateSentTo)
       } catch { /* ignore */ }
     })()
@@ -836,6 +838,7 @@ export function ServiceSummaryStep({
           observations: observations || null,
           clientNameSigned: clientName || null,
           clientRut: clientRut || null,
+          clientPosition: clientPosition || null,
           certificateNumber: null,
           certificateSentTo: clientEmail || null,
           clientSignatureUrl: null,
@@ -850,7 +853,7 @@ export function ServiceSummaryStep({
     return () => {
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current)
     }
-  }, [workDescription, selectedRecs, observations, freeRec, clientName, clientRut, clientEmail])
+  }, [workDescription, selectedRecs, observations, freeRec, clientName, clientRut, clientPosition, clientEmail])
 
   // ── Warn before leaving (only if changes were made) ─────────────────────
   const hasChangesRef = useRef(false)
@@ -1098,8 +1101,8 @@ export function ServiceSummaryStep({
 
   // ── Complete service ──
   async function handleCompleteService() {
-    if (hasSignature && !clientName.trim()) {
-      setCompletionError("Ingresa el nombre de la persona que firmó.")
+    if (hasSignature && (!clientName.trim() || !clientRut.trim() || !clientPosition.trim())) {
+      setCompletionError("Ingresa nombre completo, RUT y cargo de la persona que firmó.")
       return
     }
     setCompletionError("")
@@ -1168,6 +1171,7 @@ export function ServiceSummaryStep({
         observations: observations || null,
         client_name_signed: signatureDataUrl ? clientName.trim() || null : null,
         client_rut: signatureDataUrl ? clientRut.trim() || null : null,
+        client_position: signatureDataUrl ? clientPosition.trim() || null : null,
         certificate_sent_to: clientEmail || null,
         client_signature_url: signatureDataUrl,
         photo_urls: photos.map((p) => p.url),
@@ -1182,6 +1186,7 @@ export function ServiceSummaryStep({
           observations: observations || null,
           clientNameSigned: completionPayload.client_name_signed,
           clientRut: completionPayload.client_rut,
+          clientPosition: completionPayload.client_position,
           certificateNumber: null,
           certificateSentTo: clientEmail || null,
           clientSignatureUrl: signatureDataUrl,
@@ -1877,7 +1882,7 @@ export function ServiceSummaryStep({
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="client-name" className="text-xs font-medium">Nombre</Label>
+              <Label htmlFor="client-name" className="text-xs font-medium">Nombre y apellido de quien recibe</Label>
               <Input
                 id="client-name"
                 value={clientName}
@@ -1908,6 +1913,18 @@ export function ServiceSummaryStep({
                   className="text-sm"
                 />
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="client-position" className="text-xs font-medium">Cargo de quien recibe</Label>
+              <Input
+                id="client-position"
+                value={clientPosition}
+                onChange={(e) => setClientPosition(e.target.value)}
+                maxLength={255}
+                placeholder="Ej. Encargada de operaciones"
+                className="text-sm"
+              />
             </div>
 
             {/* Signature */}

@@ -33,7 +33,7 @@ type DocumentKind = "certificate" | "invoice" | "both"
 const labels = { certificate: "Certificado", invoice: "Factura", both: "Certificado y factura" }
 const statusLabels: Record<string, string> = { sent: "Enviado", failed: "Falló el envío", pending: "Sin confirmación" }
 
-async function embedAsset(value?: string, required = false) {
+async function embedAsset(value?: string, required = false, label = "responsable técnico") {
   if (value?.startsWith("data:image/")) return value
   if (value?.startsWith("https://")) {
     try {
@@ -48,10 +48,10 @@ async function embedAsset(value?: string, required = false) {
         reader.readAsDataURL(blob)
       })
     } catch {
-      if (required) throw new Error("No se pudo incorporar la firma del responsable técnico al PDF.")
+      if (required) throw new Error(`No se pudo incorporar la firma de ${label} al PDF.`)
     }
   }
-  if (required) throw new Error("Falta una firma de responsable técnico en formato de imagen.")
+  if (required) throw new Error(`Falta la firma de ${label} en formato de imagen.`)
   return undefined
 }
 
@@ -59,8 +59,8 @@ async function prepareAssets(data: CertificateData, issued: boolean): Promise<Ce
   const [logo, technicalSignature, technicianSignature, clientSignature] = await Promise.all([
     embedAsset(data.companyLogo),
     embedAsset(data.technicalManager?.signature, issued),
-    embedAsset(data.technicianSignature),
-    embedAsset(data.clientSignature),
+    embedAsset(data.technicianSignature, issued, "técnico aplicador"),
+    embedAsset(data.clientSignature, issued, "quien recibe"),
   ])
   return {
     ...data,
@@ -205,7 +205,7 @@ export function CertificatePanel({ service, income, onServiceUpdated }: Certific
           </>
         )}
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={detailed} onChange={e => setDetailed(e.target.checked)} /> Incluir anexo técnico
+          <input type="checkbox" checked={detailed} onChange={e => setDetailed(e.target.checked)} /> Incluir anexo técnico con analítica del servicio
         </label>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={busy} onClick={() => generate()}>Preparar vista previa</Button>
