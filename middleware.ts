@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server"
 
 export async function middleware(request: NextRequest) {
   const pathname = request.nextUrl.pathname
-  if (pathname === "/demo/activar") return NextResponse.next()
+  if (pathname === "/demo/activar" || pathname === "/web" || pathname === "/web/") return NextResponse.next()
 
   let supabaseResponse = NextResponse.next({ request })
 
