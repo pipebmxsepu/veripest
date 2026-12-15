@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache"
 import { serviceDocumentLink } from "@/lib/service-document-file"
 import { getServiceDocumentContext, ownsServiceDocumentPath, readServicePdf } from "@/lib/service-documents-server"
 import { sendEmail } from "@/lib/email"
+import { groupServiceDocumentRecipients, parseEmailRecipients, type ServiceDocumentKind } from "@/lib/email-recipients"
 import { getCertificateData } from "@/actions/certificates"
 
-type DeliveryKind = "certificate" | "invoice" | "both"
 type DeliveryResult = { success: true; warning?: string } | { success: false; error: string }
 
 function refreshDocumentViews(serviceId: string) {
@@ -112,14 +112,16 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (c) => ({
 })[c]!)
 const filenameFolio = (value: string) => value.replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 70)
 
-export async function sendServiceDocuments(executionId: string, recipient: string, kind: DeliveryKind): Promise<DeliveryResult> {
+export async function sendServiceDocuments(executionId: string, recipient: string, kind: ServiceDocumentKind, invoiceRecipient?: string): Promise<DeliveryResult> {
   if (kind !== "certificate" && kind !== "invoice" && kind !== "both") {
     return { success: false, error: "Selecciona qué documento enviar." }
   }
-  const to = recipient.trim().toLowerCase()
-  if (to.length > 254 || !/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(to)) {
-    return { success: false, error: "Ingresa un solo correo de destino válido." }
-  }
+  const certificateDestinations = kind === "invoice" ? { addresses: [] } : parseEmailRecipients(recipient)
+  const invoiceDestinations = kind === "certificate" ? { addresses: [] } : parseEmailRecipients(invoiceRecipient ?? recipient)
+  if ("error" in certificateDestinations && certificateDestinations.error) return { success: false, error: `Certificado. ${certificateDestinations.error}` }
+  if ("error" in invoiceDestinations && invoiceDestinations.error) return { success: false, error: `Factura. ${invoiceDestinations.error}` }
+  const routes = groupServiceDocumentRecipients(certificateDestinations.addresses, invoiceDestinations.addresses)
+
   const context = await getServiceDocumentContext(executionId)
   if (!context) return { success: false, error: "No tienes acceso a esta visita." }
   const { supabase, execution, companyId, income } = context
@@ -127,7 +129,6 @@ export async function sendServiceDocuments(executionId: string, recipient: strin
   const includeInvoice = kind !== "certificate"
   const certificateFolio = execution.certificate_number?.trim()
   const invoiceFolio = income?.invoice_number?.trim()
-  const subjectFolio = (certificateFolio || invoiceFolio || "").replace(/[\r\n]+/g, " ")
 
   if (includeCertificate && (!execution.certificate_generated || !certificateFolio)) {
     return { success: false, error: "Emite el certificado antes de enviarlo." }
@@ -136,55 +137,85 @@ export async function sendServiceDocuments(executionId: string, recipient: strin
     return { success: false, error: "Vincula la factura PDF y su folio antes de enviarla." }
   }
 
-  const files: { filename: string; content: Buffer }[] = []
+  const files: Partial<Record<"certificate" | "invoice", { filename: string; content: Buffer }>> = {}
   try {
     if (includeCertificate) {
       const pdf = await readServicePdf(supabase, execution.certificate_object_path, execution.certificate_url)
-      files.push({ filename: `Certificado-${filenameFolio(certificateFolio!)}.pdf`, content: Buffer.from(await pdf.arrayBuffer()) })
+      files.certificate = { filename: `Certificado-${filenameFolio(certificateFolio!)}.pdf`, content: Buffer.from(await pdf.arrayBuffer()) }
     }
     if (includeInvoice) {
       const pdf = await readServicePdf(supabase, income?.invoice_object_path, income?.invoice_url)
-      files.push({ filename: `Factura-${filenameFolio(invoiceFolio!)}.pdf`, content: Buffer.from(await pdf.arrayBuffer()) })
+      files.invoice = { filename: `Factura-${filenameFolio(invoiceFolio!)}.pdf`, content: Buffer.from(await pdf.arrayBuffer()) }
     }
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : "Falta un PDF válido." }
   }
 
   const { data: company } = await supabase.from("companies").select("name").eq("id", companyId).maybeSingle()
-  const { data: delivery, error: logError } = await supabase.from("service_document_deliveries")
-    .insert({
-      execution_id: executionId, recipient: to, document_kind: kind,
-      certificate_number: certificateFolio || null, invoice_number: includeInvoice ? invoiceFolio : null,
-      certificate_document_ref: includeCertificate ? (execution.certificate_object_path || execution.certificate_url) : null,
-      invoice_document_ref: includeInvoice ? (income?.invoice_object_path || income?.invoice_url) : null,
-    }).select("id").single()
-  if (logError?.code === "23505") {
-    return { success: false, error: "Ya hay un intento sin confirmación para este destinatario. Revisa el historial antes de volver a enviar." }
+  const errors: string[] = []
+  const warnings: string[] = []
+  let accepted = 0
+  let lastCertificate: { recipient: string; sentAt: string } | undefined
+
+  for (const route of routes) {
+    const sendsCertificate = route.kind !== "invoice"
+    const sendsInvoice = route.kind !== "certificate"
+    const title = route.kind === "both" ? "Certificado y factura del servicio" : route.kind === "invoice" ? "Factura del servicio" : "Certificado del servicio"
+    const subjectFolio = ((sendsCertificate ? certificateFolio : invoiceFolio) || "").replace(/[\r\n]+/g, " ")
+    const { data: delivery, error: logError } = await supabase.from("service_document_deliveries")
+      .insert({
+        execution_id: executionId, recipient: route.to, document_kind: route.kind,
+        certificate_number: certificateFolio || null, invoice_number: sendsInvoice ? invoiceFolio : null,
+        certificate_document_ref: sendsCertificate ? (execution.certificate_object_path || execution.certificate_url) : null,
+        invoice_document_ref: sendsInvoice ? (income?.invoice_object_path || income?.invoice_url) : null,
+      }).select("id").single()
+
+    const destination = `${route.to} (${title.toLowerCase()})`
+    if (logError || !delivery) {
+      errors.push(logError?.code === "23505"
+        ? `${destination}: ya existe un intento sin confirmación. Revisa el historial.`
+        : `${destination}: no se pudo registrar el intento.`)
+      continue
+    }
+
+    const certificateRef = certificateFolio ? `<p>Certificado de referencia: <strong>${escapeHtml(certificateFolio)}</strong>.</p>` : ""
+    const invoiceRef = sendsInvoice ? `<p>Folio de la factura: <strong>${escapeHtml(invoiceFolio!)}</strong>.</p>` : ""
+    const attachments = [
+      ...(sendsCertificate && files.certificate ? [files.certificate] : []),
+      ...(sendsInvoice && files.invoice ? [files.invoice] : []),
+    ]
+    const result = await sendEmail({
+      to: route.to, subject: `${title}${subjectFolio ? ` · ${subjectFolio}` : ""}`,
+      html: `<div lang="es" style="font-family:Arial,sans-serif;color:#223248"><h2>${title}</h2><p>Adjuntamos ${route.kind === "both" ? "los documentos" : "el PDF"} de la visita del ${escapeHtml(context.service.scheduled_date || "")}.</p>${certificateRef}${invoiceRef}<p>${escapeHtml(company?.name || "VeriPest")}</p></div>`,
+      attachments, requireDelivery: true,
+    })
+
+    const sentAt = new Date().toISOString()
+    const { data: saved } = await supabase.from("service_document_deliveries")
+      .update({ status: result.success ? "sent" : "failed", sent_at: result.success ? sentAt : null })
+      .eq("id", delivery.id).select("id").maybeSingle()
+
+    if (result.success) {
+      accepted++
+      if (sendsCertificate) lastCertificate = { recipient: route.to, sentAt }
+      if (!saved) warnings.push(`${destination}: el proveedor aceptó el correo, pero no se pudo actualizar el historial. Evita repetirlo sin verificar.`)
+    } else {
+      errors.push(`${destination}: ${result.error || "El proveedor no confirmó el envío."}`)
+    }
   }
-  if (logError || !delivery) return { success: false, error: "No se pudo registrar el intento. El correo no fue enviado." }
 
-  const title = kind === "both" ? "Certificado y factura del servicio" : kind === "invoice" ? "Factura del servicio" : "Certificado del servicio"
-  const certificateRef = certificateFolio ? `<p>Certificado de referencia: <strong>${escapeHtml(certificateFolio)}</strong>.</p>` : ""
-  const invoiceRef = includeInvoice ? `<p>Folio de la factura: <strong>${escapeHtml(invoiceFolio!)}</strong>.</p>` : ""
-  const result = await sendEmail({
-    to, subject: `${title}${subjectFolio ? ` · ${subjectFolio}` : ""}`,
-    html: `<div lang="es" style="font-family:Arial,sans-serif;color:#223248"><h2>${title}</h2><p>Adjuntamos ${kind === "both" ? "los documentos" : "el PDF"} de la visita del ${escapeHtml(context.service.scheduled_date || "")}.</p>${certificateRef}${invoiceRef}<p>${escapeHtml(company?.name || "VeriPest")}</p></div>`,
-    attachments: files, requireDelivery: true,
-  })
-
-  const sentAt = new Date().toISOString()
-  const { data: saved } = await supabase.from("service_document_deliveries")
-    .update({ status: result.success ? "sent" : "failed", sent_at: result.success ? sentAt : null })
-    .eq("id", delivery.id).select("id").maybeSingle()
-  if (!result.success) {
-    return { success: false, error: result.error || "El proveedor no confirmó el envío." }
-  }
-
-  if (includeCertificate) {
-    await supabase.from("service_executions").update({ certificate_sent_at: sentAt, certificate_sent_to: to }).eq("id", executionId)
+  if (lastCertificate) {
+    await supabase.from("service_executions")
+      .update({ certificate_sent_at: lastCertificate.sentAt, certificate_sent_to: lastCertificate.recipient })
+      .eq("id", executionId)
   }
   refreshDocumentViews(execution.scheduled_service_id)
-  return saved ? { success: true } : { success: true, warning: "El proveedor aceptó el correo, pero no se pudo marcar el envío en el historial. Evita repetirlo sin verificar." }
+  if (!accepted) return { success: false, error: errors.join(" ") }
+  const warning = [
+    errors.length ? `El proveedor aceptó ${accepted} correos. Revisa estos envíos pendientes antes de reintentar: ${errors.join(" ")}` : "",
+    ...warnings,
+  ].filter(Boolean).join(" ")
+  return warning ? { success: true, warning } : { success: true }
 }
 
 export async function getServiceDocumentDeliveries(executionId: string) {

@@ -641,7 +641,8 @@ export async function getServiceById(serviceId: string) {
       clients!inner (
         id,
         client_name,
-        contact_email
+        contact_email,
+        billing_email
       ),
       client_locations!inner (
         id,
@@ -745,6 +746,7 @@ export async function getServiceById(serviceId: string) {
     ...data,
     client_name: data.clients?.client_name,
     client_contact_email: data.client_locations?.contact_email || data.clients?.contact_email,
+    client_billing_email: data.clients?.billing_email || data.clients?.contact_email || data.client_locations?.contact_email,
     location_name: data.client_locations?.location_name,
     location_address: data.client_locations?.address,
     location_id: data.client_locations?.id,

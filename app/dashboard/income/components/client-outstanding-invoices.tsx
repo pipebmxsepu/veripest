@@ -8,10 +8,12 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { EmailRecipientsField } from "@/components/email-recipients-field"
+import { parseEmailRecipients } from "@/lib/email-recipients"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
 import { Loader2, Mail, CircleDollarSign, CheckCircle2, MapPin } from "lucide-react"
 import type { IncomeRecord } from "@/types/financial"
-import { getClientOutstandingInvoices, sendBulkCollectionReminder, applyPaymentAcrossInvoices } from "@/actions/financial"
+import { getClientOutstandingInvoices, getCollectionRecipient, sendBulkCollectionReminder, applyPaymentAcrossInvoices } from "@/actions/financial"
 import { useToast } from "@/hooks/use-toast"
 
 const clp = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 2 })
@@ -48,6 +50,8 @@ export function ClientOutstandingInvoices({ clientId, clientName, onBalanceChang
   const [loadError, setLoadError] = useState(false)
   const [paymentNotice, setPaymentNotice] = useState<{ applied: number; leftover: number } | null>(null)
   const [reviewReminder, setReviewReminder] = useState(false)
+  const [recipients, setRecipients] = useState("")
+  const [defaultRecipient, setDefaultRecipient] = useState("")
   const latestLoad = useRef(0)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [sendingReminder, setSendingReminder] = useState(false)
@@ -59,12 +63,13 @@ export function ClientOutstandingInvoices({ clientId, clientName, onBalanceChang
     setLoading(true)
     setLoadError(false)
     try {
-      const res = await getClientOutstandingInvoices(clientId)
+      const [res, email] = await Promise.all([getClientOutstandingInvoices(clientId), getCollectionRecipient(clientId)])
       if (request !== latestLoad.current) return
       if (!res.success || !res.data) {
         setLoadError(true)
         return
       }
+      setDefaultRecipient(email ?? "")
       const next = res.data
       setInvoices(next)
       setSelected((previous) => reset ? new Set() : new Set(next.flatMap((row) => row.id && previous.has(row.id) ? [row.id] : [])))
@@ -78,6 +83,8 @@ export function ClientOutstandingInvoices({ clientId, clientName, onBalanceChang
   useEffect(() => {
     setPaymentNotice(null)
     setReviewReminder(false)
+    setRecipients("")
+    setDefaultRecipient("")
     setShowPaymentDialog(false)
     load({ reset: true })
     return () => { latestLoad.current++ }
@@ -103,13 +110,19 @@ export function ClientOutstandingInvoices({ clientId, clientName, onBalanceChang
   const selectedTotal = selectedInvoices.reduce((s, i) => s + i.amountDue, 0)
 
   async function handleSendReminder() {
-    if (selected.size === 0) return
+    if (selected.size === 0 || sendingReminder) return
+    const { error } = parseEmailRecipients(recipients)
+    if (error) {
+      toast({ title: "Revisa los destinatarios", description: error, variant: "destructive" })
+      return
+    }
     setSendingReminder(true)
     try {
-      const res = await sendBulkCollectionReminder(Array.from(selected))
+      const res = await sendBulkCollectionReminder(Array.from(selected), recipients)
       if (res.success) {
-        setReviewReminder(false)
-        toast({ title: "Recordatorio enviado", description: clientName })
+        if (res.failedRecipients.length) setRecipients(res.failedRecipients.join(", "))
+        else setReviewReminder(false)
+        toast({ title: res.warning ? "Revisa el envío" : "Envío aceptado por el proveedor", description: res.warning || clientName })
       } else {
         toast({ title: "No se pudo enviar", description: res.error, variant: "destructive" })
       }
@@ -194,14 +207,18 @@ export function ClientOutstandingInvoices({ clientId, clientName, onBalanceChang
               <Button className="min-h-11" disabled={!selected.size || sendingReminder} onClick={() => { setReviewReminder(false); setShowPaymentDialog(true) }}>
                 <CircleDollarSign aria-hidden="true" className="size-4" /> Registrar pago
               </Button>
-              <Button variant="outline" className="min-h-11" disabled={!selected.size || sendingReminder} onClick={() => setReviewReminder(!reviewReminder)} aria-expanded={reviewReminder}>
+              <Button variant="outline" className="min-h-11" disabled={!selected.size || sendingReminder} onClick={() => {
+                if (!reviewReminder) setRecipients(defaultRecipient)
+                setReviewReminder(!reviewReminder)
+              }} aria-expanded={reviewReminder}>
                 <Mail aria-hidden="true" className="size-4" /> Recordatorio
               </Button>
             </div>
             {reviewReminder && (
               <div className="space-y-2 border-t pt-3">
-                <p className="text-sm">Enviar un correo a {clientName} por {selected.size} documentos seleccionados.</p>
-                <Button variant="outline" disabled={sendingReminder || !selected.size} onClick={handleSendReminder}>
+                <p className="text-sm">Resumen de {clientName} para {selected.size} documentos seleccionados.</p>
+                <EmailRecipientsField label="Correos para el recordatorio" value={recipients} onChange={setRecipients} disabled={sendingReminder} />
+                <Button variant="outline" disabled={sendingReminder || !selected.size || !recipients.trim()} onClick={handleSendReminder}>
                   {sendingReminder ? "Enviando…" : "Enviar correo"}
                 </Button>
               </div>

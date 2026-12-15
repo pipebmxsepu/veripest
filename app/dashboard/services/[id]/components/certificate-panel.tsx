@@ -6,6 +6,8 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { EmailRecipientsField } from "@/components/email-recipients-field"
+import { parseEmailRecipients, type ServiceDocumentKind } from "@/lib/email-recipients"
 import { getCertificateData, getDetailedCertificateData } from "@/actions/certificates"
 import {
   attachServiceInvoice, getServiceDocumentDeliveries, publishCertificate, reserveCertificate, sendServiceDocuments,
@@ -23,13 +25,13 @@ interface CertificatePanelProps {
     certificate_generated?: boolean
     certificate_number?: string
     client_contact_email?: string
+    client_billing_email?: string
     service_executions?: { certificate_url?: string | null }[]
   }
   income?: { invoice_number?: string | null; invoice_url?: string | null; document_type?: string } | null
   onServiceUpdated: () => void
 }
 
-type DocumentKind = "certificate" | "invoice" | "both"
 const labels = { certificate: "Certificado", invoice: "Factura", both: "Certificado y factura" }
 const statusLabels: Record<string, string> = { sent: "Enviado", failed: "Falló el envío", pending: "Sin confirmación" }
 
@@ -90,7 +92,10 @@ export function CertificatePanel({ service, income, onServiceUpdated }: Certific
   const [requesterRUT, setRequesterRUT] = useState("")
   const [requesterAddress, setRequesterAddress] = useState("")
   const [detailed, setDetailed] = useState(false)
-  const [recipient, setRecipient] = useState(service.client_contact_email || "")
+  const [certificateRecipients, setCertificateRecipients] = useState<string | null>(null)
+  const [invoiceRecipients, setInvoiceRecipients] = useState<string | null>(null)
+  const certificateTo = certificateRecipients ?? service.client_contact_email ?? service.client_billing_email ?? ""
+  const invoiceTo = invoiceRecipients ?? service.client_billing_email ?? service.client_contact_email ?? ""
   const [busy, setBusy] = useState(false)
   const [previewUrl, setPreviewUrl] = useState("")
   const [deliveries, setDeliveries] = useState<Awaited<ReturnType<typeof getServiceDocumentDeliveries>>>([])
@@ -162,15 +167,21 @@ export function CertificatePanel({ service, income, onServiceUpdated }: Certific
     }
   }
 
-  async function send(kind: DocumentKind) {
-    if (!executionId) return
+  async function send(kind: ServiceDocumentKind) {
+    if (!executionId || busy) return
+    const error = (kind !== "invoice" && parseEmailRecipients(certificateTo).error)
+      || (kind !== "certificate" && parseEmailRecipients(invoiceTo).error)
+    if (error) {
+      toast.error(error)
+      return
+    }
     setBusy(true)
     try {
-      const result = await sendServiceDocuments(executionId, recipient, kind)
+      const result = await sendServiceDocuments(executionId, kind === "invoice" ? invoiceTo : certificateTo, kind, invoiceTo)
       setDeliveries(await getServiceDocumentDeliveries(executionId))
       if (!result.success) toast.error(result.error)
       else if (result.warning) toast.warning(result.warning)
-      else toast.success("Correo enviado")
+      else toast.success("Envío aceptado por el proveedor")
     } catch {
       toast.error("No se pudo confirmar el envío. Revisa el historial antes de reintentar.")
     } finally {
@@ -228,12 +239,17 @@ export function CertificatePanel({ service, income, onServiceUpdated }: Certific
 
       <section className="space-y-3 border-t pt-4">
         <h2 className="flex items-center gap-2 font-semibold"><Send className="size-4" /> Enviar al cliente</h2>
-        <Label htmlFor="service-document-recipient">Correo del destinatario</Label>
-        <Input id="service-document-recipient" type="email" value={recipient} onChange={e => setRecipient(e.target.value)} />
+        {(hasCertificate || hasInvoice) && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            {hasCertificate && <EmailRecipientsField label="Correos para el certificado" value={certificateTo} onChange={setCertificateRecipients} disabled={busy} />}
+            {hasInvoice && <EmailRecipientsField label="Correos para la factura" value={invoiceTo} onChange={setInvoiceRecipients} disabled={busy} />}
+          </div>
+        )}
+        {hasCertificate && hasInvoice && <p className="text-xs text-muted-foreground">Si un correo aparece en las dos listas, recibirá ambos PDF juntos.</p>}
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={busy || !hasCertificate || !recipient.trim()} onClick={() => send("certificate")}>Enviar certificado</Button>
-          <Button variant="outline" disabled={busy || !hasInvoice || !recipient.trim()} onClick={() => send("invoice")}>Enviar factura</Button>
-          <Button disabled={busy || !hasCertificate || !hasInvoice || !recipient.trim()} onClick={() => send("both")}>Enviar ambos PDF</Button>
+          <Button variant="outline" disabled={busy || !hasCertificate || !certificateTo.trim()} onClick={() => send("certificate")}>Enviar certificado</Button>
+          <Button variant="outline" disabled={busy || !hasInvoice || !invoiceTo.trim()} onClick={() => send("invoice")}>Enviar factura</Button>
+          <Button disabled={busy || !hasCertificate || !hasInvoice || !certificateTo.trim() || !invoiceTo.trim()} onClick={() => send("both")}>Enviar ambos PDF</Button>
           {busy && <Loader2 className="size-4 animate-spin self-center" aria-label="Procesando" />}
         </div>
         {deliveries.length > 0 && (
@@ -242,7 +258,7 @@ export function CertificatePanel({ service, income, onServiceUpdated }: Certific
             <ul className="space-y-2 text-sm">
               {deliveries.map(entry => (
                 <li key={entry.id} className="rounded-md border p-2 break-words">
-                  <span className="font-medium">{labels[entry.document_kind as DocumentKind]} · {statusLabels[entry.status]}</span>
+                  <span className="font-medium">{labels[entry.document_kind as ServiceDocumentKind]} · {statusLabels[entry.status]}</span>
                   <div className="text-muted-foreground">{entry.recipient} · {new Date(entry.sent_at || entry.created_at).toLocaleString("es-CL", { timeZone: "America/Santiago" })}</div>
                 </li>
               ))}

@@ -4,6 +4,7 @@ import { cache } from "react"
 import { revalidatePath } from "next/cache"
 import { createClient } from "@/lib/supabase/server"
 import { sendEmail, buildPaymentReminderEmail, buildBulkPaymentReminderEmail } from "@/lib/email"
+import { parseEmailRecipients } from "@/lib/email-recipients"
 import { notifyCompanyAdmins } from "@/actions/notifications"
 import type {
   FinancialSummary,
@@ -575,7 +576,53 @@ export async function markIncomeAsPaid(
 // de Alertas de Cobranza. Disparo manual (no hay cron) -- queda registrado
 // en financial_income_reminders para mostrar cuantas veces y cuando se le
 // recordo a cada cliente.
-export async function sendCollectionReminder(incomeId: string) {
+export async function getCollectionRecipient(clientId: string) {
+  const companyId = await getCompanyId()
+  if (!companyId) return null
+  const supabase = await createClient()
+  const { data } = await supabase.from("clients").select("billing_email, contact_email")
+    .eq("company_id", companyId).eq("id", clientId).maybeSingle()
+  return data?.billing_email?.trim() || data?.contact_email?.trim() || ""
+}
+
+type CollectionReminderResult =
+  | { success: true; warning: string; failedRecipients: string[] }
+  | { success: false; error: string }
+
+async function deliverCollectionReminder(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  incomeIds: string[],
+  userId: string,
+  addresses: string[],
+  subject: string,
+  html: string,
+): Promise<CollectionReminderResult> {
+  const accepted: string[] = []
+  const rejected: string[] = []
+  let error = ""
+  for (const to of addresses) {
+    const result = await sendEmail({ to, subject, html, requireDelivery: true })
+    if (result.success) accepted.push(to)
+    else {
+      rejected.push(to)
+      error = result.error || "El proveedor no confirmó el envío."
+    }
+  }
+  if (!accepted.length) return { success: false as const, error }
+
+  const { error: logError } = await supabase.from("financial_income_reminders").insert(
+    incomeIds.map(id => ({ financial_income_id: id, sent_by: userId, recipient_email: accepted.join(", ") })),
+  )
+  const warning = [
+    rejected.length ? `El proveedor aceptó ${accepted.length} correos. Reintenta solo los pendientes: ${rejected.join(", ")}.` : "",
+    logError ? "El proveedor aceptó el envío, pero no se pudo guardar en el historial. Evita reenviar sin verificar." : "",
+  ].filter(Boolean).join(" ")
+  return { success: true as const, warning, failedRecipients: rejected }
+}
+
+export async function sendCollectionReminder(incomeId: string, recipients?: string): Promise<CollectionReminderResult> {
+  const tenantId = await getCompanyId()
+  if (!tenantId) return { success: false as const, error: "No se encontró la empresa." }
   const supabase = await createClient()
 
   const { data: userData } = await supabase.auth.getUser()
@@ -584,7 +631,7 @@ export async function sendCollectionReminder(incomeId: string) {
   const { data: income, error: incomeError } = await supabase
     .from("financial_incomes")
     .select("amount, amount_paid, invoice_number, due_date, client_id, company_id")
-    .eq("id", incomeId)
+    .eq("id", incomeId).eq("company_id", tenantId)
     .single()
 
   if (incomeError || !income) return { success: false, error: incomeError?.message || "Registro no encontrado" }
@@ -594,12 +641,11 @@ export async function sendCollectionReminder(incomeId: string) {
     supabase.from("companies").select("name").eq("id", income.company_id).single(),
   ])
 
-  const recipientEmail = client?.billing_email || client?.contact_email
-  if (!recipientEmail) {
-    return { success: false, error: "El cliente no tiene un correo de contacto registrado" }
-  }
+  const targets = parseEmailRecipients(recipients ?? (client?.billing_email?.trim() || client?.contact_email || ""))
+  if (targets.error) return { success: false as const, error: targets.error }
 
   const amountDue = Number(income.amount) - (Number(income.amount_paid) || 0)
+  if (!(amountDue > 0)) return { success: false as const, error: "El documento ya no tiene saldo por cobrar." }
   const isOverdue = !!income.due_date && new Date(income.due_date) < new Date()
   const companyName = company?.name || "VeriPest"
   const dueDateLabel = income.due_date ? new Date(income.due_date).toLocaleDateString("es-CL") : "Sin fecha"
@@ -635,20 +681,9 @@ export async function sendCollectionReminder(incomeId: string) {
     }),
   }
 
-  const emailResult = await sendEmail({ to: recipientEmail, subject, html })
-
-  if (!emailResult.success) {
-    return { success: false, error: emailResult.error || "No se pudo enviar el correo" }
-  }
-
-  await supabase.from("financial_income_reminders").insert({
-    financial_income_id: incomeId,
-    sent_by: userData.user.id,
-    recipient_email: recipientEmail,
-  })
-
-  revalidatePath("/dashboard/income")
-  return { success: true }
+  const result = await deliverCollectionReminder(supabase, [incomeId], userData.user.id, targets.addresses, subject, html)
+  if (result.success) revalidatePath("/dashboard/income")
+  return result
 }
 
 // ─── Clientes con más deuda ────────────────────────────────────────────────
@@ -908,25 +943,27 @@ export async function applyPaymentAcrossInvoices(params: {
 // una y el total. Registra un recordatorio por cada factura incluida en
 // financial_income_reminders, igual que sendCollectionReminder, para que el
 // contador por factura siga siendo correcto.
-export async function sendBulkCollectionReminder(incomeIds: string[]) {
+export async function sendBulkCollectionReminder(incomeIds: string[], recipients?: string): Promise<CollectionReminderResult> {
+  const tenantId = await getCompanyId()
+  if (!tenantId) return { success: false as const, error: "No se encontró la empresa." }
   const supabase = await createClient()
 
   const { data: userData } = await supabase.auth.getUser()
   if (!userData.user) return { success: false, error: "No autenticado" }
 
-  if (!incomeIds.length) return { success: false, error: "Selecciona al menos una factura" }
+  const ids = [...new Set(incomeIds)]
+  if (!ids.length) return { success: false as const, error: "Selecciona al menos una factura" }
 
   const { data: incomes, error } = await supabase
     .from("financial_incomes")
     .select("id, amount, amount_paid, invoice_number, due_date, client_id, company_id")
-    .in("id", incomeIds)
+    .in("id", ids).eq("company_id", tenantId)
 
-  if (error || !incomes || incomes.length === 0) {
+  if (error || !incomes || incomes.length !== ids.length) {
     return { success: false, error: error?.message || "Facturas no encontradas" }
   }
 
-  const clientIds = new Set(incomes.map((i) => i.client_id))
-  if (clientIds.size > 1) {
+  if (incomes.some(income => income.client_id !== incomes[0].client_id || income.company_id !== incomes[0].company_id)) {
     return { success: false, error: "Las facturas seleccionadas pertenecen a distintos clientes" }
   }
 
@@ -938,10 +975,8 @@ export async function sendBulkCollectionReminder(incomeIds: string[]) {
     supabase.from("companies").select("name").eq("id", companyId).single(),
   ])
 
-  const recipientEmail = client?.billing_email || client?.contact_email
-  if (!recipientEmail) {
-    return { success: false, error: "El cliente no tiene un correo de contacto registrado" }
-  }
+  const targets = parseEmailRecipients(recipients ?? (client?.billing_email?.trim() || client?.contact_email || ""))
+  if (targets.error) return { success: false as const, error: targets.error }
 
   const today = new Date()
   const items = incomes.map((inc) => {
@@ -954,6 +989,9 @@ export async function sendBulkCollectionReminder(incomeIds: string[]) {
       overdue: isOverdue,
     }
   })
+  if (items.some(item => !(item.amount > 0))) {
+    return { success: false as const, error: "Hay documentos sin saldo. Actualiza la lista antes de enviar." }
+  }
   const totalAmount = items.reduce((s, i) => s + i.amount, 0)
   const anyOverdue = items.some((i) => i.overdue)
 
@@ -964,32 +1002,14 @@ export async function sendBulkCollectionReminder(incomeIds: string[]) {
     totalAmount,
   })
 
-  const emailResult = await sendEmail({
-    to: recipientEmail,
-    subject:
-      items.length > 1
-        ? anyOverdue
-          ? `Facturas Vencidas (${items.length}) — ${company?.name || "VeriPest"}`
-          : `Recordatorio de Pago (${items.length} facturas) — ${company?.name || "VeriPest"}`
-        : anyOverdue
-          ? `Boleta/Factura Vencida — ${company?.name || "VeriPest"}`
-          : `Recordatorio de Pago — ${company?.name || "VeriPest"}`,
-    html,
-  })
-
-  if (!emailResult.success) {
-    return { success: false, error: emailResult.error || "No se pudo enviar el correo" }
+  const companyName = company?.name || "VeriPest"
+  const subject = items.length > 1
+    ? `Resumen de facturas pendientes — ${companyName}`
+    : `${anyOverdue ? "Boleta/Factura Vencida" : "Recordatorio de Pago"} — ${companyName}`
+  const result = await deliverCollectionReminder(supabase, ids, userData.user.id, targets.addresses, subject, html)
+  if (result.success) {
+    revalidatePath("/dashboard/income")
+    revalidatePath(`/dashboard/clients/${clientId}`)
   }
-
-  await supabase.from("financial_income_reminders").insert(
-    incomeIds.map((id) => ({
-      financial_income_id: id,
-      sent_by: userData.user!.id,
-      recipient_email: recipientEmail,
-    })),
-  )
-
-  revalidatePath("/dashboard/income")
-  revalidatePath(`/dashboard/clients/${clientId}`)
-  return { success: true }
+  return result
 }

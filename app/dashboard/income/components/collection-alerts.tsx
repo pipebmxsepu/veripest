@@ -4,10 +4,13 @@ import { useEffect, useState } from "react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { EmailRecipientsField } from "@/components/email-recipients-field"
+import { parseEmailRecipients } from "@/lib/email-recipients"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { AlertTriangle, Bell, Calendar, Clock, CircleDollarSign, Loader2, Mail } from "lucide-react"
 import type { IncomeRecord } from "@/types/financial"
-import { getIncomeRecords, sendCollectionReminder } from "@/actions/financial"
+import { getCollectionRecipient, getIncomeRecords, sendCollectionReminder } from "@/actions/financial"
 import { CollectPaymentDialog } from "./income-table-enhanced"
 import { useToast } from "@/hooks/use-toast"
 import { format } from "date-fns"
@@ -31,7 +34,10 @@ export function CollectionAlerts() {
   const [loadError, setLoadError] = useState(false)
   const [selected, setSelected] = useState<IncomeRecord | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [sendingReminderId, setSendingReminderId] = useState<string | null>(null)
+  const [reminder, setReminder] = useState<IncomeRecord | null>(null)
+  const [recipients, setRecipients] = useState("")
+  const [loadingRecipient, setLoadingRecipient] = useState(false)
+  const [sendingReminder, setSendingReminder] = useState(false)
   const { toast } = useToast()
 
   async function load() {
@@ -87,16 +93,41 @@ export function CollectionAlerts() {
     setDialogOpen(true)
   }
 
-  async function handleSendReminder(record: IncomeRecord) {
-    if (!record.id) return
-    setSendingReminderId(record.id)
-    const res = await sendCollectionReminder(record.id)
-    setSendingReminderId(null)
-    if (res.success) {
-      toast({ title: "Recordatorio enviado", description: `Se notificó a ${record.clientName}` })
-      load()
-    } else {
-      toast({ title: "Error", description: res.error || "No se pudo enviar el recordatorio", variant: "destructive" })
+  async function openReminder(record: IncomeRecord) {
+    setRecipients("")
+    setReminder(record)
+    setLoadingRecipient(true)
+    try {
+      setRecipients(await getCollectionRecipient(record.clientId) ?? "")
+    } catch {
+      toast({ title: "No se pudo cargar el correo del cliente", description: "Puedes ingresarlo en el formulario." })
+    } finally {
+      setLoadingRecipient(false)
+    }
+  }
+
+  async function handleSendReminder() {
+    if (!reminder?.id || sendingReminder) return
+    const { error } = parseEmailRecipients(recipients)
+    if (error) {
+      toast({ title: "Revisa los destinatarios", description: error, variant: "destructive" })
+      return
+    }
+    setSendingReminder(true)
+    try {
+      const res = await sendCollectionReminder(reminder.id, recipients)
+      if (res.success) {
+        if (res.failedRecipients.length) setRecipients(res.failedRecipients.join(", "))
+        else setReminder(null)
+        toast({ title: res.warning ? "Revisa el envío" : "Envío aceptado por el proveedor", description: res.warning || reminder.clientName })
+        if (!res.failedRecipients.length) void load()
+      } else {
+        toast({ title: "No se pudo enviar", description: res.error, variant: "destructive" })
+      }
+    } catch {
+      toast({ title: "No se pudo confirmar el envío", variant: "destructive" })
+    } finally {
+      setSendingReminder(false)
     }
   }
 
@@ -165,8 +196,8 @@ export function CollectionAlerts() {
                       <Button size="sm" variant="outline" onClick={() => openCollect(record)}>
                         <CircleDollarSign className="h-3.5 w-3.5 mr-1.5" /> Cobrar
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => handleSendReminder(record)} disabled={sendingReminderId === record.id}>
-                        {sendingReminderId === record.id ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <Mail className="h-3.5 w-3.5 mr-1.5" />}
+                      <Button size="sm" variant="ghost" onClick={() => openReminder(record)} disabled={loadingRecipient || sendingReminder}>
+                        <Mail className="h-3.5 w-3.5 mr-1.5" />
                         Recordar
                       </Button>
                     </div>
@@ -177,6 +208,23 @@ export function CollectionAlerts() {
           </CardContent>
         </Card>
       ))}
+
+      <Dialog open={!!reminder} onOpenChange={open => {
+        if (!open && !sendingReminder && !loadingRecipient) setReminder(null)
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Enviar recordatorio de pago</DialogTitle>
+            <DialogDescription>{reminder?.clientName} · {reminder?.invoiceNumber || "Documento pendiente"}</DialogDescription>
+          </DialogHeader>
+          <EmailRecipientsField label="Correos para el recordatorio" value={recipients} onChange={setRecipients} disabled={loadingRecipient || sendingReminder} />
+          <DialogFooter>
+            <Button disabled={loadingRecipient || sendingReminder || !recipients.trim()} onClick={handleSendReminder}>
+              {sendingReminder ? "Enviando…" : "Enviar correo"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {selected && (
         <CollectPaymentDialog

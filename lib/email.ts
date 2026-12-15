@@ -87,7 +87,7 @@ export async function sendEmail(opts: SendEmailOptions): Promise<{ success: bool
   }
 
   if (opts.requireDelivery) {
-    return { success: false, error: "El envío de documentos no tiene un proveedor de correo configurado." }
+    return { success: false, error: "El sistema no tiene un proveedor de correo configurado." }
   }
 
   console.warn("[email] Ni RESEND_API_KEY ni GMAIL_USER/GMAIL_APP_PASSWORD configurados — solo se loguea, no se envia de verdad")
