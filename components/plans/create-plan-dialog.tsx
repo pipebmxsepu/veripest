@@ -86,8 +86,8 @@ export function CreatePlanDialog({ open, onOpenChange, onSuccess }: CreatePlanDi
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label className="text-sm font-medium">Precio Sugerido (CLP)</Label>
-              <Input name="suggested_price" type="number" step="1000" placeholder="79990" className="h-10" />
-              <p className="text-xs text-muted-foreground">Referencia para precios de suscripción</p>
+              <Input name="suggested_price" type="number" min="0.01" step="0.01" placeholder="34990" className="h-10" />
+              <p className="text-xs text-muted-foreground">Deja el precio vacío si el plan se cotiza.</p>
             </div>
             <div className="space-y-2">
               <Label className="text-sm font-medium">Estado</Label>
@@ -120,7 +120,7 @@ export function CreatePlanDialog({ open, onOpenChange, onSuccess }: CreatePlanDi
             <Label className="text-sm font-medium">Características (una por línea)</Label>
             <Textarea
               name="features"
-              placeholder="✓ Hasta 3 técnicos&#10;✓ Clientes ilimitados&#10;✓ Soporte 24/7"
+              placeholder="Portal de terreno&#10;Certificados PDF&#10;Facturas y abonos"
               className="min-h-[100px] resize-none"
               rows={4}
             />

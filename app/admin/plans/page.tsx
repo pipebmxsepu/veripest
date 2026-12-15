@@ -125,7 +125,7 @@ export default function PlansPage() {
   }
 
   const formatCurrency = (amount: number | null) => {
-    if (!amount) return "Personalizado"
+    if (amount === null) return "A cotizar"
     return new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", minimumFractionDigits: 0 }).format(amount)
   }
 
@@ -160,7 +160,7 @@ export default function PlansPage() {
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h1 className="text-2xl lg:text-3xl font-bold">Planes y Suscripciones</h1>
-            <p className="text-sm text-muted-foreground mt-1">Gestiona los planes y suscripciones de tus empresas</p>
+            <p className="text-sm text-muted-foreground mt-1">Consulta los precios de catálogo, los cupos y el monto acordado en cada suscripción.</p>
           </div>
           <Button onClick={fetchData} variant="outline" size="sm" className="w-fit">
             <RefreshCwIcon className="mr-2 h-3.5 w-3.5" /> Actualizar
@@ -213,22 +213,23 @@ export default function PlansPage() {
                         </div>
                         <div className="mt-3">
                           <span className={`text-3xl font-bold ${color.text}`}>{formatCurrency(plan.suggested_price)}</span>
-                          <span className="text-xs text-muted-foreground ml-1">/{plan.billing_cycle === "monthly" ? "mes" : "año"}</span>
+                          {plan.suggested_price !== null && (
+                            <span className="ml-1 text-xs text-muted-foreground">CLP / {plan.billing_cycle === "monthly" ? "mes" : "año"}</span>
+                          )}
                         </div>
                       </CardHeader>
                       <CardContent className="pt-0 space-y-3">
                         {/* Límites */}
                         {plan.limits && (
                           <div className="flex gap-3 text-xs">
-                            <span className="flex items-center gap-1"><UsersIcon className="h-3 w-3" /> {plan.limits.max_admins ?? "∞"} admins</span>
-                            <span className="flex items-center gap-1"><CrownIcon className="h-3 w-3" /> {plan.limits.max_technicians ?? "∞"} técnicos</span>
+                            <span className="flex items-center gap-1"><UsersIcon className="h-3 w-3" /> {plan.limits.max_admins == null ? "Administración sin tope" : `${plan.limits.max_admins} en administración`}</span>
+                            <span className="flex items-center gap-1"><CrownIcon className="h-3 w-3" /> {plan.limits.max_technicians == null ? "Técnicos sin tope" : `${plan.limits.max_technicians} técnicos`}</span>
                           </div>
                         )}
                         {/* Features preview */}
                         {plan.features?.length > 0 && (
                           <div className="text-xs text-muted-foreground space-y-0.5">
-                            {plan.features.slice(0, 3).map((f, i) => <p key={i}>{f}</p>)}
-                            {plan.features.length > 3 && <p className="text-muted-foreground/60">+{plan.features.length - 3} más</p>}
+                            {plan.features.map((feature, index) => <p key={index}>{feature}</p>)}
                           </div>
                         )}
                         <div className="pt-2 border-t border-border/50">

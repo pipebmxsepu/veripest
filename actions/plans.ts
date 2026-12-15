@@ -85,6 +85,15 @@ export async function getPlansPageData() {
   }
 }
 
+function optionalNumber(formData: FormData, field: string) {
+  const value = formData.get(field)
+  return typeof value === "string" && value.trim() !== "" ? Number(value) : null
+}
+
+function validSeatLimit(value: number | null) {
+  return value === null || (Number.isSafeInteger(value) && value >= 0)
+}
+
 // CREAR PLAN
 export async function createPlan(formData: FormData) {
   const authCheck = await checkGlobalAdminRole()
@@ -95,21 +104,22 @@ export async function createPlan(formData: FormData) {
   try {
     const name = formData.get("name") as string
     const description = formData.get("description") as string
-    const suggested_price = formData.get("suggested_price")
-      ? Number.parseFloat(formData.get("suggested_price") as string)
-      : null
+    const suggested_price = optionalNumber(formData, "suggested_price")
     const billing_cycle = formData.get("billing_cycle") as string
     const features = formData.get("features") as string
     const is_active = formData.get("is_active") === "true"
-    const max_admins = formData.get("max_admins") ? Number.parseInt(formData.get("max_admins") as string) : null
-    const max_technicians = formData.get("max_technicians") ? Number.parseInt(formData.get("max_technicians") as string) : null
+    const max_admins = optionalNumber(formData, "max_admins")
+    const max_technicians = optionalNumber(formData, "max_technicians")
 
     if (!name || !billing_cycle) {
       return { success: false, message: "El nombre y el ciclo de facturación son obligatorios." }
     }
 
-    if (suggested_price && suggested_price <= 0) {
-      return { success: false, message: "El precio sugerido debe ser mayor a cero." }
+    if (suggested_price !== null && (!Number.isFinite(suggested_price) || suggested_price <= 0 || suggested_price > 99999999.99)) {
+      return { success: false, message: "Ingresa un precio en CLP mayor a cero o déjalo vacío para cotizar." }
+    }
+    if (!validSeatLimit(max_admins) || !validSeatLimit(max_technicians)) {
+      return { success: false, message: "Los cupos deben ser números enteros desde cero o quedar vacíos." }
     }
 
     const supabase = await createClient()
@@ -176,21 +186,22 @@ export async function updatePlan(formData: FormData) {
     const plan_id = formData.get("plan_id") as string
     const name = formData.get("name") as string
     const description = formData.get("description") as string
-    const suggested_price = formData.get("suggested_price")
-      ? Number.parseFloat(formData.get("suggested_price") as string)
-      : null
+    const suggested_price = optionalNumber(formData, "suggested_price")
     const billing_cycle = formData.get("billing_cycle") as string
     const features = formData.get("features") as string
     const is_active = formData.get("is_active") === "true"
-    const max_admins = formData.get("max_admins") ? Number.parseInt(formData.get("max_admins") as string) : null
-    const max_technicians = formData.get("max_technicians") ? Number.parseInt(formData.get("max_technicians") as string) : null
+    const max_admins = optionalNumber(formData, "max_admins")
+    const max_technicians = optionalNumber(formData, "max_technicians")
 
     if (!plan_id || !name || !billing_cycle) {
       return { success: false, message: "Campos obligatorios faltantes." }
     }
 
-    if (suggested_price && suggested_price <= 0) {
-      return { success: false, message: "El precio sugerido debe ser mayor a cero." }
+    if (suggested_price !== null && (!Number.isFinite(suggested_price) || suggested_price <= 0 || suggested_price > 99999999.99)) {
+      return { success: false, message: "Ingresa un precio en CLP mayor a cero o déjalo vacío para cotizar." }
+    }
+    if (!validSeatLimit(max_admins) || !validSeatLimit(max_technicians)) {
+      return { success: false, message: "Los cupos deben ser números enteros desde cero o quedar vacíos." }
     }
 
     const supabase = await createClient()
@@ -198,7 +209,7 @@ export async function updatePlan(formData: FormData) {
     // Verificar que el plan existe
     const { data: currentPlan, error: fetchError } = await supabase
       .from("plans")
-      .select("name")
+      .select("limits")
       .eq("id", plan_id)
       .single()
 
@@ -246,7 +257,7 @@ export async function updatePlan(formData: FormData) {
     }
 
     // Construir limits
-    const limits = { max_admins, max_technicians }
+    const limits = { ...currentPlan.limits, max_admins, max_technicians }
 
     const { data: plan, error } = await supabase
       .from("plans")

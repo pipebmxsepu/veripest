@@ -59,7 +59,7 @@ export function ActivateSubscriptionFromPlans({
   const { toast } = useToast()
 
   const selectedPlan = plans.find((p) => p.id === selectedPlanId)
-  const suggestedMonthly = selectedPlan?.suggested_price || 0
+  const suggestedMonthly = selectedPlan?.billing_cycle === "yearly" ? null : selectedPlan?.suggested_price ?? null
   const isChange = mode === "change"
 
   useEffect(() => {
@@ -79,12 +79,12 @@ export function ActivateSubscriptionFromPlans({
 
   useEffect(() => {
     if (selectedPlan) {
-      setMonthlyPrice(suggestedMonthly.toString())
-      setYearlyPrice(Math.round(suggestedMonthly * 12 * 0.85).toString())
+      setMonthlyPrice(suggestedMonthly?.toString() ?? "")
+      setYearlyPrice(selectedPlan.billing_cycle === "yearly" ? selectedPlan.suggested_price?.toString() ?? "" : "")
     }
   }, [selectedPlanId, selectedPlan, suggestedMonthly])
 
-  const monthlyDifference = monthlyPrice && suggestedMonthly > 0
+  const monthlyDifference = monthlyPrice && suggestedMonthly !== null && suggestedMonthly > 0
     ? ((Number.parseFloat(monthlyPrice) - suggestedMonthly) / suggestedMonthly) * 100
     : 0
 
@@ -95,7 +95,7 @@ export function ActivateSubscriptionFromPlans({
     e.preventDefault()
     if (!selectedCompany) { toast({ title: "Error", description: "Selecciona una empresa", variant: "destructive" }); return }
     if (!selectedPlanId) { toast({ title: "Error", description: "Selecciona un plan", variant: "destructive" }); return }
-    if (!monthlyPrice || Number.parseFloat(monthlyPrice) <= 0) { toast({ title: "Error", description: "Precio mensual inválido", variant: "destructive" }); return }
+    if (!Number.isFinite(Number(monthlyPrice)) || Number(monthlyPrice) <= 0) { toast({ title: "Error", description: "Precio mensual inválido", variant: "destructive" }); return }
 
     setLoading(true)
     try {
@@ -103,7 +103,7 @@ export function ActivateSubscriptionFromPlans({
       formData.append("company_id", selectedCompany)
       formData.append("plan_id", selectedPlanId)
       formData.append("monthly_price", monthlyPrice)
-      formData.append("yearly_price", yearlyPrice || monthlyPrice)
+      formData.append("yearly_price", yearlyPrice)
       formData.append("subscription_months", subscriptionMonths)
       formData.append("replace_existing", isChange ? "true" : "false")
       formData.append("discount_percentage", "0")
@@ -114,6 +114,7 @@ export function ActivateSubscriptionFromPlans({
       if (result.success) {
         toast({ title: isChange ? "Plan cambiado" : "Suscripción activada", description: result.message })
         onOpenChange(false)
+        onSuccess()
       } else {
         toast({ title: "Error", description: result.message, variant: "destructive" })
       }
@@ -178,7 +179,7 @@ export function ActivateSubscriptionFromPlans({
                     <div className="flex items-center justify-between w-full">
                       <span className="font-medium">{p.name}</span>
                       <span className="ml-3 text-xs text-muted-foreground">
-                        {formatCurrency(p.suggested_price || 0)}/mes
+                        {p.suggested_price == null ? "A cotizar" : `${formatCurrency(p.suggested_price)}/${p.billing_cycle === "yearly" ? "año" : "mes"}`}
                       </span>
                     </div>
                   </SelectItem>
@@ -190,7 +191,10 @@ export function ActivateSubscriptionFromPlans({
           {/* Precio */}
           <div className="space-y-2">
             <Label className="text-sm font-medium">Precio Mensual (CLP) *</Label>
-            <Input type="number" step="1000" value={monthlyPrice} onChange={(e) => setMonthlyPrice(e.target.value)} placeholder={suggestedMonthly.toString()} className="h-10" />
+            <Input type="number" min="0.01" step="0.01" value={monthlyPrice} onChange={(e) => setMonthlyPrice(e.target.value)} placeholder={suggestedMonthly?.toString() ?? "Monto mensual acordado"} className="h-10" />
+            {selectedPlan?.suggested_price === null && (
+              <p className="text-xs text-muted-foreground">Ingresa el monto mensual acordado en la cotización.</p>
+            )}
             {selectedPlan && monthlyPrice && monthlyDifference !== 0 && (
               <p className={`text-xs ${monthlyDifference > 0 ? "text-green-600" : "text-red-600"}`}>
                 {monthlyDifference > 0 ? "+" : ""}{monthlyDifference.toFixed(1)}% vs precio sugerido
@@ -220,8 +224,8 @@ export function ActivateSubscriptionFromPlans({
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs font-medium">Precio Anual</Label>
-                  <Input type="number" step="1000" value={yearlyPrice} onChange={(e) => setYearlyPrice(e.target.value)} className="h-9 text-xs" />
+                  <Label className="text-xs font-medium">Precio anual acordado (opcional)</Label>
+                  <Input type="number" min="0.01" step="0.01" value={yearlyPrice} onChange={(e) => setYearlyPrice(e.target.value)} className="h-9 text-xs" />
                 </div>
                 <div className="space-y-1 col-span-2">
                   <Label className="text-xs font-medium">Razón del precio</Label>

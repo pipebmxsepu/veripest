@@ -58,12 +58,12 @@ export function EditSubscriptionDialog({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label className="text-sm font-medium text-foreground">Precio Mensual (CLP) *</Label>
-              <Input name="monthly_price" type="number" step="1000" defaultValue={subscription.monthly_price} className="rounded-xl border-input bg-background" required />
+              <Input name="monthly_price" type="number" min="0.01" step="0.01" defaultValue={subscription.monthly_price} className="rounded-xl border-input bg-background" required />
             </div>
 
             <div className="space-y-2">
               <Label className="text-sm font-medium text-foreground">Precio Anual (CLP)</Label>
-              <Input name="yearly_price" type="number" step="1000" defaultValue={subscription.yearly_price || ""} className="rounded-xl border-input bg-background" />
+              <Input name="yearly_price" type="number" min="0.01" step="0.01" defaultValue={subscription.yearly_price || ""} className="rounded-xl border-input bg-background" />
             </div>
 
             <div className="space-y-2">
@@ -73,7 +73,9 @@ export function EditSubscriptionDialog({
 
             <div className="space-y-2">
               <Label className="text-sm font-medium text-foreground">Estado *</Label>
-              <Select name="status" value={status} onValueChange={setStatus} required>
+              <Select name="status" value={status} onValueChange={value => {
+                if (value === "active" || value === "paused" || value === "cancelled") setStatus(value)
+              }} required>
                 <SelectTrigger className="rounded-xl border-input bg-background">
                   <SelectValue placeholder="Seleccionar estado" />
                 </SelectTrigger>

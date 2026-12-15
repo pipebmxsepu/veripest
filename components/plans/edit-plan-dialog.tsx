@@ -107,7 +107,7 @@ export function EditPlanDialog({ open, onOpenChange, plan, onSuccess }: EditPlan
               </span>
             </div>
             <p className="text-xs text-amber-600 dark:text-amber-400 mt-1 ml-6">
-              Los cambios no afectarán suscripciones existentes.
+              El precio de catálogo es una referencia para nuevas altas. Los cambios de cupos se aplican a las empresas que usan este plan.
             </p>
           </Card>
         )}
@@ -138,7 +138,8 @@ export function EditPlanDialog({ open, onOpenChange, plan, onSuccess }: EditPlan
           {/* Precio */}
           <div className="space-y-2">
             <Label className="text-sm font-medium">Precio Sugerido (CLP)</Label>
-            <Input name="suggested_price" type="number" step="1000" defaultValue={plan.suggested_price || ""} className="h-10" />
+            <Input name="suggested_price" type="number" min="0.01" step="0.01" defaultValue={plan.suggested_price ?? ""} className="h-10" />
+            <p className="text-xs text-muted-foreground">Deja el precio vacío si el plan se cotiza.</p>
           </div>
 
           {/* Límites */}

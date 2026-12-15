@@ -92,7 +92,7 @@ export function CreateSubscriptionDialog({
                   ) : (
                     plans.map((plan) => (
                       <SelectItem key={plan.id} value={plan.id}>
-                        {plan.name} - ${plan.suggested_price?.toLocaleString() || "N/A"}/mes
+                        {plan.name} - {plan.suggested_price == null ? "A cotizar" : `$${plan.suggested_price.toLocaleString("es-CL")}/mes`}
                       </SelectItem>
                     ))
                   )}
@@ -103,9 +103,10 @@ export function CreateSubscriptionDialog({
             <div className="space-y-2">
               <Label className="text-sm font-medium text-foreground">Precio Mensual (CLP) *</Label>
               <Input
+                key={selectedPlan}
                 name="monthly_price"
                 type="number"
-                step="1000"
+                min="0.01" step="0.01"
                 placeholder="50000"
                 defaultValue={selectedPlanData?.suggested_price || ""}
                 className="rounded-xl border-input bg-background"
@@ -115,7 +116,7 @@ export function CreateSubscriptionDialog({
 
             <div className="space-y-2">
               <Label className="text-sm font-medium text-foreground">Precio Anual (CLP)</Label>
-              <Input name="yearly_price" type="number" step="1000" placeholder="500000" className="rounded-xl border-input bg-background" />
+              <Input name="yearly_price" type="number" min="0.01" step="0.01" placeholder="500000" className="rounded-xl border-input bg-background" />
             </div>
 
             <div className="space-y-2">
