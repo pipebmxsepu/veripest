@@ -36,8 +36,15 @@ export default function ResetPasswordPage() {
       return
     }
 
-    void createClient().auth.getUser().then(({ data }) => setHasSession(!!data.user))
-      .catch(() => setHasSession(false))
+    async function checkSession() {
+      try {
+        const { data } = await createClient().auth.getUser()
+        setHasSession(!!data.user)
+      } catch {
+        setHasSession(false)
+      }
+    }
+    void checkSession()
   }, [])
 
   async function confirmRecovery() {
